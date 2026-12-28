@@ -6,7 +6,21 @@ import {
 import { decodePreset } from '../preset/codec';
 import { decodeSkill } from '../skill/codec';
 import type { PersistenceRuntimeCommandContracts } from './persistence-runtime-contracts';
-import { isPlainRuntimeRecord } from './runtime-boundary';
+import {
+  arrayValue,
+  booleanValue,
+  createCodecPrimitives,
+  finiteNumber,
+  nonEmptyString,
+  optionalString,
+  plainRecordValue as recordValue,
+  stringArray,
+} from '../persistence/codec-primitives';
+
+const { stringRecord } = createCodecPrimitives(undefined, {
+  plainStringRecord: true,
+  nonEmptyStringRecord: true,
+});
 
 type PersistenceRuntimeCommandType = keyof PersistenceRuntimeCommandContracts;
 
@@ -384,23 +398,6 @@ function typedPayload<TType extends PersistencePayloadCommandType>(
   return value as PersistenceRuntimePayload<TType>;
 }
 
-function recordValue(value: unknown, path: string): Record<string, unknown> {
-  if (!isPlainRuntimeRecord(value)) throw new Error(`${path} must be a plain object`);
-  return value;
-}
-
-function arrayValue(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) throw new Error(`${path} must be an array`);
-  return value;
-}
-
-function nonEmptyString(value: unknown, path: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${path} must be a non-empty string`);
-  }
-  return value;
-}
-
 function optionalNonEmptyString(value: unknown, path: string): void {
   if (value !== undefined) nonEmptyString(value, path);
 }
@@ -409,26 +406,8 @@ function nullableNonEmptyString(value: unknown, path: string): void {
   if (value !== null) nonEmptyString(value, path);
 }
 
-function optionalString(value: unknown, path: string): void {
-  if (value !== undefined && typeof value !== 'string') {
-    throw new Error(`${path} must be a string`);
-  }
-}
-
-function booleanValue(value: unknown, path: string): boolean {
-  if (typeof value !== 'boolean') throw new Error(`${path} must be a boolean`);
-  return value;
-}
-
 function optionalBoolean(value: unknown, path: string): void {
   if (value !== undefined) booleanValue(value, path);
-}
-
-function finiteNumber(value: unknown, path: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(`${path} must be a finite number`);
-  }
-  return value;
 }
 
 function optionalFiniteNumber(value: unknown, path: string): void {
@@ -448,26 +427,10 @@ function safeIntegerArray(value: unknown, path: string): number[] {
   ));
 }
 
-function stringArray(value: unknown, path: string): string[] {
-  return arrayValue(value, path).map((item, index) => {
-    if (typeof item !== 'string') throw new Error(`${path}[${index}] must be a string`);
-    return item;
-  });
-}
-
 function nonEmptyStringArray(value: unknown, path: string): string[] {
   return arrayValue(value, path).map((item, index) => (
     nonEmptyString(item, `${path}[${index}]`)
   ));
-}
-
-function stringRecord(value: unknown, path: string): Record<string, string> {
-  const record = recordValue(value, path);
-  for (const [key, item] of Object.entries(record)) {
-    nonEmptyString(key, `${path} key`);
-    nonEmptyString(item, `${path}.${key}`);
-  }
-  return record as Record<string, string>;
 }
 
 function enumValue<TValue extends string>(

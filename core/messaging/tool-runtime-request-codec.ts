@@ -9,6 +9,18 @@ import { WEB_SEARCH_TOOL_NAMES } from '../tool/web-search';
 import { isPlainRuntimeRecord } from './runtime-boundary';
 import { isToolCallRecord } from './tool-record-codec';
 import type { ToolRuntimeCommandContracts } from './tool-runtime-contracts';
+import {
+  arrayValue,
+  booleanValue,
+  createCodecPrimitives,
+  finiteNumber,
+  optionalString,
+  plainRecordValue as recordValue,
+  stringArray,
+  stringValue,
+} from '../persistence/codec-primitives';
+
+const { stringRecord } = createCodecPrimitives(undefined, { plainStringRecord: true });
 
 type ToolRuntimeCommandType = keyof ToolRuntimeCommandContracts;
 
@@ -413,32 +425,8 @@ function typedPayload<TType extends ToolRuntimePayloadCommandType>(
   return value as ToolRuntimePayload<TType>;
 }
 
-function recordValue(value: unknown, path: string): Record<string, unknown> {
-  if (!isPlainRuntimeRecord(value)) throw new Error(`${path} must be a plain object`);
-  return value;
-}
-
-function arrayValue(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) throw new Error(`${path} must be an array`);
-  return value;
-}
-
-function stringValue(value: unknown, path: string): string {
-  if (typeof value !== 'string') throw new Error(`${path} must be a string`);
-  return value;
-}
-
-function optionalString(value: unknown, path: string): void {
-  if (value !== undefined) stringValue(value, path);
-}
-
 function optionalNullableString(value: unknown, path: string): void {
   if (value !== undefined && value !== null) stringValue(value, path);
-}
-
-function booleanValue(value: unknown, path: string): boolean {
-  if (typeof value !== 'boolean') throw new Error(`${path} must be a boolean`);
-  return value;
 }
 
 function optionalBoolean(value: unknown, path: string): void {
@@ -462,13 +450,6 @@ function assertOnlyKeys(value: Record<string, unknown>, allowed: readonly string
   }
 }
 
-function finiteNumber(value: unknown, path: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(`${path} must be a finite number`);
-  }
-  return value;
-}
-
 function optionalNullableFiniteNumber(value: unknown, path: string): void {
   if (value !== undefined && value !== null) finiteNumber(value, path);
 }
@@ -476,16 +457,6 @@ function optionalNullableFiniteNumber(value: unknown, path: string): void {
 function integerValue(value: unknown, path: string): number {
   if (!Number.isSafeInteger(value)) throw new Error(`${path} must be a safe integer`);
   return value as number;
-}
-
-function stringArray(value: unknown, path: string): string[] {
-  return arrayValue(value, path).map((item, index) => stringValue(item, `${path}[${index}]`));
-}
-
-function stringRecord(value: unknown, path: string): Record<string, string> {
-  const record = recordValue(value, path);
-  Object.entries(record).forEach(([key, item]) => stringValue(item, `${path}.${key}`));
-  return record as Record<string, string>;
 }
 
 function enumValue<TValue extends string>(

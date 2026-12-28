@@ -3,6 +3,14 @@ import {
   type TrustedDirectoryMeta,
 } from './types';
 import type { VersionedValueCodec } from '../persistence/versioned-repository';
+import {
+  booleanValue,
+  createCodecPrimitives,
+  finiteNumber,
+  recordValue,
+} from '../persistence/codec-primitives';
+
+const { requiredString } = createCodecPrimitives(undefined, { trimCheck: false });
 
 /**
  * Strict, deterministic codec for the persisted trusted-directory summary.
@@ -17,46 +25,21 @@ export const trustedDirectoryCodec: VersionedValueCodec<TrustedDirectoryMeta | n
   },
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function requiredString(value: unknown, path: string): string {
-  if (typeof value !== 'string' || value.length === 0) {
-    throw new Error(`${path} must be a non-empty string`);
-  }
-  return value;
-}
-
-function finiteNumber(value: unknown, path: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(`${path} must be a finite number`);
-  }
-  return value;
-}
-
-function booleanValue(value: unknown, path: string): boolean {
-  if (typeof value !== 'boolean') {
-    throw new Error(`${path} must be a boolean`);
-  }
-  return value;
-}
-
 export function decodeTrustedDirectoryMeta(
   value: unknown,
   path = 'trustedDirectory',
 ): TrustedDirectoryMeta {
-  if (!isRecord(value)) throw new Error(`${path} must be an object`);
-  if (value.schemaVersion !== TRUSTED_DIRECTORY_SCHEMA_VERSION) {
+  const object = recordValue(value, path);
+  if (object.schemaVersion !== TRUSTED_DIRECTORY_SCHEMA_VERSION) {
     throw new Error(`${path}.schemaVersion is not supported`);
   }
   return {
     schemaVersion: TRUSTED_DIRECTORY_SCHEMA_VERSION,
-    rootName: requiredString(value.rootName, `${path}.rootName`),
-    pickedAt: finiteNumber(value.pickedAt, `${path}.pickedAt`),
-    fileCount: finiteNumber(value.fileCount, `${path}.fileCount`),
-    totalBytes: finiteNumber(value.totalBytes, `${path}.totalBytes`),
-    skippedCount: finiteNumber(value.skippedCount, `${path}.skippedCount`),
-    truncated: booleanValue(value.truncated, `${path}.truncated`),
+    rootName: requiredString(object.rootName, `${path}.rootName`),
+    pickedAt: finiteNumber(object.pickedAt, `${path}.pickedAt`),
+    fileCount: finiteNumber(object.fileCount, `${path}.fileCount`),
+    totalBytes: finiteNumber(object.totalBytes, `${path}.totalBytes`),
+    skippedCount: finiteNumber(object.skippedCount, `${path}.skippedCount`),
+    truncated: booleanValue(object.truncated, `${path}.truncated`),
   };
 }

@@ -1,5 +1,11 @@
 import type { ScenarioConfig } from '../types';
 import type { VersionedValueCodec } from '../persistence/versioned-repository';
+import {
+  assertUniqueIds,
+  booleanValue,
+  recordValue,
+  stringValue,
+} from '../persistence/codec-primitives';
 
 export const scenarioCodec: VersionedValueCodec<ScenarioConfig[]> = {
   decode: decodeScenarioState,
@@ -17,19 +23,12 @@ export function decodeScenarioState(value: unknown, path = 'scenarios'): Scenari
   }
 
   const scenarios = value.map((item, index) => decodeScenario(item, `${path}[${index}]`));
-  const seen = new Set<string>();
-  for (const scenario of scenarios) {
-    if (seen.has(scenario.id)) throw new Error(`${path} contains duplicate scenario: ${scenario.id}`);
-    seen.add(scenario.id);
-  }
+  assertUniqueIds(scenarios.map((scenario) => scenario.id), path, 'scenario');
   return scenarios;
 }
 
 export function decodeScenario(value: unknown, path = 'scenario'): ScenarioConfig {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${path} must be an object`);
-  }
-  const object = value as Record<string, unknown>;
+  const object = recordValue(value, path);
   return {
     ...object,
     id: stringValue(object.id, `${path}.id`),
@@ -38,14 +37,4 @@ export function decodeScenario(value: unknown, path = 'scenario'): ScenarioConfi
     builtIn: booleanValue(object.builtIn, `${path}.builtIn`),
     enabled: booleanValue(object.enabled, `${path}.enabled`),
   } as ScenarioConfig;
-}
-
-function stringValue(value: unknown, path: string): string {
-  if (typeof value !== 'string') throw new Error(`${path} must be a string`);
-  return value;
-}
-
-function booleanValue(value: unknown, path: string): boolean {
-  if (typeof value !== 'boolean') throw new Error(`${path} must be a boolean`);
-  return value;
 }
