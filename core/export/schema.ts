@@ -136,7 +136,7 @@ function mapDenseArray<T>(
 ): T[] {
   const result: T[] = [];
   for (let index = 0; index < value.length; index++) {
-    if (!Object.prototype.hasOwnProperty.call(value, index)) {
+    if (!Object.hasOwn(value, index)) {
       throw new ConversationExportValidationError(`${field} must not contain empty items.`);
     }
     result.push(mapItem(value[index], index));

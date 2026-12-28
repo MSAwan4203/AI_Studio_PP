@@ -146,7 +146,7 @@ function captureStorageValue(
   rawStorage: Record<string, unknown>,
   key: string,
 ): OpaqueStoragePreimage {
-  return Object.prototype.hasOwnProperty.call(rawStorage, key)
+  return Object.hasOwn(rawStorage, key)
     ? { present: true, value: rawStorage[key] }
     : { present: false };
 }
