@@ -31,7 +31,7 @@ const adapterMocks = vi.hoisted(() => ({
   submitPromptStreaming: vi.fn(),
 }));
 
-vi.mock('../core/deepseek/adapter', () => ({
+vi.mock('../core/deepseek/active-client', () => ({
   createClientHeaders: () => ({ Authorization: 'Bearer test-token' }),
   createPowHeaders: adapterMocks.createPowHeaders,
   submitPromptStreaming: adapterMocks.submitPromptStreaming,
