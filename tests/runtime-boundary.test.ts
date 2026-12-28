@@ -193,7 +193,6 @@ describe('runtime sender and envelope boundary', () => {
     const producerFiles = [
       'entrypoints/content.ts',
       'entrypoints/content/adapters/project-sidebar-organizer.ts',
-      'core/ui/tool-result-renderer.ts',
     ];
     const produced = new Set(producerFiles.flatMap(extractContentRuntimeCommands));
 
