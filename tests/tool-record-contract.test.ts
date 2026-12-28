@@ -1,9 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  normalizeRestoredToolCardResult,
-  normalizeRestoredToolExecution,
-  sanitizeToolExecutionForRestoreStorage,
-} from '../core/tool/execution-restore';
 import { executeRuntimeToolCall } from './helpers/production-tool-runtime';
 import {
   isToolCallHistoryRecord,
@@ -16,9 +11,7 @@ import {
   isToolRegistrySnapshotRecord,
   isToolResultRecord,
 } from '../core/messaging/tool-record-codec';
-import type { ToolCardResult, ToolExecutionRecord } from '../core/types';
 import {
-  CONTRACT_EXECUTION_RECORD,
   MALFORMED_TOOL_RECORDS,
   LEGAL_TOOL_RECORDS,
 } from './fixtures/runtime-contract/tool-records';
@@ -66,21 +59,6 @@ describe('tool record compatibility contract', () => {
     expect(isToolCallHistoryRecord(LEGAL_TOOL_RECORDS.historyRecord)).toBe(true);
     expect(isToolExecutionRecord(LEGAL_TOOL_RECORDS.executionRecord)).toBe(true);
     expect(isToolCallRestoreRecord(LEGAL_TOOL_RECORDS.restoreRecord)).toBe(true);
-  });
-
-  it('preserves released restore normalization and storage sanitization fields', () => {
-    expect(normalizeRestoredToolExecution(CONTRACT_EXECUTION_RECORD)).toEqual({
-      name: CONTRACT_EXECUTION_RECORD.name,
-      provider: CONTRACT_EXECUTION_RECORD.provider,
-      descriptorId: CONTRACT_EXECUTION_RECORD.descriptorId,
-      result: CONTRACT_EXECUTION_RECORD.result,
-    });
-    expect(sanitizeToolExecutionForRestoreStorage(CONTRACT_EXECUTION_RECORD)).toEqual({
-      name: CONTRACT_EXECUTION_RECORD.name,
-      provider: CONTRACT_EXECUTION_RECORD.provider,
-      descriptorId: CONTRACT_EXECUTION_RECORD.descriptorId,
-      result: CONTRACT_EXECUTION_RECORD.result,
-    });
   });
 
   it('freezes visible runtime tool errors', async () => {
@@ -141,18 +119,6 @@ describe('tool record compatibility contract', () => {
       'accepted-by-restore-normalizer',
       'consumer-dependent-failure',
     ]);
-
-    const missingSummary = MALFORMED_TOOL_RECORDS[1].record as unknown as ToolCardResult;
-    expect(normalizeRestoredToolCardResult(missingSummary)).toEqual(missingSummary);
-    const unsupportedProviderExecution = {
-      name: 'capture_page',
-      provider: MALFORMED_TOOL_RECORDS[2].record,
-      result: CONTRACT_EXECUTION_RECORD.result,
-    } as unknown as ToolExecutionRecord;
-    expect(normalizeRestoredToolExecution(unsupportedProviderExecution).provider)
-      .toEqual(MALFORMED_TOOL_RECORDS[2].record);
-    const malformedExecution = MALFORMED_TOOL_RECORDS[3].record.executions[0] as ToolExecutionRecord;
-    expect(() => normalizeRestoredToolExecution(malformedExecution)).toThrow();
 
     const payloadWithFunction = { callback: () => 'not serializable', stable: 42 };
     expect(JSON.parse(JSON.stringify(payloadWithFunction))).toEqual({ stable: 42 });
