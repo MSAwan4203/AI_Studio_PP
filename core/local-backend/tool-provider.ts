@@ -18,7 +18,7 @@ export function createLocalBackendToolProvider(): RuntimeToolProvider {
           kind: 'local',
           id: LOCAL_BACKEND_TOOL_PROVIDER_ID,
           displayName: tool.provider === 'local-mcp' ? 'Local Backend MCP' : 'Local Backend Shell',
-          transport: 'http',
+          transport: 'in_process',
         },
         name: tool.name,
         invocationName: tool.name,
