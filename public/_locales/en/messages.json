@@ -1,0 +1,14 @@
+{
+  "extension_name": {
+    "message": "AI Studio++",
+    "description": "Extension name shown in browser UI"
+  },
+  "extension_description": {
+    "message": "Memory, skills, prompt presets, local shell tools, and MCP servers for Google AI Studio with a local Node.js backend",
+    "description": "Extension description shown in browser UI"
+  },
+  "extension_action_title": {
+    "message": "AI Studio++",
+    "description": "Toolbar action title"
+  }
+}
