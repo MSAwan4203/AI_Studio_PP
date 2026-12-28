@@ -5,10 +5,9 @@ import {
   readFileSync,
   readdirSync,
 } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 
-const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const rootDir = resolve(import.meta.dirname, '..');
 const packagePolicy = JSON.parse(readFileSync(
   resolve(rootDir, 'scripts/bundled-skill-package-policy.json'),
   'utf8',
