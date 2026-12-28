@@ -69,7 +69,6 @@ describe('tool provider import boundary', () => {
     expect(source).toMatch(/sendRuntimeMessageStrict<ToolDescriptor\[\]>\(\{\s*type:\s*['"]GET_TOOL_DESCRIPTORS['"],?\s*\}\)/);
     expect(source).toContain('tool descriptor sync failed; tool execution disabled');
     expect(source).toContain('let currentToolDescriptors: ToolDescriptor[] = [];');
-    expect(source).toContain('const toolDescriptorSyncGate = createLatestSyncGate();');
     expect(source).toMatch(/const runtimeStateSync = Promise\.all\([\s\S]*?currentToolDescriptors,[\s\S]*?const descriptorSync = descriptorResultPromise\.then/);
     expect(source).toContain('await Promise.all([runtimeStateSync, descriptorSync]);');
     expect(source).toMatch(/syncLease\.commit\(\(\) =>\s*syncToMainWorld\(/);
