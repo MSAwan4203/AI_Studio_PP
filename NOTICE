@@ -1,0 +1,19 @@
+AI Studio++
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Attribution & Origin Notice:
+This project is a derivative work adapted and rebuilt from DeepSeek++:
+  Original repository: https://github.com/zhu1090093659/deepseek-pp
+  Original license: Apache License, Version 2.0
+
+Summary of Modifications in AI Studio++:
+- Adapted target platform from DeepSeek Web to Google AI Studio (aistudio.google.com).
+- Added a local Node.js companion backend and Workspace Console (packages/local-backend)
+  supporting local workspace tools, Gemini API Playground, and Strict Read-Only MCP servers.
+- Added 1-click Read-Only MCP presets (GitHub, Sentry, Cloudflare, and custom HTTP/stdio)
+  and private Google Drive appDataFolder backup sync.
+- Replaced all DeepSeek++ visual branding, icons, banners, locales, and user-facing copy
+  with original AI Studio++ branding.
+
+All trademarks, product names, and logos belong to their respective owners.
+AI Studio++ is an independent open-source project and is not affiliated with Google or DeepSeek.
