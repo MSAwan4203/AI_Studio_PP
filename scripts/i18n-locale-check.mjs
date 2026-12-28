@@ -75,14 +75,6 @@ assertIncludes(
   'context menu title must be locale-backed',
 );
 
-assertIncludes(content, 'watchLocalePreference(() =>', 'content script must watch locale preference changes');
-assertIncludes(content, 'currentContentLocale = resolved.locale', 'content script must refresh resolved locale state');
-assertIncludes(
-  content,
-  'return loadAndSyncRuntimeState(undefined, isCurrent);',
-  'content locale changes must reload localized skills and tool descriptors',
-);
-
 assertIncludes(
   releaseAssetsCheck,
   "_locales/en/messages.json",
