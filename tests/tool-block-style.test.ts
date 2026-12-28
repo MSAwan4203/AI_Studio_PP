@@ -70,19 +70,6 @@ describe('content tool block styles', () => {
     expect(source).toMatch(/return getAssistantContentHosts\(message\)\.some\(\(host\) =>\s*host\.contains\(parent\),?\s*\);/);
   });
 
-  it('normalizes restored inline-agent traces that predate finalText storage', () => {
-    const path = join(process.cwd(), 'entrypoints/content.ts');
-    const source = readFileSync(path, 'utf8');
-    const codec = readFileSync(
-      join(process.cwd(), 'core/inline-agent/trace-codec.ts'),
-      'utf8',
-    );
-
-    expect(codec).toContain('requireOptionalString(trace.finalText, `${path}.finalText`)');
-    expect(source).toContain('const finalText = typeof trace.finalText === "string" ? trace.finalText : "";');
-    expect(source).toContain('finalText: clampText(finalText, INLINE_AGENT_FINAL_RENDER_MAX_CHARS) ?? "",');
-  });
-
   it('hides internal inline-agent continuation user messages instead of rendering empty turns', () => {
     const path = join(process.cwd(), 'entrypoints/content.ts');
     const source = readFileSync(path, 'utf8');
@@ -134,15 +121,6 @@ describe('content tool block styles', () => {
     expect(source).not.toContain('.dpp-tool-block:has(~ .dpp-agent-container)');
   });
 
-  it('persists and restores the trigger-turn executions inside the agent trace', () => {
-    const source = readFileSync(join(process.cwd(), 'entrypoints/content.ts'), 'utf8');
-    const codec = readFileSync(join(process.cwd(), 'core/inline-agent/trace-codec.ts'), 'utf8');
-
-    expect(source).toMatch(/initialExecutions: initialExecutions\.map\(\(execution\) =>\s*sanitizeToolExecutionForRestoreStorage\(execution\),?\s*\)/);
-    expect(source).toContain('for (const exec of trace.initialExecutions ?? [])');
-    expect(codec).toContain('${path}.initialExecutions must contain valid tool execution records');
-  });
-
   it('skips restoring legacy tool blocks that belong to an agent-run message', () => {
     const path = join(process.cwd(), 'entrypoints/content.ts');
     const source = readFileSync(path, 'utf8');
@@ -151,68 +129,6 @@ describe('content tool block styles', () => {
     expect(source).toContain('activeInlineAgentTrace?.anchorMessageId === assistantMessageId');
     expect(source).toContain('for (const trace of restoredInlineAgentTraces.values())');
     expect(source).toContain('if (isToolBlockRecordOwnedByAgentRun(record)) {');
-  });
-
-  it('retires the artifact conversion from the agent display chain', () => {
-    const path = join(process.cwd(), 'entrypoints/content.ts');
-    const source = readFileSync(path, 'utf8');
-    const displayText = readFileSync(join(process.cwd(), 'core/inline-agent/display-text.ts'), 'utf8');
-
-    // The retired artifact protocol is stripped by the shared pure display
-    // functions (display-text.ts), which content.ts delegates to with the
-    // active tool catalog — the raw protocol never surfaces and nothing is
-    // silently swallowed (the loop nudges empty-promise turns into a
-    // renderable re-delivery).
-    expect(source).not.toContain('convertInlineAgentArtifactBlocks');
-    expect(source).toMatch(/getInlineAgentDisplayFinalText\(\s*msg\.finalText,\s*currentToolDescriptors,?\s*\)/);
-    expect(source).toMatch(/getInlineAgentDisplayStepText\(\s*msg\.fullText,\s*currentToolDescriptors,?\s*\)/);
-    expect(source).toContain('function getInlineAgentRestoredStepText(text: string): string');
-    expect(displayText).toContain('export function getInlineAgentDisplayFinalText(');
-    expect(displayText).toContain('export function getInlineAgentDisplayStepText(');
-    expect(displayText).toContain('stripRetiredArtifactProtocolBlocks');
-    // Web final answers are committed to the trace first, then the loop owner
-    // closes authorization and reloads the real DeepSeek history. No synthetic
-    // fetch/XHR response or replay bridge protocol remains.
-    expect(source).toContain('await persistInlineAgentTraceImmediately(completedTrace);');
-    expect(source).toContain('shouldReloadInlineAgentNativeHistory({');
-    expect(source).toContain('if (shouldReloadNativeHistory) reloadInlineAgentNativeHistory();');
-    expect(source).toContain('isInlineAgentNativeHistoryBackedTrace(trace)');
-    expect(source).toContain('const nativeHistoryOwnsFinalTurn =');
-    const loopStart = source.indexOf('async function startInlineAgentLoop(');
-    const loopEnd = source.indexOf('\nfunction handleInlineAgentLoopEvent(', loopStart);
-    const loopSource = source.slice(loopStart, loopEnd);
-    expect(loopSource.indexOf('const terminalResults = await Promise.all(terminalTasks);'))
-      .toBeLessThan(loopSource.indexOf('await closeContentToolAuthorization(authorizationRequestKey);'));
-    expect(loopSource.indexOf('await closeContentToolAuthorization(authorizationRequestKey);'))
-      .toBeLessThan(loopSource.indexOf('reloadInlineAgentNativeHistory();'));
-    expect(source).not.toContain('deliverInlineAgentFinalAnswerNatively');
-    expect(source).not.toContain('registerAgentReplay');
-    const fetchHook = readFileSync(
-      join(process.cwd(), 'core/interceptor/fetch-hook.ts'),
-      'utf8',
-    );
-    const bridgeSchema = readFileSync(
-      join(process.cwd(), 'core/messaging/schema.ts'),
-      'utf8',
-    );
-    expect(fetchHook).not.toContain('buildAgentReplayResponse');
-    expect(fetchHook).not.toContain('simulateAgentReplayXhrResponse');
-    expect(bridgeSchema).not.toContain('REGISTER_AGENT_REPLAY');
-    expect(bridgeSchema).not.toContain('AGENT_REPLAY_REGISTERED');
-  });
-
-  it('hydrates incremental code-run actions on agent console code blocks', () => {
-    const path = join(process.cwd(), 'entrypoints/content.ts');
-    const source = readFileSync(path, 'utf8');
-    const renderer = readFileSync(join(process.cwd(), 'core/inline-agent/renderer.ts'), 'utf8');
-    const markdown = readFileSync(join(process.cwd(), 'core/inline-agent/markdown.ts'), 'utf8');
-
-    expect(source).toContain('function refreshAgentStepCodeRunners(step: HTMLElement): void');
-    expect(source).toContain('type: "RUN_ARTIFACT_CODE"');
-    expect(renderer).toContain('export function hydrateAgentStepCodeRunners(');
-    expect(renderer).toContain('AGENT_NATIVE_DELIVERABLE_CODE_LANGS');
-    expect(renderer).toContain('omitFencedCodeLanguages: AGENT_NATIVE_DELIVERABLE_CODE_LANGS');
-    expect(markdown).toContain('data-dpp-lang');
   });
 
   it('keeps the unified new-style tool group wording in both locales', () => {

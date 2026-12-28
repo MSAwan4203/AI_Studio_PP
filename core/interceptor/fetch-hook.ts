@@ -11,7 +11,6 @@ import type {
   ToolCallSource,
   ToolDescriptor,
 } from "../types";
-import { isInlineAgentContinuationRequest } from "../inline-agent/prompt";
 import { sanitizeInternalPromptText } from "../prompt";
 import { createToolInvocationCatalog } from "../tool";
 import {
@@ -544,10 +543,7 @@ export function createRequestContext(
         typeof body.chat_session_id === "string" ? body.chat_session_id : null,
       parentMessageId: normalizeDeepSeekMessageId(body.parent_message_id),
       promptOptions: overrides.promptOptions ?? readRequestPromptOptions(body),
-      suppressPageEvents: isInlineAgentContinuationRequest(
-        originalPrompt,
-        overrides.agentTaskPrompt ?? bodyPrompt,
-      ),
+      suppressPageEvents: false,
       toolDescriptors,
       filterToolDescriptors,
       ...(overrides.activeLocalSkillDir !== undefined
@@ -567,10 +563,7 @@ export function createRequestContext(
       chatSessionId: null,
       parentMessageId: null,
       promptOptions: overrides.promptOptions ?? readRequestPromptOptions(null),
-      suppressPageEvents: isInlineAgentContinuationRequest(
-        overrides.originalPrompt ?? "",
-        overrides.agentTaskPrompt ?? "",
-      ),
+      suppressPageEvents: false,
       toolDescriptors,
       filterToolDescriptors,
       ...(overrides.activeLocalSkillDir !== undefined

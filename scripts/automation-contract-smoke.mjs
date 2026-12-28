@@ -12,10 +12,6 @@ const requiredFiles = [
   'core/automation/scheduler.ts',
   'core/automation/runner.ts',
   'core/automation/runtime-request-codec.ts',
-  'core/inline-agent/types.ts',
-  'core/inline-agent/loop.ts',
-  'core/inline-agent/prompt.ts',
-  'core/inline-agent/renderer.ts',
   'core/deepseek/active-client.ts',
   'core/deepseek/automation-client-port.ts',
   'core/deepseek/adapter.ts',
@@ -75,17 +71,12 @@ assertContains('entrypoints/background/automation-runtime-handlers.ts', "'CREATE
 assertContains('entrypoints/background/automation-runtime-handlers.ts', "'RUN_AUTOMATION_NOW'");
 assertNotContains('entrypoints/background.ts', "case 'CREATE_AUTOMATION'");
 assertNotContains('entrypoints/background.ts', "case 'RUN_AUTOMATION_NOW'");
-assertContains('entrypoints/content.ts', 'runInlineAgentLoop');
 assertContains('entrypoints/content/controllers/isolated-bridge-controller.ts', 'const BRIDGE_INIT_TYPE = BRIDGE_HANDSHAKE_TYPES.init');
-assertContains('entrypoints/content.ts', 'restorePersistedInlineAgentTraces');
 assertContains('entrypoints/main-world.content.ts', 'requestAugmentedBody');
 assertContains('entrypoints/content/controllers/main-world-bridge-controller.ts', 'const BRIDGE_REQUEST_TYPE = BRIDGE_HANDSHAKE_TYPES.request');
 assertNotContains('entrypoints/main-world.content.ts', 'EXECUTE_TOOL_CALL');
 assertContains('core/messaging/schema.ts', "request: 'DPP_BRIDGE_REQUEST'");
 assertContains('core/messaging/schema.ts', "init: 'DPP_BRIDGE_INIT'");
-assertContains('core/inline-agent/pi/loop-adapter.ts', 'INLINE_AGENT_MAX_STEPS');
-assertContains('core/inline-agent/prompt.ts', 'buildContinuationPrompt');
-assertContains('core/inline-agent/renderer.ts', 'createAgentStepElement');
 assertContains('core/deepseek/active-client.ts', 'BYPASS_HOOK_HEADER');
 assertContains('core/automation/runner.ts', 'deepSeekClient: DeepSeekAutomationClient');
 assertNotContains('core/automation/runner.ts', 'DEFAULT_DEEPSEEK_AUTOMATION_CLIENT');
