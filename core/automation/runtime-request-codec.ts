@@ -1,4 +1,8 @@
 import { validateAutomationSchedule } from './schedule';
+import {
+  createCodecPrimitives,
+  defaultCodecPrimitiveMessage,
+} from '../persistence/codec-primitives';
 import type {
   AutomationCreateInput,
   AutomationPromptOptions,
@@ -179,30 +183,19 @@ function decodePromptOptions(value: unknown): AutomationPromptOptions {
   };
 }
 
-function validateNonEmptyString(value: unknown, label: string): asserts value is string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${label} is required`);
-  }
-}
-
-function nonEmptyString(value: unknown, label: string): string {
-  validateNonEmptyString(value, label);
-  return value;
-}
+const {
+  plainRecordValue: recordValue,
+  nonEmptyString,
+} = createCodecPrimitives(undefined, {
+  formatMessage: (kind, path, context) => (
+    kind === 'nonEmptyString'
+      ? `${path} is required`
+      : `${defaultCodecPrimitiveMessage(kind, path, context)}.`
+  ),
+});
 
 function isAutomationStatus(value: unknown): value is AutomationStatus {
   return value === 'active' || value === 'paused' || value === 'archived';
-}
-
-function recordValue(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${label} must be a plain object.`);
-  }
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new Error(`${label} must be a plain object.`);
-  }
-  return value as Record<string, unknown>;
 }
 
 function assertOnlyKeys(
