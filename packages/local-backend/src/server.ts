@@ -1,4 +1,6 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import {
   executeUnifiedLocalTool,
@@ -346,7 +348,12 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
   return parsed as Record<string, unknown>;
 }
 
-const isMainModule = import.meta.url === `file://${process.argv[1]}`;
+export function isMainModuleUrl(importMetaUrl: string, argv1: string | undefined): boolean {
+  if (!argv1) return false;
+  return importMetaUrl === pathToFileURL(path.resolve(argv1)).href;
+}
+
+const isMainModule = isMainModuleUrl(import.meta.url, process.argv[1]);
 if (isMainModule) {
   void startLocalBackendServer()
     .then((running) => {
