@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createEmptyHistoryOrganizerState,
-  decodeHistoryOrganizerState,
-} from '../core/history-organizer/codec';
-import {
   decodeActivePresetId,
   decodePresetCollection,
 } from '../core/preset/codec';
@@ -18,7 +14,6 @@ import {
   LEGACY_PRESET,
   LEGACY_REMOTE_SKILL,
   REMAINING_LOCAL_STATE_REJECTED_VALUES,
-  VERSIONLESS_HISTORY_STATE,
 } from './fixtures/persistence-contract/skill-preset-history';
 
 describe('remaining local-state codecs', () => {
@@ -51,33 +46,11 @@ describe('remaining local-state codecs', () => {
     expect(decodeActivePresetId('')).toBe('');
   });
 
-  it('accepts versionless History state, normalizes released tags, and preserves additive fields', () => {
-    expect(decodeHistoryOrganizerState(VERSIONLESS_HISTORY_STATE)).toEqual({
-      ...VERSIONLESS_HISTORY_STATE,
-      schemaVersion: 1,
-      tagsBySessionId: {
-        'session-one': ['release', 'writing', 'research'],
-      },
-    });
-    expect(createEmptyHistoryOrganizerState()).toEqual({ schemaVersion: 1, tagsBySessionId: {} });
-  });
-
-  it('preserves prototype-named History session ids as ordinary data keys', () => {
-    const decoded = decodeHistoryOrganizerState(JSON.parse(
-      '{"tagsBySessionId":{"__proto__":["release"]}}',
-    ));
-
-    expect(Object.keys(decoded.tagsBySessionId)).toEqual(['__proto__']);
-    expect(decoded.tagsBySessionId['__proto__']).toEqual(['release']);
-    expect(Object.getPrototypeOf(decoded.tagsBySessionId)).toBe(Object.prototype);
-  });
-
   it('rejects corrupt, future-envelope, and future-record state explicitly', () => {
     for (const value of REMAINING_LOCAL_STATE_REJECTED_VALUES) {
       expect(() => decodeUserSkillCollection(value)).toThrow();
       expect(() => decodeSkillSourceCollection(value)).toThrow();
       expect(() => decodePresetCollection(value)).toThrow();
-      expect(() => decodeHistoryOrganizerState(value)).toThrow();
     }
 
     expect(() => decodeUserSkillCollection([{ ...LEGACY_CUSTOM_SKILL, schemaVersion: 2 }]))
@@ -85,8 +58,6 @@ describe('remaining local-state codecs', () => {
     expect(() => decodeSkillSourceCollection([{ ...LEGACY_GITHUB_SKILL_SOURCE, schemaVersion: 2 }]))
       .toThrow('schemaVersion');
     expect(() => decodePresetCollection([{ ...LEGACY_PRESET, schemaVersion: 2 }]))
-      .toThrow('schemaVersion');
-    expect(() => decodeHistoryOrganizerState({ schemaVersion: 2, tagsBySessionId: {} }))
       .toThrow('schemaVersion');
   });
 });

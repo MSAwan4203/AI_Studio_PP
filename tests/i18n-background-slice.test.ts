@@ -57,7 +57,6 @@ const SCAN_PATHS = [
   'core/constants.ts',
   'core/version.ts',
   'core/whats-new.ts',
-  'core/history-organizer',
 ];
 
 function collectSourceFiles(): string[] {
