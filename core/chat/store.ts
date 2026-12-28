@@ -1,6 +1,6 @@
 const STORAGE_KEY = 'deepseek_pp_chat_enabled';
 
-// Must match STORAGE_HEADERS_KEY in core/deepseek/adapter.ts
+// Must match STORAGE_HEADERS_KEY in core/deepseek/active-client.ts
 const STORAGE_HEADERS_KEY = 'deepseekCachedClientHeaders';
 
 export async function getChatEnabled(): Promise<boolean> {

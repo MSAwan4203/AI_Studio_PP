@@ -2,7 +2,7 @@
  * DeepSeek-web StreamFn adapter tests (Issue A1-T2).
  *
  * Uses the same adapter mock seam as the inline-agent tests
- * (`vi.mock('../core/deepseek/adapter')`), so the turn submitter exercises
+ * (`vi.mock('../core/deepseek/active-client')`), so the turn submitter exercises
  * the real no-chunk-retry / step-timeout semantics against mocked
  * `submitPromptStreaming`.
  */
@@ -22,7 +22,7 @@ const adapterMocks = vi.hoisted(() => ({
   submitPromptStreaming: vi.fn(),
 }));
 
-vi.mock('../core/deepseek/adapter', () => ({
+vi.mock('../core/deepseek/active-client', () => ({
   createClientHeaders: () => ({ Authorization: 'Bearer test-token' }),
   createPowHeaders: adapterMocks.createPowHeaders,
   submitPromptStreaming: adapterMocks.submitPromptStreaming,
