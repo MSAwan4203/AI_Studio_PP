@@ -1,11 +1,5 @@
 import { DPP_MANAGED_AGENT_PROMPT_MARKER } from '../constants';
-import {
-  INLINE_AGENT_CONTINUATION_PLACEHOLDER,
-  isInlineAgentContinuationPrompt,
-  replaceTaskCompleteBlocks,
-} from '../inline-agent/prompt';
 import { sanitizeInternalPromptText } from '../prompt';
-import { normalizeInlineAgentNativeMarkdown } from '../inline-agent/native-markdown';
 import type { ToolCall, ToolCallRestoreRecord, ToolDescriptor } from '../types';
 import {
   createToolCallFromInvocation,
@@ -98,12 +92,9 @@ function stripMessageToolCalls(
   }
 
   let assistantMessageIndex = 0;
-  const inlineAgentContinuationMessageIds = collectInlineAgentContinuationMessageIds(visibleMessages);
   visibleMessages.forEach((msg: any, index: number) => {
-    const replaceTaskComplete = shouldReplaceStoredTaskCompleteBlocks(msg, inlineAgentContinuationMessageIds);
-    const shouldRestoreToolCalls = !replaceTaskComplete;
-    sanitizeInlineAgentContinuationMessage(msg);
-    sanitizeStoredMessageInternalPrompt(msg, { replaceTaskComplete });
+    const shouldRestoreToolCalls = true;
+    sanitizeStoredMessageInternalPrompt(msg);
     const hasStoredToolCall = storedMessageHasToolCallMarker(msg, toolDescriptors);
     const isAssistant = isAssistantStoredMessage(msg) || hasStoredToolCall;
     const currentAssistantMessageIndex = isAssistant ? assistantMessageIndex++ : null;
@@ -201,32 +192,8 @@ function storedMessageHasToolCallMarker(msg: any, toolDescriptors: readonly Tool
   return msg.fragments.some((frag: any) => typeof frag?.content === 'string' && hasToolCallMarker(frag.content, toolDescriptors));
 }
 
-function collectInlineAgentContinuationMessageIds(messages: any[]): Set<string> {
-  const ids = new Set<string>();
-  for (const msg of messages) {
-    if (!isInlineAgentContinuationMessage(msg)) continue;
-    const id = getStoredMessageId(msg);
-    if (id !== null) ids.add(id);
-  }
-  return ids;
-}
-
-function shouldReplaceStoredTaskCompleteBlocks(msg: any, inlineAgentContinuationMessageIds: Set<string>): boolean {
-  if (!isAssistantStoredMessage(msg)) return false;
-  const parentId = getStoredMessageParentId(msg);
-  return parentId !== null && inlineAgentContinuationMessageIds.has(parentId);
-}
-
 function isAssistantStoredMessage(msg: any): boolean {
   return firstString(msg?.message_role, msg?.role, msg?.type)?.toLowerCase() === 'assistant';
-}
-
-function getStoredMessageId(msg: any): string | null {
-  return firstStoredMessageId(msg?.id, msg?.message_id, msg?.messageId, msg?.uuid);
-}
-
-function getStoredMessageParentId(msg: any): string | null {
-  return firstStoredMessageId(msg?.parent_id, msg?.parent_message_id, msg?.parentMessageId);
 }
 
 function firstStoredMessageId(...values: unknown[]): string | null {
@@ -543,11 +510,11 @@ function clampText(value: string | undefined, maxLength: number): string | undef
   return value.length > maxLength ? `${value.slice(0, maxLength)}\n...[truncated]` : value;
 }
 
-function sanitizeStoredMessageInternalPrompt(msg: any, options: { replaceTaskComplete: boolean }) {
+function sanitizeStoredMessageInternalPrompt(msg: any) {
   if (!msg || typeof msg !== 'object') return;
 
   if (typeof msg.content === 'string') {
-    msg.content = sanitizeStoredControlText(msg.content, options);
+    msg.content = sanitizeInternalPromptText(msg.content);
   }
 
   if (!Array.isArray(msg.fragments)) return;
@@ -557,42 +524,14 @@ function sanitizeStoredMessageInternalPrompt(msg: any, options: { replaceTaskCom
 
   if (textFragments.length === 0) return;
 
-  if (options.replaceTaskComplete) {
-    const responseFragments = textFragments.filter(isStoredResponseFragment);
-    if (responseFragments.length > 0) {
-      // DeepSeek stores reasoning and final text as distinct THINK/RESPONSE
-      // fragments. Native-delivery normalization may change only the final
-      // response bytes (for example `xychart-beta` -> Mermaid). Never join the
-      // two roles and write them back into the first THINK fragment: doing so
-      // turns the deliverable into plain reasoning text and removes native
-      // code/chart rendering after refresh.
-      for (const fragment of textFragments) {
-        if (!isStoredResponseFragment(fragment)) {
-          fragment.content = sanitizeStoredControlText(fragment.content, {
-            replaceTaskComplete: false,
-          });
-        }
-      }
-      sanitizeStoredFragmentGroup(responseFragments, options);
-      return;
-    }
-  }
-
-  // Compatibility for legacy/untyped fragment arrays whose markdown can span
-  // multiple entries. These have no semantic role boundary to preserve.
-  sanitizeStoredFragmentGroup(textFragments, options);
-}
-
-function isStoredResponseFragment(fragment: any): boolean {
-  return typeof fragment?.type === 'string' && fragment.type.toUpperCase() === 'RESPONSE';
+  sanitizeStoredFragmentGroup(textFragments);
 }
 
 function sanitizeStoredFragmentGroup(
   fragments: Array<{ content: string }>,
-  options: { replaceTaskComplete: boolean },
 ): void {
   const joined = fragments.map((fragment) => fragment.content).join('');
-  const sanitizedJoined = sanitizeStoredControlText(joined, options);
+  const sanitizedJoined = sanitizeInternalPromptText(joined);
   if (sanitizedJoined !== joined) {
     fragments.forEach((fragment, index) => {
       fragment.content = index === 0 ? sanitizedJoined : '';
@@ -601,20 +540,8 @@ function sanitizeStoredFragmentGroup(
   }
 
   for (const fragment of fragments) {
-    fragment.content = sanitizeStoredControlText(fragment.content, options);
+    fragment.content = sanitizeInternalPromptText(fragment.content);
   }
-}
-
-function sanitizeStoredControlText(text: string, options: { replaceTaskComplete: boolean }): string {
-  const sanitized = sanitizeInternalPromptText(text);
-  if (!options.replaceTaskComplete) return sanitized;
-
-  // A web-backed inline-agent final turn is persisted by DeepSeek under the
-  // internal continuation user message. Normalize direct `xychart-beta`
-  // fences only in that typed RESPONSE fragment so a history reload keeps
-  // the identical native Mermaid chart card. Ordinary conversation messages
-  // never enter this branch and retain their original markdown bytes.
-  return normalizeInlineAgentNativeMarkdown(replaceTaskCompleteBlocks(sanitized));
 }
 
 function isInternalManagedAgentMessage(msg: any): boolean {
@@ -625,37 +552,12 @@ function isInternalManagedAgentMessage(msg: any): boolean {
 }
 
 function isRemovableInternalManagedAgentMessage(msg: any): boolean {
-  return isInternalManagedAgentMessage(msg) && !isInlineAgentContinuationMessage(msg);
-}
-
-function isInlineAgentContinuationMessage(msg: any): boolean {
-  if (!msg || typeof msg !== 'object') return false;
-  if (typeof msg.content === 'string' && isInlineAgentContinuationPrompt(msg.content)) return true;
-  if (!Array.isArray(msg.fragments)) return false;
-  return msg.fragments.some((frag: any) => typeof frag?.content === 'string' && isInlineAgentContinuationPrompt(frag.content));
-}
-
-function sanitizeInlineAgentContinuationMessage(msg: any) {
-  if (!isInlineAgentContinuationMessage(msg)) return;
-
-  if (typeof msg.content === 'string' && isInlineAgentContinuationPrompt(msg.content)) {
-    msg.content = INLINE_AGENT_CONTINUATION_PLACEHOLDER;
-  }
-
-  if (!Array.isArray(msg.fragments)) return;
-
-  let replaced = false;
-  for (const frag of msg.fragments) {
-    if (!frag || typeof frag.content !== 'string' || !isInlineAgentContinuationPrompt(frag.content)) continue;
-    frag.content = replaced ? '' : INLINE_AGENT_CONTINUATION_PLACEHOLDER;
-    replaced = true;
-  }
+  return isInternalManagedAgentMessage(msg);
 }
 
 function isInternalManagedAgentContent(content: string): boolean {
   if (content.includes(DPP_MANAGED_AGENT_PROMPT_MARKER)) return true;
   if (content.includes('DeepSeek++ 托管 Agent Runner') && content.includes('<tool_results>')) return true;
-  if (isInlineAgentContinuationPrompt(content)) return true;
   return content.includes('Tool call format reminder:') &&
     content.includes('Available tool tag names:') &&
     content.includes('<original_user_task>') &&

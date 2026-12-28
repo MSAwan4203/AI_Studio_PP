@@ -50,11 +50,6 @@ const lineAllowlist = [
     reason: 'language selector uses the native name for Simplified Chinese',
   },
   {
-    path: 'core/inline-agent/prompt.ts',
-    includes: '我(?:将|会|想|要|先|让|再|直接|现在|继续|尝试|开始|需要|还需要|仍需|打算|计划|马上|随后|稍后|先去|先来|接下来)',
-    reason: 'regex detects Chinese pending-action text from model output',
-  },
-  {
     path: 'core/project/title.ts',
     includes: '探索未至之境',
     reason: 'default DeepSeek conversation title suffix detection',
@@ -63,21 +58,6 @@ const lineAllowlist = [
     path: 'core/interceptor/history-cleanup.ts',
     includes: 'DeepSeek++ 托管 Agent Runner',
     reason: 'legacy managed-agent prompt marker detection',
-  },
-  {
-    path: 'core/inline-agent/prompt.ts',
-    includes: '工具续跑任务',
-    reason: 'inline-agent continuation prompt marker detection',
-  },
-  {
-    path: 'core/inline-agent/prompt.ts',
-    includes: '工具结果',
-    reason: 'inline-agent continuation prompt marker detection',
-  },
-  {
-    path: 'core/inline-agent/prompt.ts',
-    includes: '不要调用任何工具',
-    reason: 'inline-agent continuation prompt marker detection',
   },
   {
     path: 'core/interceptor/tool-parser.ts',
@@ -93,16 +73,6 @@ const lineAllowlist = [
     path: 'entrypoints/content.ts',
     includes: '已(?:深度)?思考|深度思考|思考过程|思考中|正在思考',
     reason: 'DeepSeek host reasoning-label detection across locales',
-  },
-  {
-    path: 'core/inline-agent/renderer.ts',
-    includes: 'REASONING_HOST_TEXT_RE',
-    reason: 'DeepSeek host reasoning-label detection for auto-folding completed reasoning blocks',
-  },
-  {
-    path: 'core/inline-agent/renderer.ts',
-    includes: 'REASONING_COMPLETED_TEXT_RE',
-    reason: 'DeepSeek host completed-reasoning label detection for auto-folding reasoning blocks',
   },
   {
     path: 'scripts/automation-contract-smoke.mjs',

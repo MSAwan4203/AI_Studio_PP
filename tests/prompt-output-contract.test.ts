@@ -3,12 +3,6 @@ import { dirname, resolve } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import {
-  buildContinuationPrompt,
-  buildNudgePrompt,
-  INLINE_AGENT_CONTINUATION_PLACEHOLDER,
-  normalizeInlineAgentFinalAnswerText,
-} from '../core/inline-agent/prompt';
 import { augmentRequestBody } from '../core/interceptor/request-augmentation';
 import { normalizeMcpToolDescriptor, type McpServerConfig, type McpToolDefinition } from '../core/mcp';
 import { buildPromptAugmentation } from '../core/prompt';
@@ -23,48 +17,9 @@ import {
   takeExternalizedToolPayloadText,
 } from '../core/tool/externalized-payload';
 import { findFirstXmlToolTag, getPartialXmlToolTagTailLength } from '../core/tool/xml-tags';
-import type { Memory, ToolDescriptor, ToolExecutionRecord } from '../core/types';
+import type { Memory, ToolDescriptor } from '../core/types';
 
 const CONTRACT_DATE = Date.UTC(2026, 6, 13);
-
-const SUCCESS_EXECUTION: ToolExecutionRecord = {
-  name: 'capture_page',
-  provider: {
-    kind: 'mcp',
-    id: 'browser-tools',
-    displayName: 'Browser Tools',
-    transport: 'streamable_http',
-  },
-  result: {
-    ok: true,
-    summary: 'Captured the compatibility page',
-    detail: 'Title: Compatibility Contract',
-    output: {
-      title: 'Compatibility Contract',
-      url: 'https://example.test/contracts',
-    },
-  },
-};
-
-const FAILED_EXECUTION: ToolExecutionRecord = {
-  name: 'shell_exec',
-  provider: {
-    kind: 'mcp',
-    id: 'shell-local',
-    displayName: 'Shell Local',
-    transport: 'native_messaging',
-  },
-  result: {
-    ok: false,
-    summary: 'Command failed',
-    detail: 'exit code 2',
-    error: {
-      code: 'shell_exit_nonzero',
-      message: 'Command exited with code 2',
-      retryable: true,
-    },
-  },
-};
 
 describe('prompt output compatibility contract', () => {
   it('freezes exact augmented prompt bytes for memory, composed Skills, preset, project, MCP, and Shell', () => {
@@ -165,69 +120,6 @@ describe('tool XML compatibility contract', () => {
 
     expect(takeExternalizedToolPayloadText('contract-mismatched-take', 'shell_exec')).toBeNull();
     expect(takeExternalizedToolPayloadText('contract-mismatched-take', 'capture_page')).toBeNull();
-  });
-});
-
-describe('inline-agent output compatibility contract', () => {
-  it('freezes exact continuation and nudge prompt bytes', () => {
-    const continuation = buildContinuationPrompt(
-      'Verify the compatibility contract and report exact evidence.',
-      [SUCCESS_EXECUTION, FAILED_EXECUTION],
-      'en',
-    );
-    const nudge = buildNudgePrompt(
-      '验证兼容性契约并报告证据。',
-      '我会继续调用工具完成验证。',
-      [SUCCESS_EXECUTION],
-      1,
-      'zh-CN',
-    );
-
-    expectUtf8Golden('inline/continuation-and-nudge.txt', `continuation:\n${continuation}\n\nnudge:\n${nudge}`);
-  });
-
-  it('freezes truncation boundaries without storing oversized golden text', () => {
-    const continuation = buildContinuationPrompt('T'.repeat(8_001), [{
-      ...SUCCESS_EXECUTION,
-      result: {
-        ...SUCCESS_EXECUTION.result,
-        detail: 'D'.repeat(4_001),
-        output: 'O'.repeat(8_001),
-      },
-    }], 'en');
-    const task = continuation.match(/<original_task>\n([\s\S]*?)\n<\/original_task>/)?.[1] ?? '';
-    const resultJson = continuation.match(/<tool_results>\n([\s\S]*?)\n<\/tool_results>/)?.[1] ?? '[]';
-    const [toolResult] = JSON.parse(resultJson) as Array<{ detail: string; output: string }>;
-
-    expect({
-      taskLength: task.length,
-      taskSuffix: task.slice(-32),
-      detailLength: toolResult.detail.length,
-      detailSuffix: toolResult.detail.slice(-32),
-      outputLength: toolResult.output.length,
-      outputSuffix: toolResult.output.slice(-32),
-    }).toEqual({
-      taskLength: 8_015,
-      taskSuffix: 'TTTTTTTTTTTTTTTTT\n...[truncated]',
-      detailLength: 4_015,
-      detailSuffix: 'DDDDDDDDDDDDDDDDD\n...[truncated]',
-      outputLength: 8_015,
-      outputSuffix: 'OOOOOOOOOOOOOOOOO\n...[truncated]',
-    });
-  });
-
-  it('freezes final-answer completion normalization', () => {
-    expect([
-      normalizeInlineAgentFinalAnswerText('，<task_complete>{"summary":"兼容性检查完成。","artifacts":["report.md"]}</task_complete>'),
-      normalizeInlineAgentFinalAnswerText(', <task_complete>plain summary</task_complete>'),
-      normalizeInlineAgentFinalAnswerText('No control block.'),
-    ]).toEqual([
-      '兼容性检查完成。',
-      'plain summary',
-      'No control block.',
-    ]);
-    expect(INLINE_AGENT_CONTINUATION_PLACEHOLDER).toBe('\u2063\u2064\u2063');
-    expect(INLINE_AGENT_CONTINUATION_PLACEHOLDER).not.toMatch(/[\p{L}\p{N}]/u);
   });
 });
 
