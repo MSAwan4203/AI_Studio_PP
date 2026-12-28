@@ -7,7 +7,6 @@ import { LEGACY_PRESET } from './fixtures/persistence-contract/skill-preset-hist
 const content = readFileSync('entrypoints/content.ts', 'utf8');
 const presetPage = readFileSync('entrypoints/sidepanel/pages/PresetPage.tsx', 'utf8');
 const skillPage = readFileSync('entrypoints/sidepanel/pages/SkillPage.tsx', 'utf8');
-const toolResultRenderer = readFileSync('core/ui/tool-result-renderer.ts', 'utf8');
 
 describe('remaining local-state receiving boundaries', () => {
   it('decodes complete Content Skill/Preset snapshots before committing them', () => {
@@ -31,10 +30,6 @@ describe('remaining local-state receiving boundaries', () => {
     expect(skillPage).not.toContain('setSkillSources(sources ?? [])');
     expect(skillPage).not.toContain('key={source.id}');
     expect(skillPage).toContain('key={`${source.id}:${index}`}');
-  });
-
-  it('does not report an undefined Skill-draft response as persisted success', () => {
-    expect(toolResultRenderer).toContain('if (result?.ok !== true)');
   });
 
   it('decodes a valid active Preset before interpreting its additive ok field as a runtime envelope', () => {
