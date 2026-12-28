@@ -5,7 +5,7 @@ import {
   DEEPSEEK_FILE_UPLOAD_PATH,
   submitPromptStreaming,
   uploadDeepSeekFile,
-} from '../core/deepseek/adapter';
+} from '../core/deepseek/active-client';
 import type { ResponseTokenSpeedPayload } from '../core/deepseek/stream-metrics';
 
 vi.mock('../core/deepseek/pow', () => ({

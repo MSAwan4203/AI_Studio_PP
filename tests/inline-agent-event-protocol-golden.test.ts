@@ -8,7 +8,7 @@
  * The replacement must reproduce these sequences unchanged: the golden is the
  * byte-level parity baseline for the swap. When A3 lands, this test runs
  * against the new engine with the same adapter mock seam
- * (`vi.mock('../core/deepseek/adapter')`), so every scenario remains valid.
+ * (`vi.mock('../core/deepseek/active-client')`), so every scenario remains valid.
  *
  * Normalization policy (documented, deterministic):
  * - `AGENT_STREAM_CHUNK.fullText` longer than 10_000 chars is replaced by a
@@ -35,7 +35,7 @@ const adapterMocks = vi.hoisted(() => ({
   submitPromptStreaming: vi.fn(),
 }));
 
-vi.mock('../core/deepseek/adapter', () => ({
+vi.mock('../core/deepseek/active-client', () => ({
   createClientHeaders: () => ({ Authorization: 'Bearer test-token' }),
   createPowHeaders: adapterMocks.createPowHeaders,
   submitPromptStreaming: adapterMocks.submitPromptStreaming,
