@@ -229,14 +229,14 @@ import {
 } from '../core/automation/scheduler';
 import {
   createChatSession,
+  createDeepSeekAutomationClient,
   createPowHeadersForPath,
   createPowHeaders,
   DEEPSEEK_FILE_UPLOAD_PATH,
   submitPromptStreaming,
   loadClientHeadersFromStorage,
   uploadDeepSeekFile,
-} from '../core/deepseek/adapter';
-import { createDeepSeekAutomationClient } from '../core/deepseek/active-client';
+} from '../core/deepseek/active-client';
 import { submitOfficialDeepSeekStreaming } from '../core/deepseek/official-api';
 import { createDeepSeekConversationExportTransport } from '../core/deepseek/conversation-export';
 import {

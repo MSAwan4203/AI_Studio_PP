@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const root = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
+const root = path.resolve(import.meta.dirname, '..');
 const failures = [];
 
 const requiredFiles = [
@@ -18,7 +17,6 @@ const requiredFiles = [
   'core/inline-agent/renderer.ts',
   'core/deepseek/active-client.ts',
   'core/deepseek/automation-client-port.ts',
-  'core/deepseek/adapter.ts',
   'core/deepseek/request-codec.ts',
   'core/deepseek/stream-codec.ts',
   'core/network/request-policy.ts',
@@ -42,6 +40,7 @@ const requiredFiles = [
 ];
 
 const removedPaths = [
+  'core/deepseek/adapter.ts',
   'entrypoints/sidepanel/pages/AgentPage.tsx',
   ['assets/screenshot-sidepanel', 'agent.svg'].join('-'),
 ];
@@ -85,8 +84,6 @@ assertContains('core/inline-agent/renderer.ts', 'createAgentStepElement');
 assertContains('core/deepseek/active-client.ts', 'BYPASS_HOOK_HEADER');
 assertContains('core/automation/runner.ts', 'deepSeekClient: DeepSeekAutomationClient');
 assertNotContains('core/automation/runner.ts', 'DEFAULT_DEEPSEEK_AUTOMATION_CLIENT');
-assertContains('core/deepseek/adapter.ts', "export * from './active-client'");
-assertNotContains('core/deepseek/adapter.ts', 'fetch(');
 assertContains('core/shell/index.ts', 'createShellMcpPresetInput');
 assertContains('scripts/shell-mcp-host.mjs', '../packages/shell-host/native/shell-mcp-host.mjs');
 assertContains('scripts/install-shell-host.mjs', '../packages/shell-host/lib/installer.mjs');

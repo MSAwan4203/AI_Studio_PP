@@ -2,9 +2,8 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const root = resolve(import.meta.dirname, '..');
 const policy = JSON.parse(readFileSync(resolve(root, 'scripts/pyodide-package-policy.json'), 'utf8'));
 const targets = ['chrome', 'edge', 'firefox'];
 
