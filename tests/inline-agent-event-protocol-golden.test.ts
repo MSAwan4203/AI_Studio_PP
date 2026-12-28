@@ -46,7 +46,7 @@ const { runInlineAgentLoop } = await import('../core/inline-agent/loop');
 const LONG_TEXT_THRESHOLD = 10_000;
 const TRUNCATION_SUFFIX = '\n...[truncated]';
 const BUDGET_NOTICE_1 =
-  'DeepSeek++ paused after 1 automated tool-continuation rounds to avoid presenting incomplete work as a final answer. Send "continue" in this conversation to resume the remaining work.';
+  'AI Studio++ paused after 1 automated tool-continuation rounds to avoid presenting incomplete work as a final answer. Send "continue" in this conversation to resume the remaining work.';
 
 interface NormalizedEvent {
   type: string;

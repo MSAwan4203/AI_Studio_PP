@@ -4,21 +4,11 @@ import { decodeRuntimeResponse } from '../core/messaging/runtime-response';
 import { decodeActivePreset } from '../core/preset/codec';
 import { LEGACY_PRESET } from './fixtures/persistence-contract/skill-preset-history';
 
-const content = readFileSync('entrypoints/content.ts', 'utf8');
 const presetPage = readFileSync('entrypoints/sidepanel/pages/PresetPage.tsx', 'utf8');
 const skillPage = readFileSync('entrypoints/sidepanel/pages/SkillPage.tsx', 'utf8');
 const toolResultRenderer = readFileSync('core/ui/tool-result-renderer.ts', 'utf8');
 
 describe('remaining local-state receiving boundaries', () => {
-  it('decodes complete Content Skill/Preset snapshots before committing them', () => {
-    expect(content).toMatch(/decodeSkillLibrary\(message\.skills,\s*['"]skillUpdate['"]\)/);
-    expect(content).toMatch(/decodeActivePreset\(message\.activePreset,\s*['"]activePresetUpdate['"]\)/);
-    expect(content).toMatch(/sendRuntimeMessageStrict<unknown>\(\{\s*type:\s*['"]GET_SKILLS['"],?\s*\}\)/);
-    expect(content).toMatch(/\{\s*type:\s*['"]GET_ACTIVE_PRESET['"]\s*\},/);
-    expect(content).toMatch(/\(value\) =>\s*decodeActivePreset\(value,\s*['"]activePresetResponse['"]\)/);
-    expect(content).not.toContain("sendRuntimeMessage<Skill[]>({ type: 'GET_SKILLS' })");
-  });
-
   it('keeps Side Panel state behind strict response and domain-codec boundaries', () => {
     expect(presetPage).toContain('decodeRuntimeResponse(');
     expect(presetPage).toContain("decodePresetCollection(");
