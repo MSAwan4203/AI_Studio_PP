@@ -39,8 +39,10 @@ import {
   type SubmitPromptInput,
 } from '../../deepseek/adapter';
 import { extractToolCalls } from '../../interceptor/tool-parser';
-import { createStreamingToolCallParser } from '../../interceptor/streaming-tool-call-parser';
-import { createStreamingToolTextAccumulator } from '../../interceptor/streaming-tool-text';
+import {
+  createInlineStreamingToolCallParser as createStreamingToolCallParser,
+  createInlineStreamingToolTextAccumulator as createStreamingToolTextAccumulator,
+} from './xml-stream-splitter';
 import type { ToolCall as CoreToolCall } from '../../types';
 import { createStepSignal, waitBetweenDeepSeekRequests } from '../step-control';
 import type {
