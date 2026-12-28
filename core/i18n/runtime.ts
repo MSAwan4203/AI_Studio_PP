@@ -142,7 +142,7 @@ function dedupe(values: readonly string[]): string[] {
 
 export function formatMessage(template: string, params: MessageParams = {}): string {
   return template.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, name: string) => {
-    if (!Object.prototype.hasOwnProperty.call(params, name)) return match;
+    if (!Object.hasOwn(params, name)) return match;
     return String(params[name]);
   });
 }
