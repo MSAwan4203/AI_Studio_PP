@@ -1,13 +1,11 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { resolve, dirname } from 'node:path';
+import { resolve } from 'node:path';
 import { homedir, platform, tmpdir } from 'node:os';
-import { fileURLToPath } from 'node:url';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const HOST_SCRIPT = resolve(__dirname, 'shell-mcp-host.mjs');
-const PROJECT_ROOT = resolve(__dirname, '..');
+const HOST_SCRIPT = resolve(import.meta.dirname, 'shell-mcp-host.mjs');
+const PROJECT_ROOT = resolve(import.meta.dirname, '..');
 const LOCAL_BIN_DIR = resolve(PROJECT_ROOT, 'node_modules', '.bin');
 const USER_LOCAL_BIN_DIR = resolve(homedir(), '.local', 'bin');
 const SHELL_PACKAGE_VERSION = JSON.parse(
