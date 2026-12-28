@@ -3,26 +3,9 @@ import type { InlineAgentTraceRecord } from '../core/inline-agent/types';
 import { decodeInlineAgentTraces } from '../core/inline-agent/trace-codec';
 import { createInlineAgentTraceStore } from '../core/inline-agent/trace-store';
 import type { RawStorageSlot, StorageSlotPort } from '../core/persistence/versioned-repository';
-import { decodeToolExecutionBlocks } from '../core/tool/execution-block-codec';
-import { createToolExecutionBlockStore } from '../core/tool/execution-block-store';
-import {
-  CONTRACT_EXECUTION_RECORD,
-  CONTRACT_RESTORE_RECORD,
-} from './fixtures/runtime-contract/tool-records';
+import { CONTRACT_EXECUTION_RECORD } from './fixtures/runtime-contract/tool-records';
 
 describe('Content persistence codecs', () => {
-  it('preserves released versionless tool-block arrays and additive fields', () => {
-    const raw = [{
-      ...CONTRACT_RESTORE_RECORD,
-      additiveRoot: { retained: true },
-    }];
-
-    const decoded = decodeToolExecutionBlocks(structuredClone(raw));
-
-    expect(decoded).toEqual(raw);
-    expect((decoded[0] as unknown as Record<string, unknown>).additiveRoot).toEqual({ retained: true });
-  });
-
   it('preserves released versionless inline traces and additive fields', () => {
     const raw = [createTrace({ additiveRoot: 'retained' })];
 
@@ -70,10 +53,6 @@ describe('Content persistence codecs', () => {
   });
 
   it('rejects corrupt or unsupported future roots instead of filtering them', () => {
-    expect(() => decodeToolExecutionBlocks({ schemaVersion: 2, items: [] }))
-      .toThrow('must be a versionless array');
-    expect(() => decodeToolExecutionBlocks([{ ...CONTRACT_RESTORE_RECORD, executions: [{}] }]))
-      .toThrow('not a valid tool restore record');
     expect(() => decodeInlineAgentTraces({ schemaVersion: 2, items: [] }))
       .toThrow('must be a versionless array');
     expect(() => decodeInlineAgentTraces([createTrace({ status: 'future_status' })]))
@@ -98,15 +77,6 @@ describe('Content persistence codecs', () => {
       .toThrow('initialExecutions must contain valid tool execution records');
   });
 
-  it('does not overwrite corrupt tool-block state during an upsert', async () => {
-    const storage = createMemorySlot({ present: true, value: [{ id: 'corrupt' }] });
-    const store = createToolExecutionBlockStore(storage);
-
-    await expect(store.upsert(structuredClone(CONTRACT_RESTORE_RECORD)))
-      .rejects.toThrow('toolExecutionBlocks[0]');
-    expect(storage.write).not.toHaveBeenCalled();
-  });
-
   it('does not overwrite corrupt inline trace state during an upsert', async () => {
     const storage = createMemorySlot({
       present: true,
@@ -125,7 +95,7 @@ describe('Content persistence codecs', () => {
       write: vi.fn(async () => undefined),
       remove: vi.fn(async () => undefined),
     };
-    await expect(createToolExecutionBlockStore(readStorage).read()).rejects.toBe(readFailure);
+    await expect(createInlineAgentTraceStore(readStorage).read()).rejects.toBe(readFailure);
 
     const writeFailure = new Error('storage write failed');
     const writeStorage = createMemorySlot({ present: true, value: [] });
