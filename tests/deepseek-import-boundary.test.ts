@@ -29,14 +29,11 @@ describe('DeepSeek active protocol import boundary', () => {
     expect(adapter).not.toContain('fetch(');
   });
 
-  it('makes active and passive consumers import the shared SSE authority directly', () => {
+  it('makes active consumers import the shared SSE authority directly', () => {
     const activeClient = readFileSync('core/deepseek/active-client.ts', 'utf8');
     const officialApi = readFileSync('core/deepseek/official-api.ts', 'utf8');
-    const passiveInterceptor = readFileSync('core/interceptor/fetch-hook.ts', 'utf8');
     expect(activeClient).not.toMatch(/from ['"].*interceptor/);
     expect(officialApi).not.toMatch(/from ['"].*interceptor/);
-    expect(passiveInterceptor).toMatch(/from ['"]\.\.\/deepseek\/stream-codec['"]/);
-    expect(passiveInterceptor).toMatch(/from ['"]\.\.\/deepseek\/stream-metrics['"]/);
     expect(existsSync('core/interceptor/sse-parser.ts')).toBe(false);
     expect(existsSync('core/interceptor/token-speed.ts')).toBe(false);
   });

@@ -187,16 +187,10 @@ describe('content tool block styles', () => {
       .toBeLessThan(loopSource.indexOf('reloadInlineAgentNativeHistory();'));
     expect(source).not.toContain('deliverInlineAgentFinalAnswerNatively');
     expect(source).not.toContain('registerAgentReplay');
-    const fetchHook = readFileSync(
-      join(process.cwd(), 'core/interceptor/fetch-hook.ts'),
-      'utf8',
-    );
     const bridgeSchema = readFileSync(
       join(process.cwd(), 'core/messaging/schema.ts'),
       'utf8',
     );
-    expect(fetchHook).not.toContain('buildAgentReplayResponse');
-    expect(fetchHook).not.toContain('simulateAgentReplayXhrResponse');
     expect(bridgeSchema).not.toContain('REGISTER_AGENT_REPLAY');
     expect(bridgeSchema).not.toContain('AGENT_REPLAY_REGISTERED');
   });

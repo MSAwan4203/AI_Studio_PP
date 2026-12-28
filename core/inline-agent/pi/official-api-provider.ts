@@ -46,8 +46,10 @@ import { createAssistantMessageEventStream } from '@earendil-works/pi-ai';
 import type { StreamFn } from '@earendil-works/pi-agent-core';
 import { submitOfficialDeepSeekStreaming } from '../../deepseek/official-api';
 import type { OfficialDeepSeekMessage } from '../../deepseek/official-api';
-import { createStreamingToolCallParser } from '../../interceptor/streaming-tool-call-parser';
-import { createStreamingToolTextAccumulator } from '../../interceptor/streaming-tool-text';
+import {
+  createInlineStreamingToolCallParser as createStreamingToolCallParser,
+  createInlineStreamingToolTextAccumulator as createStreamingToolTextAccumulator,
+} from './xml-stream-splitter';
 import type { ToolCall as CoreToolCall } from '../../types';
 import type { ToolDescriptor } from '../../types';
 import {
