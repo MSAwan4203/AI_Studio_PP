@@ -16,7 +16,7 @@ describe('DeepSeek active protocol import boundary', () => {
     }
   });
 
-  it('makes automation consume the active-client port instead of the compatibility facade', () => {
+  it('makes automation consume the active-client port and removes the compatibility facade', () => {
     const runner = readFileSync('core/automation/runner.ts', 'utf8');
     expect(runner).toContain("from '../deepseek/automation-client-port'");
     expect(runner).not.toContain("from '../deepseek/active-client'");
@@ -24,9 +24,7 @@ describe('DeepSeek active protocol import boundary', () => {
     expect(runner).toContain('deepSeekClient: DeepSeekAutomationClient');
     expect(runner).not.toContain('DEFAULT_DEEPSEEK_AUTOMATION_CLIENT');
 
-    const adapter = readFileSync('core/deepseek/adapter.ts', 'utf8');
-    expect(adapter).toContain("export * from './active-client'");
-    expect(adapter).not.toContain('fetch(');
+    expect(existsSync('core/deepseek/adapter.ts')).toBe(false);
   });
 
   it('makes active and passive consumers import the shared SSE authority directly', () => {
