@@ -5,7 +5,31 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import { isMcpToolReadOnly } from '../packages/local-backend/src/mcp-manager';
-import { startLocalBackendServer, type RunningLocalBackend } from '../packages/local-backend/src/server';
+import {
+  isMainModuleUrl,
+  startLocalBackendServer,
+  type RunningLocalBackend,
+} from '../packages/local-backend/src/server';
+
+describe('main module detection', () => {
+  it('matches a Windows path containing spaces after URL encoding', () => {
+    expect(
+      isMainModuleUrl(
+        'file:///C:/Program%20Files/My%20App/server.ts',
+        'C:\\Program Files\\My App\\server.ts',
+      ),
+    ).toBe(true);
+  });
+
+  it('does not treat a different module as the entry point', () => {
+    expect(
+      isMainModuleUrl(
+        'file:///C:/app/server.ts',
+        'C:\\app\\other.ts',
+      ),
+    ).toBe(false);
+  });
+});
 
 describe('AI Studio++ Local Node Backend', () => {
   let workspaceDir: string;
