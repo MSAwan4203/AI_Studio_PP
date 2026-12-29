@@ -13,6 +13,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -121,7 +123,7 @@ jobs:
             exit 1
           fi
 
-          npm publish --workspace packages/shell-host --access public
+          npm publish --workspace packages/shell-host --access public --provenance
           if ! wait_for_published_version 12; then
             echo "npm publish completed but registry does not expose deepseek-pp-shell-host@$VERSION" >&2
             exit 1
@@ -131,18 +133,29 @@ jobs:
         id: package
         shell: bash
         run: |
-          mapfile -t ZIP_FILES < <(find dist -maxdepth 1 -type f -name '*.zip' | sort)
+          mapfile -t ZIP_FILES < <(find dist -maxdepth 1 -type f -name '*.zip' | LC_ALL=C sort)
           if [ "${#ZIP_FILES[@]}" -ne 4 ]; then
             echo "Expected 4 zip packages in dist/, found ${#ZIP_FILES[@]}" >&2
             printf '%s\n' "${ZIP_FILES[@]}" >&2
             exit 1
           fi
 
+          (
+            cd dist || exit 1
+            sha256sum "${ZIP_FILES[@]#dist/}" > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+
           {
             echo "zip_files<<EOF"
             printf '%s\n' "${ZIP_FILES[@]}"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ steps.package.outputs.zip_files }}
 
       - name: Publish GitHub Release
         shell: bash
@@ -157,6 +170,11 @@ jobs:
           NOTES_FILE="docs/releases/${VERSION}.md"
           PACKAGE_VERSION="$(node -p "require('./package.json').version")"
           mapfile -t RELEASE_FILES <<< "$ZIP_FILES"
+          if [ ! -f dist/SHA256SUMS ]; then
+            echo "Missing checksum manifest dist/SHA256SUMS" >&2
+            exit 1
+          fi
+          RELEASE_FILES+=("dist/SHA256SUMS")
 
           if [ "$PACKAGE_VERSION" != "$VERSION" ]; then
             echo "package.json version $PACKAGE_VERSION does not match release tag $TAG" >&2
