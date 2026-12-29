@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
@@ -12,7 +13,16 @@ import {
   readJsonBody,
   sendJson,
 } from '../packages/local-backend/src/api-routes';
+import {
+  createLogger,
+  registerProcessLifecycleHandlers,
+  type LogEntry,
+} from '../packages/local-backend/src/logger';
 import { isMcpToolReadOnly, LocalMcpManager } from '../packages/local-backend/src/mcp-manager';
+import {
+  startPreviewServer,
+  type RunningPreviewServer,
+} from '../packages/local-backend/src/preview-server';
 import {
   isMainModuleUrl,
   startLocalBackendServer,
@@ -569,6 +579,403 @@ describe('shared local backend api-routes helpers and router', () => {
     } finally {
       mcpManager.shutdownAll();
       rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('structured logger, ring buffer, secret redaction, and crash handlers', () => {
+  it('writes NDJSON to stdout/stderr, evicts oldest entries beyond ring buffer capacity, and tracks crashes separately', () => {
+    const stdoutLines: string[] = [];
+    const stderrLines: string[] = [];
+    const logger = createLogger({
+      maxEntries: 3,
+      maxCrashRecords: 2,
+      stdout: (line) => stdoutLines.push(line),
+      stderr: (line) => stderrLines.push(line),
+    });
+
+    logger.debug('unit', 'msg-1');
+    logger.info('unit', 'msg-2', { step: 2 }, 'req-2');
+    logger.warn('unit', 'msg-3');
+    logger.error('unit', 'msg-4', { status: 500 }, 'req-4');
+    logger.fatal('unit', 'crash-1', { crashType: 'uncaughtException' });
+    logger.fatal('unit', 'crash-2', { crashType: 'unhandledRejection' });
+    logger.fatal('unit', 'crash-3', { crashType: 'uncaughtException' });
+
+    // stdout gets debug/info/warn; stderr gets error/fatal
+    expect(stdoutLines).toHaveLength(3);
+    expect(stderrLines).toHaveLength(4);
+    expect(stdoutLines[1]!.endsWith('\n')).toBe(true);
+
+    const parsedInfo = JSON.parse(stdoutLines[1]!) as LogEntry;
+    expect(parsedInfo.level).toBe('info');
+    expect(parsedInfo.component).toBe('unit');
+    expect(parsedInfo.message).toBe('msg-2');
+    expect(parsedInfo.requestId).toBe('req-2');
+    expect(parsedInfo.metadata).toEqual({ step: 2 });
+    expect(Number.isNaN(Date.parse(parsedInfo.timestamp))).toBe(false);
+
+    // Main ring buffer holds only the newest 3 entries
+    const logs = logger.getLogs();
+    expect(logs.map((e) => e.message)).toEqual(['crash-1', 'crash-2', 'crash-3']);
+
+    // Separate crash buffer holds only the newest 2 fatal records
+    const crashes = logger.getCrashes();
+    expect(crashes.map((e) => e.message)).toEqual(['crash-2', 'crash-3']);
+
+    const stats = logger.getStats();
+    expect(stats).toEqual({
+      bufferedLogs: 3,
+      logCapacity: 3,
+      recordedCrashes: 2,
+      crashCapacity: 2,
+    });
+  });
+
+  it('scrubs Bearer tokens, X-Preview-Token values, pairing tokens, and SENSITIVE_ENV_KEYS', () => {
+    const stdoutLines: string[] = [];
+    const stderrLines: string[] = [];
+    const logger = createLogger({
+      stdout: (line) => stdoutLines.push(line),
+      stderr: (line) => stderrLines.push(line),
+    });
+
+    const prevGeminiKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'AIzaSyFakeSecretGeminiKeyValue999';
+    logger.registerSecret('pair-secret-token-xyz789');
+    logger.registerSecret('preview-secret-token-abc123');
+
+    try {
+      const circular: Record<string, unknown> = { ok: true };
+      circular.self = circular;
+
+      const err = new Error(
+        'Upstream failed with Authorization: Bearer super-secret-bearer-token and GEMINI_API_KEY=AIzaSyFakeSecretGeminiKeyValue999',
+      );
+
+      logger.error(
+        'security-test',
+        'Auth failed for Bearer leaked-bearer-123 X-Preview-Token: preview-secret-token-abc123 token=pair-secret-token-xyz789',
+        {
+          authorization: 'Bearer header-secret-token',
+          'x-preview-token': 'preview-secret-token-abc123',
+          GEMINI_API_KEY: 'AIzaSyFakeSecretGeminiKeyValue999',
+          OPENAI_API_KEY: 'sk-fake-openai-secret',
+          AISTUDIO_BACKEND_TOKEN: 'pair-secret-token-xyz789',
+          nested: {
+            pairingToken: 'pair-secret-token-xyz789',
+            rawNote: 'leaked pair-secret-token-xyz789 and AIzaSyFakeSecretGeminiKeyValue999',
+          },
+          error: err,
+          circular,
+        },
+        'req-redaction-1',
+      );
+
+      expect(stderrLines).toHaveLength(1);
+      const rawLine = stderrLines[0]!;
+      expect(rawLine).not.toContain('super-secret-bearer-token');
+      expect(rawLine).not.toContain('leaked-bearer-123');
+      expect(rawLine).not.toContain('header-secret-token');
+      expect(rawLine).not.toContain('preview-secret-token-abc123');
+      expect(rawLine).not.toContain('pair-secret-token-xyz789');
+      expect(rawLine).not.toContain('AIzaSyFakeSecretGeminiKeyValue999');
+      expect(rawLine).not.toContain('sk-fake-openai-secret');
+      expect(rawLine).toContain('[REDACTED]');
+
+      const buffered = logger.getLogs();
+      expect(JSON.stringify(buffered)).not.toContain('pair-secret-token-xyz789');
+      expect(JSON.stringify(buffered)).not.toContain('AIzaSyFakeSecretGeminiKeyValue999');
+    } finally {
+      if (prevGeminiKey === undefined) {
+        delete process.env.GEMINI_API_KEY;
+      } else {
+        process.env.GEMINI_API_KEY = prevGeminiKey;
+      }
+    }
+  });
+
+  it('registers SIGINT, SIGTERM, uncaughtException, and unhandledRejection handlers with re-entry guard and forced timeout', async () => {
+    const stderrLines: string[] = [];
+    const logger = createLogger({
+      stdout: () => {},
+      stderr: (line) => stderrLines.push(line),
+    });
+
+    // Test uncaughtException + re-entrancy guard
+    const fakeProcess = new EventEmitter();
+    let shutdownCalls = 0;
+    const exitCodes: number[] = [];
+
+    const unregister = registerProcessLifecycleHandlers({
+      component: 'test-server',
+      logger,
+      processTarget: fakeProcess,
+      shutdownTimeoutMs: 500,
+      shutdown: async () => {
+        shutdownCalls += 1;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      },
+      exitFn: (code) => exitCodes.push(code),
+    });
+
+    expect(fakeProcess.listenerCount('SIGINT')).toBe(1);
+    expect(fakeProcess.listenerCount('SIGTERM')).toBe(1);
+    expect(fakeProcess.listenerCount('uncaughtException')).toBe(1);
+    expect(fakeProcess.listenerCount('unhandledRejection')).toBe(1);
+
+    fakeProcess.emit('uncaughtException', new Error('boom-crash'));
+    // Second crash during shutdown must be ignored (no recursive loop)
+    fakeProcess.emit('unhandledRejection', new Error('secondary-crash'));
+
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(shutdownCalls).toBe(1);
+    expect(exitCodes).toEqual([1]);
+    expect(logger.getCrashes()).toHaveLength(1);
+    expect(logger.getCrashes()[0]!.level).toBe('fatal');
+    expect(logger.getCrashes()[0]!.message).toBe('Uncaught exception');
+    expect(stderrLines.length).toBeGreaterThanOrEqual(1);
+    unregister();
+    expect(fakeProcess.listenerCount('uncaughtException')).toBe(0);
+
+    // Test forced exit after shutdown timeout
+    const hangingProcess = new EventEmitter();
+    const forcedExitCodes: number[] = [];
+    const unregisterHanging = registerProcessLifecycleHandlers({
+      component: 'test-server',
+      logger,
+      processTarget: hangingProcess,
+      shutdownTimeoutMs: 60,
+      shutdown: () => new Promise<void>(() => {}), // intentionally never resolves
+      exitFn: (code) => forcedExitCodes.push(code),
+    });
+
+    hangingProcess.emit('unhandledRejection', new Error('hanging-rejection'));
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    expect(forcedExitCodes).toEqual([1]);
+    unregisterHanging();
+  });
+});
+
+describe('local backend & preview server observability, request IDs, error logging, and /api/diagnostics', () => {
+  let workspaceDir: string;
+  let backend: RunningLocalBackend;
+  let preview: RunningPreviewServer;
+  let backendUrl: string;
+  let previewUrl: string;
+  const backendToken = 'diag-backend-token-secret-9876';
+  const previewToken = 'diag-preview-token-secret-5432';
+  const backendStderr: string[] = [];
+  const previewStderr: string[] = [];
+
+  beforeAll(async () => {
+    workspaceDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-diag-test-'));
+    const backendLogger = createLogger({
+      maxEntries: 100,
+      stdout: () => {},
+      stderr: (line) => backendStderr.push(line),
+    });
+    const previewLogger = createLogger({
+      maxEntries: 100,
+      stdout: () => {},
+      stderr: (line) => previewStderr.push(line),
+    });
+
+    backend = await startLocalBackendServer(
+      {
+        host: '127.0.0.1',
+        port: 0,
+        authToken: backendToken,
+        authTokenGenerated: false,
+        shellRoot: workspaceDir,
+        mcpServersFile: join(workspaceDir, 'mcp-servers-backend.json'),
+        allowedExtensionIds: new Set<string>(),
+      },
+      { logger: backendLogger },
+    );
+    const backendAddr = backend.server.address() as AddressInfo;
+    backendUrl = `http://127.0.0.1:${backendAddr.port}`;
+
+    preview = await startPreviewServer({
+      cwd: workspaceDir,
+      host: '127.0.0.1',
+      port: 0,
+      overrideConfig: {
+        host: '127.0.0.1',
+        authToken: previewToken,
+        authTokenGenerated: false,
+        shellRoot: workspaceDir,
+        mcpServersFile: join(workspaceDir, 'mcp-servers-preview.json'),
+        allowedExtensionIds: new Set<string>(),
+      },
+      logger: previewLogger,
+    });
+    previewUrl = `http://127.0.0.1:${preview.port}`;
+  });
+
+  afterAll(async () => {
+    await backend.close();
+    await preview.close();
+    rmSync(workspaceDir, { recursive: true, force: true });
+  });
+
+  it('propagates or generates X-Request-Id and exposes it via CORS in both servers', async () => {
+    // Generated request ID on /api/health
+    const healthRes = await fetch(`${backendUrl}/api/health`, {
+      headers: { Origin: 'https://aistudio.google.com' },
+    });
+    expect(healthRes.status).toBe(200);
+    expect(healthRes.headers.get('x-request-id')).toBeTruthy();
+    expect(healthRes.headers.get('access-control-allow-headers')).toContain('X-Request-Id');
+    expect(healthRes.headers.get('access-control-expose-headers')).toContain('X-Request-Id');
+
+    // Propagated request ID on server.ts
+    const customId = 'trace-req-backend-001';
+    const statusRes = await fetch(`${backendUrl}/api/status`, {
+      headers: {
+        Authorization: `Bearer ${backendToken}`,
+        'X-Request-Id': customId,
+      },
+    });
+    expect(statusRes.status).toBe(200);
+    expect(statusRes.headers.get('x-request-id')).toBe(customId);
+
+    // Propagated request ID and CORS headers on preview-server.ts
+    const previewCustomId = 'trace-req-preview-001';
+    const previewHealth = await fetch(`${previewUrl}/api/health`, {
+      headers: {
+        Origin: 'https://aistudio.google.com',
+        'X-Request-Id': previewCustomId,
+      },
+    });
+    expect(previewHealth.status).toBe(200);
+    expect(previewHealth.headers.get('x-request-id')).toBe(previewCustomId);
+    expect(previewHealth.headers.get('access-control-allow-headers')).toContain('X-Request-Id');
+    expect(previewHealth.headers.get('access-control-expose-headers')).toContain('X-Request-Id');
+  });
+
+  it('rejects unauthenticated GET /api/diagnostics with HTTP 401 in both server.ts and preview-server.ts', async () => {
+    const backendRes = await fetch(`${backendUrl}/api/diagnostics`);
+    expect(backendRes.status).toBe(401);
+
+    const previewRes = await fetch(`${previewUrl}/api/diagnostics`);
+    expect(previewRes.status).toBe(401);
+  });
+
+  it('logs HTTP 500 errors and SSE stream errors with requestId and exposes them via GET /api/diagnostics', async () => {
+    const prevGeminiKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+
+    try {
+      // 1. Trigger HTTP 500 (invalid JSON body) in server.ts
+      const errReqId = 'req-http-500-backend';
+      const errRes = await fetch(`${backendUrl}/api/tools/execute`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${backendToken}`,
+          'Content-Type': 'application/json',
+          'X-Request-Id': errReqId,
+        },
+        body: '{invalid-json',
+      });
+      expect(errRes.status).toBe(500);
+      expect(errRes.headers.get('x-request-id')).toBe(errReqId);
+
+      // 2. Trigger HTTP 500 in preview-server.ts
+      const previewErrReqId = 'req-http-500-preview';
+      const previewErrRes = await fetch(`${previewUrl}/api/tools/execute`, {
+        method: 'POST',
+        headers: {
+          'X-Preview-Token': preview.previewSessionToken,
+          'Content-Type': 'application/json',
+          'X-Request-Id': previewErrReqId,
+        },
+        body: '{invalid-json',
+      });
+      expect(previewErrRes.status).toBe(500);
+      expect(previewErrRes.headers.get('x-request-id')).toBe(previewErrReqId);
+
+      // 3. Trigger SSE stream failure in server.ts with body.requestId propagation
+      const sseReqId = 'req-sse-fail-001';
+      const sseRes = await fetch(`${backendUrl}/api/chat/stream`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${backendToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          requestId: sseReqId,
+          messages: [{ role: 'user', content: 'hello' }],
+        }),
+      });
+      expect(sseRes.status).toBe(200);
+      expect(sseRes.headers.get('x-request-id')).toBe(sseReqId);
+      const sseBody = await sseRes.text();
+      expect(sseBody).toContain('event: error');
+
+      // Log a message containing sensitive tokens to ensure /api/diagnostics never leaks them
+      backend.logger.info('diag-test', `Bearer ${backendToken} secret check`, {
+        authorization: `Bearer ${backendToken}`,
+      });
+
+      // 4. Query GET /api/diagnostics on server.ts with level=error and limit
+      const diagRes = await fetch(`${backendUrl}/api/diagnostics?level=error&limit=10`, {
+        headers: { Authorization: `Bearer ${backendToken}` },
+      });
+      expect(diagRes.status).toBe(200);
+      expect(diagRes.headers.get('cache-control')).toBe('no-store');
+      const diagRaw = await diagRes.text();
+      expect(diagRaw).not.toContain(backendToken);
+
+      const diag = JSON.parse(diagRaw) as {
+        ok: boolean;
+        runtime: { uptimeSeconds: number; memoryUsage: Record<string, number> };
+        streams: { activeCount: number };
+        mcpServers: unknown[];
+        logs: { entries: LogEntry[]; capacity: number };
+        crashes: { records: LogEntry[] };
+      };
+      expect(diag.ok).toBe(true);
+      expect(typeof diag.runtime.uptimeSeconds).toBe('number');
+      expect(typeof diag.runtime.memoryUsage.rss).toBe('number');
+      expect(diag.streams.activeCount).toBe(0);
+      expect(Array.isArray(diag.mcpServers)).toBe(true);
+      expect(diag.logs.entries.every((e) => e.level === 'error' || e.level === 'fatal')).toBe(true);
+
+      const http500Entry = diag.logs.entries.find((e) => e.requestId === errReqId);
+      expect(http500Entry).toBeDefined();
+      expect(http500Entry!.metadata?.route).toBe('/api/tools/execute');
+
+      const sseEntry = diag.logs.entries.find((e) => e.requestId === sseReqId);
+      expect(sseEntry).toBeDefined();
+      expect(sseEntry!.metadata?.route).toBe('/api/chat/stream');
+
+      // 5. Query GET /api/diagnostics on preview-server.ts using X-Preview-Token
+      const previewDiagRes = await fetch(`${previewUrl}/api/diagnostics?requestId=${previewErrReqId}`, {
+        headers: { 'X-Preview-Token': preview.previewSessionToken },
+      });
+      expect(previewDiagRes.status).toBe(200);
+      expect(previewDiagRes.headers.get('cache-control')).toBe('no-store');
+      const previewDiagRaw = await previewDiagRes.text();
+      expect(previewDiagRaw).not.toContain(previewToken);
+      expect(previewDiagRaw).not.toContain(preview.previewSessionToken);
+
+      const previewDiag = JSON.parse(previewDiagRaw) as {
+        ok: boolean;
+        logs: { entries: LogEntry[] };
+      };
+      expect(previewDiag.ok).toBe(true);
+      expect(previewDiag.logs.entries).toHaveLength(1);
+      expect(previewDiag.logs.entries[0]!.requestId).toBe(previewErrReqId);
+      expect(previewDiag.logs.entries[0]!.metadata?.route).toBe('/api/tools/execute');
+
+      // Verify structured JSON was written to stderr for both servers
+      expect(backendStderr.length).toBeGreaterThanOrEqual(2);
+      expect(previewStderr.length).toBeGreaterThanOrEqual(1);
+    } finally {
+      if (prevGeminiKey !== undefined) {
+        process.env.GEMINI_API_KEY = prevGeminiKey;
+      }
     }
   });
 });

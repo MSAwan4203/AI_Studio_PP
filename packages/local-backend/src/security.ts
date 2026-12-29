@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 
-const SENSITIVE_ENV_KEYS = new Set([
+export const SENSITIVE_ENV_KEYS = new Set([
   'GEMINI_API_KEY',
   'GOOGLE_API_KEY',
   'AISTUDIO_BACKEND_TOKEN',

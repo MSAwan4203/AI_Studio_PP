@@ -8,8 +8,16 @@ import {
   sendJson,
 } from './api-routes';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
+import {
+  backendLogger,
+  registerProcessLifecycleHandlers,
+  resolveRequestId,
+  serializeError,
+  type StructuredLogger,
+} from './logger';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
+import { isMainModuleUrl } from './server';
 
 const PREVIEW_JSON_HEADERS: Record<string, string> = {
   'Cache-Control': 'no-store',
@@ -2559,24 +2567,81 @@ npm run build:chrome</pre>
 </html>`;
 }
 
-export async function startPreviewServer(): Promise<void> {
-  const cwd = process.cwd();
+export interface RunningPreviewServer {
+  server: http.Server;
+  host: string;
+  port: number;
+  config: LocalBackendConfig;
+  mcpManager: LocalMcpManager;
+  previewSessionToken: string;
+  logger: StructuredLogger;
+  close(): Promise<void>;
+}
+
+export interface StartPreviewServerOptions {
+  cwd?: string;
+  host?: string;
+  port?: number;
+  overrideConfig?: Partial<LocalBackendConfig>;
+  logger?: StructuredLogger;
+}
+
+function safePreviewPathname(req: IncomingMessage, port: number): string {
+  try {
+    return new URL(req.url ?? '/', `http://127.0.0.1:${port}`).pathname;
+  } catch {
+    return req.url ?? '/';
+  }
+}
+
+export async function startPreviewServer(
+  options: StartPreviewServerOptions = {},
+): Promise<RunningPreviewServer> {
+  const cwd = options.cwd ?? process.cwd();
   const baseConfig = loadLocalBackendConfig(cwd);
   const rawPort = Number.parseInt(process.env.PORT ?? '', 10);
-  const port = Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535 ? rawPort : 3000;
-  const host = (process.env.HOST ?? '').trim() || '0.0.0.0';
+  const envPort = Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535 ? rawPort : 3000;
+  const port = options.port ?? options.overrideConfig?.port ?? envPort;
+  const host = options.host ?? ((process.env.HOST ?? '').trim() || '0.0.0.0');
 
   const config: LocalBackendConfig = {
     ...baseConfig,
+    ...options.overrideConfig,
     port,
   };
+  const logger = options.logger ?? backendLogger;
   const previewSessionToken = crypto.randomBytes(24).toString('hex');
+  logger.registerSecret(config.authToken);
+  logger.registerSecret(previewSessionToken);
   const mcpManager = new LocalMcpManager(config.shellRoot);
   await mcpManager.loadFromFile(config.mcpServersFile);
   const activeStreams = new Map<string, AbortController>();
 
   const server = http.createServer((req, res) => {
-    void handleRequest(req, res, { cwd, host, config, mcpManager, previewSessionToken, activeStreams }).catch((error) => {
+    const requestId = resolveRequestId(req);
+    res.setHeader('X-Request-Id', requestId);
+    const route = safePreviewPathname(req, config.port);
+    void handleRequest(req, res, {
+      cwd,
+      host,
+      config,
+      mcpManager,
+      previewSessionToken,
+      activeStreams,
+      requestId,
+      logger,
+    }).catch((error) => {
+      logger.error(
+        'preview-server',
+        'Unhandled HTTP request error',
+        {
+          method: req.method ?? 'UNKNOWN',
+          route,
+          statusCode: 500,
+          error: serializeError(error),
+        },
+        requestId,
+      );
       if (!res.headersSent) {
         sendJson(
           res,
@@ -2601,18 +2666,28 @@ export async function startPreviewServer(): Promise<void> {
     });
   });
 
-  console.log(`AI Studio++ dev server listening on http://${host}:${port}`);
+  const addr = server.address();
+  const listeningPort = typeof addr === 'object' && addr ? addr.port : port;
 
-  const handleShutdown = () => {
+  const close = () => new Promise<void>((resolve) => {
     for (const controller of activeStreams.values()) {
       controller.abort();
     }
     activeStreams.clear();
     mcpManager.shutdownAll();
-    server.close(() => process.exit(0));
+    server.close(() => resolve());
+  });
+
+  return {
+    server,
+    host,
+    port: listeningPort,
+    config: { ...config, port: listeningPort },
+    mcpManager,
+    previewSessionToken,
+    logger,
+    close,
   };
-  process.once('SIGINT', handleShutdown);
-  process.once('SIGTERM', handleShutdown);
 }
 
 async function handleRequest(
@@ -2625,15 +2700,18 @@ async function handleRequest(
     mcpManager: LocalMcpManager;
     previewSessionToken: string;
     activeStreams: Map<string, AbortController>;
+    requestId: string;
+    logger: StructuredLogger;
   },
 ): Promise<void> {
-  const { cwd, config, mcpManager, previewSessionToken, activeStreams } = ctx;
+  const { cwd, config, mcpManager, previewSessionToken, activeStreams, requestId, logger } = ctx;
   const { allowedOrigin, rejected } = resolvePreviewCors(req, config);
   if (allowedOrigin) {
     res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Preview-Token');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Preview-Token, X-Request-Id');
+    res.setHeader('Access-Control-Expose-Headers', 'X-Request-Id');
   } else if (rejected) {
     sendJson(res, 403, { ok: false, error: 'Origin is not permitted.' }, PREVIEW_JSON_HEADERS);
     return;
@@ -2704,13 +2782,38 @@ async function handleRequest(
     mcpManager,
     activeStreams,
     jsonHeaders: PREVIEW_JSON_HEADERS,
+    requestId,
+    logger,
+    component: 'preview-server',
   });
   if (handled) return;
 
   sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` }, PREVIEW_JSON_HEADERS);
 }
 
-void startPreviewServer().catch((error) => {
-  console.error('[AI Studio++ Dev Server] Failed to start:', error);
-  process.exit(1);
-});
+const isPreviewMainModule = isMainModuleUrl(import.meta.url, process.argv[1]);
+if (isPreviewMainModule) {
+  void startPreviewServer()
+    .then((running) => {
+      const { host, port, config, logger } = running;
+      logger.info('preview-server', 'AI Studio++ dev server listening', {
+        url: `http://${host}:${port}`,
+        host,
+        port,
+        shellRoot: config.shellRoot,
+        geminiApiKeyConfigured: config.geminiApiKeyConfigured,
+      });
+
+      registerProcessLifecycleHandlers({
+        component: 'preview-server',
+        logger,
+        shutdown: () => running.close(),
+      });
+    })
+    .catch((error) => {
+      backendLogger.fatal('preview-server', 'Failed to start preview server', {
+        error: serializeError(error),
+      });
+      process.exit(1);
+    });
+}

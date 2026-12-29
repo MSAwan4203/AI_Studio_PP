@@ -7,6 +7,13 @@ import {
   SUPPORTED_GEMINI_MODELS,
   type GeminiStreamRequest,
 } from './gemini-service';
+import {
+  backendLogger,
+  parseLogLevel,
+  resolveRequestId,
+  serializeError,
+  type StructuredLogger,
+} from './logger';
 import { LocalMcpManager, MCP_READONLY_PRESETS } from './mcp-manager';
 
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
@@ -16,6 +23,9 @@ export interface ApiRouteContext {
   mcpManager: LocalMcpManager;
   activeStreams: Map<string, AbortController>;
   jsonHeaders?: Record<string, string>;
+  requestId?: string;
+  logger?: StructuredLogger;
+  component?: string;
 }
 
 export function sendJson(
@@ -70,6 +80,59 @@ export async function handleAuthenticatedApiRoute(
   ctx: ApiRouteContext,
 ): Promise<boolean> {
   const { config, mcpManager, activeStreams, jsonHeaders } = ctx;
+  const logger = ctx.logger ?? backendLogger;
+  const component = ctx.component ?? 'api-routes';
+
+  if (req.method === 'GET' && pathname === '/api/diagnostics') {
+    const parsedUrl = new URL(req.url ?? pathname, `http://${config.host}:${config.port}`);
+    const level = parseLogLevel(parsedUrl.searchParams.get('level'));
+    const rawLimit = parsedUrl.searchParams.get('limit');
+    const parsedLimit = rawLimit !== null ? Number.parseInt(rawLimit, 10) : undefined;
+    const limit = typeof parsedLimit === 'number' && Number.isInteger(parsedLimit) && parsedLimit > 0
+      ? parsedLimit
+      : undefined;
+    const filterRequestId = parsedUrl.searchParams.get('requestId') ?? undefined;
+    const stats = logger.getStats();
+    const entries = logger.getLogs({ level, limit, requestId: filterRequestId });
+    const crashes = logger.getCrashes();
+
+    sendJson(
+      res,
+      200,
+      {
+        ok: true,
+        service: 'aistudio-plus-local-backend',
+        version: '1.0.0',
+        timestamp: new Date().toISOString(),
+        requestId: ctx.requestId,
+        runtime: {
+          uptimeSeconds: Math.round(process.uptime() * 1000) / 1000,
+          nodeVersion: process.version,
+          pid: process.pid,
+          memoryUsage: process.memoryUsage(),
+        },
+        streams: {
+          activeCount: activeStreams.size,
+        },
+        mcpServers: mcpManager.listServers(),
+        logs: {
+          totalBuffered: stats.bufferedLogs,
+          capacity: stats.logCapacity,
+          entries,
+        },
+        crashes: {
+          totalRecorded: stats.recordedCrashes,
+          capacity: stats.crashCapacity,
+          records: crashes,
+        },
+      },
+      {
+        ...jsonHeaders,
+        'Cache-Control': 'no-store',
+      },
+    );
+    return true;
+  }
 
   if (req.method === 'GET' && pathname === '/api/status') {
     const mcpServers = mcpManager.listServers();
@@ -231,9 +294,10 @@ export async function handleAuthenticatedApiRoute(
 
   if (req.method === 'POST' && pathname === '/api/chat/stream') {
     const body = await readJsonBody(req);
-    const requestId = typeof body.requestId === 'string' && body.requestId.trim()
-      ? body.requestId.trim()
-      : `req_${Date.now()}`;
+    const requestId = resolveRequestId(req, body.requestId ?? ctx.requestId);
+    if (typeof res.setHeader === 'function') {
+      res.setHeader('X-Request-Id', requestId);
+    }
     const messages = Array.isArray(body.messages)
       ? body.messages
         .filter((item): item is { role: 'user' | 'assistant'; content: string } => (
@@ -287,6 +351,17 @@ export async function handleAuthenticatedApiRoute(
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      logger.error(
+        component,
+        'SSE chat stream failed',
+        {
+          method: req.method ?? 'POST',
+          route: pathname,
+          model: streamRequest.model ?? 'gemini-helium',
+          error: serializeError(error),
+        },
+        requestId,
+      );
       emit('error', { error: message });
     } finally {
       activeStreams.delete(requestId);

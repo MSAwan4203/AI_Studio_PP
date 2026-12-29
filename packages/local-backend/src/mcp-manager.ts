@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import { backendLogger, serializeError } from './logger';
 import { resolveConfinedPath, sanitizeChildEnv, validateHttpMcpUrl } from './security';
 import type { LocalToolDefinition, LocalToolExecutionResult } from './shell-service';
 
@@ -233,10 +234,10 @@ export class LocalMcpManager {
     } catch (error) {
       const code = (error as NodeJS.ErrnoException | null)?.code;
       if (code !== 'ENOENT') {
-        console.warn(
-          `[AI Studio++ Backend] Could not load MCP config file (${filePath}):`,
-          error instanceof Error ? error.message : String(error),
-        );
+        backendLogger.warn('mcp-manager', 'Could not load MCP config file', {
+          filePath,
+          error: serializeError(error),
+        });
       }
     }
   }
@@ -251,10 +252,10 @@ export class LocalMcpManager {
         'utf8',
       );
     } catch (error) {
-      console.warn(
-        `[AI Studio++ Backend] Could not persist MCP config file (${this.persistencePath}):`,
-        error instanceof Error ? error.message : String(error),
-      );
+      backendLogger.warn('mcp-manager', 'Could not persist MCP config file', {
+        filePath: this.persistencePath,
+        error: serializeError(error),
+      });
     }
   }
 

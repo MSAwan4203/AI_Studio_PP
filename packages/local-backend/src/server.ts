@@ -7,6 +7,13 @@ import {
   sendJson,
 } from './api-routes';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
+import {
+  backendLogger,
+  registerProcessLifecycleHandlers,
+  resolveRequestId,
+  serializeError,
+  type StructuredLogger,
+} from './logger';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
 
@@ -14,20 +21,50 @@ export interface RunningLocalBackend {
   server: http.Server;
   config: LocalBackendConfig;
   mcpManager: LocalMcpManager;
+  logger: StructuredLogger;
   close(): Promise<void>;
+}
+
+export interface StartLocalBackendOptions {
+  logger?: StructuredLogger;
+}
+
+function safePathname(req: IncomingMessage, host: string, port: number): string {
+  try {
+    return new URL(req.url ?? '/', `http://${host}:${port}`).pathname;
+  } catch {
+    return req.url ?? '/';
+  }
 }
 
 export async function startLocalBackendServer(
   overrideConfig?: Partial<LocalBackendConfig>,
+  options?: StartLocalBackendOptions,
 ): Promise<RunningLocalBackend> {
   const baseConfig = loadLocalBackendConfig();
   const config: LocalBackendConfig = { ...baseConfig, ...overrideConfig };
+  const logger = options?.logger ?? backendLogger;
+  logger.registerSecret(config.authToken);
   const mcpManager = new LocalMcpManager(config.shellRoot);
   await mcpManager.loadFromFile(config.mcpServersFile);
   const activeStreams = new Map<string, AbortController>();
 
   const server = http.createServer((req, res) => {
-    void handleHttpRequest(req, res, config, mcpManager, activeStreams).catch((error) => {
+    const requestId = resolveRequestId(req);
+    res.setHeader('X-Request-Id', requestId);
+    const route = safePathname(req, config.host, config.port);
+    void handleHttpRequest(req, res, config, mcpManager, activeStreams, requestId, logger).catch((error) => {
+      logger.error(
+        'server',
+        'Unhandled HTTP request error',
+        {
+          method: req.method ?? 'UNKNOWN',
+          route,
+          statusCode: 500,
+          error: serializeError(error),
+        },
+        requestId,
+      );
       if (!res.headersSent) {
         sendJson(res, 500, {
           ok: false,
@@ -56,7 +93,7 @@ export async function startLocalBackendServer(
     server.close(() => resolve());
   });
 
-  return { server, config, mcpManager, close };
+  return { server, config, mcpManager, logger, close };
 }
 
 async function handleHttpRequest(
@@ -65,6 +102,8 @@ async function handleHttpRequest(
   config: LocalBackendConfig,
   mcpManager: LocalMcpManager,
   activeStreams: Map<string, AbortController>,
+  requestId: string,
+  logger: StructuredLogger,
 ): Promise<void> {
   const originHeader = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
   const allowedOrigin = resolveAllowedCorsOrigin(originHeader, config.allowedExtensionIds);
@@ -72,7 +111,8 @@ async function handleHttpRequest(
     res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Request-Id');
+    res.setHeader('Access-Control-Expose-Headers', 'X-Request-Id');
   } else if (originHeader) {
     sendJson(res, 403, { ok: false, error: 'Origin is not permitted to access the local backend.' });
     return;
@@ -107,6 +147,9 @@ async function handleHttpRequest(
     config,
     mcpManager,
     activeStreams,
+    requestId,
+    logger,
+    component: 'server',
   });
   if (handled) return;
 
@@ -130,23 +173,24 @@ const isMainModule = isMainModuleUrl(import.meta.url, process.argv[1]);
 if (isMainModule) {
   void startLocalBackendServer()
     .then((running) => {
-      const { config } = running;
-      console.log('');
-      console.log('AI Studio++ Local Backend running');
-      console.log(`  URL:            http://${config.host}:${config.port}`);
-      console.log(`  Workspace root: ${config.shellRoot}`);
-      console.log(`  Gemini API key: ${config.geminiApiKeyConfigured ? 'loaded from GEMINI_API_KEY' : 'NOT SET (set GEMINI_API_KEY in .env)'}`);
-      console.log(`  Pairing token:  ${config.authToken}${config.authTokenGenerated ? ' (generated for this session)' : ' (from AISTUDIO_BACKEND_TOKEN)'}`);
-      console.log('');
+      const { config, logger } = running;
+      logger.info('server', 'AI Studio++ Local Backend running', {
+        url: `http://${config.host}:${config.port}`,
+        shellRoot: config.shellRoot,
+        geminiApiKeyConfigured: config.geminiApiKeyConfigured,
+        authTokenSource: config.authTokenGenerated ? 'generated' : 'env',
+      });
 
-      const handleShutdown = () => {
-        void running.close().finally(() => process.exit(0));
-      };
-      process.once('SIGINT', handleShutdown);
-      process.once('SIGTERM', handleShutdown);
+      registerProcessLifecycleHandlers({
+        component: 'server',
+        logger,
+        shutdown: () => running.close(),
+      });
     })
     .catch((error) => {
-      console.error('[AI Studio++ Backend] Failed to start:', error);
+      backendLogger.fatal('server', 'Failed to start local backend server', {
+        error: serializeError(error),
+      });
       process.exit(1);
     });
 }
