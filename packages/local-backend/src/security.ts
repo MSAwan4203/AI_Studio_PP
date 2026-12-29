@@ -34,13 +34,13 @@ export function resolveAllowedCorsOrigin(
 
   if (parsed.protocol === 'chrome-extension:' || parsed.protocol === 'moz-extension:') {
     if (
-      !parsed.hostname
-      || parsed.username
-      || parsed.password
-      || parsed.port
-      || parsed.pathname
-      || parsed.search
-      || parsed.hash
+      !parsed.hostname ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port ||
+      parsed.pathname ||
+      parsed.search ||
+      parsed.hash
     ) {
       return null;
     }
