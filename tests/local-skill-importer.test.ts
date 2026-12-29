@@ -13,7 +13,11 @@ vi.mock('../core/mcp/discovery', () => ({
   refreshMcpServerDiscovery: vi.fn(),
 }));
 
-import { executeMcpToolCall, getMcpToolDescriptors, refreshMcpServerDiscovery } from '../core/mcp/discovery';
+import {
+  executeMcpToolCall,
+  getMcpToolDescriptors,
+  refreshMcpServerDiscovery,
+} from '../core/mcp/discovery';
 import { getAllMcpServers, getMcpToolCache, updateMcpServer } from '../core/mcp/store';
 import type { McpServerConfig, McpToolCacheEntry } from '../core/mcp/types';
 import {
@@ -32,9 +36,8 @@ const SKILL_STORAGE_KEY = 'deepseek_pp_skills';
 let storage: Record<string, unknown>;
 
 const importerDeps = {
-  executeToolCall: (call: ToolCall) => (
-    executeMcpToolCall as unknown as (value: ToolCall) => Promise<ToolResult>
-  )(call),
+  executeToolCall: (call: ToolCall) =>
+    (executeMcpToolCall as unknown as (value: ToolCall) => Promise<ToolResult>)(call),
   async runLocalStateMutation<T>(stage: LocalStateMutationStage<T>): Promise<T> {
     return (await stage())();
   },
@@ -58,7 +61,8 @@ beforeEach(() => {
       local: {
         get: vi.fn(async (key: string | string[] | null | undefined) => {
           if (typeof key === 'string') return { [key]: storage[key] };
-          if (Array.isArray(key)) return Object.fromEntries(key.map((item) => [item, storage[item]]));
+          if (Array.isArray(key))
+            return Object.fromEntries(key.map((item) => [item, storage[item]]));
           return { ...storage };
         }),
         set: vi.fn(async (values: Record<string, unknown>) => {
@@ -75,10 +79,9 @@ beforeEach(() => {
     allowlist: patch.allowlist ?? shellServer.allowlist,
   }));
   vi.mocked(refreshMcpServerDiscovery).mockResolvedValue({} as never);
-  vi.mocked(getMcpToolCache).mockResolvedValue(createShellDiscovery([
-    'local_skill_preview',
-    'local_folder_pick',
-  ]));
+  vi.mocked(getMcpToolCache).mockResolvedValue(
+    createShellDiscovery(['local_skill_preview', 'local_folder_pick']),
+  );
   vi.mocked(getMcpToolDescriptors).mockResolvedValue([]);
   vi.mocked(executeMcpToolCall).mockResolvedValue(createLocalSkillToolResult());
 });
@@ -92,19 +95,25 @@ describe('local Skill importer', () => {
   it('picks local Skill folders through Shell MCP', async () => {
     vi.mocked(executeMcpToolCall).mockResolvedValueOnce(createFolderPickToolResult());
 
-    await expect(pickLocalSkillFolder('/Users/me/.codex/skills')).resolves.toBe('/Users/me/.codex/skills/demo');
-    expect(executeMcpToolCall).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'local_folder_pick',
-      descriptorId: 'mcp:shell-local:local_folder_pick',
-      payload: {
-        title: 'Choose a local Skill folder',
-        defaultPath: '/Users/me/.codex/skills',
-      },
-    }));
+    await expect(pickLocalSkillFolder('/Users/me/.codex/skills')).resolves.toBe(
+      '/Users/me/.codex/skills/demo',
+    );
+    expect(executeMcpToolCall).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'local_folder_pick',
+        descriptorId: 'mcp:shell-local:local_folder_pick',
+        payload: {
+          title: 'Choose a local Skill folder',
+          defaultPath: '/Users/me/.codex/skills',
+        },
+      }),
+    );
   });
 
   it('adds local file tools to older Shell allowlists before picking folders', async () => {
-    vi.mocked(getAllMcpServers).mockResolvedValueOnce([createShellServer(['shell_status', 'python_status'])]);
+    vi.mocked(getAllMcpServers).mockResolvedValueOnce([
+      createShellServer(['shell_status', 'python_status']),
+    ]);
     vi.mocked(executeMcpToolCall).mockResolvedValueOnce(createFolderPickToolResult());
 
     await expect(pickLocalSkillFolder()).resolves.toBe('/Users/me/.codex/skills/demo');
@@ -148,11 +157,13 @@ describe('local Skill importer', () => {
     vi.mocked(executeMcpToolCall).mockResolvedValueOnce({
       ok: false,
       summary: 'MCP tool failed',
-      detail: 'Command failed: powershell.exe -NoProfile -STA -Command Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {}; Choose a local Skill folder Choose : CommandNotFoundException',
+      detail:
+        'Command failed: powershell.exe -NoProfile -STA -Command Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {}; Choose a local Skill folder Choose : CommandNotFoundException',
       name: 'local_folder_pick',
       error: {
         code: 'mcp_tool_failed',
-        message: 'Command failed: powershell.exe -NoProfile -STA -Command Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; Choose a local Skill folder Choose : CommandNotFoundException',
+        message:
+          'Command failed: powershell.exe -NoProfile -STA -Command Add-Type -AssemblyName System.Windows.Forms; $dialog = New-Object System.Windows.Forms.FolderBrowserDialog; Choose a local Skill folder Choose : CommandNotFoundException',
         retryable: false,
       },
     });
@@ -187,14 +198,16 @@ describe('local Skill importer', () => {
       scriptFiles: [{ path: 'scripts/run.py', bytes: 18 }],
     });
     expect(result.imported[0].instructions).toContain('Local Execution Boundary');
-    expect(result.imported[0].instructions).toContain('Run commands with the initial cwd set to the Skill directory path: /Users/me/.codex/skills/demo');
+    expect(result.imported[0].instructions).toContain(
+      'Run commands with the initial cwd set to the Skill directory path: /Users/me/.codex/skills/demo',
+    );
     expect(result.imported[0].instructions).toContain('scripts/run.py');
     expect(result.imported[0].instructions).toContain('Index form: true');
     expect(result.imported[0].instructions).toContain('Activation Notice');
     expect(result.imported[0].instructions).not.toContain('### references/guide.md');
-    expect(storage[SKILL_STORAGE_KEY]).toEqual(expect.arrayContaining([
-      expect.objectContaining({ name: 'demo-local', source: 'remote' }),
-    ]));
+    expect(storage[SKILL_STORAGE_KEY]).toEqual(
+      expect.arrayContaining([expect.objectContaining({ name: 'demo-local', source: 'remote' })]),
+    );
   });
 
   it('renders nested local Skill resources relative to the Skill directory', async () => {
@@ -213,7 +226,9 @@ describe('local Skill importer', () => {
       localDirectory: '/Users/me/.codex/skills/nested',
       scriptFiles: [{ path: 'nested/scripts/run.py', bytes: 15 }],
     });
-    expect(imported.instructions).toContain('Run commands with the initial cwd set to the Skill directory path: /Users/me/.codex/skills/nested');
+    expect(imported.instructions).toContain(
+      'Run commands with the initial cwd set to the Skill directory path: /Users/me/.codex/skills/nested',
+    );
     expect(imported.instructions).toContain('- scripts/run.py (15 bytes)');
     expect(imported.instructions).toContain('Index form: true');
     expect(imported.instructions).not.toContain('### references/child.md');
@@ -222,7 +237,9 @@ describe('local Skill importer', () => {
   });
 
   it('describes non-bundled local resources as available on demand', async () => {
-    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(createLocalSkillWithOnDemandResourceToolResult());
+    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(
+      createLocalSkillWithOnDemandResourceToolResult(),
+    );
     const discovery = createShellDiscovery(['local_file_read'], true, null, 'auto');
     vi.mocked(refreshMcpServerDiscovery).mockResolvedValueOnce(discovery);
     vi.mocked(getMcpToolDescriptors).mockResolvedValueOnce(discovery.descriptors);
@@ -236,14 +253,20 @@ describe('local Skill importer', () => {
     const imported = result.imported[0];
     expect(imported.instructions).toContain('Supporting files available on demand: 1');
     expect(imported.instructions).toContain('## Supporting Files Available on Demand');
-    expect(imported.instructions).toContain('Read them with the local file tool when the upstream instructions need them.');
+    expect(imported.instructions).toContain(
+      'Read them with the local file tool when the upstream instructions need them.',
+    );
     expect(imported.instructions).toContain('- references/extended-guide.md (2048 bytes)');
     expect(imported.instructions).not.toContain('## Omitted Supporting Files');
   });
 
   it('keeps preview available but blocks affected Skills on stale Shell Hosts', async () => {
-    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(createLocalSkillWithOnDemandResourceToolResult());
-    vi.mocked(refreshMcpServerDiscovery).mockResolvedValueOnce(createShellDiscovery(['local_skill_preview', 'shell_exec']));
+    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(
+      createLocalSkillWithOnDemandResourceToolResult(),
+    );
+    vi.mocked(refreshMcpServerDiscovery).mockResolvedValueOnce(
+      createShellDiscovery(['local_skill_preview', 'shell_exec']),
+    );
 
     const preview = await previewLocalSkillSource('/Users/me/.codex/skills/demo');
 
@@ -253,13 +276,19 @@ describe('local Skill importer', () => {
   });
 
   it('rejects on-demand imports when local_file_read is disabled by policy', async () => {
-    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(createLocalSkillWithOnDemandResourceToolResult());
-    vi.mocked(refreshMcpServerDiscovery).mockResolvedValueOnce(createShellDiscovery(['local_file_read'], false, null, 'auto'));
+    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(
+      createLocalSkillWithOnDemandResourceToolResult(),
+    );
+    vi.mocked(refreshMcpServerDiscovery).mockResolvedValueOnce(
+      createShellDiscovery(['local_file_read'], false, null, 'auto'),
+    );
 
-    await expect(importLocalSkillSource({
-      rootPath: '/Users/me/.codex/skills/demo',
-      selectedPaths: ['SKILL.md'],
-    })).resolves.toMatchObject({
+    await expect(
+      importLocalSkillSource({
+        rootPath: '/Users/me/.codex/skills/demo',
+        selectedPaths: ['SKILL.md'],
+      }),
+    ).resolves.toMatchObject({
       ok: false,
       error: expect.stringContaining('not available to chat'),
       importBlock: {
@@ -269,13 +298,19 @@ describe('local Skill importer', () => {
   });
 
   it('rejects manual readers that are not injected into the chat prompt', async () => {
-    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(createLocalSkillWithOnDemandResourceToolResult());
-    vi.mocked(refreshMcpServerDiscovery).mockResolvedValueOnce(createShellDiscovery(['local_file_read']));
+    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(
+      createLocalSkillWithOnDemandResourceToolResult(),
+    );
+    vi.mocked(refreshMcpServerDiscovery).mockResolvedValueOnce(
+      createShellDiscovery(['local_file_read']),
+    );
 
-    await expect(importLocalSkillSource({
-      rootPath: '/Users/me/.codex/skills/demo',
-      selectedPaths: ['SKILL.md'],
-    })).resolves.toMatchObject({
+    await expect(
+      importLocalSkillSource({
+        rootPath: '/Users/me/.codex/skills/demo',
+        selectedPaths: ['SKILL.md'],
+      }),
+    ).resolves.toMatchObject({
       ok: false,
       error: expect.stringContaining('execution mode to Auto'),
       importBlock: {
@@ -285,29 +320,44 @@ describe('local Skill importer', () => {
   });
 
   it('accepts an enabled auto shell_exec fallback on older Shell Hosts', async () => {
-    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(createLocalSkillWithOnDemandResourceToolResult());
-    const discovery = createShellDiscovery(['local_skill_preview', 'shell_exec'], true, null, 'auto');
+    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(
+      createLocalSkillWithOnDemandResourceToolResult(),
+    );
+    const discovery = createShellDiscovery(
+      ['local_skill_preview', 'shell_exec'],
+      true,
+      null,
+      'auto',
+    );
     vi.mocked(refreshMcpServerDiscovery).mockResolvedValueOnce(discovery);
     vi.mocked(getMcpToolDescriptors).mockResolvedValueOnce(
       discovery.descriptors.filter((descriptor) => descriptor.name === 'shell_exec'),
     );
 
     await expect(previewLocalSkillSource('/Users/me/.codex/skills/demo')).resolves.toMatchObject({
-      skills: [expect.objectContaining({
-        omittedFiles: [expect.any(Object)],
-        importBlock: undefined,
-      })],
+      skills: [
+        expect.objectContaining({
+          omittedFiles: [expect.any(Object)],
+          importBlock: undefined,
+        }),
+      ],
     });
   });
 
   it('surfaces Shell discovery failures while checking on-demand resource support', async () => {
-    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(createLocalSkillWithOnDemandResourceToolResult());
-    vi.mocked(refreshMcpServerDiscovery).mockResolvedValueOnce(createShellDiscovery([], true, 'native host disconnected'));
+    vi.mocked(executeMcpToolCall).mockResolvedValueOnce(
+      createLocalSkillWithOnDemandResourceToolResult(),
+    );
+    vi.mocked(refreshMcpServerDiscovery).mockResolvedValueOnce(
+      createShellDiscovery([], true, 'native host disconnected'),
+    );
 
-    await expect(importLocalSkillSource({
-      rootPath: '/Users/me/.codex/skills/demo',
-      selectedPaths: ['SKILL.md'],
-    })).resolves.toMatchObject({
+    await expect(
+      importLocalSkillSource({
+        rootPath: '/Users/me/.codex/skills/demo',
+        selectedPaths: ['SKILL.md'],
+      }),
+    ).resolves.toMatchObject({
       ok: false,
       error: expect.stringContaining('native host disconnected'),
       importBlock: {
@@ -355,12 +405,14 @@ describe('local Skill importer', () => {
       expect.objectContaining({ name: preview.skills[1].importName }),
     ]);
     expect(refreshMcpServerDiscovery).toHaveBeenCalledTimes(1);
-    expect(executeMcpToolCall).toHaveBeenLastCalledWith(expect.objectContaining({
-      payload: {
-        rootPath: '/Users/me/.codex/skills/demo',
-        selectedPaths: ['safe/SKILL.md'],
-      },
-    }));
+    expect(executeMcpToolCall).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        payload: {
+          rootPath: '/Users/me/.codex/skills/demo',
+          selectedPaths: ['safe/SKILL.md'],
+        },
+      }),
+    );
   });
 
   it('imports a BOM-prefixed SKILL.md without losing the frontmatter name (issue #296)', async () => {
@@ -419,7 +471,9 @@ describe('local Skill importer', () => {
     // No `name:` field, Chinese H1 title, Chinese directory — every source
     // slug is non-ASCII. The importer must not throw; it derives a stable
     // `skill-<hash>` slug so the user can rename it later.
-    const content = ['---', 'description: 中文 only', '---', '', '# 参考材料写作', '', 'body'].join('\n');
+    const content = ['---', 'description: 中文 only', '---', '', '# 参考材料写作', '', 'body'].join(
+      '\n',
+    );
     vi.mocked(executeMcpToolCall).mockResolvedValueOnce({
       ok: true,
       summary: 'MCP tool executed',
@@ -474,7 +528,10 @@ describe('local Skill importer', () => {
         createLocalSkillToolResultAt('/Users/me/.codex/skills/demo-renamed'),
       );
 
-      const relocated = await relocateLocalSkillSource(originalId, '/Users/me/.codex/skills/demo-renamed');
+      const relocated = await relocateLocalSkillSource(
+        originalId,
+        '/Users/me/.codex/skills/demo-renamed',
+      );
       expect(relocated.ok).toBe(true);
       if (!relocated.ok) throw new Error(relocated.error);
 
@@ -488,12 +545,15 @@ describe('local Skill importer', () => {
     });
 
     it('rejects an empty source id or empty new root path before touching storage', async () => {
-      await expect(relocateLocalSkillSource('', '/Users/me/.codex/skills/demo'))
-        .rejects.toThrow('Local Skill source id must be a non-empty string.');
-      await expect(relocateLocalSkillSource('local:/x', ''))
-        .rejects.toThrow('New root path must be a non-empty string.');
-      await expect(relocateLocalSkillSource('local:/x', '   '))
-        .rejects.toThrow('New root path must be a non-empty string.');
+      await expect(relocateLocalSkillSource('', '/Users/me/.codex/skills/demo')).rejects.toThrow(
+        'Local Skill source id must be a non-empty string.',
+      );
+      await expect(relocateLocalSkillSource('local:/x', '')).rejects.toThrow(
+        'New root path must be a non-empty string.',
+      );
+      await expect(relocateLocalSkillSource('local:/x', '   ')).rejects.toThrow(
+        'New root path must be a non-empty string.',
+      );
     });
 
     it('throws when the source id does not exist', async () => {
@@ -551,8 +611,9 @@ describe('local Skill importer', () => {
     });
 
     it('throws on a non-existent source id (unchanged contract)', async () => {
-      await expect(updateLocalSkillSource('local:does-not-exist'))
-        .rejects.toThrow('Local Skill source was not found');
+      await expect(updateLocalSkillSource('local:does-not-exist')).rejects.toThrow(
+        'Local Skill source was not found',
+      );
     });
   });
 });
@@ -658,12 +719,14 @@ function createLocalSkillToolResultAt(rootPath: string) {
         rootPath,
         displayName: 'demo-renamed',
         directoryName: 'demo-renamed',
-        skills: [{
-          ...skill,
-          directory: '',
-          directoryPath: rootPath,
-          content: skill.content,
-        }],
+        skills: [
+          {
+            ...skill,
+            directory: '',
+            directoryPath: rootPath,
+            content: skill.content,
+          },
+        ],
       },
     },
   };
@@ -724,13 +787,17 @@ function createLocalSkillWithOnDemandResourceToolResult() {
       ...result.output,
       data: {
         ...result.output.data,
-        skills: [{
-          ...result.output.data.skills[0],
-          omittedFiles: [{
-            path: 'references/extended-guide.md',
-            bytes: 2048,
-          }],
-        }],
+        skills: [
+          {
+            ...result.output.data.skills[0],
+            omittedFiles: [
+              {
+                path: 'references/extended-guide.md',
+                bytes: 2048,
+              },
+            ],
+          },
+        ],
       },
     },
   };

@@ -2,11 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import {
-  buildHealthPayload,
-  handleAuthenticatedApiRoute,
-  sendJson,
-} from './api-routes';
+import { buildHealthPayload, handleAuthenticatedApiRoute, sendJson } from './api-routes';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import {
   backendLogger,
@@ -70,9 +66,8 @@ function isAuthorizedRequest(
   if (verifyBearerToken(req.headers.authorization, config.authToken)) {
     return true;
   }
-  const headerToken = typeof req.headers['x-preview-token'] === 'string'
-    ? req.headers['x-preview-token'].trim()
-    : '';
+  const headerToken =
+    typeof req.headers['x-preview-token'] === 'string' ? req.headers['x-preview-token'].trim() : '';
   if (headerToken && isSameOriginRequest(req) && safeEqual(headerToken, previewSessionToken)) {
     return true;
   }
@@ -2669,14 +2664,15 @@ export async function startPreviewServer(
   const addr = server.address();
   const listeningPort = typeof addr === 'object' && addr ? addr.port : port;
 
-  const close = () => new Promise<void>((resolve) => {
-    for (const controller of activeStreams.values()) {
-      controller.abort();
-    }
-    activeStreams.clear();
-    mcpManager.shutdownAll();
-    server.close(() => resolve());
-  });
+  const close = () =>
+    new Promise<void>((resolve) => {
+      for (const controller of activeStreams.values()) {
+        controller.abort();
+      }
+      activeStreams.clear();
+      mcpManager.shutdownAll();
+      server.close(() => resolve());
+    });
 
   return {
     server,
@@ -2710,7 +2706,10 @@ async function handleRequest(
     res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
     res.setHeader('Vary', 'Origin');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
-    res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Preview-Token, X-Request-Id');
+    res.setHeader(
+      'Access-Control-Allow-Headers',
+      'Authorization, Content-Type, X-Preview-Token, X-Request-Id',
+    );
     res.setHeader('Access-Control-Expose-Headers', 'X-Request-Id');
   } else if (rejected) {
     sendJson(res, 403, { ok: false, error: 'Origin is not permitted.' }, PREVIEW_JSON_HEADERS);
@@ -2788,7 +2787,12 @@ async function handleRequest(
   });
   if (handled) return;
 
-  sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` }, PREVIEW_JSON_HEADERS);
+  sendJson(
+    res,
+    404,
+    { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` },
+    PREVIEW_JSON_HEADERS,
+  );
 }
 
 const isPreviewMainModule = isMainModuleUrl(import.meta.url, process.argv[1]);

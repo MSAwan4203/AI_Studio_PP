@@ -1,11 +1,7 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  buildHealthPayload,
-  handleAuthenticatedApiRoute,
-  sendJson,
-} from './api-routes';
+import { buildHealthPayload, handleAuthenticatedApiRoute, sendJson } from './api-routes';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import {
   backendLogger,
@@ -53,27 +49,29 @@ export async function startLocalBackendServer(
     const requestId = resolveRequestId(req);
     res.setHeader('X-Request-Id', requestId);
     const route = safePathname(req, config.host, config.port);
-    void handleHttpRequest(req, res, config, mcpManager, activeStreams, requestId, logger).catch((error) => {
-      logger.error(
-        'server',
-        'Unhandled HTTP request error',
-        {
-          method: req.method ?? 'UNKNOWN',
-          route,
-          statusCode: 500,
-          error: serializeError(error),
-        },
-        requestId,
-      );
-      if (!res.headersSent) {
-        sendJson(res, 500, {
-          ok: false,
-          error: error instanceof Error ? error.message : 'Internal server error.',
-        });
-      } else if (!res.writableEnded) {
-        res.end();
-      }
-    });
+    void handleHttpRequest(req, res, config, mcpManager, activeStreams, requestId, logger).catch(
+      (error) => {
+        logger.error(
+          'server',
+          'Unhandled HTTP request error',
+          {
+            method: req.method ?? 'UNKNOWN',
+            route,
+            statusCode: 500,
+            error: serializeError(error),
+          },
+          requestId,
+        );
+        if (!res.headersSent) {
+          sendJson(res, 500, {
+            ok: false,
+            error: error instanceof Error ? error.message : 'Internal server error.',
+          });
+        } else if (!res.writableEnded) {
+          res.end();
+        }
+      },
+    );
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -84,14 +82,15 @@ export async function startLocalBackendServer(
     });
   });
 
-  const close = () => new Promise<void>((resolve) => {
-    for (const controller of activeStreams.values()) {
-      controller.abort();
-    }
-    activeStreams.clear();
-    mcpManager.shutdownAll();
-    server.close(() => resolve());
-  });
+  const close = () =>
+    new Promise<void>((resolve) => {
+      for (const controller of activeStreams.values()) {
+        controller.abort();
+      }
+      activeStreams.clear();
+      mcpManager.shutdownAll();
+      server.close(() => resolve());
+    });
 
   return { server, config, mcpManager, logger, close };
 }
@@ -114,7 +113,10 @@ async function handleHttpRequest(
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, X-Request-Id');
     res.setHeader('Access-Control-Expose-Headers', 'X-Request-Id');
   } else if (originHeader) {
-    sendJson(res, 403, { ok: false, error: 'Origin is not permitted to access the local backend.' });
+    sendJson(res, 403, {
+      ok: false,
+      error: 'Origin is not permitted to access the local backend.',
+    });
     return;
   }
 
@@ -138,7 +140,8 @@ async function handleHttpRequest(
   if (!verifyBearerToken(req.headers.authorization, config.authToken)) {
     sendJson(res, 401, {
       ok: false,
-      error: 'Unauthorized. Copy the pairing token from the local backend terminal into Settings > Local Backend.',
+      error:
+        'Unauthorized. Copy the pairing token from the local backend terminal into Settings > Local Backend.',
     });
     return;
   }

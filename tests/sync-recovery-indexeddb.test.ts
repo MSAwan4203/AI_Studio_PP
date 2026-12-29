@@ -17,7 +17,9 @@ beforeAll(() => {
 });
 
 afterAll(async () => {
-  const { syncRecoveryDb, SYNC_RECOVERY_DATABASE_NAME } = await import('../core/sync/apply-journal');
+  const { syncRecoveryDb, SYNC_RECOVERY_DATABASE_NAME } = await import(
+    '../core/sync/apply-journal'
+  );
   syncRecoveryDb.close();
   await deleteIndexedDb(SYNC_RECOVERY_DATABASE_NAME);
   vi.unstubAllGlobals();

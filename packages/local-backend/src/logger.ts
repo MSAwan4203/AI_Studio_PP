@@ -40,14 +40,20 @@ export interface LoggerOptions {
   stderr?: (line: string) => void;
 }
 
-const SENSITIVE_KEY_PATTERN = /(?:^|[_-])(authorization|x-preview-token|preview[_-]?session[_-]?token|auth[_-]?token|pairing[_-]?token|api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|credential|private[_-]?key|token)$/i;
+const SENSITIVE_KEY_PATTERN =
+  /(?:^|[_-])(authorization|x-preview-token|preview[_-]?session[_-]?token|auth[_-]?token|pairing[_-]?token|api[_-]?key|access[_-]?token|refresh[_-]?token|secret|password|passwd|credential|private[_-]?key|token)$/i;
 
 function isSensitiveKey(key: string): boolean {
   if (SENSITIVE_ENV_KEYS.has(key) || SENSITIVE_ENV_KEYS.has(key.toUpperCase())) {
     return true;
   }
   const normalized = key.trim().toLowerCase();
-  if (normalized === 'authorization' || normalized === 'x-preview-token' || normalized === 'cookie' || normalized === 'set-cookie') {
+  if (
+    normalized === 'authorization' ||
+    normalized === 'x-preview-token' ||
+    normalized === 'cookie' ||
+    normalized === 'set-cookie'
+  ) {
     return true;
   }
   return SENSITIVE_KEY_PATTERN.test(key);
@@ -98,9 +104,10 @@ export function serializeError(error: unknown): Record<string, unknown> {
       serialized.code = errWithCode.code;
     }
     if ('cause' in error && error.cause !== undefined) {
-      serialized.cause = error.cause instanceof Error
-        ? { name: error.cause.name, message: error.cause.message }
-        : String(error.cause);
+      serialized.cause =
+        error.cause instanceof Error
+          ? { name: error.cause.name, message: error.cause.message }
+          : String(error.cause);
     }
     return serialized;
   }
@@ -129,13 +136,20 @@ export class StructuredLogger {
 
   constructor(options: LoggerOptions = {}) {
     this.maxEntries = Math.max(1, Math.floor(options.maxEntries ?? DEFAULT_MAX_LOG_ENTRIES));
-    this.maxCrashRecords = Math.max(1, Math.floor(options.maxCrashRecords ?? DEFAULT_MAX_CRASH_RECORDS));
-    this.stdoutWriter = options.stdout ?? ((line: string) => {
-      process.stdout.write(line);
-    });
-    this.stderrWriter = options.stderr ?? ((line: string) => {
-      process.stderr.write(line);
-    });
+    this.maxCrashRecords = Math.max(
+      1,
+      Math.floor(options.maxCrashRecords ?? DEFAULT_MAX_CRASH_RECORDS),
+    );
+    this.stdoutWriter =
+      options.stdout ??
+      ((line: string) => {
+        process.stdout.write(line);
+      });
+    this.stderrWriter =
+      options.stderr ??
+      ((line: string) => {
+        process.stderr.write(line);
+      });
   }
 
   registerSecret(secret: string | null | undefined): void {
@@ -153,7 +167,10 @@ export class StructuredLogger {
     output = output.replace(/\b(Bearer)\s+[A-Za-z0-9._~+/=-]+/gi, `$1 ${REDACTED}`);
 
     // Redact X-Preview-Token header/query patterns
-    output = output.replace(/\b(x-preview-token)\s*([=:])\s*("[^"]*"|'[^']*'|[^\s,;]+)/gi, `$1$2 ${REDACTED}`);
+    output = output.replace(
+      /\b(x-preview-token)\s*([=:])\s*("[^"]*"|'[^']*'|[^\s,;]+)/gi,
+      `$1$2 ${REDACTED}`,
+    );
 
     // Redact inline SENSITIVE_ENV_KEYS assignments
     output = output.replace(SENSITIVE_ENV_INLINE_PATTERN, `$1$2${REDACTED}`);
@@ -250,23 +267,48 @@ export class StructuredLogger {
     return entry;
   }
 
-  debug(component: string, message: string, metadata?: Record<string, unknown>, requestId?: string): LogEntry {
+  debug(
+    component: string,
+    message: string,
+    metadata?: Record<string, unknown>,
+    requestId?: string,
+  ): LogEntry {
     return this.log('debug', component, message, { metadata, requestId });
   }
 
-  info(component: string, message: string, metadata?: Record<string, unknown>, requestId?: string): LogEntry {
+  info(
+    component: string,
+    message: string,
+    metadata?: Record<string, unknown>,
+    requestId?: string,
+  ): LogEntry {
     return this.log('info', component, message, { metadata, requestId });
   }
 
-  warn(component: string, message: string, metadata?: Record<string, unknown>, requestId?: string): LogEntry {
+  warn(
+    component: string,
+    message: string,
+    metadata?: Record<string, unknown>,
+    requestId?: string,
+  ): LogEntry {
     return this.log('warn', component, message, { metadata, requestId });
   }
 
-  error(component: string, message: string, metadata?: Record<string, unknown>, requestId?: string): LogEntry {
+  error(
+    component: string,
+    message: string,
+    metadata?: Record<string, unknown>,
+    requestId?: string,
+  ): LogEntry {
     return this.log('error', component, message, { metadata, requestId });
   }
 
-  fatal(component: string, message: string, metadata?: Record<string, unknown>, requestId?: string): LogEntry {
+  fatal(
+    component: string,
+    message: string,
+    metadata?: Record<string, unknown>,
+    requestId?: string,
+  ): LogEntry {
     return this.log('fatal', component, message, { metadata, requestId });
   }
 
@@ -293,7 +335,9 @@ export class StructuredLogger {
 
     return filtered.map((entry) => ({
       ...entry,
-      metadata: entry.metadata ? (this.redactValue(entry.metadata) as Record<string, unknown>) : undefined,
+      metadata: entry.metadata
+        ? (this.redactValue(entry.metadata) as Record<string, unknown>)
+        : undefined,
     }));
   }
 
@@ -307,7 +351,9 @@ export class StructuredLogger {
     }
     return slice.map((entry) => ({
       ...entry,
-      metadata: entry.metadata ? (this.redactValue(entry.metadata) as Record<string, unknown>) : undefined,
+      metadata: entry.metadata
+        ? (this.redactValue(entry.metadata) as Record<string, unknown>)
+        : undefined,
     }));
   }
 
@@ -418,7 +464,9 @@ export function registerProcessLifecycleHandlers(options: ProcessLifecycleOption
   };
 
   const onSigterm = () => {
-    log.info(options.component, 'Received SIGTERM, shutting down gracefully', { signal: 'SIGTERM' });
+    log.info(options.component, 'Received SIGTERM, shutting down gracefully', {
+      signal: 'SIGTERM',
+    });
     beginShutdown('SIGTERM', 0);
   };
 

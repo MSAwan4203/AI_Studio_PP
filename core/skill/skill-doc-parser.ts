@@ -32,27 +32,24 @@ export function parseSkillDoc(
   const frontmatter = bomStripped.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
   const meta = frontmatter ? parseYamlSubset(frontmatter[1]) : {};
   const body = frontmatter ? bomStripped.slice(frontmatter[0].length).trim() : bomStripped.trim();
-  const rawName = (
-    readString(meta, 'name')
-    ?? extractH1Title(body)
-    ?? parentDirectory(path).split('/').pop()
-    ?? path.replace(/\/?SKILL\.md$/i, '')
-  );
+  const rawName =
+    readString(meta, 'name') ??
+    extractH1Title(body) ??
+    parentDirectory(path).split('/').pop() ??
+    path.replace(/\/?SKILL\.md$/i, '');
   const name = options.normalizeName
     ? options.normalizeName(rawName)
     : defaultNormalizeSkillName(rawName);
-  const description = (
-    readString(meta, 'description')
-    ?? firstParagraph(body)
-    ?? (options.defaultDescription ? options.defaultDescription(path) : `Imported Skill from ${path}`)
-  );
+  const description =
+    readString(meta, 'description') ??
+    firstParagraph(body) ??
+    (options.defaultDescription ? options.defaultDescription(path) : `Imported Skill from ${path}`);
   const metadata = readObject(meta, 'metadata');
   const version = readString(metadata, 'version') ?? readString(meta, 'version');
-  const lastUpdated = (
-    readString(metadata, 'last_updated')
-    ?? readString(metadata, 'lastUpdated')
-    ?? readString(meta, 'last_updated')
-  );
+  const lastUpdated =
+    readString(metadata, 'last_updated') ??
+    readString(metadata, 'lastUpdated') ??
+    readString(meta, 'last_updated');
 
   return { name, description, body, version, lastUpdated };
 }
@@ -77,7 +74,9 @@ export function parseYamlSubset(raw: string): Record<string, unknown> {
         i += 1;
         block.push(lines[i].replace(/^\s{2,}/, ''));
       }
-      result[key] = value.startsWith('>') ? block.join(' ').replace(/\s+/g, ' ').trim() : block.join('\n').trim();
+      result[key] = value.startsWith('>')
+        ? block.join(' ').replace(/\s+/g, ' ').trim()
+        : block.join('\n').trim();
       continue;
     }
     if (value === '') {
@@ -97,20 +96,31 @@ export function parseYamlSubset(raw: string): Record<string, unknown> {
 
 export function cleanYamlScalar(value: string): string {
   const trimmed = value.trim();
-  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
     return trimmed.slice(1, -1);
   }
   return trimmed;
 }
 
-export function readString(record: Record<string, unknown> | undefined, key: string): string | undefined {
+export function readString(
+  record: Record<string, unknown> | undefined,
+  key: string,
+): string | undefined {
   const value = record?.[key];
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-export function readObject(record: Record<string, unknown>, key: string): Record<string, unknown> | undefined {
+export function readObject(
+  record: Record<string, unknown>,
+  key: string,
+): Record<string, unknown> | undefined {
   const value = record[key];
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
 }
 
 export function firstParagraph(body: string): string | undefined {
@@ -137,7 +147,6 @@ function defaultNormalizeSkillName(name: string): string {
       .toLowerCase()
       .replace(/[^a-z0-9-]/g, '-')
       .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '')
-    || 'skill'
+      .replace(/^-|-$/g, '') || 'skill'
   );
 }

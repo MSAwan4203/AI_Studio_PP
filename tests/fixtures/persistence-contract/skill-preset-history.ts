@@ -1,8 +1,4 @@
-import type {
-  GitHubSkillSource,
-  Skill,
-  SystemPromptPreset,
-} from '../../../core/types';
+import type { GitHubSkillSource, Skill, SystemPromptPreset } from '../../../core/types';
 
 export const LEGACY_CUSTOM_SKILL = {
   name: 'legacy-custom',
