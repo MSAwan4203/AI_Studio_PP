@@ -176,7 +176,12 @@ export function createRuntimeMessageContext(
         frameId: frameId ?? 0,
         documentId: validDocumentId(sender.documentId),
         documentLifecycle: sender.documentLifecycle,
-        documentSessionId: createDocumentSessionId('deepseek_content', sender, senderUrl, frameId ?? 0),
+        documentSessionId: createDocumentSessionId(
+          'deepseek_content',
+          sender,
+          senderUrl,
+          frameId ?? 0,
+        ),
         // sender.url identifies the content document and may retain the initial
         // URL across SPA navigation. The browser-owned tab URL is the current
         // page route after the origin check above, so it owns chat binding.
@@ -209,7 +214,12 @@ export function createRuntimeMessageContext(
         frameId: frameId ?? 0,
         documentId: validDocumentId(sender.documentId),
         documentLifecycle: sender.documentLifecycle,
-        documentSessionId: createDocumentSessionId('aistudio_content', sender, senderUrl, frameId ?? 0),
+        documentSessionId: createDocumentSessionId(
+          'aistudio_content',
+          sender,
+          senderUrl,
+          frameId ?? 0,
+        ),
         chatSessionId: resolvePageSessionId(aistudioTabUrl ?? senderUrl),
       };
     }
