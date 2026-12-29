@@ -64,6 +64,7 @@ import {
 } from '../core/sync/auto-sync';
 import {
   createSyncOperationCoordinator,
+  extractSyncRemoteConflict,
   type SyncDownloadResult,
 } from '../core/sync/operation-coordinator';
 import {
@@ -687,6 +688,21 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
       sync: {
         coordinator: syncOperationCoordinator,
         notifyDownloadedState: notifyDownloadedSyncState,
+        onSyncConflict: async (conflict, message) => {
+          await updateAutoSyncSettings({
+            lastAutoSyncError: message,
+            conflict: {
+              ...conflict,
+              detectedAt: Date.now(),
+            },
+          });
+        },
+        onSyncResolved: async () => {
+          await updateAutoSyncSettings({
+            conflict: null,
+            lastAutoSyncError: null,
+          });
+        },
       },
       automation: {
         getAllAutomations,
@@ -883,12 +899,24 @@ async function runBackgroundAutoSyncUpload(): Promise<void> {
     await updateAutoSyncSettings({
       lastAutoSyncAt: result.lastSyncAt,
       lastAutoSyncError: null,
+      conflict: null,
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await updateAutoSyncSettings({
-      lastAutoSyncError: message,
-    });
+    const conflict = extractSyncRemoteConflict(error);
+    if (conflict) {
+      await updateAutoSyncSettings({
+        lastAutoSyncError: message,
+        conflict: {
+          ...conflict,
+          detectedAt: Date.now(),
+        },
+      });
+    } else {
+      await updateAutoSyncSettings({
+        lastAutoSyncError: message,
+      });
+    }
     throw error;
   }
 }

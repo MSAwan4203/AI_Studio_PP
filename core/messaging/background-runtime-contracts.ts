@@ -16,6 +16,7 @@ import type {
 } from '../usage/types';
 import type { ScenarioRuntimeRequest } from '../scenario/runtime-request-codec';
 import type { ScenarioConfig } from '../types';
+import type { SyncRemoteConflictDetails } from '../sync/generation';
 
 type DeclaredRuntimeRequest<TType extends MessageAction['type']> = Extract<
   MessageAction,
@@ -34,10 +35,12 @@ export interface SyncRuntimeErrorResponse extends DomainFailure {
   code:
     | 'sync_config_conflict'
     | 'sync_config_commit_indeterminate'
+    | 'sync_remote_conflict'
     | 'sync_operation_effect_completed_config_persist_failed'
     | 'sync_operation_failed_after_config_commit';
   revision?: number;
   lastSyncAt?: number | null;
+  conflict?: SyncRemoteConflictDetails;
   reloadConfig?: true;
   effectCompleted?: true;
 }
@@ -48,6 +51,8 @@ type SyncOperationSuccess = {
   lastSyncAt: number;
   counts: SyncCounts;
   revision: number;
+  lastKnownRemoteGenerationId?: string | null;
+  lastKnownRemotePointerEtag?: string | null;
 };
 
 export interface BackgroundRuntimeCommandContracts {

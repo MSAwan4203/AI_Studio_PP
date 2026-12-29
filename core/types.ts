@@ -251,6 +251,8 @@ export interface SyncConfigBase {
   schemaVersion?: 1;
   revision?: number;
   lastSyncAt: number | null;
+  lastKnownRemoteGenerationId?: string | null;
+  lastKnownRemotePointerEtag?: string | null;
 }
 
 export interface WebdavSyncConfig extends SyncConfigBase {
@@ -279,9 +281,15 @@ export type SyncConfig = WebdavSyncConfig | GDriveSyncConfig | OneDriveSyncConfi
 
 export type SyncProvider = SyncConfig['provider'];
 
+export interface SyncCommandExpectedRemoteBase {
+  generationId: string | null;
+  pointerEtag?: string | null;
+}
+
 export interface SyncCommandTarget {
   config: SyncConfig;
   expectedRevision: number | null;
+  expectedRemoteBase?: SyncCommandExpectedRemoteBase;
 }
 
 export interface SyncCounts {

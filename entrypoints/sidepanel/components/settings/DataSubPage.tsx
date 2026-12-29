@@ -208,6 +208,36 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
     });
   };
 
+  const onForceUpload = async () => {
+    const conflict = autoSync.conflict;
+    if (!conflict) return;
+    const target = state.captureSyncTarget();
+    const ok = await confirm({
+      title: t('sidepanel.settings.forceUploadConfirmTitle'),
+      message: t('sidepanel.settings.forceUploadConfirmMessage', {
+        remoteTime: formatTime(conflict.observedRemotePublishedAt),
+      }),
+      confirmLabel: t('sidepanel.settings.forceUploadLocal'),
+      cancelLabel: t('common.cancel'),
+    });
+    if (!ok) return;
+    state.handleForceUploadSync(
+      target,
+      {
+        generationId: conflict.observedRemoteGenerationId,
+        pointerEtag: conflict.observedRemotePointerEtag,
+      },
+      {
+        permissionDenied: t('sidepanel.settings.webDavPermissionDenied'),
+        operationFailed: t('sidepanel.settings.operationFailed'),
+        configChanged: t('sidepanel.settings.syncConfigChanged'),
+        failed: t('sidepanel.settings.uploadFailed'),
+        committedWarning: t('sidepanel.settings.syncRemoteCommittedWarning'),
+        success: (counts) => t('sidepanel.settings.uploadSuccess', { counts: formatSyncCounts(counts) }),
+      },
+    );
+  };
+
   const onClearAll = async () => {
     const ok = await confirm({
       title: t('sidepanel.settings.clearAllMemories'),
@@ -296,11 +326,13 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
                 Auto-Sync to {state.syncConfig.provider === 'gdrive' ? 'Google Drive' : state.syncConfig.provider === 'onedrive' ? 'OneDrive' : 'WebDAV'}
               </div>
               <div className="text-[10px] leading-snug" style={{ color: 'var(--ds-text-tertiary)' }}>
-                {autoSync.enabled && autoSyncReady
-                  ? `Active — automatically backs up memories, skills, presets & projects when they change and every ${autoSync.intervalMinutes} min.`
-                  : autoSync.enabled
-                    ? 'Enabled — authorize Google Drive above to start automatic background backups.'
-                    : 'Paused — use Upload / Download buttons below to sync manually.'}
+                {autoSync.conflict
+                  ? t('sidepanel.settings.autoSyncPausedConflict')
+                  : autoSync.enabled && autoSyncReady
+                    ? `Active — automatically backs up memories, skills, presets & projects when they change and every ${autoSync.intervalMinutes} min.`
+                    : autoSync.enabled
+                      ? 'Enabled — authorize Google Drive above to start automatic background backups.'
+                      : 'Paused — use Upload / Download buttons below to sync manually.'}
               </div>
             </div>
             <input
@@ -316,12 +348,64 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
               Last auto-sync: {formatTime(autoSync.lastAutoSyncAt)}
             </div>
           )}
-          {autoSync.lastAutoSyncError && (
+          {autoSync.lastAutoSyncError && !autoSync.conflict && (
             <div className="text-[10px]" style={{ color: 'var(--ds-danger)' }}>
               Last auto-sync error: {autoSync.lastAutoSyncError}
             </div>
           )}
         </div>
+
+        {autoSync.conflict && (
+          <div
+            role="alert"
+            data-testid="sync-conflict-banner"
+            className="rounded-lg p-3 space-y-2.5"
+            style={{
+              background: 'color-mix(in srgb, var(--ds-warning, #f59e0b) 12%, var(--ds-bg-secondary, transparent))',
+              border: '1px solid color-mix(in srgb, var(--ds-warning, #f59e0b) 45%, var(--ds-border))',
+            }}
+          >
+            <div className="space-y-1">
+              <div className="text-xs font-semibold flex items-center gap-1.5" style={{ color: 'var(--ds-text-primary, var(--ds-text))' }}>
+                <span aria-hidden="true">⚠</span>
+                <span>{t('sidepanel.settings.syncConflictTitle')}</span>
+              </div>
+              <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ds-text-secondary)' }}>
+                {t('sidepanel.settings.syncConflictDescription')}
+              </p>
+              <div className="text-[10px] space-y-0.5 pt-0.5" style={{ color: 'var(--ds-text-tertiary)' }}>
+                <div>{t('sidepanel.settings.syncConflictLocalTime', { time: formatTime(state.syncConfig.lastSyncAt) })}</div>
+                <div>{t('sidepanel.settings.syncConflictRemoteTime', { time: formatTime(autoSync.conflict.observedRemotePublishedAt) })}</div>
+                <div className="font-mono truncate">
+                  {t('sidepanel.settings.syncConflictRemoteGen', { id: autoSync.conflict.observedRemoteGenerationId })}
+                </div>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={onDownload}
+                disabled={!isSyncReady(state.syncConfig) || state.syncBusy}
+                className="ds-btn-secondary py-2 px-2.5 text-[11px] font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1 disabled:opacity-40"
+                style={
+                  isSyncReady(state.syncConfig) && !state.syncBusy
+                    ? { background: 'var(--ds-blue)', color: 'var(--ds-text-on-primary)', borderColor: 'var(--ds-blue)' }
+                    : undefined
+                }
+              >
+                {t('sidepanel.settings.downloadRemote')}
+              </button>
+              <button
+                type="button"
+                onClick={onForceUpload}
+                disabled={!isSyncReady(state.syncConfig) || state.syncBusy}
+                className="ds-btn-danger py-2 px-2.5 text-[11px] font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1 disabled:opacity-40"
+              >
+                {t('sidepanel.settings.forceUploadLocal')}
+              </button>
+            </div>
+          </div>
+        )}
       </SettingsSection>
 
       <div className="grid grid-cols-2 gap-2">

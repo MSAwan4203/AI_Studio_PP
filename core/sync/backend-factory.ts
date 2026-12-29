@@ -5,8 +5,20 @@ import {
   defaultSyncErrorTranslator,
   type SyncErrorTranslator,
 } from './oauth-client';
-import type { StorageBackend } from './storage-backend';
-import { webdavGet, webdavMkcol, webdavPut, webdavTest } from './webdav-client';
+import type {
+  StorageBackend,
+  StorageConditionalPutOptions,
+  StoragePutResult,
+  StorageReadWithMetaResult,
+} from './storage-backend';
+import {
+  webdavGet,
+  webdavGetWithMeta,
+  webdavMkcol,
+  webdavPut,
+  webdavPutConditional,
+  webdavTest,
+} from './webdav-client';
 
 export function createStorageBackend(
   config: SyncConfig,
@@ -39,5 +51,17 @@ class WebdavBackend implements StorageBackend {
 
   async put(key: string, content: string): Promise<void> {
     await webdavPut(this.config, key, content);
+  }
+
+  async getWithMeta(key: string): Promise<StorageReadWithMetaResult | null> {
+    return webdavGetWithMeta(this.config, key);
+  }
+
+  async putConditional(
+    key: string,
+    content: string,
+    options?: StorageConditionalPutOptions,
+  ): Promise<StoragePutResult> {
+    return webdavPutConditional(this.config, key, content, options);
   }
 }

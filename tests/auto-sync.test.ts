@@ -83,4 +83,37 @@ describe('Google Drive & Cloud Auto-Sync', () => {
       vi.useRealTimers();
     }
   });
+
+  it('pauses auto-sync when a remote conflict is persisted and resumes once cleared', () => {
+    const authorizedGdrive: SyncConfig = {
+      provider: 'gdrive',
+      clientId: 'cid',
+      clientSecret: 'csec',
+      refreshToken: 'refresh-tok-123',
+      lastSyncAt: 1_700_000_000_000,
+    };
+    const withConflict = normalizeAutoSyncSettings({
+      ...DEFAULT_AUTO_SYNC_SETTINGS,
+      conflict: {
+        expectedBaseGenerationId: 'gen-1',
+        observedRemoteGenerationId: 'gen-2',
+        observedRemotePublishedAt: 1_700_000_100_000,
+        observedRemotePointerEtag: '"etag-2"',
+        detectedAt: 1_700_000_200_000,
+      },
+    });
+
+    expect(withConflict.conflict).toEqual({
+      expectedBaseGenerationId: 'gen-1',
+      observedRemoteGenerationId: 'gen-2',
+      observedRemotePublishedAt: 1_700_000_100_000,
+      observedRemotePointerEtag: '"etag-2"',
+      detectedAt: 1_700_000_200_000,
+    });
+    expect(shouldRunAutoSync(authorizedGdrive, withConflict)).toBe(false);
+
+    const cleared = normalizeAutoSyncSettings({ ...withConflict, conflict: null });
+    expect(cleared.conflict).toBeUndefined();
+    expect(shouldRunAutoSync(authorizedGdrive, cleared)).toBe(true);
+  });
 });

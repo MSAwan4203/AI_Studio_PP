@@ -241,6 +241,60 @@ describe('sync configuration codec and store', () => {
     expect(replacement).not.toHaveProperty('url');
     expect(replacement).not.toHaveProperty('password');
   });
+
+  it('tracks lastKnownRemoteGenerationId and lastKnownRemotePointerEtag atomically and resets them on provider switch', async () => {
+    const storage = new MemorySyncConfigStorage(LEGACY_WEBDAV);
+    const store = createSyncConfigStore(storage);
+    const saved = await store.replace(createSyncCommandTarget(webdav('SyncDir'), 0));
+
+    const updated = await store.updateLastSyncAt(saved.revision, 1_700_000_000_000, {
+      lastKnownRemoteGenerationId: 'gen-remote-1',
+      lastKnownRemotePointerEtag: '"etag-1"',
+    });
+
+    expect(updated.revision).toBe(2);
+    expect(updated.config.lastSyncAt).toBe(1_700_000_000_000);
+    expect(updated.config.lastKnownRemoteGenerationId).toBe('gen-remote-1');
+    expect(updated.config.lastKnownRemotePointerEtag).toBe('"etag-1"');
+    expect(storage.value).toMatchObject({
+      schemaVersion: 1,
+      revision: 2,
+      lastSyncAt: 1_700_000_000_000,
+      lastKnownRemoteGenerationId: 'gen-remote-1',
+      lastKnownRemotePointerEtag: '"etag-1"',
+    });
+
+    const switched = replaceSyncConfigProvider(updated.config, {
+      provider: 'gdrive',
+      clientId: '',
+      clientSecret: '',
+      lastSyncAt: null,
+    }) as SyncConfig & Record<string, unknown>;
+    expect(switched).not.toHaveProperty('lastKnownRemoteGenerationId');
+    expect(switched).not.toHaveProperty('lastKnownRemotePointerEtag');
+  });
+
+  it('decodes and validates optional expectedRemoteBase on SyncCommandTarget', () => {
+    const target = createSyncCommandTarget(webdav('SyncDir'), 2, {
+      generationId: 'gen-remote-2',
+      pointerEtag: '"etag-2"',
+    });
+    expect(target.expectedRemoteBase).toEqual({
+      generationId: 'gen-remote-2',
+      pointerEtag: '"etag-2"',
+    });
+    expect(Object.isFrozen(target.expectedRemoteBase)).toBe(true);
+    expect(() => decodeSyncCommandTarget({
+      config: webdav('SyncDir'),
+      expectedRevision: 2,
+      expectedRemoteBase: { generationId: '' },
+    })).toThrow('non-empty string or null');
+    expect(() => decodeSyncCommandTarget({
+      config: webdav('SyncDir'),
+      expectedRevision: 2,
+      expectedRemoteBase: { generationId: 'gen-1', extra: true },
+    })).toThrow('unsupported field');
+  });
 });
 
 function webdav(remotePath: string): Extract<SyncConfig, { provider: 'webdav' }> {

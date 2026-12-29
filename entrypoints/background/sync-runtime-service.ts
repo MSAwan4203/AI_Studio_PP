@@ -28,12 +28,16 @@ import {
   type SyncFileKey,
 } from '../../core/sync/contracts';
 import {
-  readCurrentSyncGeneration,
-  uploadSyncGeneration,
+  readCurrentSyncGenerationWithMeta,
+  uploadSyncGenerationWithMeta,
 } from '../../core/sync/generation';
 import { authorizeGDrive } from '../../core/sync/gdrive-client';
 import { mergeLocalSkillImportsIntoSyncSnapshot } from '../../core/sync/local-skill-merge';
-import type { SyncDownloadResult } from '../../core/sync/operation-coordinator';
+import type {
+  SyncDownloadResult,
+  SyncUploadEffectOptions,
+  SyncUploadEffectResult,
+} from '../../core/sync/operation-coordinator';
 import { authorizeOneDrive } from '../../core/sync/onedrive-client';
 import type { SyncErrorTranslator } from '../../core/sync/oauth-client';
 import {
@@ -56,7 +60,7 @@ export interface SyncRuntimeServiceDependencies {
 export interface SyncRuntimeService {
   test(config: SyncConfig): Promise<void>;
   authorize(config: VersionedOAuthSyncConfig): Promise<string>;
-  upload(config: SyncConfig): Promise<SyncCounts>;
+  upload(config: SyncConfig, options?: SyncUploadEffectOptions): Promise<SyncUploadEffectResult>;
   download(config: SyncConfig): Promise<SyncDownloadResult>;
 }
 
@@ -73,14 +77,34 @@ export function createSyncRuntimeService(
     return authorizeOneDrive(config, dependencies.translate);
   };
 
-  const upload = async (config: SyncConfig): Promise<SyncCounts> => {
+  const upload = async (
+    config: SyncConfig,
+    options?: SyncUploadEffectOptions,
+  ): Promise<SyncUploadEffectResult> => {
     const backend = createStorageBackend(config, dependencies.translate);
     const [, snapshot] = await Promise.all([
       backend.ensureStore(),
       getLocalSyncDataSnapshot(),
     ]);
-    await uploadSyncDataSnapshot(backend, snapshot);
-    return getSyncCounts(snapshot);
+    const expectedBaseGenerationId = options?.expectedRemoteBase !== undefined
+      ? options.expectedRemoteBase.generationId
+      : (config.lastKnownRemoteGenerationId ?? null);
+    const expectedBasePointerEtag = options?.expectedRemoteBase !== undefined
+      ? (options.expectedRemoteBase.pointerEtag ?? null)
+      : (config.lastKnownRemotePointerEtag ?? null);
+    const published = await uploadSyncGenerationWithMeta(
+      backend,
+      serializeSyncDataSnapshot(snapshot),
+      {
+        expectedBaseGenerationId,
+        expectedBasePointerEtag,
+      },
+    );
+    return {
+      counts: getSyncCounts(snapshot),
+      remoteGenerationId: published.manifest.generationId,
+      remotePointerEtag: published.pointerEtag,
+    };
   };
 
   const download = async (config: SyncConfig): Promise<SyncDownloadResult> => {
@@ -93,6 +117,8 @@ export function createSyncRuntimeService(
       counts: getSyncCounts(snapshot),
       projectContextChanged: snapshot.projectContext !== null,
       savedItemsChanged: snapshot.savedItems !== null,
+      remoteGenerationId: remoteSnapshot.remoteGenerationId,
+      remotePointerEtag: remoteSnapshot.remotePointerEtag,
     };
   };
 
@@ -121,20 +147,29 @@ async function getLocalSyncDataSnapshot(): Promise<SyncDataSnapshot> {
   });
 }
 
-async function uploadSyncDataSnapshot(
-  backend: StorageBackend,
-  snapshot: SyncDataSnapshot,
-): Promise<void> {
-  await uploadSyncGeneration(backend, serializeSyncDataSnapshot(snapshot));
-}
+type RemoteSyncDataSnapshot = SyncDataSnapshot & {
+  remoteGenerationId: string | null;
+  remotePointerEtag: string | null;
+};
 
 async function getRemoteSyncDataSnapshot(
   backend: StorageBackend,
   translate: SyncErrorTranslator,
-): Promise<SyncDataSnapshot> {
-  const generationFiles = await readCurrentSyncGeneration(backend);
-  const remoteFiles = generationFiles ?? await getLegacyRemoteSyncFiles(backend, translate);
-  return parseRemoteSyncDataSnapshot(remoteFiles, translate);
+): Promise<RemoteSyncDataSnapshot> {
+  const generation = await readCurrentSyncGenerationWithMeta(backend);
+  if (generation !== null) {
+    return {
+      ...parseRemoteSyncDataSnapshot(generation.files, translate),
+      remoteGenerationId: generation.pointer.generationId,
+      remotePointerEtag: generation.pointerEtag,
+    };
+  }
+  const legacyFiles = await getLegacyRemoteSyncFiles(backend, translate);
+  return {
+    ...parseRemoteSyncDataSnapshot(legacyFiles, translate),
+    remoteGenerationId: null,
+    remotePointerEtag: null,
+  };
 }
 
 async function getLegacyRemoteSyncFiles(
@@ -238,9 +273,12 @@ async function mergeSyncSnapshotWithLocalImports(
     },
   );
   return {
-    ...snapshot,
+    memories: snapshot.memories,
     skills: merged.skills,
     skillSources: merged.skillSources,
+    presets: snapshot.presets,
+    projectContext: snapshot.projectContext,
+    savedItems: snapshot.savedItems,
   };
 }
 

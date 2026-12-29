@@ -9,9 +9,11 @@ import {
 import {
   createSyncCommandErrorResponse,
   createSyncOperationCoordinator,
+  extractSyncRemoteConflict,
   type SyncDownloadResult,
   type SyncOperationEffects,
 } from '../core/sync/operation-coordinator';
+import { SyncRemoteConflictError } from '../core/sync/generation';
 
 const COUNTS: SyncCounts = {
   memories: 1,
@@ -112,6 +114,112 @@ describe('sync operation coordinator', () => {
     await expect(coordinator.test(createSyncCommandTarget(webdav('B'), 1)))
       .resolves.toEqual({ ok: true, revision: 2 });
     expect(storage.value).toMatchObject({ remotePath: 'B', revision: 2 });
+  });
+
+  it('atomically persists lastKnownRemoteGenerationId and lastKnownRemotePointerEtag on upload and download', async () => {
+    const storage = new MemoryStorage();
+    const coordinator = createCoordinator(storage, {
+      upload: async () => ({
+        counts: COUNTS,
+        remoteGenerationId: 'gen-upload-1',
+        remotePointerEtag: '"etag-u1"',
+      }),
+      download: async () => ({
+        counts: COUNTS,
+        projectContextChanged: false,
+        savedItemsChanged: false,
+        remoteGenerationId: 'gen-download-2',
+        remotePointerEtag: '"etag-d2"',
+      }),
+      now: () => 500,
+    });
+
+    const uploaded = await coordinator.upload(createSyncCommandTarget(webdav('A'), null));
+    expect(uploaded).toEqual({
+      ok: true,
+      lastSyncAt: 500,
+      counts: COUNTS,
+      revision: 2,
+      lastKnownRemoteGenerationId: 'gen-upload-1',
+      lastKnownRemotePointerEtag: '"etag-u1"',
+    });
+    expect(storage.value).toMatchObject({
+      lastKnownRemoteGenerationId: 'gen-upload-1',
+      lastKnownRemotePointerEtag: '"etag-u1"',
+      revision: 2,
+    });
+
+    const downloaded = await coordinator.download(createSyncCommandTarget(webdav('A'), 2));
+    expect(downloaded).toEqual({
+      ok: true,
+      lastSyncAt: 500,
+      counts: COUNTS,
+      revision: 4,
+      lastKnownRemoteGenerationId: 'gen-download-2',
+      lastKnownRemotePointerEtag: '"etag-d2"',
+    });
+    expect(storage.value).toMatchObject({
+      lastKnownRemoteGenerationId: 'gen-download-2',
+      lastKnownRemotePointerEtag: '"etag-d2"',
+      revision: 4,
+    });
+  });
+
+  it('surfaces SyncRemoteConflictError with structured details and forwards expectedRemoteBase on force upload', async () => {
+    const storage = new MemoryStorage(versioned(webdav('A'), 1));
+    let seenBase: unknown = null;
+    const coordinator = createCoordinator(storage, {
+      upload: async (_config, options) => {
+        seenBase = options?.expectedRemoteBase ?? null;
+        if (!options?.expectedRemoteBase) {
+          throw new SyncRemoteConflictError({
+            expectedBaseGenerationId: 'gen-old',
+            observedRemoteGenerationId: 'gen-new',
+            observedRemotePublishedAt: 9_000,
+            observedRemotePointerEtag: '"etag-new"',
+          });
+        }
+        return {
+          counts: COUNTS,
+          remoteGenerationId: 'gen-forced',
+          remotePointerEtag: '"etag-forced"',
+        };
+      },
+      now: () => 9_500,
+    });
+
+    const conflictErr = await coordinator.upload(createSyncCommandTarget(webdav('A'), 1))
+      .catch((err) => err);
+    expect(extractSyncRemoteConflict(conflictErr)).toEqual({
+      expectedBaseGenerationId: 'gen-old',
+      observedRemoteGenerationId: 'gen-new',
+      observedRemotePublishedAt: 9_000,
+      observedRemotePointerEtag: '"etag-new"',
+    });
+    expect(createSyncCommandErrorResponse(conflictErr)).toMatchObject({
+      ok: false,
+      code: 'sync_remote_conflict',
+      revision: 2,
+      lastSyncAt: null,
+      conflict: {
+        expectedBaseGenerationId: 'gen-old',
+        observedRemoteGenerationId: 'gen-new',
+        observedRemotePublishedAt: 9_000,
+        observedRemotePointerEtag: '"etag-new"',
+      },
+    });
+
+    const forced = await coordinator.upload(createSyncCommandTarget(webdav('A'), 2, {
+      generationId: 'gen-new',
+      pointerEtag: '"etag-new"',
+    }));
+    expect(seenBase).toEqual({ generationId: 'gen-new', pointerEtag: '"etag-new"' });
+    expect(forced).toMatchObject({
+      ok: true,
+      revision: 4,
+      lastKnownRemoteGenerationId: 'gen-forced',
+      lastKnownRemotePointerEtag: '"etag-forced"',
+    });
   });
 
   it('rejects an authorization result when an external writer changes the target mid-flow', async () => {

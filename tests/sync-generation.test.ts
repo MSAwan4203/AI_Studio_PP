@@ -6,12 +6,21 @@ import {
   getSyncGenerationManifestKey,
 } from '../core/sync/contracts';
 import {
+  SyncRemoteConflictError,
   readCurrentSyncGeneration,
+  readCurrentSyncGenerationWithMeta,
   uploadSyncGeneration,
+  uploadSyncGenerationWithMeta,
   type SyncGenerationSourceFile,
 } from '../core/sync/generation';
 import { serializeSyncDataSnapshot, type SyncDataSnapshot } from '../core/sync/snapshot';
-import type { StorageBackend } from '../core/sync/storage-backend';
+import {
+  StoragePreconditionFailedError,
+  type StorageBackend,
+  type StorageConditionalPutOptions,
+  type StoragePutResult,
+  type StorageReadWithMetaResult,
+} from '../core/sync/storage-backend';
 import { SYNC_GENERATION_V1_FIXTURE } from './fixtures/persistence-contract/sync';
 
 const GENERATION_ID = 'generation-test-1';
@@ -294,6 +303,125 @@ describe('sync generation reader', () => {
   });
 });
 
+describe('optimistic base-generation and ETag conflict guard', () => {
+  it('aborts stale-device upload before staging any payload files', async () => {
+    const backend = new EtagMemoryStorageBackend();
+    const first = await uploadSyncGenerationWithMeta(backend, sourceFiles('laptop-a'), {
+      now: () => CREATED_AT,
+      createGenerationId: () => 'gen-laptop-a',
+      expectedBaseGenerationId: null,
+    });
+    expect(first.pointer.generationId).toBe('gen-laptop-a');
+    expect(first.pointer.parentGenerationId).toBeUndefined();
+    expect(first.pointerEtag).toBe('"etag-1"');
+
+    backend.resetTrace();
+    const conflictError = await uploadSyncGenerationWithMeta(backend, sourceFiles('laptop-b-stale'), {
+      now: () => CREATED_AT + 10_000,
+      createGenerationId: () => 'gen-laptop-b',
+      expectedBaseGenerationId: 'gen-older-base',
+      expectedBasePointerEtag: '"etag-0"',
+    }).catch((err) => err);
+
+    expect(conflictError).toBeInstanceOf(SyncRemoteConflictError);
+    expect((conflictError as SyncRemoteConflictError).conflict).toEqual({
+      expectedBaseGenerationId: 'gen-older-base',
+      observedRemoteGenerationId: 'gen-laptop-a',
+      observedRemotePublishedAt: CREATED_AT,
+      observedRemotePointerEtag: '"etag-1"',
+    });
+    // Zero payload files or pointers were staged/modified.
+    expect(backend.putCalls).toEqual([]);
+    expect(Object.fromEntries(await readCurrentSyncGeneration(backend) ?? []))
+      .toEqual(sourceFileRecord(sourceFiles('laptop-a')));
+  });
+
+  it('aborts first sync from a newly configured device when remote sync-current.json already exists', async () => {
+    const backend = new EtagMemoryStorageBackend();
+    await uploadSyncGenerationWithMeta(backend, sourceFiles('existing-remote'), {
+      now: () => CREATED_AT,
+      createGenerationId: () => 'gen-existing',
+      expectedBaseGenerationId: null,
+    });
+    backend.resetTrace();
+
+    await expect(uploadSyncGenerationWithMeta(backend, sourceFiles('new-device'), {
+      now: () => CREATED_AT + 5_000,
+      createGenerationId: () => 'gen-new-device',
+      expectedBaseGenerationId: null,
+    })).rejects.toMatchObject({
+      name: 'SyncRemoteConflictError',
+      code: 'sync_remote_conflict',
+      conflict: {
+        expectedBaseGenerationId: null,
+        observedRemoteGenerationId: 'gen-existing',
+        observedRemotePublishedAt: CREATED_AT,
+        observedRemotePointerEtag: '"etag-1"',
+      },
+    });
+    expect(backend.putCalls).toEqual([]);
+  });
+
+  it('records parentGenerationId and enforces conditional ETag on concurrent publish races', async () => {
+    const backend = new EtagMemoryStorageBackend();
+    const base = await uploadSyncGenerationWithMeta(backend, sourceFiles('base'), {
+      now: () => CREATED_AT,
+      createGenerationId: () => 'gen-base',
+      expectedBaseGenerationId: null,
+    });
+
+    // Simulate another device publishing between staging and pointer commit.
+    backend.onBeforeConditionalPut = async (key) => {
+      if (key !== SYNC_CURRENT_POINTER_KEY) return;
+      backend.onBeforeConditionalPut = null;
+      await uploadSyncGenerationWithMeta(backend, sourceFiles('racer'), {
+        now: () => CREATED_AT + 1_000,
+        createGenerationId: () => 'gen-racer',
+        expectedBaseGenerationId: base.manifest.generationId,
+        expectedBasePointerEtag: base.pointerEtag,
+      });
+    };
+
+    const raceError = await uploadSyncGenerationWithMeta(backend, sourceFiles('loser'), {
+      now: () => CREATED_AT + 2_000,
+      createGenerationId: () => 'gen-loser',
+      expectedBaseGenerationId: base.manifest.generationId,
+      expectedBasePointerEtag: base.pointerEtag,
+    }).catch((err) => err);
+
+    expect(raceError).toBeInstanceOf(SyncRemoteConflictError);
+    expect((raceError as SyncRemoteConflictError).conflict).toEqual({
+      expectedBaseGenerationId: 'gen-base',
+      observedRemoteGenerationId: 'gen-racer',
+      observedRemotePublishedAt: CREATED_AT + 1_000,
+      observedRemotePointerEtag: '"etag-2"',
+    });
+
+    // Remote pointer remains gen-racer with parentGenerationId = gen-base.
+    const current = await readCurrentSyncGenerationWithMeta(backend);
+    expect(current?.pointer.generationId).toBe('gen-racer');
+    expect(current?.pointer.parentGenerationId).toBe('gen-base');
+    expect(current?.pointerEtag).toBe('"etag-2"');
+  });
+
+  it('establishes a base generation cleanly on a legacy remote layout without sync-current.json', async () => {
+    const backend = new EtagMemoryStorageBackend();
+    backend.store.set('memories.json', '[]');
+    backend.store.set('skills.json', '[]');
+    backend.store.set('presets.json', '[]');
+
+    expect(await readCurrentSyncGenerationWithMeta(backend)).toBeNull();
+
+    const first = await uploadSyncGenerationWithMeta(backend, sourceFiles('migrated'), {
+      now: () => CREATED_AT,
+      createGenerationId: () => 'gen-migrated',
+      expectedBaseGenerationId: null,
+    });
+    expect(first.pointer.generationId).toBe('gen-migrated');
+    expect(first.pointerEtag).toBe('"etag-1"');
+  });
+});
+
 class MemoryStorageBackend implements StorageBackend {
   readonly store = new Map<string, string>();
   readonly events: string[] = [];
@@ -329,6 +457,43 @@ class MemoryStorageBackend implements StorageBackend {
     this.failBeforePutAt = null;
     this.commitThenFailAt = null;
     this.failGets.clear();
+  }
+}
+
+class EtagMemoryStorageBackend extends MemoryStorageBackend {
+  private pointerVersion = 0;
+  readonly etags = new Map<string, string>();
+  onBeforeConditionalPut: ((key: string) => Promise<void>) | null = null;
+
+  async getWithMeta(key: string): Promise<StorageReadWithMetaResult | null> {
+    const content = await this.get(key);
+    if (content === null) return null;
+    return { content, etag: this.etags.get(key) ?? null };
+  }
+
+  async putConditional(
+    key: string,
+    content: string,
+    options?: StorageConditionalPutOptions,
+  ): Promise<StoragePutResult> {
+    if (this.onBeforeConditionalPut) {
+      await this.onBeforeConditionalPut(key);
+    }
+    const currentEtag = this.etags.get(key) ?? null;
+    if (options?.expectedEtag === null && this.store.has(key)) {
+      throw new StoragePreconditionFailedError(key, null);
+    }
+    if (
+      typeof options?.expectedEtag === 'string'
+      && options.expectedEtag !== currentEtag
+    ) {
+      throw new StoragePreconditionFailedError(key, options.expectedEtag);
+    }
+    await this.put(key, content);
+    this.pointerVersion += 1;
+    const nextEtag = `"etag-${this.pointerVersion}"`;
+    this.etags.set(key, nextEtag);
+    return { etag: nextEtag };
   }
 }
 

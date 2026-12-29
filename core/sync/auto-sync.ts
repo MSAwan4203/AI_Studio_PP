@@ -6,12 +6,21 @@ export const AUTO_SYNC_ALARM_NAME = 'aistudio_pp_auto_sync';
 export const DEFAULT_AUTO_SYNC_DEBOUNCE_MS = 15_000;
 export const DEFAULT_AUTO_SYNC_INTERVAL_MINUTES = 15;
 
+export interface AutoSyncConflictState {
+  expectedBaseGenerationId: string | null;
+  observedRemoteGenerationId: string;
+  observedRemotePublishedAt: number;
+  observedRemotePointerEtag: string | null;
+  detectedAt: number;
+}
+
 export interface AutoSyncSettings {
   enabled: boolean;
   intervalMinutes: number;
   debounceMs: number;
   lastAutoSyncAt: number | null;
   lastAutoSyncError: string | null;
+  conflict?: AutoSyncConflictState | null;
 }
 
 export const DEFAULT_AUTO_SYNC_SETTINGS: AutoSyncSettings = {
@@ -36,7 +45,7 @@ export function normalizeAutoSyncSettings(raw: unknown): AutoSyncSettings {
     ? Math.round(obj.debounceMs)
     : DEFAULT_AUTO_SYNC_DEBOUNCE_MS;
 
-  return {
+  const normalized: AutoSyncSettings = {
     enabled: typeof obj.enabled === 'boolean' ? obj.enabled : DEFAULT_AUTO_SYNC_SETTINGS.enabled,
     intervalMinutes: Math.min(240, Math.max(5, intervalRaw)),
     debounceMs: Math.min(120_000, Math.max(1_000, debounceRaw)),
@@ -46,6 +55,52 @@ export function normalizeAutoSyncSettings(raw: unknown): AutoSyncSettings {
     lastAutoSyncError: typeof obj.lastAutoSyncError === 'string' && obj.lastAutoSyncError.trim().length > 0
       ? obj.lastAutoSyncError.trim().slice(0, 300)
       : null,
+  };
+  const conflict = normalizeAutoSyncConflict(obj.conflict);
+  if (conflict) {
+    normalized.conflict = conflict;
+  }
+  return normalized;
+}
+
+function normalizeAutoSyncConflict(raw: unknown): AutoSyncConflictState | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  if (
+    typeof obj.observedRemoteGenerationId !== 'string'
+    || obj.observedRemoteGenerationId.trim().length === 0
+  ) {
+    return null;
+  }
+  if (
+    typeof obj.observedRemotePublishedAt !== 'number'
+    || !Number.isFinite(obj.observedRemotePublishedAt)
+    || obj.observedRemotePublishedAt < 0
+  ) {
+    return null;
+  }
+  if (
+    typeof obj.detectedAt !== 'number'
+    || !Number.isFinite(obj.detectedAt)
+    || obj.detectedAt < 0
+  ) {
+    return null;
+  }
+  const expectedBaseGenerationId = typeof obj.expectedBaseGenerationId === 'string'
+    && obj.expectedBaseGenerationId.trim().length > 0
+    ? obj.expectedBaseGenerationId
+    : null;
+  const observedRemotePointerEtag = typeof obj.observedRemotePointerEtag === 'string'
+    && obj.observedRemotePointerEtag.trim().length > 0
+    ? obj.observedRemotePointerEtag
+    : null;
+
+  return {
+    expectedBaseGenerationId,
+    observedRemoteGenerationId: obj.observedRemoteGenerationId,
+    observedRemotePublishedAt: obj.observedRemotePublishedAt,
+    observedRemotePointerEtag,
+    detectedAt: obj.detectedAt,
   };
 }
 
@@ -64,7 +119,7 @@ export function shouldRunAutoSync(
   config: SyncConfig | null | undefined,
   settings: AutoSyncSettings,
 ): boolean {
-  if (!settings.enabled) return false;
+  if (!settings.enabled || settings.conflict) return false;
   return isSyncConfigAuthorizedForAutoSync(config);
 }
 
@@ -81,7 +136,7 @@ export function getAutoSyncSettings(): Promise<AutoSyncSettings> {
 }
 
 export function updateAutoSyncSettings(
-  patch: Partial<Pick<AutoSyncSettings, 'enabled' | 'intervalMinutes' | 'debounceMs' | 'lastAutoSyncAt' | 'lastAutoSyncError'>>,
+  patch: Partial<Pick<AutoSyncSettings, 'enabled' | 'intervalMinutes' | 'debounceMs' | 'lastAutoSyncAt' | 'lastAutoSyncError' | 'conflict'>>,
 ): Promise<AutoSyncSettings> {
   return autoSyncStoreQueue.run(async () => {
     const current = await readSettingsUnlocked();

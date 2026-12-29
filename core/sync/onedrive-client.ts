@@ -1,5 +1,11 @@
 import type { OneDriveSyncConfig } from '../types';
-import type { StorageBackend } from './storage-backend';
+import {
+  StoragePreconditionFailedError,
+  type StorageBackend,
+  type StorageConditionalPutOptions,
+  type StoragePutResult,
+  type StorageReadWithMetaResult,
+} from './storage-backend';
 import {
   authedFetch,
   defaultSyncErrorTranslator,
@@ -102,6 +108,11 @@ export function createOneDriveBackend(
     },
 
     async get(key: string): Promise<string | null> {
+      const result = await this.getWithMeta!(key);
+      return result ? result.content : null;
+    },
+
+    async getWithMeta(key: string): Promise<StorageReadWithMetaResult | null> {
       const res = await authedFetch(
         cacheKey(config),
         requireRefreshToken(config, t),
@@ -113,11 +124,30 @@ export function createOneDriveBackend(
       );
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(t('background.sync.onedriveDownloadFailed', { key, status: res.status }));
-      return res.text();
+      return {
+        content: await res.text(),
+        etag: normalizeEtag(res.headers.get('etag')),
+      };
     },
 
     async put(key: string, content: string): Promise<void> {
+      await this.putConditional!(key, content);
+    },
+
+    async putConditional(
+      key: string,
+      content: string,
+      options?: StorageConditionalPutOptions,
+    ): Promise<StoragePutResult> {
       // PUT .../approot:/{key}:/content creates the item if absent, overwrites if present.
+      const requestHeaders: Record<string, string> = {
+        'Content-Type': 'application/json; charset=utf-8',
+      };
+      if (options?.expectedEtag === null) {
+        requestHeaders['If-None-Match'] = '*';
+      } else if (typeof options?.expectedEtag === 'string' && options.expectedEtag.length > 0) {
+        requestHeaders['If-Match'] = options.expectedEtag;
+      }
       const res = await authedFetch(
         cacheKey(config),
         requireRefreshToken(config, t),
@@ -126,12 +156,33 @@ export function createOneDriveBackend(
         `${API_BASE}:/${encodeURIComponent(key)}:/content`,
         {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json; charset=utf-8' },
+          headers: requestHeaders,
           body: content,
         },
         t,
       );
+      if (res.status === 412) {
+        throw new StoragePreconditionFailedError(key, options?.expectedEtag ?? null);
+      }
       if (!res.ok) throw new Error(t('background.sync.onedriveUploadFailed', { key, status: res.status }));
+      let etag = normalizeEtag(res.headers.get('etag'));
+      if (!etag) {
+        try {
+          const item = await res.json() as { eTag?: unknown };
+          if (typeof item?.eTag === 'string') {
+            etag = normalizeEtag(item.eTag);
+          }
+        } catch {
+          // Response body may be empty or non-JSON; header ETag remains authoritative.
+        }
+      }
+      return { etag };
     },
   };
+}
+
+function normalizeEtag(value: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
 }

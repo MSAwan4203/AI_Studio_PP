@@ -1,5 +1,11 @@
 import type { GDriveSyncConfig } from '../types';
-import type { StorageBackend } from './storage-backend';
+import {
+  StoragePreconditionFailedError,
+  type StorageBackend,
+  type StorageConditionalPutOptions,
+  type StoragePutResult,
+  type StorageReadWithMetaResult,
+} from './storage-backend';
 import {
   authedFetch,
   defaultSyncErrorTranslator,
@@ -30,6 +36,28 @@ interface DriveFileMeta {
   name: string;
   createdTime?: string;
   modifiedTime?: string;
+  version?: string | number;
+  md5Checksum?: string;
+  headRevisionId?: string;
+}
+
+const SYNTHETIC_GDRIVE_ETAG_PREFIX = '"gdrive:';
+
+function normalizeEtag(value: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function buildDriveMetaEtag(meta: DriveFileMeta): string | null {
+  const versionToken = meta.version !== undefined && String(meta.version).length > 0
+    ? String(meta.version)
+    : meta.headRevisionId
+      ?? meta.md5Checksum
+      ?? meta.modifiedTime
+      ?? null;
+  if (!versionToken) return null;
+  return `${SYNTHETIC_GDRIVE_ETAG_PREFIX}${meta.id}:${versionToken}"`;
 }
 
 function buildAuthUrl(config: GDriveAuthInput, t: SyncErrorTranslator): string {
@@ -82,14 +110,14 @@ function escapeDriveQueryLiteral(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
-async function findFileId(
+async function findFileMeta(
   config: GDriveSyncConfig,
   name: string,
   t: SyncErrorTranslator,
-): Promise<string | null> {
+): Promise<DriveFileMeta | null> {
   const params = new URLSearchParams({
     spaces: 'appDataFolder',
-    fields: 'files(id,name,createdTime,modifiedTime)',
+    fields: 'files(id,name,createdTime,modifiedTime,version,md5Checksum,headRevisionId)',
     q: `name = '${escapeDriveQueryLiteral(name)}' and trashed = false`,
     pageSize: '1000',
   });
@@ -107,7 +135,7 @@ async function findFileId(
   const matches = (data.files ?? [])
     .filter((file) => file.name === name)
     .sort(compareDriveFilesNewestFirst);
-  return matches[0]?.id ?? null;
+  return matches[0] ?? null;
 }
 
 function compareDriveFilesNewestFirst(left: DriveFileMeta, right: DriveFileMeta): number {
@@ -128,7 +156,7 @@ async function createFile(
   name: string,
   content: string,
   t: SyncErrorTranslator,
-): Promise<void> {
+): Promise<StoragePutResult> {
   // Multipart upload: metadata (name + parents) + JSON body.
   const boundary = 'deepseek_pp_sync';
   const body =
@@ -144,7 +172,7 @@ async function createFile(
     requireRefreshToken(config, t),
     TOKEN_URL,
     refreshParams(config),
-    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
+    'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,createdTime,modifiedTime,version,md5Checksum,headRevisionId',
     {
       method: 'POST',
       headers: { 'Content-Type': `multipart/related; boundary=${boundary}` },
@@ -153,6 +181,7 @@ async function createFile(
     t,
   );
   if (!res.ok) throw new Error(t('background.sync.gdriveUploadFailed', { name, status: res.status }));
+  return { etag: await extractDriveResponseEtag(res) };
 }
 
 async function updateFile(
@@ -161,21 +190,58 @@ async function updateFile(
   name: string,
   content: string,
   t: SyncErrorTranslator,
-): Promise<void> {
+  expectedEtag?: string | null,
+): Promise<StoragePutResult> {
+  const requestHeaders: Record<string, string> = {
+    'Content-Type': 'application/json; charset=utf-8',
+  };
+  if (
+    typeof expectedEtag === 'string'
+    && expectedEtag.length > 0
+    && !expectedEtag.startsWith(SYNTHETIC_GDRIVE_ETAG_PREFIX)
+  ) {
+    requestHeaders['If-Match'] = expectedEtag;
+  }
   const res = await authedFetch(
     cacheKey(config),
     requireRefreshToken(config, t),
     TOKEN_URL,
     refreshParams(config),
-    `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,
+    `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media&fields=id,name,createdTime,modifiedTime,version,md5Checksum,headRevisionId`,
     {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      headers: requestHeaders,
       body: content,
     },
     t,
   );
+  if (res.status === 412) {
+    throw new StoragePreconditionFailedError(name, expectedEtag ?? null);
+  }
   if (!res.ok) throw new Error(t('background.sync.gdriveUploadFailed', { name, status: res.status }));
+  return { etag: await extractDriveResponseEtag(res) };
+}
+
+async function extractDriveResponseEtag(res: Response): Promise<string | null> {
+  const headerEtag = normalizeEtag(res.headers.get('etag'));
+  if (headerEtag) return headerEtag;
+  try {
+    const meta = await res.json() as Partial<DriveFileMeta>;
+    if (meta && typeof meta.id === 'string') {
+      return buildDriveMetaEtag({
+        id: meta.id,
+        name: typeof meta.name === 'string' ? meta.name : '',
+        createdTime: meta.createdTime,
+        modifiedTime: meta.modifiedTime,
+        version: meta.version,
+        md5Checksum: meta.md5Checksum,
+        headRevisionId: meta.headRevisionId,
+      });
+    }
+  } catch {
+    // Ignore non-JSON or empty response bodies.
+  }
+  return null;
 }
 
 function requireRefreshToken(config: GDriveSyncConfig, t: SyncErrorTranslator): string {
@@ -212,29 +278,64 @@ export function createGDriveBackend(
     },
 
     async get(key: string): Promise<string | null> {
-      const fileId = await findFileId(config, key, t);
-      if (!fileId) return null;
+      const result = await this.getWithMeta!(key);
+      return result ? result.content : null;
+    },
+
+    async getWithMeta(key: string): Promise<StorageReadWithMetaResult | null> {
+      const meta = await findFileMeta(config, key, t);
+      if (!meta) return null;
       const res = await authedFetch(
         cacheKey(config),
         requireRefreshToken(config, t),
         TOKEN_URL,
         refreshParams(config),
-        `${API_BASE}/files/${fileId}?alt=media`,
+        `${API_BASE}/files/${meta.id}?alt=media`,
         { method: 'GET' },
         t,
       );
       if (res.status === 404) return null;
       if (!res.ok) throw new Error(t('background.sync.gdriveDownloadFailed', { key, status: res.status }));
-      return res.text();
+      return {
+        content: await res.text(),
+        etag: normalizeEtag(res.headers.get('etag')) ?? buildDriveMetaEtag(meta),
+      };
     },
 
     async put(key: string, content: string): Promise<void> {
-      const fileId = await findFileId(config, key, t);
-      if (fileId) {
-        await updateFile(config, fileId, key, content, t);
-      } else {
-        await createFile(config, key, content, t);
+      await this.putConditional!(key, content);
+    },
+
+    async putConditional(
+      key: string,
+      content: string,
+      options?: StorageConditionalPutOptions,
+    ): Promise<StoragePutResult> {
+      const meta = await findFileMeta(config, key, t);
+      if (options?.expectedEtag === null) {
+        if (meta) {
+          throw new StoragePreconditionFailedError(key, null);
+        }
+        return createFile(config, key, content, t);
       }
+      if (typeof options?.expectedEtag === 'string' && options.expectedEtag.length > 0) {
+        if (!meta) {
+          throw new StoragePreconditionFailedError(key, options.expectedEtag);
+        }
+        const observedMetaEtag = buildDriveMetaEtag(meta);
+        if (
+          options.expectedEtag.startsWith(SYNTHETIC_GDRIVE_ETAG_PREFIX)
+          && observedMetaEtag !== null
+          && observedMetaEtag !== options.expectedEtag
+        ) {
+          throw new StoragePreconditionFailedError(key, options.expectedEtag);
+        }
+        return updateFile(config, meta.id, key, content, t, options.expectedEtag);
+      }
+      if (meta) {
+        return updateFile(config, meta.id, key, content, t);
+      }
+      return createFile(config, key, content, t);
     },
   };
 }

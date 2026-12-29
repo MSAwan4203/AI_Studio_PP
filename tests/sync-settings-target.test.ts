@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useSettingsController } from '../entrypoints/sidepanel/controllers/useSettingsController';
 import SettingsPage from '../entrypoints/sidepanel/pages/SettingsPage';
+import { AUTO_SYNC_SETTINGS_STORAGE_KEY } from '../core/sync/auto-sync';
 
 const INITIAL_CONFIG = {
   provider: 'webdav',
@@ -91,6 +92,104 @@ describe('Settings sync confirmed target', () => {
     ))).toBe(false);
     expect(container.textContent).toContain('上传完成');
     expect(container.textContent).toContain('01/01');
+  });
+
+  it('displays conflict resolution banner and sends expectedRemoteBase on confirmed Force Upload Local', async () => {
+    const storageState: Record<string, unknown> = {
+      [AUTO_SYNC_SETTINGS_STORAGE_KEY]: {
+        enabled: true,
+        intervalMinutes: 15,
+        debounceMs: 15_000,
+        lastAutoSyncAt: null,
+        lastAutoSyncError: 'Remote cloud sync data changed on another device.',
+        conflict: {
+          expectedBaseGenerationId: 'gen-local-1',
+          observedRemoteGenerationId: 'gen-remote-2',
+          observedRemotePublishedAt: 1_700_000_000_000,
+          observedRemotePointerEtag: '"etag-remote-2"',
+          detectedAt: 1_700_000_010_000,
+        },
+      },
+    };
+    const storageListeners = new Set<(changes: Record<string, chrome.storage.StorageChange>, area: string) => void>();
+    vi.stubGlobal('chrome', {
+      runtime: {
+        sendMessage,
+        onMessage: {
+          addListener: vi.fn((listener) => {
+            runtimeMessageListener = listener;
+          }),
+          removeListener: vi.fn(),
+        },
+      },
+      storage: {
+        local: {
+          get: vi.fn(async (key?: string) => (key ? { [key]: storageState[key] } : { ...storageState })),
+          set: vi.fn(async (items: Record<string, unknown>) => {
+            Object.assign(storageState, items);
+          }),
+          remove: vi.fn(async () => {}),
+        },
+        onChanged: {
+          addListener: vi.fn((fn) => storageListeners.add(fn)),
+          removeListener: vi.fn((fn) => storageListeners.delete(fn)),
+        },
+      },
+      permissions: { request: vi.fn(async () => true) },
+      identity: { getRedirectURL: vi.fn(() => 'https://test-extension.chromiumapp.org/') },
+    });
+
+    sendMessage.mockImplementation(async (message: { type: string; payload?: unknown }) => {
+      if (message.type === 'WEBDAV_UPLOAD_LOCAL') {
+        const prev = storageState[AUTO_SYNC_SETTINGS_STORAGE_KEY];
+        const next = { ...(prev as Record<string, unknown>), conflict: null, lastAutoSyncError: null };
+        storageState[AUTO_SYNC_SETTINGS_STORAGE_KEY] = next;
+        for (const fn of storageListeners) {
+          fn({ [AUTO_SYNC_SETTINGS_STORAGE_KEY]: { oldValue: prev, newValue: next } }, 'local');
+        }
+        return {
+          ok: true,
+          lastSyncAt: 1_700_000_020_000,
+          revision: 3,
+          counts: syncCounts(),
+          lastKnownRemoteGenerationId: 'gen-forced-3',
+          lastKnownRemotePointerEtag: '"etag-forced-3"',
+        };
+      }
+      return defaultRuntimeResponse(message);
+    });
+
+    await renderDataSettings();
+    const banner = container.querySelector('[data-testid="sync-conflict-banner"]');
+    expect(banner).toBeTruthy();
+    expect(banner?.textContent).toContain('检测到同步冲突');
+    expect(banner?.textContent).toContain('gen-remote-2');
+
+    const forceButton = Array.from(banner!.querySelectorAll('button'))
+      .find((btn) => btn.textContent === '强制上传本地');
+    expect(forceButton).toBeTruthy();
+    await click(forceButton as HTMLButtonElement);
+    expect(container.querySelector('[role="dialog"]')).toBeTruthy();
+    await confirmDialogAction('强制上传本地');
+    await flushPromises();
+
+    const uploadCalls = sendMessage.mock.calls.filter(([message]) => (
+      (message as { type?: string }).type === 'WEBDAV_UPLOAD_LOCAL'
+    ));
+    expect(uploadCalls).toEqual([[
+      {
+        type: 'WEBDAV_UPLOAD_LOCAL',
+        payload: {
+          config: INITIAL_CONFIG,
+          expectedRevision: 1,
+          expectedRemoteBase: {
+            generationId: 'gen-remote-2',
+            pointerEtag: '"etag-remote-2"',
+          },
+        },
+      },
+    ]]);
+    expect(container.querySelector('[data-testid="sync-conflict-banner"]')).toBeNull();
   });
 
   it('rejects a target whose form changes after the confirmation opens', async () => {

@@ -1,9 +1,13 @@
-import type { SyncCommandTarget, SyncConfig } from '../types';
+import type { SyncCommandExpectedRemoteBase, SyncCommandTarget, SyncConfig } from '../types';
 
 export const SYNC_CONFIG_STORAGE_KEY = 'deepseek_pp_sync_config';
 export const SYNC_CONFIG_SCHEMA_VERSION = 1 as const;
 
 const SYNC_CONFIG_METADATA_KEYS = new Set(['schemaVersion', 'revision']);
+const SYNC_CONFIG_REMOTE_STATE_KEYS = new Set([
+  'lastKnownRemoteGenerationId',
+  'lastKnownRemotePointerEtag',
+]);
 const SYNC_CONFIG_PROVIDER_KEYS = new Set([
   'provider',
   'url',
@@ -18,7 +22,14 @@ const SYNC_CONFIG_PROVIDER_KEYS = new Set([
 export type VersionedSyncConfig = SyncConfig & {
   schemaVersion: typeof SYNC_CONFIG_SCHEMA_VERSION;
   revision: number;
+  lastKnownRemoteGenerationId?: string | null;
+  lastKnownRemotePointerEtag?: string | null;
 };
+
+export interface SyncRemotePointerStateUpdate {
+  lastKnownRemoteGenerationId: string | null;
+  lastKnownRemotePointerEtag?: string | null;
+}
 
 export type VersionedOAuthSyncConfig = Extract<
   VersionedSyncConfig,
@@ -44,7 +55,11 @@ export interface SyncConfigStore {
   read(): Promise<SyncConfigRecord | null>;
   assertExpectedRevision(expectedRevision: number | null): Promise<SyncConfigRecord | null>;
   replace(target: SyncCommandTarget): Promise<SyncConfigRecord>;
-  updateLastSyncAt(expectedRevision: number, lastSyncAt: number): Promise<SyncConfigRecord>;
+  updateLastSyncAt(
+    expectedRevision: number,
+    lastSyncAt: number,
+    remoteState?: SyncRemotePointerStateUpdate,
+  ): Promise<SyncConfigRecord>;
 }
 
 export class SyncConfigConflictError extends Error {
@@ -157,14 +172,33 @@ export function createSyncConfigStore(
       await commit(record);
       return record;
     },
-    async updateLastSyncAt(expectedRevision: number, lastSyncAt: number) {
+    async updateLastSyncAt(
+      expectedRevision: number,
+      lastSyncAt: number,
+      remoteState?: SyncRemotePointerStateUpdate,
+    ) {
       assertRevision(expectedRevision, 'Sync lastSyncAt expectedRevision', false);
       assertTimestamp(lastSyncAt, 'Sync lastSyncAt');
       const current = await assertExpectedRevision(expectedRevision);
       if (!current) {
         throw new SyncConfigConflictError(expectedRevision, null);
       }
-      const record = createRecord({ ...current.config, lastSyncAt }, expectedRevision + 1);
+      const nextConfig: Record<string, unknown> = { ...current.config, lastSyncAt };
+      if (remoteState !== undefined) {
+        nextConfig.lastKnownRemoteGenerationId = decodeOptionalNullableNonEmptyString(
+          remoteState.lastKnownRemoteGenerationId,
+          'Sync configuration lastKnownRemoteGenerationId',
+        );
+        if (remoteState.lastKnownRemotePointerEtag !== undefined) {
+          nextConfig.lastKnownRemotePointerEtag = decodeOptionalNullableString(
+            remoteState.lastKnownRemotePointerEtag,
+            'Sync configuration lastKnownRemotePointerEtag',
+          );
+        } else {
+          nextConfig.lastKnownRemotePointerEtag = null;
+        }
+      }
+      const record = createRecord(nextConfig, expectedRevision + 1);
       await commit(record);
       return record;
     },
@@ -200,7 +234,7 @@ export function decodeStoredSyncConfig(value: unknown): SyncConfigRecord {
 export function decodeSyncCommandTarget(value: unknown): SyncCommandTarget {
   const object = clonePlainJsonRecord(value, 'Sync command target');
   for (const key of Object.keys(object)) {
-    if (key !== 'config' && key !== 'expectedRevision') {
+    if (key !== 'config' && key !== 'expectedRevision' && key !== 'expectedRemoteBase') {
       throw new Error(`Sync command target contains an unsupported field: ${key}`);
     }
   }
@@ -233,13 +267,21 @@ export function decodeSyncCommandTarget(value: unknown): SyncCommandTarget {
 
   const projectedRevision = expectedRevision ?? 0;
   const config = createRecord(configObject, projectedRevision, true).config;
+  if (Object.hasOwn(object, 'expectedRemoteBase') && object.expectedRemoteBase !== undefined) {
+    const expectedRemoteBase = decodeExpectedRemoteBase(object.expectedRemoteBase);
+    return deepFreeze({ config, expectedRevision, expectedRemoteBase });
+  }
   return deepFreeze({ config, expectedRevision });
 }
 
 export function createSyncCommandTarget(
   config: SyncConfig,
   expectedRevision: number | null,
+  expectedRemoteBase?: SyncCommandExpectedRemoteBase,
 ): SyncCommandTarget {
+  if (expectedRemoteBase !== undefined) {
+    return decodeSyncCommandTarget({ config, expectedRevision, expectedRemoteBase });
+  }
   return decodeSyncCommandTarget({ config, expectedRevision });
 }
 
@@ -255,6 +297,7 @@ export function replaceSyncConfigProvider(
     Object.entries(current).filter(([key]) => (
       !SYNC_CONFIG_METADATA_KEYS.has(key)
       && !SYNC_CONFIG_PROVIDER_KEYS.has(key)
+      && !SYNC_CONFIG_REMOTE_STATE_KEYS.has(key)
       && key !== 'lastSyncAt'
     )),
   );
@@ -276,6 +319,18 @@ function createRecord(
   const object = clonePlainJsonRecord(value, 'Sync configuration');
   const provider = decodeProvider(object.provider, object, allowProviderless);
   const lastSyncAt = decodeLastSyncAt(object.lastSyncAt);
+  if (Object.hasOwn(object, 'lastKnownRemoteGenerationId')) {
+    decodeOptionalNullableNonEmptyString(
+      object.lastKnownRemoteGenerationId,
+      'Sync configuration lastKnownRemoteGenerationId',
+    );
+  }
+  if (Object.hasOwn(object, 'lastKnownRemotePointerEtag')) {
+    decodeOptionalNullableString(
+      object.lastKnownRemotePointerEtag,
+      'Sync configuration lastKnownRemotePointerEtag',
+    );
+  }
 
   if (provider === 'webdav') {
     requireString(object.url, 'Sync configuration url');
@@ -341,6 +396,44 @@ function assertRevision(value: unknown, label: string, nullable: boolean): numbe
 function requireString(value: unknown, label: string): string {
   if (typeof value !== 'string') throw new Error(`${label} must be a string`);
   return value;
+}
+
+function decodeOptionalNullableString(value: unknown, label: string): string | null {
+  if (value === null) return null;
+  if (typeof value !== 'string') throw new Error(`${label} must be a string or null`);
+  return value;
+}
+
+function decodeOptionalNullableNonEmptyString(value: unknown, label: string): string | null {
+  if (value === null) return null;
+  if (typeof value !== 'string' || value.trim().length === 0) {
+    throw new Error(`${label} must be a non-empty string or null`);
+  }
+  return value;
+}
+
+function decodeExpectedRemoteBase(value: unknown): SyncCommandExpectedRemoteBase {
+  const object = clonePlainJsonRecord(value, 'Sync command expectedRemoteBase');
+  for (const key of Object.keys(object)) {
+    if (key !== 'generationId' && key !== 'pointerEtag') {
+      throw new Error(`Sync command expectedRemoteBase contains an unsupported field: ${key}`);
+    }
+  }
+  if (!Object.hasOwn(object, 'generationId')) {
+    throw new Error('Sync command expectedRemoteBase generationId is required');
+  }
+  const generationId = decodeOptionalNullableNonEmptyString(
+    object.generationId,
+    'Sync command expectedRemoteBase generationId',
+  );
+  if (Object.hasOwn(object, 'pointerEtag') && object.pointerEtag !== undefined) {
+    const pointerEtag = decodeOptionalNullableString(
+      object.pointerEtag,
+      'Sync command expectedRemoteBase pointerEtag',
+    );
+    return { generationId, pointerEtag };
+  }
+  return { generationId };
 }
 
 function clonePlainJsonRecord(value: unknown, label: string): Record<string, unknown> {

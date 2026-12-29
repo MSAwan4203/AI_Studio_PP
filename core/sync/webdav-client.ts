@@ -1,4 +1,16 @@
 import type { WebdavSyncConfig } from '../types';
+import {
+  StoragePreconditionFailedError,
+  type StorageConditionalPutOptions,
+  type StoragePutResult,
+  type StorageReadWithMetaResult,
+} from './storage-backend';
+
+function normalizeEtag(value: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
 
 function buildUrl(config: WebdavSyncConfig, file?: string): string {
   const base = config.url.replace(/\/+$/, '');
@@ -49,6 +61,14 @@ export async function webdavMkcol(config: WebdavSyncConfig): Promise<void> {
 }
 
 export async function webdavGet(config: WebdavSyncConfig, file: string): Promise<string | null> {
+  const result = await webdavGetWithMeta(config, file);
+  return result ? result.content : null;
+}
+
+export async function webdavGetWithMeta(
+  config: WebdavSyncConfig,
+  file: string,
+): Promise<StorageReadWithMetaResult | null> {
   const url = buildUrl(config, file);
   const res = await fetch(url, {
     method: 'GET',
@@ -56,15 +76,41 @@ export async function webdavGet(config: WebdavSyncConfig, file: string): Promise
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`下载 ${file} 失败 (HTTP ${res.status})`);
-  return res.text();
+  return {
+    content: await res.text(),
+    etag: normalizeEtag(res.headers.get('etag')),
+  };
 }
 
 export async function webdavPut(config: WebdavSyncConfig, file: string, content: string): Promise<void> {
+  await webdavPutConditional(config, file, content);
+}
+
+export async function webdavPutConditional(
+  config: WebdavSyncConfig,
+  file: string,
+  content: string,
+  options?: StorageConditionalPutOptions,
+): Promise<StoragePutResult> {
   const url = buildUrl(config, file);
+  const extraHeaders: Record<string, string> = {
+    'Content-Type': 'application/json; charset=utf-8',
+  };
+  if (options?.expectedEtag === null) {
+    extraHeaders['If-None-Match'] = '*';
+  } else if (typeof options?.expectedEtag === 'string' && options.expectedEtag.length > 0) {
+    extraHeaders['If-Match'] = options.expectedEtag;
+  }
   const res = await fetch(url, {
     method: 'PUT',
-    headers: headers(config, { 'Content-Type': 'application/json; charset=utf-8' }),
+    headers: headers(config, extraHeaders),
     body: content,
   });
+  if (res.status === 412) {
+    throw new StoragePreconditionFailedError(file, options?.expectedEtag ?? null);
+  }
   if (!res.ok) throw new Error(`上传 ${file} 失败 (HTTP ${res.status})`);
+  return {
+    etag: normalizeEtag(res.headers.get('etag')),
+  };
 }

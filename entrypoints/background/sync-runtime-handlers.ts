@@ -1,8 +1,10 @@
 import {
   createSyncCommandErrorResponse,
+  extractSyncRemoteConflict,
   type SyncDownloadResult,
   type SyncOperationCoordinator,
 } from '../../core/sync/operation-coordinator';
+import type { SyncRemoteConflictDetails } from '../../core/sync/generation';
 import type { RuntimeMessageContext } from '../../core/messaging/runtime-boundary';
 import {
   definePayloadlessRuntimeCommandHandler,
@@ -16,6 +18,8 @@ export interface SyncRuntimeHandlerDependencies {
     result: SyncDownloadResult,
     context: RuntimeMessageContext,
   ): Promise<void>;
+  onSyncConflict?(conflict: SyncRemoteConflictDetails, message: string): Promise<void>;
+  onSyncResolved?(lastSyncAt: number): Promise<void>;
 }
 
 export function createSyncRuntimeHandlers(
@@ -35,22 +39,38 @@ export function createSyncRuntimeHandlers(
       runSyncCommand(() => dependencies.coordinator.authorize(target))
     )),
     defineBackgroundPayloadRuntimeCommandHandler('WEBDAV_UPLOAD_LOCAL', (target) => (
-      runSyncCommand(() => dependencies.coordinator.upload(target))
+      runSyncCommand(async () => {
+        const result = await dependencies.coordinator.upload(target);
+        await dependencies.onSyncResolved?.(result.lastSyncAt);
+        return result;
+      }, dependencies.onSyncConflict)
     )),
     defineBackgroundPayloadRuntimeCommandHandler(
       'WEBDAV_DOWNLOAD_REMOTE',
-      (target, context) => runSyncCommand(() => dependencies.coordinator.download(
-        target,
-        (result) => dependencies.notifyDownloadedState(result, context),
-      )),
+      (target, context) => runSyncCommand(async () => {
+        const result = await dependencies.coordinator.download(
+          target,
+          (downloaded) => dependencies.notifyDownloadedState(downloaded, context),
+        );
+        await dependencies.onSyncResolved?.(result.lastSyncAt);
+        return result;
+      }),
     ),
   ]);
 }
 
-async function runSyncCommand<T>(operation: () => Promise<T>) {
+async function runSyncCommand<T>(
+  operation: () => Promise<T>,
+  onSyncConflict?: (conflict: SyncRemoteConflictDetails, message: string) => Promise<void>,
+) {
   try {
     return await operation();
   } catch (error) {
+    const conflict = extractSyncRemoteConflict(error);
+    if (conflict && onSyncConflict) {
+      const message = error instanceof Error ? error.message : String(error);
+      await onSyncConflict(conflict, message).catch(() => {});
+    }
     const response = createSyncCommandErrorResponse(error);
     if (response) return response;
     throw error;

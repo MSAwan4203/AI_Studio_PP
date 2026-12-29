@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GDriveSyncConfig, OneDriveSyncConfig, WebdavSyncConfig } from '../core/types';
 import { createStorageBackend } from '../core/sync/backend-factory';
+import { StoragePreconditionFailedError } from '../core/sync/storage-backend';
 import {
   getAccessToken,
   getOptionalRedirectUri,
@@ -333,5 +334,167 @@ describe('OneDrive backend', () => {
     ) ?? [];
     expect(calledUrl).toBeDefined();
     expect((init as RequestInit | undefined)?.method).toBe('PUT');
+  });
+
+  it('enforces ETag preconditions with If-Match / If-None-Match and maps HTTP 412', async () => {
+    let currentEtag = '"od-etag-1"';
+    const seenHeaders: Array<Record<string, string>> = [];
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('login.microsoftonline.com')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (init?.method === 'GET') {
+        return new Response('{"generationId":"g1"}', {
+          status: 200,
+          headers: { ETag: currentEtag },
+        });
+      }
+      const reqHeaders = (init?.headers ?? {}) as Record<string, string>;
+      seenHeaders.push(reqHeaders);
+      if (reqHeaders['If-Match'] && reqHeaders['If-Match'] !== currentEtag) {
+        return new Response('precondition failed', { status: 412 });
+      }
+      currentEtag = '"od-etag-2"';
+      return jsonResponse({ eTag: currentEtag });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createOneDriveBackend(config);
+    const read = await backend.getWithMeta!('sync-current.json');
+    expect(read).toEqual({ content: '{"generationId":"g1"}', etag: '"od-etag-1"' });
+
+    const written = await backend.putConditional!('sync-current.json', '{"generationId":"g2"}', {
+      expectedEtag: '"od-etag-1"',
+    });
+    expect(written).toEqual({ etag: '"od-etag-2"' });
+    expect(seenHeaders[0]['If-Match']).toBe('"od-etag-1"');
+
+    await expect(
+      backend.putConditional!('sync-current.json', '{"generationId":"g3"}', {
+        expectedEtag: '"od-etag-1"',
+      }),
+    ).rejects.toBeInstanceOf(StoragePreconditionFailedError);
+  });
+});
+
+describe('WebDAV & Google Drive conditional ETag enforcement', () => {
+  afterEach(() => {
+    invalidateToken('gdrive:cid-cond');
+    vi.unstubAllGlobals();
+  });
+
+  it('WebDAV sends If-Match / If-None-Match and throws StoragePreconditionFailedError on HTTP 412', async () => {
+    const config: WebdavSyncConfig = {
+      provider: 'webdav',
+      url: 'https://dav.example.test/root',
+      username: 'u',
+      password: 'p',
+      remotePath: 'AIStudioPP',
+      lastSyncAt: null,
+    };
+    let currentEtag: string | null = null;
+    const seenHeaders: Array<Record<string, string>> = [];
+    const fetchImpl = vi.fn<typeof fetch>(async (_input: string | URL | Request, init?: RequestInit) => {
+      if (init?.method === 'GET') {
+        if (!currentEtag) return new Response('missing', { status: 404 });
+        return new Response('{"generationId":"g1"}', {
+          status: 200,
+          headers: { ETag: currentEtag },
+        });
+      }
+      const reqHeaders = (init?.headers ?? {}) as Record<string, string>;
+      seenHeaders.push(reqHeaders);
+      if (reqHeaders['If-None-Match'] === '*' && currentEtag !== null) {
+        return new Response('exists', { status: 412 });
+      }
+      if (reqHeaders['If-Match'] && reqHeaders['If-Match'] !== currentEtag) {
+        return new Response('stale', { status: 412 });
+      }
+      currentEtag = currentEtag ? '"dav-etag-2"' : '"dav-etag-1"';
+      return new Response('', { status: 201, headers: { ETag: currentEtag } });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createStorageBackend(config);
+    expect(await backend.getWithMeta!('sync-current.json')).toBeNull();
+
+    const first = await backend.putConditional!('sync-current.json', '{"generationId":"g1"}', {
+      expectedEtag: null,
+    });
+    expect(first).toEqual({ etag: '"dav-etag-1"' });
+    expect(seenHeaders[0]['If-None-Match']).toBe('*');
+
+    const read = await backend.getWithMeta!('sync-current.json');
+    expect(read).toEqual({ content: '{"generationId":"g1"}', etag: '"dav-etag-1"' });
+
+    await expect(
+      backend.putConditional!('sync-current.json', '{"generationId":"g2"}', { expectedEtag: null }),
+    ).rejects.toBeInstanceOf(StoragePreconditionFailedError);
+
+    await expect(
+      backend.putConditional!('sync-current.json', '{"generationId":"g2"}', { expectedEtag: '"wrong"' }),
+    ).rejects.toBeInstanceOf(StoragePreconditionFailedError);
+  });
+
+  it('Google Drive verifies file version before conditional update and fails closed on version drift or 412', async () => {
+    const config: GDriveSyncConfig = {
+      provider: 'gdrive',
+      clientId: 'cid-cond',
+      clientSecret: 'sec',
+      refreshToken: 'rtok',
+      lastSyncAt: null,
+    };
+    let driveVersion = '1';
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/oauth2.googleapis.com/token')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (url.includes('/drive/v3/files?')) {
+        return jsonResponse({
+          files: [{
+            id: 'ptr-file-1',
+            name: 'sync-current.json',
+            version: driveVersion,
+            modifiedTime: '2026-07-13T10:00:00.000Z',
+          }],
+        });
+      }
+      if (url.includes('/drive/v3/files/ptr-file-1?alt=media')) {
+        return textResponse('{"generationId":"g1"}');
+      }
+      if (url.includes('upload/drive/v3/files/ptr-file-1') && init?.method === 'PATCH') {
+        driveVersion = '2';
+        return jsonResponse({ id: 'ptr-file-1', name: 'sync-current.json', version: driveVersion });
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createGDriveBackend(config);
+    const read = await backend.getWithMeta!('sync-current.json');
+    expect(read).toEqual({
+      content: '{"generationId":"g1"}',
+      etag: '"gdrive:ptr-file-1:1"',
+    });
+
+    // Attempting create-only when pointer already exists fails closed.
+    await expect(
+      backend.putConditional!('sync-current.json', '{"generationId":"g2"}', { expectedEtag: null }),
+    ).rejects.toBeInstanceOf(StoragePreconditionFailedError);
+
+    // Matching version succeeds and returns updated version token.
+    const updated = await backend.putConditional!('sync-current.json', '{"generationId":"g2"}', {
+      expectedEtag: '"gdrive:ptr-file-1:1"',
+    });
+    expect(updated).toEqual({ etag: '"gdrive:ptr-file-1:2"' });
+
+    // Stale version fails closed before PATCH is even sent.
+    await expect(
+      backend.putConditional!('sync-current.json', '{"generationId":"g3"}', {
+        expectedEtag: '"gdrive:ptr-file-1:1"',
+      }),
+    ).rejects.toBeInstanceOf(StoragePreconditionFailedError);
   });
 });

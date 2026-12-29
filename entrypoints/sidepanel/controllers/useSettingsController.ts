@@ -25,6 +25,7 @@ import type {
   OneDriveSyncConfig,
   PetConfig,
   PetPosition,
+  SyncCommandExpectedRemoteBase,
   SyncCommandTarget,
   SyncConfig,
   SyncCounts,
@@ -791,12 +792,20 @@ export function useSettingsController() {
               const detail = failure.error ? String(failure.error) : labels.resultFailed;
               throw new CommittedRemoteSyncWarning(`${labels.committedWarning} ${detail}`);
             }
-          } else if (failure.code === 'sync_operation_failed_after_config_commit') {
+          } else if (
+            failure.code === 'sync_operation_failed_after_config_commit'
+            || failure.code === 'sync_remote_conflict'
+          ) {
             const revision = requireSyncRevision(failure.revision);
             applyCommittedSyncTarget({
               ...target.command.config,
               lastSyncAt: requireNullableSyncTimestamp(failure.lastSyncAt),
             } as SyncConfig, revision);
+            if (failure.code === 'sync_remote_conflict') {
+              throw new CommittedRemoteSyncWarning(
+                failure.error ? String(failure.error) : labels.resultFailed,
+              );
+            }
           }
           throw new Error(failure.error ? String(failure.error) : labels.resultFailed);
         }
@@ -876,6 +885,29 @@ export function useSettingsController() {
     [runSyncAction],
   );
 
+  const applyRemoteTrackingFields = (
+    base: SyncConfig,
+    result: Record<string, unknown>,
+  ): SyncConfig => {
+    const next: Record<string, unknown> = {
+      ...base,
+      lastSyncAt: requireSyncTimestamp(result.lastSyncAt),
+    };
+    if (
+      Object.hasOwn(result, 'lastKnownRemoteGenerationId')
+      && (typeof result.lastKnownRemoteGenerationId === 'string' || result.lastKnownRemoteGenerationId === null)
+    ) {
+      next.lastKnownRemoteGenerationId = result.lastKnownRemoteGenerationId;
+    }
+    if (
+      Object.hasOwn(result, 'lastKnownRemotePointerEtag')
+      && (typeof result.lastKnownRemotePointerEtag === 'string' || result.lastKnownRemotePointerEtag === null)
+    ) {
+      next.lastKnownRemotePointerEtag = result.lastKnownRemotePointerEtag;
+    }
+    return next as unknown as SyncConfig;
+  };
+
   const handleUploadSync = useCallback(
     (target: CapturedSyncTarget, labels: {
       permissionDenied: string;
@@ -890,10 +922,40 @@ export function useSettingsController() {
         'uploading',
         'WEBDAV_UPLOAD_LOCAL',
         { ...labels, resultFailed: labels.failed },
-        (result) => ({
-          ...target.command.config,
-          lastSyncAt: requireSyncTimestamp(result.lastSyncAt),
-        } as SyncConfig),
+        (result) => applyRemoteTrackingFields(target.command.config, result),
+        (result) => setSyncMessage(labels.success(result.counts as SyncCounts | undefined)),
+      );
+    },
+    [runSyncAction],
+  );
+
+  const handleForceUploadSync = useCallback(
+    (
+      target: CapturedSyncTarget,
+      expectedRemoteBase: SyncCommandExpectedRemoteBase,
+      labels: {
+        permissionDenied: string;
+        operationFailed: string;
+        configChanged: string;
+        failed: string;
+        committedWarning: string;
+        success: (counts?: SyncCounts) => string;
+      },
+    ) => {
+      const forcedTarget: CapturedSyncTarget = {
+        formVersion: target.formVersion,
+        command: createSyncCommandTarget(
+          target.command.config,
+          target.command.expectedRevision,
+          expectedRemoteBase,
+        ),
+      };
+      void runSyncAction(
+        forcedTarget,
+        'uploading',
+        'WEBDAV_UPLOAD_LOCAL',
+        { ...labels, resultFailed: labels.failed },
+        (result) => applyRemoteTrackingFields(forcedTarget.command.config, result),
         (result) => setSyncMessage(labels.success(result.counts as SyncCounts | undefined)),
       );
     },
@@ -914,10 +976,7 @@ export function useSettingsController() {
         'downloading',
         'WEBDAV_DOWNLOAD_REMOTE',
         { ...labels, resultFailed: labels.failed },
-        (result) => ({
-          ...target.command.config,
-          lastSyncAt: requireSyncTimestamp(result.lastSyncAt),
-        } as SyncConfig),
+        (result) => applyRemoteTrackingFields(target.command.config, result),
         (result) => {
           const counts = result.counts as SyncCounts | undefined;
           setSyncMessage(labels.success(counts));
@@ -1077,6 +1136,7 @@ export function useSettingsController() {
     syncMessage,
     handleTestSync,
     handleUploadSync,
+    handleForceUploadSync,
     handleDownloadSync,
     handleAuthorizeSync,
     // data
