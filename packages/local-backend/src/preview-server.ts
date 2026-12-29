@@ -2,11 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import {
-  buildHealthPayload,
-  handleAuthenticatedApiRoute,
-  sendJson,
-} from './api-routes';
+import { buildHealthPayload, handleAuthenticatedApiRoute, sendJson } from './api-routes';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
@@ -63,9 +59,8 @@ function isAuthorizedRequest(
   if (verifyBearerToken(req.headers.authorization, config.authToken)) {
     return true;
   }
-  const headerToken = typeof req.headers['x-preview-token'] === 'string'
-    ? req.headers['x-preview-token'].trim()
-    : '';
+  const headerToken =
+    typeof req.headers['x-preview-token'] === 'string' ? req.headers['x-preview-token'].trim() : '';
   if (headerToken && isSameOriginRequest(req) && safeEqual(headerToken, previewSessionToken)) {
     return true;
   }
@@ -2667,7 +2662,14 @@ export async function startPreviewServer(): Promise<void> {
   const activeStreams = new Map<string, AbortController>();
 
   const server = http.createServer((req, res) => {
-    void handleRequest(req, res, { cwd, host, config, mcpManager, previewSessionToken, activeStreams }).catch((error) => {
+    void handleRequest(req, res, {
+      cwd,
+      host,
+      config,
+      mcpManager,
+      previewSessionToken,
+      activeStreams,
+    }).catch((error) => {
       if (!res.headersSent) {
         sendJson(
           res,
@@ -2798,7 +2800,12 @@ async function handleRequest(
   });
   if (handled) return;
 
-  sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` }, PREVIEW_JSON_HEADERS);
+  sendJson(
+    res,
+    404,
+    { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` },
+    PREVIEW_JSON_HEADERS,
+  );
 }
 
 if (isMainModuleUrl(import.meta.url, process.argv[1])) {

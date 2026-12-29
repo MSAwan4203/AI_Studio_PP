@@ -1,22 +1,42 @@
-import type { McpJsonRpcError, McpJsonRpcRequest, McpJsonRpcResponse, McpServerConfig } from '../types';
+import type {
+  McpJsonRpcError,
+  McpJsonRpcRequest,
+  McpJsonRpcResponse,
+  McpServerConfig,
+} from '../types';
 import { createAbortScope } from '../../network/abort';
+import {
+  McpTransportError,
+  assertWithinByteLimit,
+  isRetryableHttpStatus,
+  parseRetryAfterMs,
+  readChunkWithDeadline,
+  readResponseTextWithLimit,
+} from './retry';
 
-export class McpTransportError extends Error {
-  readonly code: string;
-  readonly retryable: boolean;
-
-  constructor(code: string, message: string, options?: { retryable?: boolean }) {
-    super(message);
-    this.name = 'McpTransportError';
-    this.code = code;
-    this.retryable = options?.retryable ?? true;
-  }
-}
+export {
+  MCP_DEFAULT_BASE_BACKOFF_MS,
+  MCP_DEFAULT_MAX_BACKOFF_MS,
+  MCP_DEFAULT_MAX_RETRY_ATTEMPTS,
+  McpTransportError,
+  assertWithinByteLimit,
+  computeRetryDelayMs,
+  isAmbiguousRetryAllowed,
+  isRetryableHttpStatus,
+  isSessionExpiredHttpStatus,
+  parseRetryAfterMs,
+  readChunkWithDeadline,
+  readResponseTextWithLimit,
+  sleepWithAbort,
+  throwIfAborted,
+} from './retry';
 
 export function getMcpEndpointUrl(server: McpServerConfig): URL {
   const url = server.transport.url;
   if (!url) {
-    throw new McpTransportError('mcp_endpoint_missing', 'MCP server URL is missing.', { retryable: false });
+    throw new McpTransportError('mcp_endpoint_missing', 'MCP server URL is missing.', {
+      retryable: false,
+    });
   }
   try {
     const parsed = new URL(url);
@@ -25,7 +45,9 @@ export function getMcpEndpointUrl(server: McpServerConfig): URL {
     }
     return parsed;
   } catch {
-    throw new McpTransportError('mcp_endpoint_invalid', `Invalid MCP server URL: ${url}`, { retryable: false });
+    throw new McpTransportError('mcp_endpoint_invalid', `Invalid MCP server URL: ${url}`, {
+      retryable: false,
+    });
   }
 }
 
@@ -92,7 +114,8 @@ export async function fetchWithTimeout(
       throw new McpTransportError('mcp_transport_timeout', `MCP request exceeded ${timeoutMs} ms.`);
     }
     if (err instanceof TypeError) {
-      const endpoint = typeof input === 'string' || input instanceof URL ? String(input) : 'configured endpoint';
+      const endpoint =
+        typeof input === 'string' || input instanceof URL ? String(input) : 'configured endpoint';
       throw new McpTransportError(
         'mcp_network_error',
         `Cannot reach MCP server at ${endpoint}. Start the local provider, verify the URL, then retry.`,
@@ -146,14 +169,14 @@ function throwSignalReason(signal: AbortSignal): never {
 export async function readJsonRpcResponse<TResult>(
   response: Response,
   expectedRequest?: McpJsonRpcRequest<any>,
-  options: { maxBytes?: number; timeoutMs?: number } = {},
+  options: { maxBytes?: number; timeoutMs?: number; deadline?: number; signal?: AbortSignal } = {},
 ): Promise<McpJsonRpcResponse<TResult>> {
   if (!response.ok) {
-    throw new McpTransportError(
-      'mcp_http_error',
-      `MCP server returned HTTP ${response.status}.`,
-      { retryable: response.status >= 500 },
-    );
+    throw new McpTransportError('mcp_http_error', `MCP server returned HTTP ${response.status}.`, {
+      retryable: isRetryableHttpStatus(response.status),
+      status: response.status,
+      retryAfterMs: parseRetryAfterMs(response.headers.get('retry-after')),
+    });
   }
 
   const contentType = response.headers.get('content-type') || '';
@@ -161,7 +184,10 @@ export async function readJsonRpcResponse<TResult>(
     return readSseJsonRpcResponse(response, expectedRequest, options);
   }
 
-  const raw = await readResponseTextWithLimit(response, options.maxBytes, options.timeoutMs);
+  const raw = await readResponseTextWithLimit(response, options.maxBytes, options.timeoutMs, {
+    deadline: options.deadline,
+    signal: options.signal,
+  });
   if (!raw.trim()) {
     throw invalidMcpResponse('MCP response body was empty.');
   }
@@ -176,7 +202,7 @@ export async function readJsonRpcResponse<TResult>(
 export async function readSseJsonRpcResponse<TResult>(
   response: Response,
   expectedRequest?: McpJsonRpcRequest<any>,
-  options: { maxBytes?: number; timeoutMs?: number } = {},
+  options: { maxBytes?: number; timeoutMs?: number; deadline?: number; signal?: AbortSignal } = {},
 ): Promise<McpJsonRpcResponse<TResult>> {
   if (!response.body) {
     throw new McpTransportError('mcp_sse_empty_body', 'MCP SSE response did not include a body.');
@@ -185,120 +211,49 @@ export async function readSseJsonRpcResponse<TResult>(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   // The connect fetch cleared its deadline once headers arrived; enforce a
-  // fresh one so a server that never emits the matching event cannot hang
+  // deadline so a server that never emits the matching event cannot hang
   // the request forever (M17).
-  const deadline = Date.now() + (options.timeoutMs ?? 30_000);
+  const deadline = options.deadline ?? Date.now() + (options.timeoutMs ?? 30_000);
   let buffer = '';
   let totalBytes = 0;
 
   while (true) {
-    const { done, value } = await readChunkWithDeadline(reader, deadline);
+    const { done, value } = await readChunkWithDeadline(reader, deadline, options.signal);
     if (done) break;
     totalBytes = assertWithinByteLimit(totalBytes, value.byteLength, options.maxBytes, reader);
     buffer += decoder.decode(value, { stream: true });
     const events = drainSseEvents(buffer);
     buffer = events.remainder;
     for (const event of events.events) {
+      if (!event.data) continue;
       const response = parseJsonRpcSseMessage<TResult>(event.data, expectedRequest);
       if (response) return response;
     }
   }
 
-  throw new McpTransportError('mcp_sse_response_missing', 'MCP SSE stream ended without a matching response.');
-}
-
-export async function readResponseTextWithLimit(
-  response: Response,
-  maxBytes?: number,
-  timeoutMs?: number,
-): Promise<string> {
-  if (!response.body) return response.text();
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  const deadline = Date.now() + (timeoutMs ?? 30_000);
-  let totalBytes = 0;
-  let raw = '';
-
-  while (true) {
-    const { done, value } = await readChunkWithDeadline(reader, deadline);
-    if (done) break;
-    totalBytes = assertWithinByteLimit(totalBytes, value.byteLength, maxBytes, reader);
-    raw += decoder.decode(value, { stream: true });
-  }
-
-  raw += decoder.decode();
-  return raw;
-}
-
-/**
- * Reads one body chunk with a hard phase deadline. A plain
- * `while (Date.now() < deadline)` loop only bounds time *between* chunks: a
- * server that sends headers (or the SSE endpoint event) and then holds the
- * connection open without delivering any body byte makes `reader.read()`
- * never resolve, so the deadline is never re-checked and the request hangs
- * forever. Racing the read against the remaining budget cancels the reader
- * and surfaces a transport timeout instead (M17).
- */
-export async function readChunkWithDeadline(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  deadline: number,
-): Promise<ReadableStreamReadResult<Uint8Array>> {
-  const remaining = deadline - Date.now();
-  if (remaining <= 0) {
-    await reader.cancel().catch(() => undefined);
-    throw new McpTransportError(
-      'mcp_transport_timeout',
-      'MCP response timed out while reading the body.',
-    );
-  }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      void reader.cancel().catch(() => undefined);
-      reject(new McpTransportError(
-        'mcp_transport_timeout',
-        'MCP response timed out while reading the body.',
-      ));
-    }, remaining);
-  });
-  try {
-    return await Promise.race([reader.read(), timeout]);
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
-  }
-}
-
-export function assertWithinByteLimit(
-  currentBytes: number,
-  nextBytes: number,
-  maxBytes: number | undefined,
-  reader?: ReadableStreamDefaultReader<Uint8Array>,
-): number {
-  const total = currentBytes + nextBytes;
-  if (maxBytes && total > maxBytes) {
-    reader?.cancel().catch(() => undefined);
-    throw new McpTransportError(
-      'mcp_response_too_large',
-      `MCP response exceeded ${maxBytes} bytes before parsing completed.`,
-      { retryable: false },
-    );
-  }
-  return total;
+  throw new McpTransportError(
+    'mcp_sse_response_missing',
+    'MCP SSE stream ended without a matching response.',
+  );
 }
 
 export interface SseEvent {
   event: string;
   data: string;
+  id?: string;
+  retry?: number;
 }
 
 export function drainSseEvents(buffer: string): { events: SseEvent[]; remainder: string } {
   const events: SseEvent[] = [];
   const boundaryPattern = /(?:\r\n|\r(?!\n)|\n)(?:\r\n|\r(?!\n)|\n)/g;
   let blockStart = 0;
-  let boundary: RegExpExecArray | null;
 
-  while ((boundary = boundaryPattern.exec(buffer)) !== null) {
+  for (
+    let boundary = boundaryPattern.exec(buffer);
+    boundary !== null;
+    boundary = boundaryPattern.exec(buffer)
+  ) {
     const event = parseSseEvent(buffer.slice(blockStart, boundary.index));
     if (event) events.push(event);
     blockStart = boundary.index + boundary[0].length;
@@ -337,7 +292,9 @@ export function normalizeJsonRpcResponse<TResult>(
     };
   }
   if (!isMcpJsonRpcError(raw.error)) {
-    throw invalidMcpResponse('MCP response error must contain an integer numeric code and string message.');
+    throw invalidMcpResponse(
+      'MCP response error must contain an integer numeric code and string message.',
+    );
   }
   return {
     jsonrpc: '2.0',
@@ -374,14 +331,20 @@ function invalidMcpResponse(message: string): McpTransportError {
 }
 
 function isMcpResponseId(value: unknown): value is string | number | null {
-  return value === null || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
+  return (
+    value === null ||
+    typeof value === 'string' ||
+    (typeof value === 'number' && Number.isFinite(value))
+  );
 }
 
 function isMcpJsonRpcError(value: unknown): value is McpJsonRpcError {
-  return isPlainRecord(value) &&
+  return (
+    isPlainRecord(value) &&
     typeof value.code === 'number' &&
     Number.isInteger(value.code) &&
-    typeof value.message === 'string';
+    typeof value.message === 'string'
+  );
 }
 
 function assertJsonRpcServerMessage(raw: Record<string, unknown>): void {
@@ -391,8 +354,7 @@ function assertJsonRpcServerMessage(raw: Record<string, unknown>): void {
   if (typeof raw.method !== 'string') {
     throw invalidMcpResponse('MCP server message method must be a string.');
   }
-  if (Object.hasOwn(raw, 'result') ||
-      Object.hasOwn(raw, 'error')) {
+  if (Object.hasOwn(raw, 'result') || Object.hasOwn(raw, 'error')) {
     throw invalidMcpResponse('MCP server request or notification cannot contain result or error.');
   }
   if (Object.hasOwn(raw, 'id') && !isMcpResponseId(raw.id)) {
@@ -413,14 +375,34 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null;
 }
 
-function parseSseEvent(block: string): SseEvent | null {
+export function parseSseEvent(block: string): SseEvent | null {
   const lines = block.split(/\r\n|\r|\n/);
   let event = 'message';
+  let id: string | undefined;
+  let retry: number | undefined;
   const data: string[] = [];
   for (const line of lines) {
-    if (line.startsWith('event:')) event = line.slice(6).trim();
-    if (line.startsWith('data:')) data.push(line.slice(5).trim());
+    if (!line || line.startsWith(':')) continue;
+    if (line.startsWith('event:')) {
+      event = line.slice(6).trim();
+    } else if (line.startsWith('data:')) {
+      data.push(line.slice(5).trim());
+    } else if (line.startsWith('id:')) {
+      const value = line.slice(3).trim();
+      if (!value.includes('\0')) id = value;
+    } else if (line.startsWith('retry:')) {
+      const rawRetry = line.slice(6).trim();
+      if (/^\d+$/.test(rawRetry)) {
+        const parsed = Number.parseInt(rawRetry, 10);
+        if (Number.isSafeInteger(parsed)) retry = parsed;
+      }
+    }
   }
-  if (data.length === 0) return null;
-  return { event, data: data.join('\n') };
+  if (data.length === 0 && id === undefined && retry === undefined) return null;
+  return {
+    event,
+    data: data.join('\n'),
+    ...(id !== undefined ? { id } : {}),
+    ...(retry !== undefined ? { retry } : {}),
+  };
 }

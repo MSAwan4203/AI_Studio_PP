@@ -4,21 +4,21 @@ import { createMcpServer, getAllMcpServers } from '../core/mcp/store';
 import { savePreset, getAllPresets } from '../core/preset/store';
 import { addCustomScenario, getAllScenarios } from '../core/scenario/store';
 import { getAllSkills, replaceAllCustomSkills } from '../core/skill/registry';
-import {
-  parseValidatedArray,
-  validateStoredMemory,
-} from '../core/sync/schema';
+import { parseValidatedArray, validateStoredMemory } from '../core/sync/schema';
 import { decodePreset as validatePreset } from '../core/preset/codec';
 import {
   decodeGitHubSkillSource as validateGitHubSkillSource,
   decodeSkill as validateSkill,
   decodeSkillImportSource as validateSkillImportSource,
 } from '../core/skill/codec';
-import type { GitHubSkillSource, LocalSkillSource, Memory, Skill, SystemPromptPreset } from '../core/types';
-import {
-  fetchBundledSkillAsset,
-  getBundledSkillAssetUrl,
-} from './helpers/bundled-skill-assets';
+import type {
+  GitHubSkillSource,
+  LocalSkillSource,
+  Memory,
+  Skill,
+  SystemPromptPreset,
+} from '../core/types';
+import { fetchBundledSkillAsset, getBundledSkillAssetUrl } from './helpers/bundled-skill-assets';
 
 let storage: Record<string, unknown>;
 
@@ -86,8 +86,12 @@ describe('persisted user data i18n boundaries', () => {
     const englishRemote = english.find((skill) => skill.name === remoteSkill.name);
     const chineseRemote = chinese.find((skill) => skill.name === remoteSkill.name);
 
-    expect(english.find((skill) => skill.name === 'shell')?.description).toContain('Local command-line assistant');
-    expect(chinese.find((skill) => skill.name === 'shell')?.description).toContain('本地命令行助手');
+    expect(english.find((skill) => skill.name === 'shell')?.description).toContain(
+      'Local command-line assistant',
+    );
+    expect(chinese.find((skill) => skill.name === 'shell')?.description).toContain(
+      '本地命令行助手',
+    );
     expect(englishCustom?.description).toBe(customSkill.description);
     expect(chineseCustom?.description).toBe(customSkill.description);
     expect(englishCustom?.instructions).toBe(customSkill.instructions);
@@ -138,10 +142,12 @@ describe('persisted user data i18n boundaries', () => {
     });
 
     expect((await getAllPresets())[0]).toEqual(preset);
-    expect((await getAllScenarios()).find((item) => item.id === scenario.id)?.template)
-      .toBe(`请处理：${preservedText}\n{text}`);
-    expect((await getAllAutomations()).find((item) => item.id === automation.id)?.prompt)
-      .toBe(`Automation prompt should stay raw: ${preservedText}`);
+    expect((await getAllScenarios()).find((item) => item.id === scenario.id)?.template).toBe(
+      `请处理：${preservedText}\n{text}`,
+    );
+    expect((await getAllAutomations()).find((item) => item.id === automation.id)?.prompt).toBe(
+      `Automation prompt should stay raw: ${preservedText}`,
+    );
 
     const [mcpServer] = await getAllMcpServers({ includeSecrets: true });
     expect(mcpServer.displayName).toBe('Shell Local 中文');
@@ -213,13 +219,29 @@ describe('persisted user data i18n boundaries', () => {
       warnings: ['保留本地路径'],
     };
 
-    expect(parseValidatedArray('memories.json', JSON.stringify([memory]), validateStoredMemory)[0]).toEqual(memory);
-    expect(parseValidatedArray('skills.json', JSON.stringify([skill]), validateSkill)[0]).toEqual(skill);
-    expect(parseValidatedArray('presets.json', JSON.stringify([preset]), validatePreset)[0]).toEqual(preset);
-    expect(parseValidatedArray('skill-sources.json', JSON.stringify([source]), validateGitHubSkillSource)[0])
-      .toEqual(source);
-    expect(parseValidatedArray('skill-sources.json', JSON.stringify([localSource]), validateSkillImportSource)[0])
-      .toEqual(localSource);
+    expect(
+      parseValidatedArray('memories.json', JSON.stringify([memory]), validateStoredMemory)[0],
+    ).toEqual(memory);
+    expect(parseValidatedArray('skills.json', JSON.stringify([skill]), validateSkill)[0]).toEqual(
+      skill,
+    );
+    expect(
+      parseValidatedArray('presets.json', JSON.stringify([preset]), validatePreset)[0],
+    ).toEqual(preset);
+    expect(
+      parseValidatedArray(
+        'skill-sources.json',
+        JSON.stringify([source]),
+        validateGitHubSkillSource,
+      )[0],
+    ).toEqual(source);
+    expect(
+      parseValidatedArray(
+        'skill-sources.json',
+        JSON.stringify([localSource]),
+        validateSkillImportSource,
+      )[0],
+    ).toEqual(localSource);
   });
 
   it('accepts a GitHub source imported from the repository root (empty rootPath)', () => {
@@ -246,7 +268,12 @@ describe('persisted user data i18n boundaries', () => {
 
     expect(validateGitHubSkillSource(repoRootSource)).toEqual(repoRootSource);
     expect(validateSkillImportSource(repoRootSource)).toEqual(repoRootSource);
-    expect(parseValidatedArray('skill-sources.json', JSON.stringify([repoRootSource]), validateSkillImportSource)[0])
-      .toEqual(repoRootSource);
+    expect(
+      parseValidatedArray(
+        'skill-sources.json',
+        JSON.stringify([repoRootSource]),
+        validateSkillImportSource,
+      )[0],
+    ).toEqual(repoRootSource);
   });
 });

@@ -17,9 +17,17 @@ export const DEEPSEEK_ROUTE_CONTRACT = {
 
 export const LEGAL_DEEPSEEK_ROUTE_FIXTURES = [
   { route: 'completion', method: 'POST', url: 'https://chat.deepseek.com/api/v0/chat/completion' },
-  { route: 'editMessage', method: 'POST', url: 'https://chat.deepseek.com/api/v0/chat/edit_message' },
+  {
+    route: 'editMessage',
+    method: 'POST',
+    url: 'https://chat.deepseek.com/api/v0/chat/edit_message',
+  },
   { route: 'regenerate', method: 'POST', url: 'https://chat.deepseek.com/api/v0/chat/regenerate' },
-  { route: 'history', method: 'GET', url: 'https://chat.deepseek.com/api/v0/chat/history_messages?chat_session_id=one' },
+  {
+    route: 'history',
+    method: 'GET',
+    url: 'https://chat.deepseek.com/api/v0/chat/history_messages?chat_session_id=one',
+  },
   {
     route: 'completion',
     method: 'POST',

@@ -41,9 +41,26 @@ function testT(key: LocaleMessageKey, params?: MessageParams): string {
 
 describe('createStorageBackend routing', () => {
   it('routes each provider to its backend implementation', () => {
-    const webdav: WebdavSyncConfig = { provider: 'webdav', url: 'https://dav', username: 'u', password: 'p', remotePath: 'r', lastSyncAt: null };
-    const gdrive: GDriveSyncConfig = { provider: 'gdrive', clientId: 'c', clientSecret: 's', lastSyncAt: null };
-    const onedrive: OneDriveSyncConfig = { provider: 'onedrive', clientId: 'c', clientSecret: 's', lastSyncAt: null };
+    const webdav: WebdavSyncConfig = {
+      provider: 'webdav',
+      url: 'https://dav',
+      username: 'u',
+      password: 'p',
+      remotePath: 'r',
+      lastSyncAt: null,
+    };
+    const gdrive: GDriveSyncConfig = {
+      provider: 'gdrive',
+      clientId: 'c',
+      clientSecret: 's',
+      lastSyncAt: null,
+    };
+    const onedrive: OneDriveSyncConfig = {
+      provider: 'onedrive',
+      clientId: 'c',
+      clientSecret: 's',
+      lastSyncAt: null,
+    };
 
     // No throw + distinct objects per provider is the contract.
     expect(typeof createStorageBackend(webdav).put).toBe('function');
@@ -70,17 +87,17 @@ describe('oauth token management', () => {
     });
 
     expect(getOptionalRedirectUri()).toBeNull();
-    expect(() => getRedirectUri(testT))
-      .toThrow('translated:background.sync.identityUnavailable');
-    await expect(runAuthCodeFlow('https://accounts.example.test/auth', testT))
-      .rejects.toThrow('translated:background.sync.identityUnavailable');
+    expect(() => getRedirectUri(testT)).toThrow('translated:background.sync.identityUnavailable');
+    await expect(runAuthCodeFlow('https://accounts.example.test/auth', testT)).rejects.toThrow(
+      'translated:background.sync.identityUnavailable',
+    );
     expect(launchWebAuthFlow).not.toHaveBeenCalled();
   });
 
   it('runs OAuth through the sync-owned identity port when permission and APIs exist', async () => {
-    const launchWebAuthFlow = vi.fn(async () => (
-      'https://test-ext.chromiumapp.org/#code=authorization-code'
-    ));
+    const launchWebAuthFlow = vi.fn(
+      async () => 'https://test-ext.chromiumapp.org/#code=authorization-code',
+    );
     vi.stubGlobal('chrome', {
       runtime: { getManifest: () => ({ permissions: ['identity'] }) },
       identity: {
@@ -90,8 +107,9 @@ describe('oauth token management', () => {
     });
 
     expect(getOptionalRedirectUri()).toBe('https://test-ext.chromiumapp.org/');
-    await expect(runAuthCodeFlow('https://accounts.example.test/auth', testT))
-      .resolves.toBe('authorization-code');
+    await expect(runAuthCodeFlow('https://accounts.example.test/auth', testT)).resolves.toBe(
+      'authorization-code',
+    );
     expect(launchWebAuthFlow).toHaveBeenCalledWith({
       url: 'https://accounts.example.test/auth',
       interactive: true,
@@ -132,8 +150,12 @@ describe('oauth token management', () => {
     });
     vi.stubGlobal('fetch', fetchImpl);
 
-    const first = await getAccessToken('test-key', 'refresh-account-a', REFRESH_URL, { client_id: 'c' });
-    const second = await getAccessToken('test-key', 'refresh-account-b', REFRESH_URL, { client_id: 'c' });
+    const first = await getAccessToken('test-key', 'refresh-account-a', REFRESH_URL, {
+      client_id: 'c',
+    });
+    const second = await getAccessToken('test-key', 'refresh-account-b', REFRESH_URL, {
+      client_id: 'c',
+    });
 
     expect(first).toBe('token-1');
     expect(second).toBe('token-2');
@@ -143,11 +165,16 @@ describe('oauth token management', () => {
   });
 
   it('uses the injected translator for token refresh failures', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => textResponse('bad token', 500)));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => textResponse('bad token', 500)),
+    );
 
     await expect(
       getAccessToken('test-key', 'refresh', REFRESH_URL, { client_id: 'c' }, testT),
-    ).rejects.toThrow('translated:background.sync.oauthRefreshFailed {"status":500,"detail":": bad token"}');
+    ).rejects.toThrow(
+      'translated:background.sync.oauthRefreshFailed {"status":500,"detail":": bad token"}',
+    );
   });
 
   it('retries once with a fresh token on 401', async () => {
@@ -164,7 +191,14 @@ describe('oauth token management', () => {
     });
     vi.stubGlobal('fetch', fetchImpl);
 
-    const res = await authedFetch('test-key', 'refresh', REFRESH_URL, { client_id: 'c' }, 'https://api.test/resource', { method: 'GET' });
+    const res = await authedFetch(
+      'test-key',
+      'refresh',
+      REFRESH_URL,
+      { client_id: 'c' },
+      'https://api.test/resource',
+      { method: 'GET' },
+    );
     expect(res.ok).toBe(true);
     // 1 initial token + 1 API 401 + 1 refresh token + 1 API retry.
     expect(fetchImpl).toHaveBeenCalledTimes(4);
@@ -201,76 +235,88 @@ describe('Google Drive backend', () => {
   });
 
   it('uses the newest live object as the canonical file when Drive contains duplicate names', async () => {
-    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url.includes('/oauth2.googleapis.com/token')) {
-        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
-      }
-      if (url.includes('/drive/v3/files?')) {
-        return jsonResponse({
-          files: [
-            {
-              id: 'old-file',
-              name: 'sync-current.json',
-              createdTime: '2026-07-13T10:00:00.000Z',
-              modifiedTime: '2026-07-13T10:00:00.000Z',
-            },
-            {
-              id: 'new-file',
-              name: 'sync-current.json',
-              createdTime: '2026-07-13T10:01:00.000Z',
-              modifiedTime: '2026-07-13T10:02:00.000Z',
-            },
-          ],
-        });
-      }
-      if (url.includes('/drive/v3/files/new-file?alt=media')) return textResponse('{"canonical":true}');
-      if (url.includes('upload/drive/v3/files/new-file') && init?.method === 'PATCH') {
-        return new Response('{}', { status: 200 });
-      }
-      return new Response('unexpected', { status: 500 });
-    });
+    const fetchImpl = vi.fn<typeof fetch>(
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('/oauth2.googleapis.com/token')) {
+          return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+        }
+        if (url.includes('/drive/v3/files?')) {
+          return jsonResponse({
+            files: [
+              {
+                id: 'old-file',
+                name: 'sync-current.json',
+                createdTime: '2026-07-13T10:00:00.000Z',
+                modifiedTime: '2026-07-13T10:00:00.000Z',
+              },
+              {
+                id: 'new-file',
+                name: 'sync-current.json',
+                createdTime: '2026-07-13T10:01:00.000Z',
+                modifiedTime: '2026-07-13T10:02:00.000Z',
+              },
+            ],
+          });
+        }
+        if (url.includes('/drive/v3/files/new-file?alt=media'))
+          return textResponse('{"canonical":true}');
+        if (url.includes('upload/drive/v3/files/new-file') && init?.method === 'PATCH') {
+          return new Response('{}', { status: 200 });
+        }
+        return new Response('unexpected', { status: 500 });
+      },
+    );
     vi.stubGlobal('fetch', fetchImpl);
 
     const backend = createGDriveBackend(config);
     expect(await backend.get('sync-current.json')).toBe('{"canonical":true}');
     await backend.put('sync-current.json', '{"candidate":true}');
     const queryUrl = fetchImpl.mock.calls
-      .map(([input]) => typeof input === 'string' ? input : input.toString())
+      .map(([input]) => (typeof input === 'string' ? input : input.toString()))
       .find((url) => url.includes('/drive/v3/files?'));
     expect(queryUrl).toContain('pageSize=1000');
     expect(new URL(queryUrl!).searchParams.get('q')).toContain('trashed = false');
-    expect(fetchImpl.mock.calls.some(([input, init]) => (
-      (typeof input === 'string' ? input : input.toString()).includes('/new-file')
-      && init?.method === 'PATCH'
-    ))).toBe(true);
+    expect(
+      fetchImpl.mock.calls.some(
+        ([input, init]) =>
+          (typeof input === 'string' ? input : input.toString()).includes('/new-file') &&
+          init?.method === 'PATCH',
+      ),
+    ).toBe(true);
   });
 
   it('uses the injected translator when Google Drive is not authorized', async () => {
     const backend = createGDriveBackend({ ...config, refreshToken: undefined }, testT);
 
-    await expect(backend.test()).rejects.toThrow('translated:background.sync.gdriveMissingAuthorization');
+    await expect(backend.test()).rejects.toThrow(
+      'translated:background.sync.gdriveMissingAuthorization',
+    );
   });
 
   it('put creates a file when absent, updates when present', async () => {
     let listHasFile = false;
-    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url.includes('/oauth2.googleapis.com/token')) {
-        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
-      }
-      if (url.includes('/drive/v3/files') && init?.method === 'GET') {
-        return jsonResponse(listHasFile ? { files: [{ id: 'file-1', name: 'memories.json' }] } : { files: [] });
-      }
-      if (url.includes('upload/drive/v3/files') && init?.method === 'POST') {
-        listHasFile = true;
-        return jsonResponse({ id: 'file-1' });
-      }
-      if (url.includes('upload/drive/v3/files/file-1') && init?.method === 'PATCH') {
-        return new Response('{}', { status: 200 });
-      }
-      return new Response('unexpected', { status: 500 });
-    });
+    const fetchImpl = vi.fn<typeof fetch>(
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('/oauth2.googleapis.com/token')) {
+          return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+        }
+        if (url.includes('/drive/v3/files') && init?.method === 'GET') {
+          return jsonResponse(
+            listHasFile ? { files: [{ id: 'file-1', name: 'memories.json' }] } : { files: [] },
+          );
+        }
+        if (url.includes('upload/drive/v3/files') && init?.method === 'POST') {
+          listHasFile = true;
+          return jsonResponse({ id: 'file-1' });
+        }
+        if (url.includes('upload/drive/v3/files/file-1') && init?.method === 'PATCH') {
+          return new Response('{}', { status: 200 });
+        }
+        return new Response('unexpected', { status: 500 });
+      },
+    );
     vi.stubGlobal('fetch', fetchImpl);
 
     const backend = createGDriveBackend(config);
@@ -284,58 +330,63 @@ describe('Google Drive backend', () => {
   });
 
   it('paginates across nextPageToken pages and keeps get read-only', async () => {
-    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url.includes('/oauth2.googleapis.com/token')) {
-        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
-      }
-      if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
-        const parsed = new URL(url);
-        const pageToken = parsed.searchParams.get('pageToken');
-        if (!pageToken) {
-          return jsonResponse({
-            nextPageToken: 'page-2',
-            files: [
-              {
-                id: 'old-page-1',
-                name: 'sync-current.json',
-                createdTime: '2026-07-13T10:00:00.000Z',
-                modifiedTime: '2026-07-13T10:00:00.000Z',
-              },
-            ],
-          });
+    const fetchImpl = vi.fn<typeof fetch>(
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('/oauth2.googleapis.com/token')) {
+          return jsonResponse({ access_token: 'atok', expires_in: 3600 });
         }
-        if (pageToken === 'page-2') {
-          return jsonResponse({
-            files: [
-              {
-                id: 'other-file',
-                name: 'other.json',
-                createdTime: '2026-07-13T12:00:00.000Z',
-                modifiedTime: '2026-07-13T12:00:00.000Z',
-              },
-              {
-                id: 'new-page-2',
-                name: 'sync-current.json',
-                createdTime: '2026-07-13T10:05:00.000Z',
-                modifiedTime: '2026-07-13T10:10:00.000Z',
-              },
-            ],
-          });
+        if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
+          const parsed = new URL(url);
+          const pageToken = parsed.searchParams.get('pageToken');
+          if (!pageToken) {
+            return jsonResponse({
+              nextPageToken: 'page-2',
+              files: [
+                {
+                  id: 'old-page-1',
+                  name: 'sync-current.json',
+                  createdTime: '2026-07-13T10:00:00.000Z',
+                  modifiedTime: '2026-07-13T10:00:00.000Z',
+                },
+              ],
+            });
+          }
+          if (pageToken === 'page-2') {
+            return jsonResponse({
+              files: [
+                {
+                  id: 'other-file',
+                  name: 'other.json',
+                  createdTime: '2026-07-13T12:00:00.000Z',
+                  modifiedTime: '2026-07-13T12:00:00.000Z',
+                },
+                {
+                  id: 'new-page-2',
+                  name: 'sync-current.json',
+                  createdTime: '2026-07-13T10:05:00.000Z',
+                  modifiedTime: '2026-07-13T10:10:00.000Z',
+                },
+              ],
+            });
+          }
         }
-      }
-      if (url.includes('/drive/v3/files/new-page-2?alt=media') && init?.method === 'GET') {
-        return textResponse('{"from":"page-2"}');
-      }
-      return new Response('unexpected', { status: 500 });
-    });
+        if (url.includes('/drive/v3/files/new-page-2?alt=media') && init?.method === 'GET') {
+          return textResponse('{"from":"page-2"}');
+        }
+        return new Response('unexpected', { status: 500 });
+      },
+    );
     vi.stubGlobal('fetch', fetchImpl);
 
     const backend = createGDriveBackend(config);
     expect(await backend.get('sync-current.json')).toBe('{"from":"page-2"}');
 
     const listCalls = fetchImpl.mock.calls
-      .map(([input, init]) => ({ url: typeof input === 'string' ? input : input.toString(), method: init?.method }))
+      .map(([input, init]) => ({
+        url: typeof input === 'string' ? input : input.toString(),
+        method: init?.method,
+      }))
       .filter((call) => call.url.includes('/drive/v3/files?') && call.method === 'GET');
     expect(listCalls).toHaveLength(2);
     const firstParams = new URL(listCalls[0].url).searchParams;
@@ -347,50 +398,52 @@ describe('Google Drive backend', () => {
 
   it('breaks ties deterministically across pages and stops on repeated nextPageToken', async () => {
     let listRequests = 0;
-    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url.includes('/oauth2.googleapis.com/token')) {
-        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
-      }
-      if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
-        listRequests += 1;
-        const pageToken = new URL(url).searchParams.get('pageToken');
-        if (!pageToken) {
+    const fetchImpl = vi.fn<typeof fetch>(
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('/oauth2.googleapis.com/token')) {
+          return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+        }
+        if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
+          listRequests += 1;
+          const pageToken = new URL(url).searchParams.get('pageToken');
+          if (!pageToken) {
+            return jsonResponse({
+              nextPageToken: 'stuck-token',
+              files: [
+                {
+                  id: 'file-c',
+                  name: 'sync-current.json',
+                  createdTime: '2026-07-13T10:05:00.000Z',
+                  modifiedTime: '2026-07-13T10:10:00.000Z',
+                },
+                {
+                  id: 'file-b',
+                  name: 'sync-current.json',
+                  createdTime: '2026-07-13T10:01:00.000Z',
+                  modifiedTime: '2026-07-13T10:10:00.000Z',
+                },
+              ],
+            });
+          }
           return jsonResponse({
             nextPageToken: 'stuck-token',
             files: [
               {
-                id: 'file-c',
+                id: 'file-a',
                 name: 'sync-current.json',
                 createdTime: '2026-07-13T10:05:00.000Z',
-                modifiedTime: '2026-07-13T10:10:00.000Z',
-              },
-              {
-                id: 'file-b',
-                name: 'sync-current.json',
-                createdTime: '2026-07-13T10:01:00.000Z',
                 modifiedTime: '2026-07-13T10:10:00.000Z',
               },
             ],
           });
         }
-        return jsonResponse({
-          nextPageToken: 'stuck-token',
-          files: [
-            {
-              id: 'file-a',
-              name: 'sync-current.json',
-              createdTime: '2026-07-13T10:05:00.000Z',
-              modifiedTime: '2026-07-13T10:10:00.000Z',
-            },
-          ],
-        });
-      }
-      if (url.includes('/drive/v3/files/file-a?alt=media') && init?.method === 'GET') {
-        return textResponse('{"winner":"file-a"}');
-      }
-      return new Response('unexpected', { status: 500 });
-    });
+        if (url.includes('/drive/v3/files/file-a?alt=media') && init?.method === 'GET') {
+          return textResponse('{"winner":"file-a"}');
+        }
+        return new Response('unexpected', { status: 500 });
+      },
+    );
     vi.stubGlobal('fetch', fetchImpl);
 
     const backend = createGDriveBackend(config);
@@ -400,67 +453,69 @@ describe('Google Drive backend', () => {
 
   it('put updates the canonical file first and deletes stale duplicates on a best-effort basis', async () => {
     const actions: string[] = [];
-    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url.includes('/oauth2.googleapis.com/token')) {
-        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
-      }
-      if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
-        const pageToken = new URL(url).searchParams.get('pageToken');
-        if (!pageToken) {
+    const fetchImpl = vi.fn<typeof fetch>(
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('/oauth2.googleapis.com/token')) {
+          return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+        }
+        if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
+          const pageToken = new URL(url).searchParams.get('pageToken');
+          if (!pageToken) {
+            return jsonResponse({
+              nextPageToken: 'p2',
+              files: [
+                {
+                  id: 'dup-404',
+                  name: 'sync-current.json',
+                  createdTime: '2026-07-13T09:00:00.000Z',
+                  modifiedTime: '2026-07-13T09:00:00.000Z',
+                },
+                {
+                  id: 'canonical-file',
+                  name: 'sync-current.json',
+                  createdTime: '2026-07-13T11:00:00.000Z',
+                  modifiedTime: '2026-07-13T11:00:00.000Z',
+                },
+              ],
+            });
+          }
           return jsonResponse({
-            nextPageToken: 'p2',
             files: [
               {
-                id: 'dup-404',
+                id: 'dup-500',
                 name: 'sync-current.json',
-                createdTime: '2026-07-13T09:00:00.000Z',
-                modifiedTime: '2026-07-13T09:00:00.000Z',
+                createdTime: '2026-07-13T10:00:00.000Z',
+                modifiedTime: '2026-07-13T10:00:00.000Z',
               },
               {
-                id: 'canonical-file',
+                id: 'dup-204',
                 name: 'sync-current.json',
-                createdTime: '2026-07-13T11:00:00.000Z',
-                modifiedTime: '2026-07-13T11:00:00.000Z',
+                createdTime: '2026-07-13T08:00:00.000Z',
+                modifiedTime: '2026-07-13T08:00:00.000Z',
               },
             ],
           });
         }
-        return jsonResponse({
-          files: [
-            {
-              id: 'dup-500',
-              name: 'sync-current.json',
-              createdTime: '2026-07-13T10:00:00.000Z',
-              modifiedTime: '2026-07-13T10:00:00.000Z',
-            },
-            {
-              id: 'dup-204',
-              name: 'sync-current.json',
-              createdTime: '2026-07-13T08:00:00.000Z',
-              modifiedTime: '2026-07-13T08:00:00.000Z',
-            },
-          ],
-        });
-      }
-      if (url.includes('upload/drive/v3/files/canonical-file') && init?.method === 'PATCH') {
-        actions.push('PATCH:canonical-file');
-        return new Response('{}', { status: 200 });
-      }
-      if (url.endsWith('/drive/v3/files/dup-500') && init?.method === 'DELETE') {
-        actions.push('DELETE:dup-500');
-        return new Response('server error', { status: 500 });
-      }
-      if (url.endsWith('/drive/v3/files/dup-404') && init?.method === 'DELETE') {
-        actions.push('DELETE:dup-404');
-        return new Response('not found', { status: 404 });
-      }
-      if (url.endsWith('/drive/v3/files/dup-204') && init?.method === 'DELETE') {
-        actions.push('DELETE:dup-204');
-        return new Response(null, { status: 204 });
-      }
-      return new Response('unexpected', { status: 500 });
-    });
+        if (url.includes('upload/drive/v3/files/canonical-file') && init?.method === 'PATCH') {
+          actions.push('PATCH:canonical-file');
+          return new Response('{}', { status: 200 });
+        }
+        if (url.endsWith('/drive/v3/files/dup-500') && init?.method === 'DELETE') {
+          actions.push('DELETE:dup-500');
+          return new Response('server error', { status: 500 });
+        }
+        if (url.endsWith('/drive/v3/files/dup-404') && init?.method === 'DELETE') {
+          actions.push('DELETE:dup-404');
+          return new Response('not found', { status: 404 });
+        }
+        if (url.endsWith('/drive/v3/files/dup-204') && init?.method === 'DELETE') {
+          actions.push('DELETE:dup-204');
+          return new Response(null, { status: 204 });
+        }
+        return new Response('unexpected', { status: 500 });
+      },
+    );
     vi.stubGlobal('fetch', fetchImpl);
 
     const backend = createGDriveBackend(config);
@@ -474,34 +529,36 @@ describe('Google Drive backend', () => {
   });
 
   it('put does not delete duplicates when updating the canonical file fails', async () => {
-    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url.includes('/oauth2.googleapis.com/token')) {
-        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
-      }
-      if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
-        return jsonResponse({
-          files: [
-            {
-              id: 'canonical-file',
-              name: 'sync-current.json',
-              createdTime: '2026-07-13T11:00:00.000Z',
-              modifiedTime: '2026-07-13T11:00:00.000Z',
-            },
-            {
-              id: 'stale-dup',
-              name: 'sync-current.json',
-              createdTime: '2026-07-13T09:00:00.000Z',
-              modifiedTime: '2026-07-13T09:00:00.000Z',
-            },
-          ],
-        });
-      }
-      if (url.includes('upload/drive/v3/files/canonical-file') && init?.method === 'PATCH') {
-        return new Response('upload failed', { status: 503 });
-      }
-      return new Response('unexpected', { status: 500 });
-    });
+    const fetchImpl = vi.fn<typeof fetch>(
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('/oauth2.googleapis.com/token')) {
+          return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+        }
+        if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
+          return jsonResponse({
+            files: [
+              {
+                id: 'canonical-file',
+                name: 'sync-current.json',
+                createdTime: '2026-07-13T11:00:00.000Z',
+                modifiedTime: '2026-07-13T11:00:00.000Z',
+              },
+              {
+                id: 'stale-dup',
+                name: 'sync-current.json',
+                createdTime: '2026-07-13T09:00:00.000Z',
+                modifiedTime: '2026-07-13T09:00:00.000Z',
+              },
+            ],
+          });
+        }
+        if (url.includes('upload/drive/v3/files/canonical-file') && init?.method === 'PATCH') {
+          return new Response('upload failed', { status: 503 });
+        }
+        return new Response('unexpected', { status: 500 });
+      },
+    );
     vi.stubGlobal('fetch', fetchImpl);
 
     const backend = createGDriveBackend(config);
@@ -542,21 +599,23 @@ describe('OneDrive backend', () => {
   });
 
   it('put issues a PUT to the app-root content endpoint', async () => {
-    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      if (url.includes('login.microsoftonline.com')) {
-        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
-      }
-      return new Response('{}', { status: 200 });
-    });
+    const fetchImpl = vi.fn<typeof fetch>(
+      async (input: string | URL | Request, _init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        if (url.includes('login.microsoftonline.com')) {
+          return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+        }
+        return new Response('{}', { status: 200 });
+      },
+    );
     vi.stubGlobal('fetch', fetchImpl);
 
     const backend = createOneDriveBackend(config);
     await backend.put('skills.json', '[]');
 
-    const [calledUrl, init] = fetchImpl.mock.calls.find(
-      ([url]) => typeof url === 'string' && url.includes('approot'),
-    ) ?? [];
+    const [calledUrl, init] =
+      fetchImpl.mock.calls.find(([url]) => typeof url === 'string' && url.includes('approot')) ??
+      [];
     expect(calledUrl).toBeDefined();
     expect((init as RequestInit | undefined)?.method).toBe('PUT');
   });

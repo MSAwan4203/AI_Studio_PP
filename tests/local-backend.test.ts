@@ -14,6 +14,7 @@ import {
   sendJson,
 } from '../packages/local-backend/src/api-routes';
 import { isMcpToolReadOnly, LocalMcpManager } from '../packages/local-backend/src/mcp-manager';
+import { resolveAllowedCorsOrigin } from '../packages/local-backend/src/security';
 import {
   isMainModuleUrl,
   startLocalBackendServer,
@@ -32,12 +33,74 @@ describe('main module detection', () => {
   });
 
   it('does not treat a different module as the entry point', () => {
+    expect(isMainModuleUrl('file:///C:/app/server.ts', 'C:\\app\\other.ts')).toBe(false);
+  });
+});
+
+describe('resolveAllowedCorsOrigin', () => {
+  it('serializes chrome-extension and moz-extension origins from protocol and hostname', () => {
+    const emptyAllowlist = new Set<string>();
+    expect(resolveAllowedCorsOrigin('chrome-extension://abcdefghijklmnop', emptyAllowlist)).toBe(
+      'chrome-extension://abcdefghijklmnop',
+    );
     expect(
-      isMainModuleUrl(
-        'file:///C:/app/server.ts',
-        'C:\\app\\other.ts',
+      resolveAllowedCorsOrigin(
+        'moz-extension://12345678-1234-1234-1234-123456789abc',
+        emptyAllowlist,
       ),
-    ).toBe(false);
+    ).toBe('moz-extension://12345678-1234-1234-1234-123456789abc');
+  });
+
+  it('enforces allowedExtensionIds when configured', () => {
+    const allowlist = new Set(['allowedext123', '12345678-1234-1234-1234-123456789abc']);
+    expect(resolveAllowedCorsOrigin('chrome-extension://allowedext123', allowlist)).toBe(
+      'chrome-extension://allowedext123',
+    );
+    expect(
+      resolveAllowedCorsOrigin('moz-extension://12345678-1234-1234-1234-123456789abc', allowlist),
+    ).toBe('moz-extension://12345678-1234-1234-1234-123456789abc');
+    expect(resolveAllowedCorsOrigin('chrome-extension://otherext456', allowlist)).toBeNull();
+    expect(
+      resolveAllowedCorsOrigin('moz-extension://99999999-9999-9999-9999-999999999999', allowlist),
+    ).toBeNull();
+  });
+
+  it('rejects extension origins with empty hostnames or malformed URL components', () => {
+    const emptyAllowlist = new Set<string>();
+    const malformedOrigins = [
+      'chrome-extension://',
+      'moz-extension://',
+      'chrome-extension:///path',
+      'chrome-extension://abcdefghijklmnop:8080',
+      'moz-extension://12345678-1234-1234-1234-123456789abc:8443',
+      'chrome-extension://user@abcdefghijklmnop',
+      'chrome-extension://user:pass@abcdefghijklmnop',
+      'chrome-extension://abcdefghijklmnop/',
+      'chrome-extension://abcdefghijklmnop/sidepanel.html',
+      'moz-extension://12345678-1234-1234-1234-123456789abc/index.html',
+      'chrome-extension://abcdefghijklmnop?foo=bar',
+      'chrome-extension://abcdefghijklmnop?',
+      'chrome-extension://abcdefghijklmnop#section',
+      'chrome-extension://abcdefghijklmnop#',
+    ];
+    for (const origin of malformedOrigins) {
+      expect(resolveAllowedCorsOrigin(origin, emptyAllowlist), origin).toBeNull();
+    }
+  });
+
+  it('preserves existing origin rules for AI Studio, localhost, missing, and untrusted origins', () => {
+    const emptyAllowlist = new Set<string>();
+    expect(resolveAllowedCorsOrigin('https://aistudio.google.com', emptyAllowlist)).toBe(
+      'https://aistudio.google.com',
+    );
+    expect(resolveAllowedCorsOrigin('http://127.0.0.1:4173', emptyAllowlist)).toBe(
+      'http://127.0.0.1:4173',
+    );
+    expect(resolveAllowedCorsOrigin('http://localhost:3000', emptyAllowlist)).toBe(
+      'http://localhost:3000',
+    );
+    expect(resolveAllowedCorsOrigin(undefined, emptyAllowlist)).toBeNull();
+    expect(resolveAllowedCorsOrigin('https://evil.example.com', emptyAllowlist)).toBeNull();
   });
 });
 
@@ -71,7 +134,7 @@ describe('AI Studio++ Local Node Backend', () => {
   it('reports health without exposing API key status when unauthenticated', async () => {
     const res = await fetch(`${baseUrl}/api/health`);
     expect(res.status).toBe(200);
-    const data = await res.json() as Record<string, unknown>;
+    const data = (await res.json()) as Record<string, unknown>;
     expect(data.ok).toBe(true);
     expect(data.authorized).toBe(false);
     expect(data.geminiApiKeyConfigured).toBeUndefined();
@@ -92,12 +155,74 @@ describe('AI Studio++ Local Node Backend', () => {
     expect(res.headers.get('access-control-allow-origin')).toBe('https://aistudio.google.com');
   });
 
+  it('echoes canonical chrome-extension and moz-extension CORS origins instead of null', async () => {
+    const chromeOrigin = 'chrome-extension://abcdefghijklmnop';
+    const chromeRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: chromeOrigin },
+    });
+    expect(chromeRes.status).toBe(200);
+    expect(chromeRes.headers.get('access-control-allow-origin')).toBe(chromeOrigin);
+
+    const mozOrigin = 'moz-extension://12345678-1234-1234-1234-123456789abc';
+    const mozRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: mozOrigin },
+    });
+    expect(mozRes.status).toBe(200);
+    expect(mozRes.headers.get('access-control-allow-origin')).toBe(mozOrigin);
+  });
+
+  it('rejects malformed extension CORS origins with HTTP 403', async () => {
+    for (const origin of [
+      'chrome-extension://',
+      'chrome-extension://abcdefghijklmnop:8080',
+      'chrome-extension://abcdefghijklmnop/path',
+    ]) {
+      const res = await fetch(`${baseUrl}/api/health`, {
+        headers: { Origin: origin },
+      });
+      expect(res.status, origin).toBe(403);
+      expect(res.headers.get('access-control-allow-origin')).toBeNull();
+    }
+  });
+
+  it('enforces allowedExtensionIds on HTTP requests to the local backend', async () => {
+    const allowlistedServer = await startLocalBackendServer({
+      host: '127.0.0.1',
+      port: 0,
+      authToken: token,
+      authTokenGenerated: false,
+      shellRoot: workspaceDir,
+      mcpServersFile: join(workspaceDir, 'mcp-servers.json'),
+      allowedExtensionIds: new Set(['allowedext123']),
+    });
+    try {
+      const addr = allowlistedServer.server.address() as AddressInfo;
+      const allowlistedUrl = `http://127.0.0.1:${addr.port}`;
+
+      const allowedRes = await fetch(`${allowlistedUrl}/api/health`, {
+        headers: { Origin: 'chrome-extension://allowedext123' },
+      });
+      expect(allowedRes.status).toBe(200);
+      expect(allowedRes.headers.get('access-control-allow-origin')).toBe(
+        'chrome-extension://allowedext123',
+      );
+
+      const blockedRes = await fetch(`${allowlistedUrl}/api/health`, {
+        headers: { Origin: 'chrome-extension://blockedext456' },
+      });
+      expect(blockedRes.status).toBe(403);
+      expect(blockedRes.headers.get('access-control-allow-origin')).toBeNull();
+    } finally {
+      await allowlistedServer.close();
+    }
+  });
+
   it('returns status and local workspace tools when paired with Bearer token', async () => {
     const res = await fetch(`${baseUrl}/api/status`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(res.status).toBe(200);
-    const data = await res.json() as Record<string, unknown>;
+    const data = (await res.json()) as Record<string, unknown>;
     expect(data.ok).toBe(true);
     expect(data.defaultModel).toBe('gemini-helium');
     expect(data.toolCount).toBeGreaterThanOrEqual(4);
@@ -117,7 +242,10 @@ describe('AI Studio++ Local Node Backend', () => {
       }),
     });
     expect(listRes.status).toBe(200);
-    const listData = await listRes.json() as { ok: boolean; result: { ok: boolean; detail: string } };
+    const listData = (await listRes.json()) as {
+      ok: boolean;
+      result: { ok: boolean; detail: string };
+    };
     expect(listData.ok).toBe(true);
     expect(listData.result.ok).toBe(true);
     expect(listData.result.detail).toContain('hello.txt');
@@ -134,7 +262,10 @@ describe('AI Studio++ Local Node Backend', () => {
         approved: false,
       }),
     });
-    const readData = await readRes.json() as { ok: boolean; result: { ok: boolean; detail: string } };
+    const readData = (await readRes.json()) as {
+      ok: boolean;
+      result: { ok: boolean; detail: string };
+    };
     expect(readData.result.ok).toBe(true);
     expect(readData.result.detail).toContain('Hello from AI Studio++ workspace');
   });
@@ -152,7 +283,7 @@ describe('AI Studio++ Local Node Backend', () => {
         approved: true,
       }),
     });
-    const data = await res.json() as { ok: boolean; result: { ok: boolean; detail: string } };
+    const data = (await res.json()) as { ok: boolean; result: { ok: boolean; detail: string } };
     expect(data.result.ok).toBe(false);
     expect(data.result.detail.toLowerCase()).toContain('escapes');
   });
@@ -170,7 +301,10 @@ describe('AI Studio++ Local Node Backend', () => {
         approved: false,
       }),
     });
-    const writeData = await writeRes.json() as { ok: boolean; result: { ok: boolean; detail: string } };
+    const writeData = (await writeRes.json()) as {
+      ok: boolean;
+      result: { ok: boolean; detail: string };
+    };
     expect(writeData.result.ok).toBe(false);
     expect(writeData.result.detail.toLowerCase()).toContain('approval');
 
@@ -186,7 +320,10 @@ describe('AI Studio++ Local Node Backend', () => {
         approved: false,
       }),
     });
-    const execData = await execRes.json() as { ok: boolean; result: { ok: boolean; detail: string } };
+    const execData = (await execRes.json()) as {
+      ok: boolean;
+      result: { ok: boolean; detail: string };
+    };
     expect(execData.result.ok).toBe(false);
     expect(execData.result.detail.toLowerCase()).toContain('approval');
   });
@@ -204,7 +341,10 @@ describe('AI Studio++ Local Node Backend', () => {
         approved: true,
       }),
     });
-    const execData = await execRes.json() as { ok: boolean; result: { ok: boolean; detail: string } };
+    const execData = (await execRes.json()) as {
+      ok: boolean;
+      result: { ok: boolean; detail: string };
+    };
     expect(execData.result.ok).toBe(true);
     expect(execData.result.detail).toContain('ok-local-exec');
   });
@@ -218,14 +358,18 @@ describe('AI Studio++ Local Node Backend', () => {
     expect(isMcpToolReadOnly({ name: 'delete_worker' })).toBe(false);
     expect(isMcpToolReadOnly({ name: 'get_and_update_issue' })).toBe(false);
     expect(isMcpToolReadOnly({ name: 'opaque_custom_action' })).toBe(false);
-    expect(isMcpToolReadOnly({
-      name: 'custom_lookup',
-      annotations: { readOnlyHint: true, destructiveHint: false },
-    })).toBe(true);
-    expect(isMcpToolReadOnly({
-      name: 'list_items',
-      annotations: { destructiveHint: true },
-    })).toBe(false);
+    expect(
+      isMcpToolReadOnly({
+        name: 'custom_lookup',
+        annotations: { readOnlyHint: true, destructiveHint: false },
+      }),
+    ).toBe(true);
+    expect(
+      isMcpToolReadOnly({
+        name: 'list_items',
+        annotations: { destructiveHint: true },
+      }),
+    ).toBe(false);
   });
 
   it('exposes GitHub, Sentry, Cloudflare, and Custom read-only MCP presets', async () => {
@@ -233,15 +377,20 @@ describe('AI Studio++ Local Node Backend', () => {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(res.status).toBe(200);
-    const data = await res.json() as { ok: boolean; presets: Array<{ id: string; readOnly: boolean }> };
+    const data = (await res.json()) as {
+      ok: boolean;
+      presets: Array<{ id: string; readOnly: boolean }>;
+    };
     expect(data.ok).toBe(true);
     const ids = data.presets.map((p) => p.id);
-    expect(ids).toEqual(expect.arrayContaining([
-      'github-readonly',
-      'sentry-readonly',
-      'cloudflare-readonly',
-      'custom-readonly',
-    ]));
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        'github-readonly',
+        'sentry-readonly',
+        'cloudflare-readonly',
+        'custom-readonly',
+      ]),
+    );
     expect(data.presets.every((p) => p.readOnly === true)).toBe(true);
   });
 
@@ -306,7 +455,7 @@ describe('AI Studio++ Local Node Backend', () => {
         }),
       });
       expect(addRes.status).toBe(201);
-      const addData = await addRes.json() as {
+      const addData = (await addRes.json()) as {
         ok: boolean;
         server: {
           id: string;
@@ -337,7 +486,7 @@ describe('AI Studio++ Local Node Backend', () => {
       const toolsRes = await fetch(`${baseUrl}/api/tools`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      const toolsData = await toolsRes.json() as {
+      const toolsData = (await toolsRes.json()) as {
         ok: boolean;
         tools: Array<{ name: string; requiresApproval: boolean; risk: string }>;
       };
@@ -359,7 +508,10 @@ describe('AI Studio++ Local Node Backend', () => {
           approved: false,
         }),
       });
-      const execReadData = await execReadRes.json() as { ok: boolean; result: { ok: boolean; detail: string } };
+      const execReadData = (await execReadRes.json()) as {
+        ok: boolean;
+        result: { ok: boolean; detail: string };
+      };
       expect(execReadData.result.ok).toBe(true);
       expect(execReadData.result.detail).toContain('ran:list_issues');
 
@@ -376,7 +528,7 @@ describe('AI Studio++ Local Node Backend', () => {
           approved: true,
         }),
       });
-      const execWriteData = await execWriteRes.json() as { ok: boolean; result: { ok: boolean } };
+      const execWriteData = (await execWriteRes.json()) as { ok: boolean; result: { ok: boolean } };
       expect(execWriteData.result.ok).toBe(false);
 
       // Workspace snapshot for Google Drive sync MUST strip auth headers & env secrets
@@ -384,7 +536,7 @@ describe('AI Studio++ Local Node Backend', () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       expect(snapRes.status).toBe(200);
-      const snapData = await snapRes.json() as {
+      const snapData = (await snapRes.json()) as {
         ok: boolean;
         snapshot: {
           schemaVersion: number;
@@ -401,10 +553,13 @@ describe('AI Studio++ Local Node Backend', () => {
       expect(JSON.stringify(snapData.snapshot)).not.toContain('ghp_super_secret_readonly_token');
 
       // Cleanup server
-      const delRes = await fetch(`${baseUrl}/api/mcp/servers/${encodeURIComponent(addData.server.id)}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const delRes = await fetch(
+        `${baseUrl}/api/mcp/servers/${encodeURIComponent(addData.server.id)}`,
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
       expect(delRes.status).toBe(200);
 
       // Restore from snapshot re-registers safe Read-Only MCP config
@@ -417,15 +572,18 @@ describe('AI Studio++ Local Node Backend', () => {
         body: JSON.stringify({ mcpServers: snapData.snapshot.mcpServers }),
       });
       expect(restoreRes.status).toBe(200);
-      const restoreData = await restoreRes.json() as { ok: boolean; restoredCount: number };
+      const restoreData = (await restoreRes.json()) as { ok: boolean; restoredCount: number };
       expect(restoreData.ok).toBe(true);
       expect(restoreData.restoredCount).toBe(1);
 
       // Final cleanup
-      const delAfterRestore = await fetch(`${baseUrl}/api/mcp/servers/${encodeURIComponent(addData.server.id)}`, {
-        method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const delAfterRestore = await fetch(
+        `${baseUrl}/api/mcp/servers/${encodeURIComponent(addData.server.id)}`,
+        {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
       expect(delAfterRestore.status).toBe(200);
     } finally {
       await new Promise<void>((resolve) => mockMcp.close(() => resolve()));
@@ -461,7 +619,10 @@ describe('shared local backend api-routes helpers and router', () => {
     };
   }
 
-  function createMockRequest(method: string, bodyChunks: Array<string | Buffer> = []): IncomingMessage {
+  function createMockRequest(
+    method: string,
+    bodyChunks: Array<string | Buffer> = [],
+  ): IncomingMessage {
     const stream = Readable.from(bodyChunks) as unknown as IncomingMessage;
     stream.method = method;
     return stream;
@@ -486,7 +647,9 @@ describe('shared local backend api-routes helpers and router', () => {
   });
 
   it('readJsonBody parses JSON objects, handles empty bodies, rejects non-objects, and enforces the 2MB limit', async () => {
-    expect(await readJsonBody(createMockRequest('POST', ['{"hello":"world"}']))).toEqual({ hello: 'world' });
+    expect(await readJsonBody(createMockRequest('POST', ['{"hello":"world"}']))).toEqual({
+      hello: 'world',
+    });
     expect(await readJsonBody(createMockRequest('POST', ['   ']))).toEqual({});
 
     await expect(readJsonBody(createMockRequest('POST', ['[1, 2, 3]']))).rejects.toThrow(
@@ -624,7 +787,13 @@ describe('Workspace Console Google Drive client', () => {
 
   function handleLocalApiFallback(url: string): Response | null {
     if (url.endsWith('/api/status')) {
-      return jsonRes({ ok: true, defaultModel: 'gemini-helium', toolCount: 0, mcpCount: 0, geminiApiKeyConfigured: false });
+      return jsonRes({
+        ok: true,
+        defaultModel: 'gemini-helium',
+        toolCount: 0,
+        mcpCount: 0,
+        geminiApiKeyConfigured: false,
+      });
     }
     if (url.endsWith('/api/tools')) return jsonRes({ ok: true, tools: [] });
     if (url.endsWith('/api/mcp/servers')) return jsonRes({ ok: true, servers: [] });
@@ -694,12 +863,16 @@ describe('Workspace Console Google Drive client', () => {
       await dom.window.eval('refreshGdriveBackupMeta()');
       expect(driveListUrls).toHaveLength(2);
       const firstParams = new URL(driveListUrls[0]).searchParams;
-      expect(firstParams.get('fields')).toBe('nextPageToken,files(id,name,createdTime,modifiedTime,size)');
+      expect(firstParams.get('fields')).toBe(
+        'nextPageToken,files(id,name,createdTime,modifiedTime,size)',
+      );
       expect(firstParams.get('orderBy')).toBe('modifiedTime desc,createdTime desc');
       expect(firstParams.get('pageSize')).toBe('100');
       expect(new URL(driveListUrls[1]).searchParams.get('pageToken')).toBe('page-2');
 
-      const state = dom.window.eval('({ canonicalId: gdriveRemoteFile && gdriveRemoteFile.id, dupIds: gdriveDuplicateFiles.map((f) => f.id) })') as {
+      const state = dom.window.eval(
+        '({ canonicalId: gdriveRemoteFile && gdriveRemoteFile.id, dupIds: gdriveDuplicateFiles.map((f) => f.id) })',
+      ) as {
         canonicalId: string | null;
         dupIds: string[];
       };
@@ -713,75 +886,81 @@ describe('Workspace Console Google Drive client', () => {
   it('uploadWorkspaceSnapshotToDrive patches the canonical file and best-effort deletes stale duplicates', async () => {
     const actions: string[] = [];
     let listPhase = 0;
-    const mockFetch = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      const local = handleLocalApiFallback(url);
-      if (local) return local;
-      if (url.startsWith('https://www.googleapis.com/drive/v3/files?') && init?.method === 'GET') {
-        listPhase += 1;
-        if (listPhase === 1) {
+    const mockFetch = vi.fn<typeof fetch>(
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        const local = handleLocalApiFallback(url);
+        if (local) return local;
+        if (
+          url.startsWith('https://www.googleapis.com/drive/v3/files?') &&
+          init?.method === 'GET'
+        ) {
+          listPhase += 1;
+          if (listPhase === 1) {
+            return jsonRes({
+              files: [
+                {
+                  id: 'dup-404',
+                  name: 'aistudio-pp-workspace-sync.json',
+                  createdTime: '2026-07-13T08:00:00.000Z',
+                  modifiedTime: '2026-07-13T08:00:00.000Z',
+                  size: '50',
+                },
+                {
+                  id: 'canonical-backup',
+                  name: 'aistudio-pp-workspace-sync.json',
+                  createdTime: '2026-07-13T10:00:00.000Z',
+                  modifiedTime: '2026-07-13T10:00:00.000Z',
+                  size: '150',
+                },
+                {
+                  id: 'dup-500',
+                  name: 'aistudio-pp-workspace-sync.json',
+                  createdTime: '2026-07-13T09:00:00.000Z',
+                  modifiedTime: '2026-07-13T09:00:00.000Z',
+                  size: '75',
+                },
+              ],
+            });
+          }
           return jsonRes({
             files: [
-              {
-                id: 'dup-404',
-                name: 'aistudio-pp-workspace-sync.json',
-                createdTime: '2026-07-13T08:00:00.000Z',
-                modifiedTime: '2026-07-13T08:00:00.000Z',
-                size: '50',
-              },
               {
                 id: 'canonical-backup',
                 name: 'aistudio-pp-workspace-sync.json',
                 createdTime: '2026-07-13T10:00:00.000Z',
-                modifiedTime: '2026-07-13T10:00:00.000Z',
-                size: '150',
-              },
-              {
-                id: 'dup-500',
-                name: 'aistudio-pp-workspace-sync.json',
-                createdTime: '2026-07-13T09:00:00.000Z',
-                modifiedTime: '2026-07-13T09:00:00.000Z',
-                size: '75',
+                modifiedTime: '2026-07-13T12:00:00.000Z',
+                size: '160',
               },
             ],
           });
         }
-        return jsonRes({
-          files: [
-            {
-              id: 'canonical-backup',
-              name: 'aistudio-pp-workspace-sync.json',
-              createdTime: '2026-07-13T10:00:00.000Z',
-              modifiedTime: '2026-07-13T12:00:00.000Z',
-              size: '160',
-            },
-          ],
-        });
-      }
-      if (url.includes('/upload/drive/v3/files/canonical-backup?uploadType=media') && init?.method === 'PATCH') {
-        actions.push('PATCH:canonical-backup');
-        return jsonRes({ id: 'canonical-backup' });
-      }
-      if (url.endsWith('/drive/v3/files/dup-500') && init?.method === 'DELETE') {
-        actions.push('DELETE:dup-500');
-        return new Response('transient failure', { status: 500 });
-      }
-      if (url.endsWith('/drive/v3/files/dup-404') && init?.method === 'DELETE') {
-        actions.push('DELETE:dup-404');
-        return new Response('not found', { status: 404 });
-      }
-      return new Response('unexpected', { status: 500 });
-    });
+        if (
+          url.includes('/upload/drive/v3/files/canonical-backup?uploadType=media') &&
+          init?.method === 'PATCH'
+        ) {
+          actions.push('PATCH:canonical-backup');
+          return jsonRes({ id: 'canonical-backup' });
+        }
+        if (url.endsWith('/drive/v3/files/dup-500') && init?.method === 'DELETE') {
+          actions.push('DELETE:dup-500');
+          return new Response('transient failure', { status: 500 });
+        }
+        if (url.endsWith('/drive/v3/files/dup-404') && init?.method === 'DELETE') {
+          actions.push('DELETE:dup-404');
+          return new Response('not found', { status: 404 });
+        }
+        return new Response('unexpected', { status: 500 });
+      },
+    );
 
     const dom = await mountConsoleDom(mockFetch);
     try {
       await dom.window.eval('uploadWorkspaceSnapshotToDrive(false)');
-      expect(actions).toEqual([
-        'PATCH:canonical-backup',
-        'DELETE:dup-500',
-        'DELETE:dup-404',
-      ]);
-      const state = dom.window.eval('({ canonicalId: gdriveRemoteFile && gdriveRemoteFile.id, dupCount: gdriveDuplicateFiles.length })') as {
+      expect(actions).toEqual(['PATCH:canonical-backup', 'DELETE:dup-500', 'DELETE:dup-404']);
+      const state = dom.window.eval(
+        '({ canonicalId: gdriveRemoteFile && gdriveRemoteFile.id, dupCount: gdriveDuplicateFiles.length })',
+      ) as {
         canonicalId: string | null;
         dupCount: number;
       };
@@ -794,64 +973,78 @@ describe('Workspace Console Google Drive client', () => {
 
   it('delete button removes both the canonical backup and every duplicate copy across pages', async () => {
     const deletedIds: string[] = [];
-    const mockFetch = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
-      const url = typeof input === 'string' ? input : input.toString();
-      const local = handleLocalApiFallback(url);
-      if (local) return local;
-      if (url.startsWith('https://www.googleapis.com/drive/v3/files?') && init?.method === 'GET') {
-        const pageToken = new URL(url).searchParams.get('pageToken');
-        if (!pageToken) {
+    const mockFetch = vi.fn<typeof fetch>(
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = typeof input === 'string' ? input : input.toString();
+        const local = handleLocalApiFallback(url);
+        if (local) return local;
+        if (
+          url.startsWith('https://www.googleapis.com/drive/v3/files?') &&
+          init?.method === 'GET'
+        ) {
+          const pageToken = new URL(url).searchParams.get('pageToken');
+          if (!pageToken) {
+            return jsonRes({
+              nextPageToken: 'p2',
+              files: [
+                {
+                  id: 'canonical-backup',
+                  name: 'aistudio-pp-workspace-sync.json',
+                  createdTime: '2026-07-13T10:00:00.000Z',
+                  modifiedTime: '2026-07-13T10:00:00.000Z',
+                  size: '150',
+                },
+              ],
+            });
+          }
           return jsonRes({
-            nextPageToken: 'p2',
             files: [
               {
-                id: 'canonical-backup',
+                id: 'dup-backup-1',
                 name: 'aistudio-pp-workspace-sync.json',
-                createdTime: '2026-07-13T10:00:00.000Z',
-                modifiedTime: '2026-07-13T10:00:00.000Z',
-                size: '150',
+                createdTime: '2026-07-13T09:00:00.000Z',
+                modifiedTime: '2026-07-13T09:00:00.000Z',
+                size: '100',
+              },
+              {
+                id: 'dup-backup-2',
+                name: 'aistudio-pp-workspace-sync.json',
+                createdTime: '2026-07-13T08:00:00.000Z',
+                modifiedTime: '2026-07-13T08:00:00.000Z',
+                size: '90',
               },
             ],
           });
         }
-        return jsonRes({
-          files: [
-            {
-              id: 'dup-backup-1',
-              name: 'aistudio-pp-workspace-sync.json',
-              createdTime: '2026-07-13T09:00:00.000Z',
-              modifiedTime: '2026-07-13T09:00:00.000Z',
-              size: '100',
-            },
-            {
-              id: 'dup-backup-2',
-              name: 'aistudio-pp-workspace-sync.json',
-              createdTime: '2026-07-13T08:00:00.000Z',
-              modifiedTime: '2026-07-13T08:00:00.000Z',
-              size: '90',
-            },
-          ],
-        });
-      }
-      if (url.startsWith('https://www.googleapis.com/drive/v3/files/') && init?.method === 'DELETE') {
-        const id = decodeURIComponent(url.split('/').pop() ?? '');
-        deletedIds.push(id);
-        return new Response(null, { status: id === 'dup-backup-2' ? 404 : 204 });
-      }
-      return new Response('unexpected', { status: 500 });
-    });
+        if (
+          url.startsWith('https://www.googleapis.com/drive/v3/files/') &&
+          init?.method === 'DELETE'
+        ) {
+          const id = decodeURIComponent(url.split('/').pop() ?? '');
+          deletedIds.push(id);
+          return new Response(null, { status: id === 'dup-backup-2' ? 404 : 204 });
+        }
+        return new Response('unexpected', { status: 500 });
+      },
+    );
 
     const dom = await mountConsoleDom(mockFetch);
     try {
       await dom.window.eval('refreshGdriveBackupMeta()');
-      const deleteBtn = dom.window.document.getElementById('gdrive-delete-btn') as HTMLButtonElement;
-      const confirmOkBtn = dom.window.document.getElementById('confirm-modal-ok') as HTMLButtonElement;
+      const deleteBtn = dom.window.document.getElementById(
+        'gdrive-delete-btn',
+      ) as HTMLButtonElement;
+      const confirmOkBtn = dom.window.document.getElementById(
+        'confirm-modal-ok',
+      ) as HTMLButtonElement;
       deleteBtn.click();
       confirmOkBtn.click();
       await new Promise((resolve) => setTimeout(resolve, 20));
 
       expect(deletedIds).toEqual(['canonical-backup', 'dup-backup-1', 'dup-backup-2']);
-      const state = dom.window.eval('({ remote: gdriveRemoteFile, dups: gdriveDuplicateFiles.length })') as {
+      const state = dom.window.eval(
+        '({ remote: gdriveRemoteFile, dups: gdriveDuplicateFiles.length })',
+      ) as {
         remote: unknown;
         dups: number;
       };
@@ -862,4 +1055,3 @@ describe('Workspace Console Google Drive client', () => {
     }
   });
 });
-

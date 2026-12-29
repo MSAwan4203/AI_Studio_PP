@@ -1,7 +1,19 @@
 import { DEFAULT_LOCALE, translate, type SupportedLocale } from '../i18n/background';
-import type { JsonValue, ToolCall, ToolDescriptor, ToolProviderIdentity, ToolResult } from '../tool/types';
+import type {
+  JsonValue,
+  ToolCall,
+  ToolDescriptor,
+  ToolProviderIdentity,
+  ToolResult,
+} from '../tool/types';
 import { saveArtifact } from './store';
-import type { ArtifactFile, ArtifactOutput, ArtifactPreviewMode, ArtifactRuntimeLanguage, ArtifactView } from './types';
+import type {
+  ArtifactFile,
+  ArtifactOutput,
+  ArtifactPreviewMode,
+  ArtifactRuntimeLanguage,
+  ArtifactView,
+} from './types';
 import { bytesToBase64, createStoredZip } from './zip';
 
 export const ARTIFACT_TOOL_PROVIDER: ToolProviderIdentity = {
@@ -13,13 +25,15 @@ export const ARTIFACT_TOOL_PROVIDER: ToolProviderIdentity = {
 
 export const ARTIFACT_TOOL_NAMES = ['artifact_create', 'artifact_bundle_create'] as const;
 
-export type ArtifactToolName = typeof ARTIFACT_TOOL_NAMES[number];
+export type ArtifactToolName = (typeof ARTIFACT_TOOL_NAMES)[number];
 
 export function isArtifactToolName(name: string): name is ArtifactToolName {
   return (ARTIFACT_TOOL_NAMES as readonly string[]).includes(name);
 }
 
-export function createArtifactToolDescriptors(_locale: SupportedLocale = DEFAULT_LOCALE): ToolDescriptor[] {
+export function createArtifactToolDescriptors(
+  _locale: SupportedLocale = DEFAULT_LOCALE,
+): ToolDescriptor[] {
   return [
     {
       id: 'local:artifact:artifact_create',
@@ -31,9 +45,18 @@ export function createArtifactToolDescriptors(_locale: SupportedLocale = DEFAULT
       inputSchema: {
         type: 'object',
         properties: {
-          filename: { type: 'string', description: translate(_locale, 'tool.artifact.filenameDescription') },
-          content: { type: 'string', description: translate(_locale, 'tool.artifact.contentDescription') },
-          mimeType: { type: 'string', description: translate(_locale, 'tool.artifact.mimeTypeDescription') },
+          filename: {
+            type: 'string',
+            description: translate(_locale, 'tool.artifact.filenameDescription'),
+          },
+          content: {
+            type: 'string',
+            description: translate(_locale, 'tool.artifact.contentDescription'),
+          },
+          mimeType: {
+            type: 'string',
+            description: translate(_locale, 'tool.artifact.mimeTypeDescription'),
+          },
           previewMode: {
             type: 'string',
             enum: ['auto', 'none', 'html', 'code'],
@@ -60,7 +83,10 @@ export function createArtifactToolDescriptors(_locale: SupportedLocale = DEFAULT
       inputSchema: {
         type: 'object',
         properties: {
-          filename: { type: 'string', description: translate(_locale, 'tool.artifact.bundleFilenameDescription') },
+          filename: {
+            type: 'string',
+            description: translate(_locale, 'tool.artifact.bundleFilenameDescription'),
+          },
           files: {
             type: 'array',
             description: translate(_locale, 'tool.artifact.filesDescription'),
@@ -303,33 +329,60 @@ function optionalString(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
-function normalizeArtifactView(payload: Record<string, unknown>, filename: string, mimeType: string): ArtifactView {
+function normalizeArtifactView(
+  payload: Record<string, unknown>,
+  filename: string,
+  mimeType: string,
+): ArtifactView {
   const language = normalizeArtifactLanguage(payload.language, filename, mimeType);
   const previewMode = normalizeArtifactPreviewMode(payload.previewMode, language);
   return { previewMode, language };
 }
 
-function normalizeArtifactPreviewMode(value: unknown, language: ArtifactRuntimeLanguage): ArtifactPreviewMode {
+function normalizeArtifactPreviewMode(
+  value: unknown,
+  language: ArtifactRuntimeLanguage,
+): ArtifactPreviewMode {
   if (value === 'none' || value === 'html' || value === 'code') return value;
   if (value !== undefined && value !== 'auto') {
     throw new Error('previewMode must be auto, none, html, or code');
   }
   if (language === 'html') return 'html';
-  if (language === 'javascript' || language === 'typescript' || language === 'python') return 'code';
+  if (language === 'javascript' || language === 'typescript' || language === 'python')
+    return 'code';
   return 'none';
 }
 
-function normalizeArtifactLanguage(value: unknown, filename: string, mimeType: string): ArtifactRuntimeLanguage {
-  if (value === 'html' || value === 'javascript' || value === 'typescript' || value === 'python' || value === 'text') return value;
-  if (value !== undefined) throw new Error('language must be html, javascript, typescript, python, or text');
+function normalizeArtifactLanguage(
+  value: unknown,
+  filename: string,
+  mimeType: string,
+): ArtifactRuntimeLanguage {
+  if (
+    value === 'html' ||
+    value === 'javascript' ||
+    value === 'typescript' ||
+    value === 'python' ||
+    value === 'text'
+  )
+    return value;
+  if (value !== undefined)
+    throw new Error('language must be html, javascript, typescript, python, or text');
   return inferArtifactLanguage(filename, mimeType);
 }
 
 function inferArtifactLanguage(filename: string, mimeType: string): ArtifactRuntimeLanguage {
   const lower = filename.toLowerCase();
   const normalizedMimeType = mimeType.toLowerCase();
-  if (normalizedMimeType.includes('html') || lower.endsWith('.html') || lower.endsWith('.htm')) return 'html';
-  if (normalizedMimeType.includes('javascript') || lower.endsWith('.js') || lower.endsWith('.mjs') || lower.endsWith('.cjs')) return 'javascript';
+  if (normalizedMimeType.includes('html') || lower.endsWith('.html') || lower.endsWith('.htm'))
+    return 'html';
+  if (
+    normalizedMimeType.includes('javascript') ||
+    lower.endsWith('.js') ||
+    lower.endsWith('.mjs') ||
+    lower.endsWith('.cjs')
+  )
+    return 'javascript';
   if (lower.endsWith('.ts')) return 'typescript';
   if (normalizedMimeType.includes('python') || lower.endsWith('.py')) return 'python';
   return 'text';
@@ -337,7 +390,10 @@ function inferArtifactLanguage(filename: string, mimeType: string): ArtifactRunt
 
 function safeFilename(value: unknown, fallback: string): string {
   const raw = typeof value === 'string' && value.trim() ? value.trim() : fallback;
-  const normalized = raw.replace(/\\/g, '/').replace(/^\/+/, '').split('/')
+  const normalized = raw
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
+    .split('/')
     .filter((part) => part && part !== '.' && part !== '..')
     .join('/');
   if (!normalized) return fallback;

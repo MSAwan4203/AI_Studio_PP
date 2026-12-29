@@ -29,10 +29,7 @@ import {
   SAVED_ITEMS_SCHEMA_VERSION,
   SAVED_ITEMS_STORAGE_KEY,
 } from '../core/saved-items';
-import {
-  getAllScenarios,
-  SCENARIO_STORAGE_KEY,
-} from '../core/scenario/store';
+import { getAllScenarios, SCENARIO_STORAGE_KEY } from '../core/scenario/store';
 import { SYNC_CONFIG_STORAGE_KEY, decodeStoredSyncConfig } from '../core/sync/config';
 import { TOOL_HISTORY_STORAGE_KEY } from '../core/tool/history';
 import { decodeToolCallHistory } from '../core/tool/history-codec';
@@ -51,11 +48,7 @@ import {
   REQUIRED_SYNC_FILE_KEYS,
   SYNC_FILE_KEYS,
 } from '../core/sync/contracts';
-import {
-  parseValidatedArray,
-  parseValidatedJson,
-  validateSyncMemory,
-} from '../core/sync/schema';
+import { parseValidatedArray, parseValidatedJson, validateSyncMemory } from '../core/sync/schema';
 import { decodePreset as validatePreset } from '../core/preset/codec';
 import {
   decodeSkill as validateSkill,
@@ -151,16 +144,20 @@ describe('persistence and sync compatibility contract', () => {
       3: '++id, type, name, pinned, createdAt, updatedAt, lastAccessedAt, syncId, scope, projectId',
     });
 
-    expect(migrateMemoryV1RecordToV2(MEMORY_V1_RECORD, MEMORY_V2_RECORD.syncId))
-      .toEqual(MEMORY_V2_RECORD);
-    expect(migrateMemoryV2RecordToV3({ ...MEMORY_V2_RECORD, projectId: 'stale-project' }))
-      .toEqual(MEMORY_V3_RECORD);
-    expect(MEMORY_BOUNDED_GAPS).toEqual([{
-      name: 'sync rollback restores raw rows but IndexedDB does not rewind its hidden auto-increment generator',
-      currentBehavior: 'next-memory-id-may-skip-after-rollback',
-      disposition: 'bounded-out-of-scope-no-second-allocator',
-      target: 'preserve-released-auto-increment-and-allow-id-gaps',
-    }]);
+    expect(migrateMemoryV1RecordToV2(MEMORY_V1_RECORD, MEMORY_V2_RECORD.syncId)).toEqual(
+      MEMORY_V2_RECORD,
+    );
+    expect(migrateMemoryV2RecordToV3({ ...MEMORY_V2_RECORD, projectId: 'stale-project' })).toEqual(
+      MEMORY_V3_RECORD,
+    );
+    expect(MEMORY_BOUNDED_GAPS).toEqual([
+      {
+        name: 'sync rollback restores raw rows but IndexedDB does not rewind its hidden auto-increment generator',
+        currentBehavior: 'next-memory-id-may-skip-after-rollback',
+        disposition: 'bounded-out-of-scope-no-second-allocator',
+        target: 'preserve-released-auto-increment-and-allow-id-gaps',
+      },
+    ]);
   });
 
   it('freezes Artifact identity and losslessly decodes the whole legal legacy array', () => {
@@ -175,8 +172,9 @@ describe('persistence and sync compatibility contract', () => {
     });
     expect(isArtifactRecord(LEGACY_ARTIFACT_RECORD)).toBe(true);
     expect(isArtifactRecord(ADDITIVE_LEGACY_ARTIFACT_RECORD)).toBe(true);
-    expect(decodeArtifactRecords(LEGAL_LEGACY_ARTIFACT_STORAGE))
-      .toEqual(LEGAL_LEGACY_ARTIFACT_STORAGE);
+    expect(decodeArtifactRecords(LEGAL_LEGACY_ARTIFACT_STORAGE)).toEqual(
+      LEGAL_LEGACY_ARTIFACT_STORAGE,
+    );
 
     for (const raw of Object.values(REJECTED_LEGACY_ARTIFACT_STATES)) {
       expect(() => decodeArtifactRecords(raw)).toThrow();
@@ -188,25 +186,30 @@ describe('persistence and sync compatibility contract', () => {
     const automation = decodeAutomationStorageState(structuredClone(AUTOMATION_STORAGE_V1_LEGACY));
     expect(automation).toMatchObject({
       additiveRootField: { preserve: true },
-      automations: [{
-        deepseek: {
-          chatSessionId: null,
-          parentMessageId: null,
-          sessionUrl: null,
-          lastHistorySyncedAt: null,
+      automations: [
+        {
+          deepseek: {
+            chatSessionId: null,
+            parentMessageId: null,
+            sessionUrl: null,
+            lastHistorySyncedAt: null,
+          },
+          additiveAutomationField: { preserve: true },
         },
-        additiveAutomationField: { preserve: true },
-      }],
-      runs: [{
-        request: {
-          parentMessageId: 42,
-          deadlineAt: 1_100 + LEGACY_AUTOMATION_RUN_TIMEOUT_MS,
+      ],
+      runs: [
+        {
+          request: {
+            parentMessageId: 42,
+            deadlineAt: 1_100 + LEGACY_AUTOMATION_RUN_TIMEOUT_MS,
+          },
+          additiveRunField: { preserve: true },
         },
-        additiveRunField: { preserve: true },
-      }],
+      ],
     });
-    expect(decodeAutomationStorageState(structuredClone(AUTOMATION_STORAGE_V1_ORPHAN_RUN)).runs)
-      .toHaveLength(1);
+    expect(
+      decodeAutomationStorageState(structuredClone(AUTOMATION_STORAGE_V1_ORPHAN_RUN)).runs,
+    ).toHaveLength(1);
     for (const raw of Object.values(AUTOMATION_STORAGE_REJECTED_STATES)) {
       expect(() => decodeAutomationStorageState(structuredClone(raw))).toThrow();
     }
@@ -229,8 +232,9 @@ describe('persistence and sync compatibility contract', () => {
     }
 
     expect(TOOL_HISTORY_STORAGE_KEY).toBe('deepseek_pp_tool_history');
-    expect(decodeToolCallHistory(structuredClone([TOOL_HISTORY_LEGACY_RECORD])))
-      .toEqual([TOOL_HISTORY_LEGACY_RECORD]);
+    expect(decodeToolCallHistory(structuredClone([TOOL_HISTORY_LEGACY_RECORD]))).toEqual([
+      TOOL_HISTORY_LEGACY_RECORD,
+    ]);
     for (const raw of Object.values(TOOL_HISTORY_STORAGE_REJECTED_STATES)) {
       expect(() => decodeToolCallHistory(structuredClone(raw))).toThrow();
     }
@@ -285,8 +289,9 @@ describe('persistence and sync compatibility contract', () => {
       enabled: false,
       additiveField: { preserve: true },
     });
-    expect(scenarios.find((scenario) => scenario.id === 'custom_contract'))
-      .toEqual(SCENARIO_STORAGE[1]);
+    expect(scenarios.find((scenario) => scenario.id === 'custom_contract')).toEqual(
+      SCENARIO_STORAGE[1],
+    );
 
     storageGet.mockRejectedValueOnce(new Error('storage unavailable'));
     await expect(getAllScenarios()).rejects.toThrow('storage unavailable');
@@ -301,8 +306,8 @@ describe('persistence and sync compatibility contract', () => {
 
   it('preserves fixed sync and configuration keys and decodes all six JSON files', () => {
     expect(SYNC_CONFIG_STORAGE_KEY).toBe('deepseek_pp_sync_config');
-    expect(decodeStoredSyncConfig(SYNC_CONFIG_STORAGE_FIXTURES.providerlessWebdavV0))
-      .toMatchObject({
+    expect(decodeStoredSyncConfig(SYNC_CONFIG_STORAGE_FIXTURES.providerlessWebdavV0)).toMatchObject(
+      {
         revision: 0,
         config: {
           provider: 'webdav',
@@ -310,14 +315,15 @@ describe('persistence and sync compatibility contract', () => {
           revision: 0,
           additiveField: { preserve: true },
         },
-      });
-    expect(decodeStoredSyncConfig(SYNC_CONFIG_STORAGE_FIXTURES.gdriveV1))
-      .toEqual({
-        revision: 9,
-        config: SYNC_CONFIG_STORAGE_FIXTURES.gdriveV1,
-      });
-    expect(() => decodeStoredSyncConfig(SYNC_CONFIG_STORAGE_FIXTURES.future))
-      .toThrow('Sync configuration schema is not supported');
+      },
+    );
+    expect(decodeStoredSyncConfig(SYNC_CONFIG_STORAGE_FIXTURES.gdriveV1)).toEqual({
+      revision: 9,
+      config: SYNC_CONFIG_STORAGE_FIXTURES.gdriveV1,
+    });
+    expect(() => decodeStoredSyncConfig(SYNC_CONFIG_STORAGE_FIXTURES.future)).toThrow(
+      'Sync configuration schema is not supported',
+    );
     expect(Object.values(SYNC_FILE_KEYS)).toEqual(SYNC_JSON_FIXTURES.map((fixture) => fixture.key));
     expect(REQUIRED_SYNC_FILE_KEYS).toEqual(
       SYNC_JSON_FIXTURES.filter((fixture) => fixture.required).map((fixture) => fixture.key),
@@ -333,29 +339,43 @@ describe('persistence and sync compatibility contract', () => {
     )[0];
     const { id: _id, ...memoryWithoutId } = SYNC_MEMORY_RECORD;
     expect(memory).toEqual({ ...memoryWithoutId, scope: 'global' });
-    expect(parseValidatedArray(SYNC_FILE_KEYS.skills, syncFixture(SYNC_FILE_KEYS.skills), validateSkill))
-      .toHaveLength(1);
-    expect(parseValidatedArray(
-      SYNC_FILE_KEYS.skillSources,
-      syncFixture(SYNC_FILE_KEYS.skillSources),
-      validateSkillImportSource,
-    )).toHaveLength(1);
-    expect(parseValidatedArray(SYNC_FILE_KEYS.presets, syncFixture(SYNC_FILE_KEYS.presets), validatePreset))
-      .toHaveLength(1);
-    expect(parseValidatedJson(
-      SYNC_FILE_KEYS.projectContext,
-      syncFixture(SYNC_FILE_KEYS.projectContext),
-      decodeProjectContextState,
-    )).toEqual(PROJECT_V2_STATE);
-    expect(parseValidatedJson(
-      SYNC_FILE_KEYS.savedItems,
-      syncFixture(SYNC_FILE_KEYS.savedItems),
-      decodeSavedItemsState,
-    )).toEqual(SAVED_ITEMS_V1_STATE);
-    expect(decodeProjectContextState(SYNC_LEGACY_JSON_FIXTURES.projectContextWithoutVersion))
-      .toEqual(PROJECT_V2_STATE);
-    expect(decodeSavedItemsState(SYNC_LEGACY_JSON_FIXTURES.savedItemsWithoutVersion))
-      .toEqual(SAVED_ITEMS_V1_STATE);
+    expect(
+      parseValidatedArray(SYNC_FILE_KEYS.skills, syncFixture(SYNC_FILE_KEYS.skills), validateSkill),
+    ).toHaveLength(1);
+    expect(
+      parseValidatedArray(
+        SYNC_FILE_KEYS.skillSources,
+        syncFixture(SYNC_FILE_KEYS.skillSources),
+        validateSkillImportSource,
+      ),
+    ).toHaveLength(1);
+    expect(
+      parseValidatedArray(
+        SYNC_FILE_KEYS.presets,
+        syncFixture(SYNC_FILE_KEYS.presets),
+        validatePreset,
+      ),
+    ).toHaveLength(1);
+    expect(
+      parseValidatedJson(
+        SYNC_FILE_KEYS.projectContext,
+        syncFixture(SYNC_FILE_KEYS.projectContext),
+        decodeProjectContextState,
+      ),
+    ).toEqual(PROJECT_V2_STATE);
+    expect(
+      parseValidatedJson(
+        SYNC_FILE_KEYS.savedItems,
+        syncFixture(SYNC_FILE_KEYS.savedItems),
+        decodeSavedItemsState,
+      ),
+    ).toEqual(SAVED_ITEMS_V1_STATE);
+    expect(
+      decodeProjectContextState(SYNC_LEGACY_JSON_FIXTURES.projectContextWithoutVersion),
+    ).toEqual(PROJECT_V2_STATE);
+    expect(decodeSavedItemsState(SYNC_LEGACY_JSON_FIXTURES.savedItemsWithoutVersion)).toEqual(
+      SAVED_ITEMS_V1_STATE,
+    );
   });
 
   it('freezes and executes the sync local-apply recovery journal raw v1 fixture', async () => {
@@ -364,8 +384,9 @@ describe('persistence and sync compatibility contract', () => {
     expect(SYNC_RECOVERY_JOURNAL_TABLE_NAME).toBe('journal');
     expect(SYNC_RECOVERY_JOURNAL_TABLE_SCHEMA).toBe('&id');
     expect(SYNC_RECOVERY_JOURNAL_ID).toBe('current');
-    await expect(validateSyncLocalApplyJournal(SYNC_LOCAL_APPLY_JOURNAL_V1_FIXTURE))
-      .resolves.toMatchObject({
+    await expect(
+      validateSyncLocalApplyJournal(SYNC_LOCAL_APPLY_JOURNAL_V1_FIXTURE),
+    ).resolves.toMatchObject({
       kind: 'deepseek-pp.sync-local-apply-journal',
       schemaVersion: 1,
       operationId: 'fixture-local-apply-v1',
@@ -375,18 +396,23 @@ describe('persistence and sync compatibility contract', () => {
   });
 
   it('migrates released sync state and rejects unsupported future versions', () => {
-    expect(parseValidatedJson(
-      SYNC_FILE_KEYS.projectContext,
-      SYNC_VERSIONING_FIXTURES[0].content,
-      decodeProjectContextState,
-    )).toEqual(PROJECT_V1_MIGRATED_STATE);
-    expect(() => parseValidatedJson(
-      SYNC_FILE_KEYS.savedItems,
-      SYNC_VERSIONING_FIXTURES[1].content,
-      decodeSavedItemsState,
-    )).toThrow('saved-items.json.schemaVersion is not supported');
-    expect(() => parseValidatedJson('memories.json', '{bad json}', (value) => value))
-      .toThrow('云端 memories.json 不是有效 JSON，已停止下载');
+    expect(
+      parseValidatedJson(
+        SYNC_FILE_KEYS.projectContext,
+        SYNC_VERSIONING_FIXTURES[0].content,
+        decodeProjectContextState,
+      ),
+    ).toEqual(PROJECT_V1_MIGRATED_STATE);
+    expect(() =>
+      parseValidatedJson(
+        SYNC_FILE_KEYS.savedItems,
+        SYNC_VERSIONING_FIXTURES[1].content,
+        decodeSavedItemsState,
+      ),
+    ).toThrow('saved-items.json.schemaVersion is not supported');
+    expect(() => parseValidatedJson('memories.json', '{bad json}', (value) => value)).toThrow(
+      '云端 memories.json 不是有效 JSON，已停止下载',
+    );
     expect(SYNC_VERSIONING_FIXTURES.map((fixture) => fixture.expected)).toEqual([
       'lossless-migration',
       'reject-without-overwrite',
