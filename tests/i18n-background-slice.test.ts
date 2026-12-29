@@ -18,6 +18,8 @@ const ROOT = process.cwd();
 const SCAN_PATHS = [
   'entrypoints/background.ts',
   'entrypoints/background',
+  'core/aistudio',
+  'core/local-backend',
   'core/tool',
   'core/automation',
   'core/sync',
@@ -99,6 +101,9 @@ describe('background i18n slice', () => {
 
     const files = collectSourceFiles();
     expect(files.length).toBeGreaterThan(100);
+    const relativeFiles = files.map((file) => relative(ROOT, file).split(/[\\/]/).join('/'));
+    expect(relativeFiles.some((file) => file.startsWith('core/aistudio/'))).toBe(true);
+    expect(relativeFiles.some((file) => file.startsWith('core/local-backend/'))).toBe(true);
 
     const missing = new Set<string>();
     for (const file of files) {

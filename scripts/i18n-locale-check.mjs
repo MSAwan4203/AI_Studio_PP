@@ -62,6 +62,26 @@ assertIncludes(
   "const CHROMIUM_BROWSERS = new Set(['chrome', 'edge'])",
   'wxt.config.ts must keep sidePanel scoped to Chromium browsers',
 );
+assertIncludes(
+  wxtConfig,
+  'export function createManifest(',
+  'wxt.config.ts must export createManifest for browser-specific manifest branching',
+);
+assertIncludes(
+  wxtConfig,
+  'const isFirefox = !isChromium;',
+  'wxt.config.ts must branch Firefox vs Chromium manifests in createManifest',
+);
+assertIncludes(
+  wxtConfig,
+  'sidebar_action:',
+  'wxt.config.ts must configure sidebar_action for Firefox manifests',
+);
+assertIncludes(
+  wxtConfig,
+  'side_panel:',
+  'wxt.config.ts must configure side_panel for Chromium manifests',
+);
 
 assertIncludes(background, 'watchLocalePreference(() =>', 'background must watch locale preference changes');
 assertIncludes(background, 'await createContextMenus();', 'background locale changes must recreate context menus');
@@ -73,6 +93,11 @@ assertIncludes(
   "title: backgroundT('background.contextMenus.sendToChat')",
   'context menu title must be locale-backed',
 );
+
+assertIncludes(content, 'getResolvedLocaleState', 'content script must resolve initial locale state');
+assertIncludes(content, 'watchLocalePreference(', 'content script must watch locale preference changes');
+assertIncludes(content, 'currentContentLocale', 'content script must track currentContentLocale for live locale refresh');
+assertIncludes(content, "translate(currentContentLocale, 'content.skillPopup.hint')", 'content script must pass localized copy to content UI');
 
 assertIncludes(
   releaseAssetsCheck,

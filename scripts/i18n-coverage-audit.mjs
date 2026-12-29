@@ -1,19 +1,32 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { parse } from '@babel/parser';
+import * as t from '@babel/types';
 
 const root = resolve(import.meta.dirname, '..');
-const failures = [];
 const hanText = /\p{Script=Han}/u;
 const scannableExtensions = new Set(['.js', '.jsx', '.json', '.mjs', '.ts', '.tsx']);
 const scanTargets = [
   'core',
   'entrypoints',
+  'packages/local-backend',
   'scripts',
   'public/_locales/en',
   'package.json',
   'wxt.config.ts',
 ];
+
+const astEnglishScanTargets = [
+  'entrypoints',
+  'core/aistudio',
+  'packages/local-backend',
+];
+const astExtensions = new Set(['.ts', '.tsx']);
+const VISIBLE_JSX_ATTRS = new Set(['title', 'placeholder', 'aria-label', 'alt']);
+const DOM_TEXT_PROPS = new Set(['textContent', 'innerText', 'title', 'placeholder', 'ariaLabel', 'alt']);
+const VISIBLE_DOM_ATTRS = new Set(['title', 'placeholder', 'aria-label', 'alt']);
 
 const pathAllowlist = new Map([
   ['core/constants.ts', 'legacy zh-CN prompt constants and Chinese stop words retained for backward-compatible parsing; active prompts are locale resources'],
@@ -68,11 +81,6 @@ const lineAllowlist = [
     reason: 'negative assertion checks README public-doc leakage fragments',
   },
   {
-    path: 'scripts/automation-contract-smoke.mjs',
-    includes: "['Agent', '任务']",
-    reason: 'negative assertion checks README public-doc leakage fragments',
-  },
-  {
     path: 'core/skill/local-skill-scorer.ts',
     includes: '适用场景',
     reason: 'scenario-matching regex keywords for applicable scenarios (source-authored matching data, not UI text)',
@@ -99,89 +107,530 @@ const lineAllowlist = [
   },
 ];
 
-assertDeterministicKeyChecks();
-assertAllowlistTargetsExist();
+// Baseline allowlist for pre-existing hardcoded English UI strings.
+// Every (path, text) pair is validated on each run so localizing a string flags its stale entry immediately.
+const englishBaselineAllowlist = [
+  {
+    path: 'core/aistudio/context-bar.ts',
+    reason: 'baseline pre-existing Google AI Studio floating context bar copy pending dedicated localization task',
+    texts: [
+      'AI Studio++',
+      'Mem · Skills · Tools',
+      'Check local backend connection',
+      'Approval needed',
+      'Paused ( / )',
+      'Loop /',
+      'Auto-Inject is ON (syncs System Instructions automatically). Click to force-inject now.',
+      'Inject your Memories, Preset, Skills, and Tools into AI Studio.',
+      'Automatically sync context and run read-only local/MCP tools, auto-memory, and skill creation for any model in AI Studio',
+      'Insert Skill into AI Studio',
+      'Filter skills by name or description...',
+      'No enabled skills yet. Add or import Skills in the AI Studio++ sidepanel.',
+      'No skills match your filter.',
+      'Reusable skill instruction',
+      'Save Long-Term Memory',
+      'Remember a project fact, preference, or constraint...',
+      'Local Tool Runner & Keyless Auto-Loop',
+      'Auto-Loop is active ( / steps). Read-only tools run and reply automatically; file writes and shell commands pause here for approval.',
+      'Click Inject Context first so AI Studio knows your tools, then turn on Auto-Loop to run tools locally with zero Gemini API key.',
+      'No tool calls detected yet. When AI Studio emits a tool call, it appears here for execution or approval.',
+      'Awaiting approval',
+      'Running...',
+      'Completed',
+      'Failed',
+    ],
+  },
+  {
+    path: 'entrypoints/content/adapters/chat-launcher.ts',
+    reason: 'baseline pre-existing floating chat launcher accessibility labels pending localization',
+    texts: [
+      'Open AI Studio++ Chat',
+      'AI Studio++ Chat',
+    ],
+  },
+  {
+    path: 'entrypoints/sidepanel/components/settings/AboutSubPage.tsx',
+    reason: 'baseline brand and Apache-2.0 attribution copy on About page',
+    texts: [
+      'AI Studio++ v',
+      'Adapted and rebuilt for Google AI Studio from the open-source',
+      'DeepSeek++',
+      'project (Apache-2.0).',
+    ],
+  },
+  {
+    path: 'entrypoints/sidepanel/components/settings/ApiSubPage.tsx',
+    reason: 'baseline pre-existing Local Node.js Backend and MCP settings copy pending localization',
+    texts: [
+      'Local Node.js Backend',
+      'Server:',
+      'Root:',
+      'Paste token printed by `npm run backend`',
+      'Gemini Model',
+      'Thinking Level',
+      'Enable Local Workspace Shell & MCP Tools',
+      'Saving…',
+      'Save & Test Connection',
+      'Refresh backend status',
+      'Check',
+      'Tools',
+      'MCP Servers',
+      'Auth',
+      'Paired',
+      'Unpaired',
+      'Local MCP Host Servers',
+      'read-only ·',
+      'connected',
+      'disconnected',
+      'tools',
+      '( write blocked)',
+      'Refresh tools',
+      'Remove server',
+      'No local MCP servers configured yet. Pick a read-only preset or add a custom MCP below.',
+      'Connect to the local backend to manage GitHub, Sentry, Cloudflare, and custom MCP servers.',
+      'Quick Read-Only Presets',
+      'GitHub (Read-Only)',
+      'Sentry (Read-Only)',
+      'Cloudflare (Read-Only)',
+      'Custom MCP (Read-Only)',
+      'e.g. github, sentry, cloudflare',
+      'Transport',
+      'http (remote/local URL)',
+      'stdio (local command)',
+      'npx',
+      '-y @modelcontextprotocol/server-github',
+      'GITHUB_PERSONAL_ACCESS_TOKEN=ghp_...',
+      'Bearer ghp_... or Authorization: Bearer ...',
+      'Strict Read-Only Mode',
+      'Add Local MCP Server',
+    ],
+  },
+  {
+    path: 'entrypoints/sidepanel/components/settings/DataSubPage.tsx',
+    reason: 'baseline pre-existing Auto-Sync provider and status copy pending localization',
+    texts: [
+      'Auto-Sync to',
+      'Google Drive',
+      'OneDrive',
+      'WebDAV',
+      'Active — automatically backs up memories, skills, presets & projects when they change and every min.',
+      'Enabled — authorize Google Drive above to start automatic background backups.',
+      'Paused — use Upload / Download buttons below to sync manually.',
+      'Last auto-sync:',
+      'Last auto-sync error:',
+    ],
+  },
+  {
+    path: 'entrypoints/sidepanel/components/settings/UsageSubPage.tsx',
+    reason: 'baseline pre-existing token unit labels on Usage page pending localization',
+    texts: [
+      '· tokens',
+      'tokens',
+    ],
+  },
+  {
+    path: 'entrypoints/sidepanel/components/settings/feedback-primitives.tsx',
+    reason: 'baseline pre-existing accessible dismiss label pending localization',
+    texts: ['dismiss'],
+  },
+  {
+    path: 'entrypoints/sidepanel/components/settings/primitives.tsx',
+    reason: 'baseline pre-existing accessible loading label pending localization',
+    texts: ['loading'],
+  },
+  {
+    path: 'entrypoints/sidepanel/pages/AutomationPage.tsx',
+    reason: 'baseline pre-existing schedule and model option labels/placeholders pending localization',
+    texts: [
+      'Expert',
+      'Vision',
+      'Prompt',
+      'Cron',
+      'RRULE',
+      'FREQ=HOURLY;INTERVAL=1',
+      'Asia/Shanghai',
+    ],
+  },
+  {
+    path: 'entrypoints/sidepanel/pages/ChatPage.tsx',
+    reason: 'baseline pre-existing Local Gemini Chat UI copy pending localization',
+    texts: [
+      'Start the local AI Studio++ Node server on 127.0.0.1:3456 with your GEMINI_API_KEY in .env, then paste its pairing token in Settings -> Local Backend.',
+      'cp .env.example .env # Set GEMINI_API_KEY in .env npm run backend',
+      'Checking...',
+      'Retry Connection',
+      'AI Studio++ Local Chat',
+      'Tools On',
+      'Tools Off',
+      'Gemini Model',
+      'Thinking Level',
+      'Think:',
+      'Toggle local workspace shell and MCP tools',
+      'Tools',
+      'Local Gemini + MCP Session',
+      'Memories, presets, and /skills are injected automatically. Local shell & MCP tools run via your Node server.',
+      'Insert this response into the active Google AI Studio tab',
+      'Insert to AI Studio',
+      '· ms',
+      'Output',
+      'Tool Approval Required (',
+      'Approve & Run',
+      'Deny',
+      'Ask Gemini via local backend… (type /skill to include skills)',
+      'Stop generation',
+    ],
+  },
+  {
+    path: 'entrypoints/sidepanel/pages/McpPage.tsx',
+    reason: 'baseline pre-existing MCP form labels and technical placeholders pending localization',
+    texts: [
+      'Filesystem MCP',
+      'npx',
+      '-y @modelcontextprotocol/server-filesystem /tmp',
+      'KEY=value TOKEN=...',
+      'Headers',
+      'Secrets',
+      'Bearer',
+      'Basic',
+      'Header',
+      'Shell Native Host',
+      'Multimodal Native Host',
+    ],
+  },
+  {
+    path: 'entrypoints/sidepanel/pages/SkillPage.tsx',
+    reason: 'brand name GitHub in skill import tab',
+    texts: ['GitHub'],
+  },
+  {
+    path: 'entrypoints/sidepanel/pages/ToolsPage.tsx',
+    reason: 'protocol token HTTP in tools list',
+    texts: ['HTTP'],
+  },
+];
 
-const files = scanTargets.flatMap((target) => collectFiles(resolve(root, target)));
-const offenders = [];
-const allowed = [];
+export function isUserFacingEnglishString(raw) {
+  const text = raw.replace(/\s+/g, ' ').trim();
+  if (!text) return false;
+  if (!/[A-Za-z]{2,}/.test(text)) return false;
+  // Ignore URLs and schemes
+  if (/^(https?:|chrome:|chrome-extension:|mailto:|data:|blob:|file:|ws:|wss:)/i.test(text)) return false;
+  // Ignore file paths and API paths
+  if (/^(\.{0,2}\/|\/)[A-Za-z0-9._/@:-]+$/.test(text)) return false;
+  // Ignore CSS selectors / class lists without natural prose
+  if (/^[.#\[]/.test(text) && !/\s/.test(text)) return false;
+  // Ignore CSS stylesheet blocks (e.g. `{ color: ...; }`)
+  if (/[{][^}]*:[^}]*;[^}]*[}]/.test(text)) return false;
+  // Ignore kebab-case and snake_case technical identifiers
+  if (/^[a-z0-9_-]+$/.test(text) && (text.includes('-') || text.includes('_'))) return false;
+  // Ignore SCREAMING_SNAKE_CASE constants
+  if (/^[A-Z0-9_]+$/.test(text) && text.includes('_')) return false;
+  // Ignore camelCase identifiers
+  if (/^[a-z][a-zA-Z0-9]*([A-Z][a-z0-9]+)+$/.test(text)) return false;
+  // Ignore dotted i18n keys or filenames (e.g. sidepanel.chat.title, manifest.json)
+  if (/^[a-z0-9-]+(\.[a-z0-9_-]+)+$/i.test(text)) return false;
+  // Ignore version literals like v1.14.0
+  if (/^v?\d+(\.\d+)*[a-z]*$/i.test(text)) return false;
+  return true;
+}
 
-for (const absolutePath of files) {
-  const relativePath = toProjectPath(absolutePath);
-  const text = readFileSync(absolutePath, 'utf8');
-  if (!hanText.test(text)) continue;
+function getPropertyName(member) {
+  if (member.computed) {
+    return member.property.type === 'StringLiteral' ? member.property.value : null;
+  }
+  return member.property.type === 'Identifier' ? member.property.name : null;
+}
 
-  const pathReason = getPathAllowlistReason(relativePath);
-  const lines = text.split(/\r?\n/);
-  for (const [index, line] of lines.entries()) {
-    if (!hanText.test(line)) continue;
-    if (pathReason) {
-      allowed.push({ path: relativePath, line: index + 1, reason: pathReason });
-      continue;
+function isStyleElementTarget(member) {
+  const obj = member.object;
+  if (obj.type === 'Identifier') {
+    return /^style(El|Element|Node|Tag)?$/i.test(obj.name);
+  }
+  if (obj.type === 'MemberExpression') {
+    const prop = getPropertyName(obj);
+    return typeof prop === 'string' && /^style(El|Element|Node|Tag)?$/i.test(prop);
+  }
+  return false;
+}
+
+function collectExpressionStrings(node, results, context) {
+  if (!node) return;
+  if (node.type === 'StringLiteral') {
+    const text = node.value.replace(/\s+/g, ' ').trim();
+    if (isUserFacingEnglishString(text)) {
+      results.push({ line: node.loc?.start.line ?? 0, text, context });
     }
-
-    const lineReason = getLineAllowlistReason(relativePath, line);
-    if (lineReason) {
-      allowed.push({ path: relativePath, line: index + 1, reason: lineReason });
-      continue;
+    return;
+  }
+  if (node.type === 'TemplateLiteral') {
+    const joined = node.quasis
+      .map((q) => q.value.cooked ?? q.value.raw)
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (isUserFacingEnglishString(joined)) {
+      results.push({ line: node.loc?.start.line ?? 0, text: joined, context });
     }
-
-    offenders.push({
-      path: relativePath,
-      line: index + 1,
-      text: line.trim(),
-    });
+    return;
+  }
+  if (node.type === 'ConditionalExpression') {
+    collectExpressionStrings(node.consequent, results, context);
+    collectExpressionStrings(node.alternate, results, context);
+    return;
+  }
+  if (node.type === 'LogicalExpression') {
+    if (node.operator === '&&') {
+      collectExpressionStrings(node.right, results, context);
+    } else {
+      collectExpressionStrings(node.left, results, context);
+      collectExpressionStrings(node.right, results, context);
+    }
   }
 }
 
-if (offenders.length > 0) {
-  failures.push('Hardcoded Chinese found outside the i18n coverage allowlist:');
-  for (const offender of offenders) {
-    failures.push(`  ${offender.path}:${offender.line}: ${offender.text}`);
+export function extractEnglishUiStringsFromSource(code, filePath) {
+  const isTsx = filePath.endsWith('.tsx') || filePath.endsWith('.jsx');
+  const ast = parse(code, {
+    sourceType: 'module',
+    plugins: isTsx ? ['typescript', 'jsx'] : ['typescript'],
+    errorRecovery: true,
+  });
+  const results = [];
+
+  function walk(node, parent) {
+    if (!node || typeof node !== 'object') return;
+
+    if (node.type === 'JSXText') {
+      const text = node.value.replace(/\s+/g, ' ').trim();
+      if (isUserFacingEnglishString(text)) {
+        const leadingWhitespace = node.value.match(/^\s*/)?.[0] ?? '';
+        const leadingNewlines = (leadingWhitespace.match(/\n/g) ?? []).length;
+        results.push({ line: (node.loc?.start.line ?? 0) + leadingNewlines, text, context: 'JSXText' });
+      }
+    } else if (
+      node.type === 'JSXExpressionContainer' &&
+      (parent?.type === 'JSXElement' || parent?.type === 'JSXFragment')
+    ) {
+      collectExpressionStrings(node.expression, results, 'JSXExpression');
+    } else if (node.type === 'JSXAttribute') {
+      const attrName = node.name?.type === 'JSXIdentifier' ? node.name.name : null;
+      if (attrName && VISIBLE_JSX_ATTRS.has(attrName) && node.value) {
+        if (node.value.type === 'StringLiteral') {
+          collectExpressionStrings(node.value, results, `JSXAttribute:${attrName}`);
+        } else if (node.value.type === 'JSXExpressionContainer') {
+          collectExpressionStrings(node.value.expression, results, `JSXAttribute:${attrName}`);
+        }
+      }
+    } else if (
+      node.type === 'AssignmentExpression' &&
+      node.operator === '=' &&
+      node.left?.type === 'MemberExpression'
+    ) {
+      const prop = getPropertyName(node.left);
+      if (prop && DOM_TEXT_PROPS.has(prop)) {
+        if (!(prop === 'textContent' && isStyleElementTarget(node.left))) {
+          collectExpressionStrings(node.right, results, `DOM:${prop}`);
+        }
+      }
+    } else if (
+      node.type === 'CallExpression' &&
+      node.callee?.type === 'MemberExpression' &&
+      getPropertyName(node.callee) === 'setAttribute' &&
+      node.arguments.length >= 2 &&
+      node.arguments[0]?.type === 'StringLiteral' &&
+      VISIBLE_DOM_ATTRS.has(node.arguments[0].value)
+    ) {
+      collectExpressionStrings(node.arguments[1], results, `setAttribute:${node.arguments[0].value}`);
+    }
+
+    const keys = t.VISITOR_KEYS[node.type];
+    if (!keys) return;
+    for (const key of keys) {
+      const child = node[key];
+      if (Array.isArray(child)) {
+        for (const item of child) walk(item, node);
+      } else if (child && typeof child === 'object') {
+        walk(child, node);
+      }
+    }
   }
+
+  walk(ast.program, null);
+  return results;
 }
 
-if (failures.length > 0) {
-  console.error('I18n coverage audit failed:');
-  for (const failure of failures) console.error(`- ${failure}`);
-  process.exit(1);
+export function runAudit(options = {}) {
+  const projectRoot = options.root ?? root;
+  const activePathAllowlist = options.pathAllowlist ?? pathAllowlist;
+  const activeLineAllowlist = options.lineAllowlist ?? lineAllowlist;
+  const activeEnglishBaselineAllowlist = options.englishBaselineAllowlist ?? englishBaselineAllowlist;
+  const activeScanTargets = options.scanTargets ?? scanTargets;
+  const activeAstEnglishScanTargets = options.astEnglishScanTargets ?? astEnglishScanTargets;
+  const failures = [];
+
+  if (!options.skipDeterministicKeyChecks) {
+    assertDeterministicKeyChecks(projectRoot, failures);
+  }
+  assertAllowlistTargetsExist(projectRoot, activePathAllowlist, activeLineAllowlist, activeEnglishBaselineAllowlist, failures);
+
+  const files = activeScanTargets.flatMap((target) => {
+    const absTarget = resolve(projectRoot, target);
+    return existsSync(absTarget) ? collectFiles(absTarget, scannableExtensions) : [];
+  });
+  const hanOffenders = [];
+  const allowed = [];
+
+  for (const absolutePath of files) {
+    const relativePath = toProjectPath(projectRoot, absolutePath);
+    const text = readFileSync(absolutePath, 'utf8');
+    if (!hanText.test(text)) continue;
+
+    const pathReason = getPathAllowlistReason(activePathAllowlist, relativePath);
+    const lines = text.split(/\r?\n/);
+    for (const [index, line] of lines.entries()) {
+      if (!hanText.test(line)) continue;
+      if (pathReason) {
+        allowed.push({ path: relativePath, line: index + 1, reason: pathReason });
+        continue;
+      }
+
+      const lineReason = getLineAllowlistReason(activeLineAllowlist, relativePath, line);
+      if (lineReason) {
+        allowed.push({ path: relativePath, line: index + 1, reason: lineReason });
+        continue;
+      }
+
+      hanOffenders.push({
+        path: relativePath,
+        line: index + 1,
+        text: line.trim(),
+      });
+    }
+  }
+
+  if (hanOffenders.length > 0) {
+    failures.push('Hardcoded Chinese found outside the i18n coverage allowlist:');
+    for (const offender of hanOffenders) {
+      failures.push(`  ${offender.path}:${offender.line}: ${offender.text}`);
+    }
+  }
+
+  // AST-based English UI string audit
+  const englishAllowMap = new Map();
+  const matchedEnglishRules = new Set();
+  for (const entry of activeEnglishBaselineAllowlist) {
+    let textMap = englishAllowMap.get(entry.path);
+    if (!textMap) {
+      textMap = new Map();
+      englishAllowMap.set(entry.path, textMap);
+    }
+    for (const text of entry.texts) {
+      textMap.set(text, entry.reason);
+    }
+  }
+
+  const astFiles = activeAstEnglishScanTargets.flatMap((target) => {
+    const absTarget = resolve(projectRoot, target);
+    return existsSync(absTarget) ? collectFiles(absTarget, astExtensions) : [];
+  });
+  const englishOffenders = [];
+  let englishAllowedCount = 0;
+
+  for (const absolutePath of astFiles) {
+    const relativePath = toProjectPath(projectRoot, absolutePath);
+    const code = readFileSync(absolutePath, 'utf8');
+    const hits = extractEnglishUiStringsFromSource(code, relativePath);
+    const fileAllowMap = englishAllowMap.get(relativePath);
+
+    for (const hit of hits) {
+      if (fileAllowMap?.has(hit.text)) {
+        matchedEnglishRules.add(`${relativePath}::${hit.text}`);
+        englishAllowedCount++;
+        continue;
+      }
+      englishOffenders.push({
+        path: relativePath,
+        line: hit.line,
+        context: hit.context,
+        text: hit.text,
+      });
+    }
+  }
+
+  for (const entry of activeEnglishBaselineAllowlist) {
+    for (const text of entry.texts) {
+      if (!matchedEnglishRules.has(`${entry.path}::${text}`)) {
+        failures.push(`stale English allowlist entry: ${entry.path} :: ${text}`);
+      }
+    }
+  }
+
+  if (englishOffenders.length > 0) {
+    failures.push('Hardcoded English UI text found outside the i18n coverage allowlist:');
+    for (const offender of englishOffenders) {
+      failures.push(`  ${offender.path}:${offender.line} [${offender.context}]: ${JSON.stringify(offender.text)}`);
+    }
+  }
+
+  return {
+    failures,
+    filesScanned: files.length,
+    astFilesScanned: astFiles.length,
+    allowedPathsCount: new Set(allowed.map((item) => item.path)).size,
+    englishAllowedCount,
+    hanOffenders,
+    englishOffenders,
+  };
 }
 
-const allowedPaths = new Set(allowed.map((item) => item.path));
-console.log(`I18n coverage audit passed (${files.length} files scanned, ${allowedPaths.size} allowlisted paths)`);
-
-function assertDeterministicKeyChecks() {
-  const enResource = readText('core/i18n/resources/en.ts');
-  const i18nTest = readText('tests/i18n.test.ts');
+function assertDeterministicKeyChecks(projectRoot, failures) {
+  const enResource = readText(projectRoot, 'core/i18n/resources/en.ts');
+  const i18nTest = readText(projectRoot, 'tests/i18n.test.ts');
   if (!enResource.includes('satisfies LocaleMessages')) {
     failures.push('core/i18n/resources/en.ts must keep the compile-time LocaleMessages parity guard');
   }
-  if (!i18nTest.includes("keeps English and Chinese string keys in parity")) {
+  if (!i18nTest.includes('keeps English and Chinese string keys in parity')) {
     failures.push('tests/i18n.test.ts must keep string-key parity coverage');
   }
-  if (!i18nTest.includes("keeps English and Chinese array keys in parity")) {
+  if (!i18nTest.includes('keeps English and Chinese array keys in parity')) {
     failures.push('tests/i18n.test.ts must keep array-key parity coverage');
   }
 }
 
-function assertAllowlistTargetsExist() {
-  for (const allowedPath of pathAllowlist.keys()) {
-    if (!existsSync(resolve(root, allowedPath))) {
+function assertAllowlistTargetsExist(
+  projectRoot,
+  activePathAllowlist,
+  activeLineAllowlist,
+  activeEnglishBaselineAllowlist,
+  failures,
+) {
+  for (const allowedPath of activePathAllowlist.keys()) {
+    if (!existsSync(resolve(projectRoot, allowedPath))) {
       failures.push(`allowlisted path does not exist: ${allowedPath}`);
     }
   }
-  for (const rule of lineAllowlist) {
-    const file = readText(rule.path);
+  for (const rule of activeLineAllowlist) {
+    const absPath = resolve(projectRoot, rule.path);
+    if (!existsSync(absPath)) {
+      failures.push(`allowlisted line file does not exist: ${rule.path}`);
+      continue;
+    }
+    const file = readFileSync(absPath, 'utf8');
     if (!file.includes(rule.includes)) {
       failures.push(`allowlisted line fragment is stale: ${rule.path} :: ${rule.includes}`);
     }
   }
+  for (const entry of activeEnglishBaselineAllowlist) {
+    if (!existsSync(resolve(projectRoot, entry.path))) {
+      failures.push(`English allowlisted path does not exist: ${entry.path}`);
+    }
+  }
 }
 
-function collectFiles(target) {
+function collectFiles(target, extensions) {
   const stats = statSync(target);
   if (stats.isFile()) {
-    return scannableExtensions.has(extname(target)) ? [target] : [];
+    return extensions.has(extname(target)) ? [target] : [];
   }
 
   const files = [];
@@ -190,30 +639,43 @@ function collectFiles(target) {
     const child = join(target, entry);
     const childStats = statSync(child);
     if (childStats.isDirectory()) {
-      files.push(...collectFiles(child));
-    } else if (scannableExtensions.has(extname(child))) {
+      files.push(...collectFiles(child, extensions));
+    } else if (extensions.has(extname(child))) {
       files.push(child);
     }
   }
   return files;
 }
 
-function getPathAllowlistReason(relativePath) {
-  for (const [allowedPath, reason] of pathAllowlist.entries()) {
+function getPathAllowlistReason(activePathAllowlist, relativePath) {
+  for (const [allowedPath, reason] of activePathAllowlist.entries()) {
     if (relativePath === allowedPath || relativePath.startsWith(`${allowedPath}/`)) return reason;
   }
   return null;
 }
 
-function getLineAllowlistReason(relativePath, line) {
-  return lineAllowlist.find((rule) => rule.path === relativePath && line.includes(rule.includes))?.reason ?? null;
+function getLineAllowlistReason(activeLineAllowlist, relativePath, line) {
+  return activeLineAllowlist.find((rule) => rule.path === relativePath && line.includes(rule.includes))?.reason ?? null;
 }
 
-function readText(relativePath) {
-  return readFileSync(resolve(root, relativePath), 'utf8');
+function readText(projectRoot, relativePath) {
+  return readFileSync(resolve(projectRoot, relativePath), 'utf8');
 }
 
-function toProjectPath(absolutePath) {
+function toProjectPath(projectRoot, absolutePath) {
   // Normalize Windows backslashes so paths match the forward-slash allowlist keys.
-  return relative(root, absolutePath).split(/[\\/]/).join('/');
+  return relative(projectRoot, absolutePath).split(/[\\/]/).join('/');
+}
+
+const isCliEntry = process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href;
+if (isCliEntry) {
+  const result = runAudit();
+  if (result.failures.length > 0) {
+    console.error('I18n coverage audit failed:');
+    for (const failure of result.failures) console.error(`- ${failure}`);
+    process.exit(1);
+  }
+  console.log(
+    `I18n coverage audit passed (${result.filesScanned} files scanned, ${result.astFilesScanned} AST files scanned, ${result.allowedPathsCount} Han allowlisted paths, ${result.englishAllowedCount} baseline English UI strings)`,
+  );
 }

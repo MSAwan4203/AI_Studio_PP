@@ -18,6 +18,13 @@ import type {
   ToolDescriptor,
   ToolResult,
 } from '../core/types';
+import {
+  DEFAULT_LOCALE,
+  resolveLocalePreference,
+  translate,
+  type SupportedLocale,
+} from '../core/i18n/background';
+import { getResolvedLocaleState, watchLocalePreference } from '../core/i18n/store';
 import { initSkillPopup, stopSkillPopup } from '../core/ui/skill-popup';
 
 const PAGE_AUTOMATION_STORAGE_KEY = 'aistudio_pp_page_automation';
@@ -37,6 +44,8 @@ let activeAutoLoop: AiStudioPageAutoLoop | null = null;
 let themeObserver: MutationObserver | null = null;
 let autoInjectObserver: MutationObserver | null = null;
 let autoInjectTimer: ReturnType<typeof setTimeout> | null = null;
+let stopLocaleWatcher: (() => void) | null = null;
+let currentContentLocale: SupportedLocale = DEFAULT_LOCALE;
 let lastHref = '';
 let autoInjectEnabled = true;
 let contextSynced = false;
@@ -89,8 +98,21 @@ async function savePageAutomationPrefs(patch: Partial<PageAutomationPrefs>): Pro
   }
 }
 
+async function loadInitialContentLocale(): Promise<SupportedLocale> {
+  try {
+    const resolved = await getResolvedLocaleState();
+    return resolved.locale;
+  } catch {
+    return DEFAULT_LOCALE;
+  }
+}
+
 async function startAiStudioContent(): Promise<void> {
-  const prefs = await loadPageAutomationPrefs();
+  const [prefs, initialLocale] = await Promise.all([
+    loadPageAutomationPrefs(),
+    loadInitialContentLocale(),
+  ]);
+  currentContentLocale = initialLocale;
   autoInjectEnabled = prefs.autoInjectEnabled;
   contextSynced = false;
   lastHref = window.location.href;
@@ -127,6 +149,7 @@ async function startAiStudioContent(): Promise<void> {
   activeBar = new AiStudioContextBar(
     {
       theme: detectAiStudioTheme(document),
+      locale: currentContentLocale,
       memoryCount: cachedMemories.length,
       skills: cachedSkills,
       activePreset: cachedActivePreset,
@@ -167,6 +190,14 @@ async function startAiStudioContent(): Promise<void> {
   activeBar.mount();
 
   startThemeSync();
+  stopLocaleWatcher?.();
+  stopLocaleWatcher = watchLocalePreference((preference) => {
+    const nextLocale = resolveLocalePreference(preference).locale;
+    if (nextLocale === currentContentLocale) return;
+    currentContentLocale = nextLocale;
+    syncSkillPopup();
+    activeBar?.update({ locale: currentContentLocale });
+  });
   registerRuntimeListener();
   await Promise.all([
     refreshExtensionState(),
@@ -183,6 +214,8 @@ async function startAiStudioContent(): Promise<void> {
 }
 
 function stopAiStudioContent(): void {
+  stopLocaleWatcher?.();
+  stopLocaleWatcher = null;
   stopSkillPopup();
   if (autoInjectTimer) {
     clearTimeout(autoInjectTimer);
@@ -378,7 +411,9 @@ function syncSkillPopup(): void {
       name: skill.name,
       description: skill.description ?? '',
     }));
-  initSkillPopup(summaries);
+  initSkillPopup(summaries, {
+    hint: translate(currentContentLocale, 'content.skillPopup.hint'),
+  });
 }
 
 async function handleInjectSystemContext(): Promise<{ ok: boolean; message: string }> {

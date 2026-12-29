@@ -1,9 +1,11 @@
 import type { Skill, SystemPromptPreset, ToolCall, ToolDescriptor, ToolResult } from '../types';
+import type { SupportedLocale } from '../i18n/types';
 import type { LocalBackendStatusResponse } from '../local-backend/client';
 import type { AutoLoopState } from './page-auto-loop';
 
 export interface AiStudioBarState {
   theme: 'dark' | 'light';
+  locale?: SupportedLocale;
   memoryCount: number;
   skills: Skill[];
   activePreset: SystemPromptPreset | null;
