@@ -17,7 +17,10 @@ import {
 } from '../core/persistence/codec-primitives';
 
 class CustomCodecError extends Error {
-  constructor(readonly path: string, readonly detail: string) {
+  constructor(
+    readonly path: string,
+    readonly detail: string,
+  ) {
     super(`${path}: ${detail}`);
     this.name = 'CustomCodecError';
   }
@@ -76,7 +79,9 @@ describe('core/persistence/codec-primitives', () => {
       expect(finiteNumber(0, 'count')).toBe(0);
       expect(finiteNumber(-3.5, 'count')).toBe(-3.5);
       expect(() => finiteNumber(Number.NaN, 'count')).toThrow('count must be a finite number');
-      expect(() => finiteNumber(Number.POSITIVE_INFINITY, 'count')).toThrow('count must be a finite number');
+      expect(() => finiteNumber(Number.POSITIVE_INFINITY, 'count')).toThrow(
+        'count must be a finite number',
+      );
       expect(() => finiteNumber('1', 'count')).toThrow('count must be a finite number');
     });
 
@@ -135,19 +140,28 @@ describe('core/persistence/codec-primitives', () => {
       });
 
       expect(() => primitives.plainRecordValue(null, 'store')).toThrow(CustomCodecError);
-      expect(() => primitives.plainRecordValue(null, 'store')).toThrow('store: Expected an object.');
-      expect(() => primitives.plainRecordValue(new Date(), 'store')).toThrow('store: Expected a plain object.');
-      expect(() => primitives.nonEmptyString(123, 'store.id')).toThrow('store.id: Expected a string.');
-      expect(() => primitives.nonEmptyString('   ', 'store.id')).toThrow('store.id: Expected a non-empty string.');
-      expect(() => primitives.assertUniqueIds(['1', '1'], 'store.items', 'usage record id')).toThrow(
-        'store.items: Duplicate usage record id: 1.',
+      expect(() => primitives.plainRecordValue(null, 'store')).toThrow(
+        'store: Expected an object.',
       );
+      expect(() => primitives.plainRecordValue(new Date(), 'store')).toThrow(
+        'store: Expected a plain object.',
+      );
+      expect(() => primitives.nonEmptyString(123, 'store.id')).toThrow(
+        'store.id: Expected a string.',
+      );
+      expect(() => primitives.nonEmptyString('   ', 'store.id')).toThrow(
+        'store.id: Expected a non-empty string.',
+      );
+      expect(() =>
+        primitives.assertUniqueIds(['1', '1'], 'store.items', 'usage record id'),
+      ).toThrow('store.items: Duplicate usage record id: 1.');
     });
 
     it('supports trailing periods and trimmed nonEmptyString returns', () => {
       const primitives = createCodecPrimitives(undefined, {
         trimReturnValue: true,
-        formatMessage: (kind, path, context) => `${defaultCodecPrimitiveMessage(kind, path, context)}.`,
+        formatMessage: (kind, path, context) =>
+          `${defaultCodecPrimitiveMessage(kind, path, context)}.`,
       });
 
       expect(primitives.nonEmptyString('  hello  ', 'payload.label')).toBe('hello');
@@ -175,15 +189,21 @@ describe('core/persistence/codec-primitives', () => {
         wholeStringArrayError: true,
       });
       expect(wholeStringArray(['a', 'b'], 'memory.tags')).toEqual(['a', 'b']);
-      expect(() => wholeStringArray('nope', 'memory.tags')).toThrow('memory.tags must be a string array');
-      expect(() => wholeStringArray(['a', 1], 'memory.tags')).toThrow('memory.tags must be a string array');
+      expect(() => wholeStringArray('nope', 'memory.tags')).toThrow(
+        'memory.tags must be a string array',
+      );
+      expect(() => wholeStringArray(['a', 1], 'memory.tags')).toThrow(
+        'memory.tags must be a string array',
+      );
 
       const { stringRecord: strictStringRecord } = createCodecPrimitives(undefined, {
         plainStringRecord: true,
         nonEmptyStringRecord: true,
       });
       expect(strictStringRecord({ key: 'val' }, 'headers')).toEqual({ key: 'val' });
-      expect(() => strictStringRecord(new Date(), 'headers')).toThrow('headers must be a plain object');
+      expect(() => strictStringRecord(new Date(), 'headers')).toThrow(
+        'headers must be a plain object',
+      );
       expect(() => strictStringRecord({ ' ': 'val' }, 'headers')).toThrow(
         'headers key must be a non-empty string',
       );

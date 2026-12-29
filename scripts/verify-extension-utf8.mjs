@@ -3,11 +3,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TextDecoder } from 'node:util';
 
-const DIST_DIRS = [
-  'dist/chrome-mv3',
-  'dist/edge-mv3',
-  'dist/firefox-mv3',
-];
+const DIST_DIRS = ['dist/chrome-mv3', 'dist/edge-mv3', 'dist/firefox-mv3'];
 const TEXT_EXTENSIONS = new Set(['.css', '.html', '.js', '.json']);
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
@@ -15,7 +11,7 @@ let checked = 0;
 const errors = [];
 
 for (const dir of DIST_DIRS) {
-  if (!await exists(dir)) continue;
+  if (!(await exists(dir))) continue;
   for await (const file of walk(dir)) {
     if (!TEXT_EXTENSIONS.has(getExtension(file))) continue;
     checked += 1;
@@ -31,7 +27,9 @@ for (const dir of DIST_DIRS) {
     if (file.endsWith('.js')) {
       const nonAscii = findFirstNonAscii(text);
       if (nonAscii) {
-        errors.push(`${file}: JavaScript output contains non-ASCII character ${nonAscii.codePoint} at offset ${nonAscii.offset}`);
+        errors.push(
+          `${file}: JavaScript output contains non-ASCII character ${nonAscii.codePoint} at offset ${nonAscii.offset}`,
+        );
       }
     }
   }

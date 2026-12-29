@@ -47,10 +47,9 @@ export async function saveSavedItem(input: SavedItemInput): Promise<SavedItem> {
       createdAt: input.createdAt ?? now,
       updatedAt: now,
     };
-    const nextItems = [
-      ...state.items.filter((existing) => existing.id !== item.id),
-      item,
-    ].sort((a, b) => b.updatedAt - a.updatedAt);
+    const nextItems = [...state.items.filter((existing) => existing.id !== item.id), item].sort(
+      (a, b) => b.updatedAt - a.updatedAt,
+    );
     await writeSavedItems(state, nextItems);
     return item;
   });
@@ -59,7 +58,10 @@ export async function saveSavedItem(input: SavedItemInput): Promise<SavedItem> {
 export async function deleteSavedItem(id: string): Promise<void> {
   await withSyncLocalStateLock(async () => {
     const state = await savedItemsRepository.readAlreadyLocked();
-    await writeSavedItems(state, state.items.filter((item) => item.id !== id));
+    await writeSavedItems(
+      state,
+      state.items.filter((item) => item.id !== id),
+    );
   });
 }
 
@@ -84,10 +86,14 @@ function requireNonEmptyString(value: unknown, field: string): string {
 
 function normalizeTags(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value
-    .filter((tag): tag is string => typeof tag === 'string')
-    .map((tag) => tag.trim())
-    .filter(Boolean))];
+  return [
+    ...new Set(
+      value
+        .filter((tag): tag is string => typeof tag === 'string')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 function createId(): string {

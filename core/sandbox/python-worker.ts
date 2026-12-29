@@ -13,7 +13,8 @@ let pyodidePromise: Promise<PyodideRuntime> | null = null;
 
 self.onmessage = async (event: MessageEvent<PythonWorkerRequest>) => {
   const { code, input, outputLimit, pyodideBaseUrl } = event.data || {};
-  const limit = typeof outputLimit === 'number' && Number.isFinite(outputLimit) ? outputLimit : 12_000;
+  const limit =
+    typeof outputLimit === 'number' && Number.isFinite(outputLimit) ? outputLimit : 12_000;
   const stdin = typeof input === 'string' ? input : '';
   const stdoutLines: string[] = [];
   const stderrLines: string[] = [];
@@ -28,8 +29,16 @@ self.onmessage = async (event: MessageEvent<PythonWorkerRequest>) => {
 
     const pyodide = await getPyodide(pyodideBaseUrl);
     pyodide.setStdin({ stdin: () => stdin || null });
-    pyodide.setStdout({ batched: (text) => { if (text) stdoutLines.push(String(text)); } });
-    pyodide.setStderr({ batched: (text) => { if (text) stderrLines.push(String(text)); } });
+    pyodide.setStdout({
+      batched: (text) => {
+        if (text) stdoutLines.push(String(text));
+      },
+    });
+    pyodide.setStderr({
+      batched: (text) => {
+        if (text) stderrLines.push(String(text));
+      },
+    });
 
     const result = await pyodide.runPythonAsync(code);
     const stdout = limitText(stdoutLines.join('\n'), limit);
@@ -42,15 +51,22 @@ self.onmessage = async (event: MessageEvent<PythonWorkerRequest>) => {
       result: resultText.text,
       truncated: stdout.truncated || stderr.truncated || resultText.truncated,
     });
-    if (result && typeof result === 'object' && 'destroy' in result && typeof result.destroy === 'function') {
+    if (
+      result &&
+      typeof result === 'object' &&
+      'destroy' in result &&
+      typeof result.destroy === 'function'
+    ) {
       result.destroy();
     }
   } catch (error) {
     const stdout = limitText(stdoutLines.join('\n'), limit);
-    const stderr = limitText([
-      stderrLines.join('\n'),
-      error instanceof Error && error.stack ? error.stack : String(error),
-    ].filter(Boolean).join('\n'), limit);
+    const stderr = limitText(
+      [stderrLines.join('\n'), error instanceof Error && error.stack ? error.stack : String(error)]
+        .filter(Boolean)
+        .join('\n'),
+      limit,
+    );
     postMessage({
       ok: false,
       stdout: stdout.text,
@@ -82,7 +98,11 @@ function formatPythonValue(value: unknown): string {
   } catch {
     // Fall through to String(value).
   }
-  try { return String(value); } catch { return Object.prototype.toString.call(value); }
+  try {
+    return String(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
 }
 
 function limitText(text: string, limit: number): { text: string; truncated: boolean } {

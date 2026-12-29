@@ -17,7 +17,13 @@
   "engines": {
     "node": ">=18.17"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MSAwan4203/AI_Studio_PP.git",
+    "directory": "packages/shell-host"
+  },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "provenance": true
   }
 }

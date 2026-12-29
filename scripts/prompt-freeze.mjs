@@ -8,12 +8,7 @@ const updateGoldens = process.argv.includes('--update');
 const timeoutMs = 60_000;
 const result = spawnSync(
   process.execPath,
-  [
-    vitestEntry,
-    'run',
-    'tests/prompt-output-contract.test.ts',
-    '--expandSnapshotDiff',
-  ],
+  [vitestEntry, 'run', 'tests/prompt-output-contract.test.ts', '--expandSnapshotDiff'],
   {
     cwd: rootDir,
     env: {
@@ -26,9 +21,10 @@ const result = spawnSync(
 );
 
 if (result.error) {
-  const message = result.error.code === 'ETIMEDOUT'
-    ? `Prompt freeze timed out after ${timeoutMs}ms.`
-    : `Prompt freeze failed to start: ${result.error.message}`;
+  const message =
+    result.error.code === 'ETIMEDOUT'
+      ? `Prompt freeze timed out after ${timeoutMs}ms.`
+      : `Prompt freeze failed to start: ${result.error.message}`;
   console.error(message);
   process.exit(1);
 }

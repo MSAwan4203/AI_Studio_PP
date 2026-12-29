@@ -16,7 +16,16 @@ const DataSubPage = lazy(() => import('../components/settings/DataSubPage'));
 const ProjectFilesSubPage = lazy(() => import('../components/settings/ProjectFilesSubPage'));
 const AboutSubPage = lazy(() => import('../components/settings/AboutSubPage'));
 
-type SubTab = 'general' | 'api' | 'prompt' | 'voice' | 'appearance' | 'usage' | 'data' | 'projectFiles' | 'about';
+type SubTab =
+  | 'general'
+  | 'api'
+  | 'prompt'
+  | 'voice'
+  | 'appearance'
+  | 'usage'
+  | 'data'
+  | 'projectFiles'
+  | 'about';
 
 const SUB_TABS: { key: SubTab; labelKey: LocaleMessageKey }[] = [
   { key: 'general', labelKey: 'sidepanel.settings.tabs.general' },
