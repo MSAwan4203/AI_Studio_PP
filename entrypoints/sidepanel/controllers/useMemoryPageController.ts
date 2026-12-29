@@ -30,9 +30,11 @@ export function useMemoryPageController(t: Translator, confirm: Confirm, feedbac
   feedbackRef.current = feedback;
 
   const showOperationError = useCallback((error: unknown) => {
-    feedbackRef.current.error(translatorRef.current('sidepanel.memoryPage.operationFailed', {
-      error: getRuntimeErrorMessage(error),
-    }));
+    feedbackRef.current.error(
+      translatorRef.current('sidepanel.memoryPage.operationFailed', {
+        error: getRuntimeErrorMessage(error),
+      }),
+    );
   }, []);
 
   const load = useCallback(async () => {
@@ -78,56 +80,65 @@ export function useMemoryPageController(t: Translator, confirm: Confirm, feedbac
       document.removeEventListener('visibilitychange', reloadWhenVisible);
       window.removeEventListener('focus', reloadWhenVisible);
     };
-  }, [load]);
+  }, [load, showOperationError]);
 
-  const remove = useCallback(async (id: number) => {
-    const approved = await confirm({
-      title: t('sidepanel.memoryPage.deleteConfirm'),
-      message: t('sidepanel.memoryPage.deleteConfirm'),
-      confirmLabel: t('common.delete'),
-      cancelLabel: t('common.cancel'),
-    });
-    if (!approved) return;
-    try {
-      feedback.clear();
-      await libraryController.deleteMemory(id);
-      await load();
-    } catch (error) {
-      showOperationError(error);
-    }
-  }, [confirm, feedback, load, showOperationError, t]);
-
-  const save = useCallback(async (memory: NewMemory) => {
-    try {
-      feedback.clear();
-      if (editingMemory?.id) {
-        await libraryController.updateMemory({
-          ...editingMemory,
-          ...memory,
-          scope: editingMemory.scope,
-          projectId: editingMemory.projectId,
-          updatedAt: Date.now(),
-        });
-      } else {
-        await libraryController.saveMemory(memory);
+  const remove = useCallback(
+    async (id: number) => {
+      const approved = await confirm({
+        title: t('sidepanel.memoryPage.deleteConfirm'),
+        message: t('sidepanel.memoryPage.deleteConfirm'),
+        confirmLabel: t('common.delete'),
+        cancelLabel: t('common.cancel'),
+      });
+      if (!approved) return;
+      try {
+        feedback.clear();
+        await libraryController.deleteMemory(id);
+        await load();
+      } catch (error) {
+        showOperationError(error);
       }
-      setShowForm(false);
-      setEditingMemory(null);
-      await load();
-    } catch (error) {
-      showOperationError(error);
-    }
-  }, [editingMemory, feedback, load, showOperationError]);
+    },
+    [confirm, feedback, load, showOperationError, t],
+  );
 
-  const togglePin = useCallback(async (memory: Memory) => {
-    try {
-      feedback.clear();
-      await libraryController.updateMemory({ ...memory, pinned: !memory.pinned });
-      await load();
-    } catch (error) {
-      showOperationError(error);
-    }
-  }, [feedback, load, showOperationError]);
+  const save = useCallback(
+    async (memory: NewMemory) => {
+      try {
+        feedback.clear();
+        if (editingMemory?.id) {
+          await libraryController.updateMemory({
+            ...editingMemory,
+            ...memory,
+            scope: editingMemory.scope,
+            projectId: editingMemory.projectId,
+            updatedAt: Date.now(),
+          });
+        } else {
+          await libraryController.saveMemory(memory);
+        }
+        setShowForm(false);
+        setEditingMemory(null);
+        await load();
+      } catch (error) {
+        showOperationError(error);
+      }
+    },
+    [editingMemory, feedback, load, showOperationError],
+  );
+
+  const togglePin = useCallback(
+    async (memory: Memory) => {
+      try {
+        feedback.clear();
+        await libraryController.updateMemory({ ...memory, pinned: !memory.pinned });
+        await load();
+      } catch (error) {
+        showOperationError(error);
+      }
+    },
+    [feedback, load, showOperationError],
+  );
 
   return {
     memories,

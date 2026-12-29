@@ -8,20 +8,32 @@ afterEach(() => {
 describe('DeepSeek PoW cancellation', () => {
   it('propagates cancellation into a pending WASM fetch', async () => {
     let observedSignal: AbortSignal | undefined;
-    vi.stubGlobal('fetch', vi.fn((_input, init) => new Promise<Response>((_resolve, reject) => {
-      observedSignal = init?.signal ?? undefined;
-      observedSignal?.addEventListener('abort', () => reject(observedSignal?.reason), { once: true });
-    })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            observedSignal = init?.signal ?? undefined;
+            observedSignal?.addEventListener('abort', () => reject(observedSignal?.reason), {
+              once: true,
+            });
+          }),
+      ),
+    );
     const controller = new AbortController();
     const reason = new Error('automation deadline');
-    const pending = solvePowChallengeLocally({
-      algorithm: 'DeepSeekHashV1',
-      challenge: 'a'.repeat(64),
-      salt: 'salt',
-      difficulty: 100,
-      signature: 'signature',
-      expireAt: Date.now() + 60_000,
-    }, 'chrome-extension://test/deepseek/sha3_wasm_bg.wasm', controller.signal);
+    const pending = solvePowChallengeLocally(
+      {
+        algorithm: 'DeepSeekHashV1',
+        challenge: 'a'.repeat(64),
+        salt: 'salt',
+        difficulty: 100,
+        signature: 'signature',
+        expireAt: Date.now() + 60_000,
+      },
+      'chrome-extension://test/deepseek/sha3_wasm_bg.wasm',
+      controller.signal,
+    );
 
     await vi.waitFor(() => expect(observedSignal).toBeDefined());
     controller.abort(reason);
@@ -32,10 +44,15 @@ describe('DeepSeek PoW cancellation', () => {
 
   it('shares one cancellable cold load across concurrent automation runs', async () => {
     let observedSignal: AbortSignal | undefined;
-    const fetchMock = vi.fn((_input, init) => new Promise<Response>((_resolve, reject) => {
-      observedSignal = init?.signal ?? undefined;
-      observedSignal?.addEventListener('abort', () => reject(observedSignal?.reason), { once: true });
-    }));
+    const fetchMock = vi.fn(
+      (_input, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          observedSignal = init?.signal ?? undefined;
+          observedSignal?.addEventListener('abort', () => reject(observedSignal?.reason), {
+            once: true,
+          });
+        }),
+    );
     vi.stubGlobal('fetch', fetchMock);
     const firstController = new AbortController();
     const secondController = new AbortController();
@@ -70,18 +87,23 @@ describe('DeepSeek PoW cancellation', () => {
 
   it('starts a fresh cold load instead of joining an aborting zero-waiter load', async () => {
     const signals: AbortSignal[] = [];
-    vi.stubGlobal('fetch', vi.fn((_input, init) => {
-      const signal = init?.signal;
-      if (!signal) throw new Error('missing load signal');
-      signals.push(signal);
-      if (signals.length === 2) {
-        return Promise.resolve(new Response(new Uint8Array([0]), { status: 200 }));
-      }
-      return new Promise<Response>((_resolve, reject) => {
-        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-      });
-    }));
-    vi.spyOn(WebAssembly, 'instantiate').mockRejectedValueOnce(new Error('fresh load reached instantiate'));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((_input, init) => {
+        const signal = init?.signal;
+        if (!signal) throw new Error('missing load signal');
+        signals.push(signal);
+        if (signals.length === 2) {
+          return Promise.resolve(new Response(new Uint8Array([0]), { status: 200 }));
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        });
+      }),
+    );
+    vi.spyOn(WebAssembly, 'instantiate').mockRejectedValueOnce(
+      new Error('fresh load reached instantiate'),
+    );
     const firstController = new AbortController();
     const challenge = {
       algorithm: 'DeepSeekHashV1',

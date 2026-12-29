@@ -1,9 +1,6 @@
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  IndexedDb,
-  type IndexedDbUpgradeStep,
-} from '../core/persistence/indexeddb';
+import { IndexedDb, type IndexedDbUpgradeStep } from '../core/persistence/indexeddb';
 import { parseDexieSchema } from '../core/persistence/indexeddb-schema';
 import { deleteIndexedDb } from './helpers/indexeddb';
 
@@ -29,17 +26,19 @@ function memoryUpgrades(): IndexedDbUpgradeStep[] {
     {
       version: 20,
       stores: { memories: MEMORIES_SCHEMA_V2 },
-      migrate: (tx) => tx.table('memories').modifyAll((memory) => {
-        memory.syncId = memory.syncId ?? 'migrated-v2';
-      }),
+      migrate: (tx) =>
+        tx.table('memories').modifyAll((memory) => {
+          memory.syncId = memory.syncId ?? 'migrated-v2';
+        }),
     },
     {
       version: 30,
       stores: { memories: MEMORIES_SCHEMA_V3 },
-      migrate: (tx) => tx.table('memories').modifyAll((memory) => {
-        delete memory.projectId;
-        memory.scope = 'global';
-      }),
+      migrate: (tx) =>
+        tx.table('memories').modifyAll((memory) => {
+          delete memory.projectId;
+          memory.scope = 'global';
+        }),
     },
   ];
 }
@@ -124,9 +123,22 @@ describe('IndexedDb thin wrapper', () => {
     expect(db.name).toBe(`wrapper-${databaseCounter}`);
 
     const memories = db.table('memories');
-    expect(memories.schema.primKey).toMatchObject({ name: 'id', keyPath: 'id', auto: true, unique: true });
+    expect(memories.schema.primKey).toMatchObject({
+      name: 'id',
+      keyPath: 'id',
+      auto: true,
+      unique: true,
+    });
     expect(memories.schema.indexes.map((index) => index.name)).toEqual([
-      'type', 'name', 'pinned', 'createdAt', 'updatedAt', 'lastAccessedAt', 'syncId', 'scope', 'projectId',
+      'type',
+      'name',
+      'pinned',
+      'createdAt',
+      'updatedAt',
+      'lastAccessedAt',
+      'syncId',
+      'scope',
+      'projectId',
     ]);
     expect(await memories.count()).toBe(0);
 
@@ -152,18 +164,20 @@ describe('IndexedDb thin wrapper', () => {
     const memories = db.table('memories');
     await db.open();
     expect(db.backendDB().version).toBe(30);
-    expect(await memories.orderBy('id').toArray()).toEqual([{
-      id: 7,
-      type: 'topic',
-      name: 'historical',
-      pinned: false,
-      createdAt: 100,
-      updatedAt: 110,
-      lastAccessedAt: 120,
-      futureField: { preserve: true },
-      syncId: 'migrated-v2',
-      scope: 'global',
-    }]);
+    expect(await memories.orderBy('id').toArray()).toEqual([
+      {
+        id: 7,
+        type: 'topic',
+        name: 'historical',
+        pinned: false,
+        createdAt: 100,
+        updatedAt: 110,
+        lastAccessedAt: 120,
+        futureField: { preserve: true },
+        syncId: 'migrated-v2',
+        scope: 'global',
+      },
+    ]);
   });
 
   it('runs only the v2→v3 step for databases already at 20', async () => {
@@ -183,17 +197,19 @@ describe('IndexedDb thin wrapper', () => {
     const db = track(new IndexedDb(name, memoryUpgrades()));
     const memories = db.table('memories');
     await db.open();
-    expect(await memories.orderBy('id').toArray()).toEqual([{
-      id: 3,
-      type: 'topic',
-      name: 'v2-era',
-      pinned: false,
-      createdAt: 100,
-      updatedAt: 110,
-      lastAccessedAt: 120,
-      syncId: 'original-sync-id',
-      scope: 'global',
-    }]);
+    expect(await memories.orderBy('id').toArray()).toEqual([
+      {
+        id: 3,
+        type: 'topic',
+        name: 'v2-era',
+        pinned: false,
+        createdAt: 100,
+        updatedAt: 110,
+        lastAccessedAt: 120,
+        syncId: 'original-sync-id',
+        scope: 'global',
+      },
+    ]);
   });
 
   it('aborts a failed migration visibly and preserves the original database', async () => {
@@ -205,23 +221,25 @@ describe('IndexedDb thin wrapper', () => {
       pinned: false,
     });
 
-    const db = track(new IndexedDb(name, [
-      { version: 10, stores: { memories: MEMORIES_SCHEMA_V1 } },
-      {
-        version: 20,
-        stores: { memories: MEMORIES_SCHEMA_V2 },
-        migrate: () => {
-          throw new Error('injected migration failure');
+    const db = track(
+      new IndexedDb(name, [
+        { version: 10, stores: { memories: MEMORIES_SCHEMA_V1 } },
+        {
+          version: 20,
+          stores: { memories: MEMORIES_SCHEMA_V2 },
+          migrate: () => {
+            throw new Error('injected migration failure');
+          },
         },
-      },
-      { version: 30, stores: { memories: MEMORIES_SCHEMA_V3 } },
-    ]));
+        { version: 30, stores: { memories: MEMORIES_SCHEMA_V3 } },
+      ]),
+    );
     await expect(db.open()).rejects.toThrow('injected migration failure');
     expect(db.isOpen()).toBe(false);
 
-    const inspector = track(new IndexedDb(name, [
-      { version: 10, stores: { memories: MEMORIES_SCHEMA_V1 } },
-    ]));
+    const inspector = track(
+      new IndexedDb(name, [{ version: 10, stores: { memories: MEMORIES_SCHEMA_V1 } }]),
+    );
     await inspector.open();
     expect(inspector.backendDB().version).toBe(10);
     expect(await inspector.table('memories').orderBy('id').toArray()).toEqual([
@@ -245,7 +263,9 @@ describe('IndexedDb thin wrapper', () => {
 
   it('opens a future-version database without upgrading or touching its rows', async () => {
     const name = nextDbName();
-    const { createIndexedDbAtVersion, createStore, addIndexedDbRecords } = await import('./helpers/indexeddb');
+    const { createIndexedDbAtVersion, createStore, addIndexedDbRecords } = await import(
+      './helpers/indexeddb'
+    );
     await createIndexedDbAtVersion(name, 40, (db) => {
       createStore(db, 'memories', { keyPath: 'id', autoIncrement: true, indexes: ['type'] });
     });
@@ -269,16 +289,20 @@ describe('IndexedDb thin wrapper', () => {
     });
     expect(await memories.count()).toBe(2);
 
-    await expect(db.transaction('rw', memories, async (tx) => {
-      await tx.table('memories').add({ type: 'reference', name: 'rolled-back' });
-      throw new Error('injected transaction failure');
-    })).rejects.toThrow('injected transaction failure');
+    await expect(
+      db.transaction('rw', memories, async (tx) => {
+        await tx.table('memories').add({ type: 'reference', name: 'rolled-back' });
+        throw new Error('injected transaction failure');
+      }),
+    ).rejects.toThrow('injected transaction failure');
     expect(await memories.count()).toBe(2);
 
-    await expect(db.transaction('rw', memories, async (tx) => {
-      await tx.table('memories').add({ type: 'reference', name: 'conflict' });
-      await tx.table('memories').add({ type: 'reference', name: 'conflict', id: 1 });
-    })).rejects.toThrow();
+    await expect(
+      db.transaction('rw', memories, async (tx) => {
+        await tx.table('memories').add({ type: 'reference', name: 'conflict' });
+        await tx.table('memories').add({ type: 'reference', name: 'conflict', id: 1 });
+      }),
+    ).rejects.toThrow();
     expect(await memories.count()).toBe(2);
   });
 
@@ -289,7 +313,7 @@ describe('IndexedDb thin wrapper', () => {
 
     await db.transaction('rw', memories, async (tx) => {
       const table = tx.table('memories');
-      expect((await table.get(id))).toMatchObject({ name: 'original' });
+      expect(await table.get(id)).toMatchObject({ name: 'original' });
       expect(await table.update(id, { name: 'updated' })).toBe(1);
       expect(await table.get(id)).toMatchObject({ name: 'updated', extra: { keep: true } });
     });
@@ -303,20 +327,69 @@ describe('IndexedDb thin wrapper', () => {
     const db = freshDb();
     const memories = db.table('memories');
     await memories.bulkAdd([
-      { id: 1, type: 'topic', name: 'a', pinned: false, scope: 'project', projectId: 'p1', syncId: 's1' },
-      { id: 2, type: 'topic', name: 'b', pinned: false, scope: 'project', projectId: 'p1', syncId: 's2' },
-      { id: 3, type: 'topic', name: 'c', pinned: false, scope: 'global', projectId: 'p2', syncId: 's3' },
+      {
+        id: 1,
+        type: 'topic',
+        name: 'a',
+        pinned: false,
+        scope: 'project',
+        projectId: 'p1',
+        syncId: 's1',
+      },
+      {
+        id: 2,
+        type: 'topic',
+        name: 'b',
+        pinned: false,
+        scope: 'project',
+        projectId: 'p1',
+        syncId: 's2',
+      },
+      {
+        id: 3,
+        type: 'topic',
+        name: 'c',
+        pinned: false,
+        scope: 'global',
+        projectId: 'p2',
+        syncId: 's3',
+      },
     ]);
 
     expect(await memories.where('projectId').equals('p1').delete()).toBe(2);
-    expect(await memories.orderBy('id').toArray()).toEqual([
-      expect.objectContaining({ id: 3 }),
-    ]);
+    expect(await memories.orderBy('id').toArray()).toEqual([expect.objectContaining({ id: 3 })]);
 
     await memories.bulkAdd([
-      { id: 4, type: 'topic', name: 'd', pinned: false, scope: 'project', projectId: 'p2', syncId: 's4', createdAt: 10 },
-      { id: 5, type: 'topic', name: 'e', pinned: false, scope: 'project', projectId: 'p2', syncId: 's5', createdAt: 20 },
-      { id: 6, type: 'topic', name: 'f', pinned: false, scope: 'global', projectId: 'p2', syncId: 's6', createdAt: 30 },
+      {
+        id: 4,
+        type: 'topic',
+        name: 'd',
+        pinned: false,
+        scope: 'project',
+        projectId: 'p2',
+        syncId: 's4',
+        createdAt: 10,
+      },
+      {
+        id: 5,
+        type: 'topic',
+        name: 'e',
+        pinned: false,
+        scope: 'project',
+        projectId: 'p2',
+        syncId: 's5',
+        createdAt: 20,
+      },
+      {
+        id: 6,
+        type: 'topic',
+        name: 'f',
+        pinned: false,
+        scope: 'global',
+        projectId: 'p2',
+        syncId: 's6',
+        createdAt: 30,
+      },
     ]);
     expect(await memories.orderBy('createdAt').reverse().primaryKeys()).toEqual([6, 5, 4]);
     expect(await memories.count()).toBe(4);
@@ -366,14 +439,20 @@ describe('IndexedDb thin wrapper', () => {
     const memories = db.table('memories');
     await memories.add({ id: 1, type: 'topic', name: 'a', pinned: false, syncId: 's1' });
 
-    const seen = await db.transaction('r', memories, async (tx) => (
-      await tx.table('memories').toArray()
-    ));
+    const seen = await db.transaction(
+      'r',
+      memories,
+      async (tx) => await tx.table('memories').toArray(),
+    );
     expect(seen).toEqual([expect.objectContaining({ id: 1 })]);
 
-    await expect(db.transaction('r', memories, async (tx) => {
-      await tx.table('memories').add({ id: 9, type: 'topic', name: 'blocked', pinned: false, syncId: 's9' });
-    })).rejects.toThrow('requires a readwrite transaction');
+    await expect(
+      db.transaction('r', memories, async (tx) => {
+        await tx
+          .table('memories')
+          .add({ id: 9, type: 'topic', name: 'blocked', pinned: false, syncId: 's9' });
+      }),
+    ).rejects.toThrow('requires a readwrite transaction');
     expect(await memories.count()).toBe(1);
   });
 });

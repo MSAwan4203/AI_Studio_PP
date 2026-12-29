@@ -11,11 +11,19 @@ interface Props {
   onTogglePin: () => void;
 }
 
-export default function MemoryCard({ memory, showScopeBadge = false, onDelete, onEdit, onTogglePin }: Props) {
+export default function MemoryCard({
+  memory,
+  showScopeBadge = false,
+  onDelete,
+  onEdit,
+  onTogglePin,
+}: Props) {
   const { t } = useI18n();
   const typeInfo = MEMORY_TYPE_MAP[memory.type] ?? MEMORY_TYPE_MAP.topic;
   const age = formatAge(memory.createdAt, t);
-  const pinTitle = memory.pinned ? t('sidepanel.memory.actions.unpin') : t('sidepanel.memory.actions.pin');
+  const pinTitle = memory.pinned
+    ? t('sidepanel.memory.actions.unpin')
+    : t('sidepanel.memory.actions.pin');
 
   return (
     <div className="ds-card rounded-xl p-3.5 group animate-fade-in">
@@ -48,32 +56,74 @@ export default function MemoryCard({ memory, showScopeBadge = false, onDelete, o
           </span>
           {memory.pinned && (
             <span className="text-[10px] shrink-0" style={{ color: 'var(--ds-warning)' }}>
-              <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+              <svg aria-hidden="true" className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
                 <path d={SVG_PATHS.star} />
               </svg>
             </span>
           )}
         </div>
         <div className="flex gap-0.5 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity shrink-0">
-          <button onClick={onTogglePin} className="ds-action-btn ds-action-btn-pin p-1.5 rounded-md" title={pinTitle} aria-label={pinTitle}>
-            <svg className="w-3.5 h-3.5" fill={memory.pinned ? 'currentColor' : 'none'} viewBox="0 0 20 20" stroke="currentColor" strokeWidth={memory.pinned ? 0 : 1.5}>
+          <button
+            type="button"
+            onClick={onTogglePin}
+            className="ds-action-btn ds-action-btn-pin p-1.5 rounded-md"
+            title={pinTitle}
+            aria-label={pinTitle}
+          >
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill={memory.pinned ? 'currentColor' : 'none'}
+              viewBox="0 0 20 20"
+              stroke="currentColor"
+              strokeWidth={memory.pinned ? 0 : 1.5}
+            >
               <path d={SVG_PATHS.star} />
             </svg>
           </button>
-          <button onClick={onEdit} className="ds-action-btn ds-action-btn-edit p-1.5 rounded-md" title={t('common.edit')} aria-label={t('common.edit')}>
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <button
+            type="button"
+            onClick={onEdit}
+            className="ds-action-btn ds-action-btn-edit p-1.5 rounded-md"
+            title={t('common.edit')}
+            aria-label={t('common.edit')}
+          >
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.edit} />
             </svg>
           </button>
-          <button onClick={onDelete} className="ds-action-btn ds-action-btn-delete p-1.5 rounded-md" title={t('common.delete')} aria-label={t('common.delete')}>
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <button
+            type="button"
+            onClick={onDelete}
+            className="ds-action-btn ds-action-btn-delete p-1.5 rounded-md"
+            title={t('common.delete')}
+            aria-label={t('common.delete')}
+          >
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.trash} />
             </svg>
           </button>
         </div>
       </div>
 
-      <p className="text-xs mt-2 line-clamp-3 leading-relaxed" style={{ color: 'var(--ds-text-secondary)' }}>
+      <p
+        className="text-xs mt-2 line-clamp-3 leading-relaxed"
+        style={{ color: 'var(--ds-text-secondary)' }}
+      >
         {memory.content}
       </p>
 

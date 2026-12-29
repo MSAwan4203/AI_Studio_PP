@@ -60,10 +60,7 @@ const PROJECT_BETA: ProjectContext = {
   updatedAt: 1,
 };
 
-function makeMemory(
-  id: number,
-  overrides: Partial<Memory> = {},
-): Memory {
+function makeMemory(id: number, overrides: Partial<Memory> = {}): Memory {
   return {
     id,
     syncId: `sync-${id}`,
@@ -235,7 +232,9 @@ describe('interactive prompt builders project scope', () => {
 
 describe('local-backend runtime handlers project session forwarding', () => {
   it('forwards context.chatSessionId into COMPOSE_AISTUDIO_CONTEXT and LOCAL_BACKEND_EXECUTE_TOOL', async () => {
-    const composeAiStudioContext = vi.fn(async (chatSessionId?: string | null) => `ctx:${chatSessionId ?? 'none'}`);
+    const composeAiStudioContext = vi.fn(
+      async (chatSessionId?: string | null) => `ctx:${chatSessionId ?? 'none'}`,
+    );
     const executeExtensionToolCall = vi.fn(async () => ({
       ok: true,
       name: 'memory_save',
@@ -326,7 +325,10 @@ describe('local-backend runtime handlers project session forwarding', () => {
             }
             if (keys && typeof keys === 'object') {
               return Object.fromEntries(
-                Object.entries(keys).map(([k, fallback]) => [k, k in storage ? storage[k] : fallback]),
+                Object.entries(keys).map(([k, fallback]) => [
+                  k,
+                  k in storage ? storage[k] : fallback,
+                ]),
               );
             }
             return { ...storage };
@@ -353,11 +355,12 @@ describe('local-backend runtime handlers project session forwarding', () => {
       const runtime = createRuntimeToolRuntime(createProductionToolProviderRegistry());
       const handlers = createLocalBackendRuntimeHandlers({
         composeAiStudioContext: vi.fn(async () => ''),
-        executeExtensionToolCall: (call) => runtime.executeToolCall(
-          call,
-          createTrustedToolExecutionContext(call, 'manual_chat'),
-          'en',
-        ),
+        executeExtensionToolCall: (call) =>
+          runtime.executeToolCall(
+            call,
+            createTrustedToolExecutionContext(call, 'manual_chat'),
+            'en',
+          ),
         refreshToolDescriptors: vi.fn(async () => undefined),
         broadcastStateUpdate: vi.fn(async () => undefined),
         broadcastToolDescriptorsUpdate: vi.fn(async () => undefined),
@@ -444,10 +447,12 @@ describe('chatRuntimeService session ID propagation', () => {
     expect(submitted).toEqual({ ok: true });
     await vi.waitFor(() => expect(terminalChunk?.done).toBe(true));
 
-    expect(buildPrompt).toHaveBeenCalledWith(expect.objectContaining({
-      prompt: 'hello',
-      chatSessionId: 'session-alpha',
-    }));
+    expect(buildPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({
+        prompt: 'hello',
+        chatSessionId: 'session-alpha',
+      }),
+    );
   });
 });
 
@@ -485,23 +490,29 @@ describe('AI Studio context bar eligible memory count', () => {
   };
 
   it('counts only global memories for new_chat and unbound sessions', () => {
-    expect(countEligibleAiStudioMemories(
-      SAMPLE_MEMORIES,
-      projectState,
-      'https://aistudio.google.com/prompts/new_chat',
-    )).toBe(1);
+    expect(
+      countEligibleAiStudioMemories(
+        SAMPLE_MEMORIES,
+        projectState,
+        'https://aistudio.google.com/prompts/new_chat',
+      ),
+    ).toBe(1);
 
-    expect(countEligibleAiStudioMemories(
-      SAMPLE_MEMORIES,
-      projectState,
-      'https://aistudio.google.com/prompts/session-unbound',
-    )).toBe(1);
+    expect(
+      countEligibleAiStudioMemories(
+        SAMPLE_MEMORIES,
+        projectState,
+        'https://aistudio.google.com/prompts/session-unbound',
+      ),
+    ).toBe(1);
 
-    expect(countEligibleAiStudioMemories(
-      SAMPLE_MEMORIES,
-      null,
-      'https://aistudio.google.com/prompts/session-alpha',
-    )).toBe(1);
+    expect(
+      countEligibleAiStudioMemories(
+        SAMPLE_MEMORIES,
+        null,
+        'https://aistudio.google.com/prompts/session-alpha',
+      ),
+    ).toBe(1);
   });
 
   it('counts global plus bound project memories and updates across URL navigation', () => {
@@ -515,36 +526,48 @@ describe('AI Studio context bar eligible memory count', () => {
       }),
     ];
 
-    expect(resolveAiStudioProjectIdForUrl(
-      projectState,
-      'https://aistudio.google.com/prompts/session-alpha',
-    )).toBe('project-alpha');
-    expect(countEligibleAiStudioMemories(
-      memoriesWithTwoAlpha,
-      projectState,
-      'https://aistudio.google.com/prompts/session-alpha',
-    )).toBe(3);
+    expect(
+      resolveAiStudioProjectIdForUrl(
+        projectState,
+        'https://aistudio.google.com/prompts/session-alpha',
+      ),
+    ).toBe('project-alpha');
+    expect(
+      countEligibleAiStudioMemories(
+        memoriesWithTwoAlpha,
+        projectState,
+        'https://aistudio.google.com/prompts/session-alpha',
+      ),
+    ).toBe(3);
 
-    expect(resolveAiStudioProjectIdForUrl(
-      projectState,
-      'https://aistudio.google.com/prompts/session-beta',
-    )).toBe('project-beta');
-    expect(countEligibleAiStudioMemories(
-      memoriesWithTwoAlpha,
-      projectState,
-      'https://aistudio.google.com/prompts/session-beta',
-    )).toBe(2);
+    expect(
+      resolveAiStudioProjectIdForUrl(
+        projectState,
+        'https://aistudio.google.com/prompts/session-beta',
+      ),
+    ).toBe('project-beta');
+    expect(
+      countEligibleAiStudioMemories(
+        memoriesWithTwoAlpha,
+        projectState,
+        'https://aistudio.google.com/prompts/session-beta',
+      ),
+    ).toBe(2);
   });
 
   it('falls back to global memories when conversation membership points to a deleted project', () => {
-    expect(resolveAiStudioProjectIdForUrl(
-      projectState,
-      'https://aistudio.google.com/prompts/session-orphan',
-    )).toBeNull();
-    expect(countEligibleAiStudioMemories(
-      SAMPLE_MEMORIES,
-      projectState,
-      'https://aistudio.google.com/prompts/session-orphan',
-    )).toBe(1);
+    expect(
+      resolveAiStudioProjectIdForUrl(
+        projectState,
+        'https://aistudio.google.com/prompts/session-orphan',
+      ),
+    ).toBeNull();
+    expect(
+      countEligibleAiStudioMemories(
+        SAMPLE_MEMORIES,
+        projectState,
+        'https://aistudio.google.com/prompts/session-orphan',
+      ),
+    ).toBe(1);
   });
 });

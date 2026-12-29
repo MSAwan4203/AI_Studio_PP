@@ -9,9 +9,7 @@ export function resolveAiStudioProjectIdForUrl(
   if (!projectState) return null;
   const sessionId = readAiStudioSessionId(url);
   if (!sessionId) return null;
-  const membership = projectState.conversations.find(
-    (item) => item.conversationId === sessionId,
-  );
+  const membership = projectState.conversations.find((item) => item.conversationId === sessionId);
   if (!membership) return null;
   const projectExists = projectState.projects.some(
     (project) => project.id === membership.projectId,

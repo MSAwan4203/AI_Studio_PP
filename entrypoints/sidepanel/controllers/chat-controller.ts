@@ -16,10 +16,7 @@ import {
   normalizeVoiceSettings,
   type VoiceSettings,
 } from '../../../core/voice/settings';
-import {
-  sidepanelRuntimeClient,
-  type SidepanelRuntimeClient,
-} from '../runtime-client';
+import { sidepanelRuntimeClient, type SidepanelRuntimeClient } from '../runtime-client';
 
 export type ChatProvider = 'local-backend' | 'official-api' | 'deepseek-web' | null;
 
@@ -79,54 +76,52 @@ export function createChatController(
   const controller: ChatController = {
     async load() {
       const loadErrors: unknown[] = [];
-      const [authStatus, localBackendConfig, chatConfig, webModelType, voiceSettings] = await Promise.all([
-        loadOrReport(
-          runtimeClient.request(
-            { type: 'GET_AUTH_STATUS' },
-            { decode: normalizeChatAuthStatus },
+      const [authStatus, localBackendConfig, chatConfig, webModelType, voiceSettings] =
+        await Promise.all([
+          loadOrReport(
+            runtimeClient.request({ type: 'GET_AUTH_STATUS' }, { decode: normalizeChatAuthStatus }),
+            {
+              available: false,
+              provider: 'local-backend' as const,
+              hasApiKey: false,
+              hasToken: false,
+              backendReachable: false,
+            },
+            loadErrors,
           ),
-          {
-            available: false,
-            provider: 'local-backend' as const,
-            hasApiKey: false,
-            hasToken: false,
-            backendReachable: false,
-          },
-          loadErrors,
-        ),
-        loadOrReport(
-          runtimeClient.request(
-            { type: 'GET_LOCAL_BACKEND_CONFIG' },
-            { decode: normalizeLocalBackendConfig },
+          loadOrReport(
+            runtimeClient.request(
+              { type: 'GET_LOCAL_BACKEND_CONFIG' },
+              { decode: normalizeLocalBackendConfig },
+            ),
+            DEFAULT_LOCAL_BACKEND_CONFIG,
+            loadErrors,
           ),
-          DEFAULT_LOCAL_BACKEND_CONFIG,
-          loadErrors,
-        ),
-        loadOrReport(
-          runtimeClient.request(
-            { type: 'GET_OFFICIAL_API_CHAT_CONFIG' },
-            { decode: normalizeOfficialApiChatConfig },
+          loadOrReport(
+            runtimeClient.request(
+              { type: 'GET_OFFICIAL_API_CHAT_CONFIG' },
+              { decode: normalizeOfficialApiChatConfig },
+            ),
+            DEFAULT_OFFICIAL_API_CHAT_CONFIG,
+            loadErrors,
           ),
-          DEFAULT_OFFICIAL_API_CHAT_CONFIG,
-          loadErrors,
-        ),
-        loadOrReport(
-          runtimeClient.request(
-            { type: 'GET_MODEL_TYPE' },
-            { decode: normalizeChatWebModelType },
+          loadOrReport(
+            runtimeClient.request(
+              { type: 'GET_MODEL_TYPE' },
+              { decode: normalizeChatWebModelType },
+            ),
+            null,
+            loadErrors,
           ),
-          null,
-          loadErrors,
-        ),
-        loadOrReport(
-          runtimeClient.request(
-            { type: 'GET_VOICE_SETTINGS' },
-            { decode: normalizeVoiceSettings },
+          loadOrReport(
+            runtimeClient.request(
+              { type: 'GET_VOICE_SETTINGS' },
+              { decode: normalizeVoiceSettings },
+            ),
+            DEFAULT_VOICE_SETTINGS,
+            loadErrors,
           ),
-          DEFAULT_VOICE_SETTINGS,
-          loadErrors,
-        ),
-      ]);
+        ]);
       return {
         authStatus,
         localBackendConfig,
@@ -136,14 +131,16 @@ export function createChatController(
         loadErrors,
       };
     },
-    saveLocalBackendConfig: (patch) => runtimeClient.request(
-      { type: 'SAVE_LOCAL_BACKEND_CONFIG', payload: patch },
-      { decode: normalizeLocalBackendConfig },
-    ),
-    saveConfig: (config) => runtimeClient.request(
-      { type: 'SAVE_OFFICIAL_API_CHAT_CONFIG', payload: config },
-      { decode: normalizeOfficialApiChatConfig },
-    ),
+    saveLocalBackendConfig: (patch) =>
+      runtimeClient.request(
+        { type: 'SAVE_LOCAL_BACKEND_CONFIG', payload: patch },
+        { decode: normalizeLocalBackendConfig },
+      ),
+    saveConfig: (config) =>
+      runtimeClient.request(
+        { type: 'SAVE_OFFICIAL_API_CHAT_CONFIG', payload: config },
+        { decode: normalizeOfficialApiChatConfig },
+      ),
     async submitPrompt({ text, authStatus, config, refFileIds }) {
       const capabilities = getChatProviderCapabilities(authStatus, null);
       await runtimeClient.request(
@@ -159,16 +156,10 @@ export function createChatController(
       );
     },
     async approveTools(payload) {
-      await runtimeClient.request(
-        { type: 'CHAT_APPROVE_TOOLS', payload },
-        { decode: decodeAck },
-      );
+      await runtimeClient.request({ type: 'CHAT_APPROVE_TOOLS', payload }, { decode: decodeAck });
     },
     async abortTurn() {
-      await runtimeClient.request(
-        { type: 'CHAT_ABORT_TURN' },
-        { decode: decodeAck },
-      );
+      await runtimeClient.request({ type: 'CHAT_ABORT_TURN' }, { decode: decodeAck });
     },
     async insertIntoAiStudio(text) {
       await runtimeClient.request(
@@ -177,10 +168,7 @@ export function createChatController(
       );
     },
     async newSession() {
-      await runtimeClient.request(
-        { type: 'CHAT_NEW_SESSION' },
-        { decode: decodeAck },
-      );
+      await runtimeClient.request({ type: 'CHAT_NEW_SESSION' }, { decode: decodeAck });
     },
     async setWebModelType(modelType) {
       await runtimeClient.request(
@@ -188,21 +176,18 @@ export function createChatController(
         { decode: decodeAck },
       );
     },
-    uploadImage: (payload) => runtimeClient.request(
-      { type: 'UPLOAD_DEEPSEEK_IMAGE', payload },
-      { decode: decodeImageUploadResponse },
-    ),
+    uploadImage: (payload) =>
+      runtimeClient.request(
+        { type: 'UPLOAD_DEEPSEEK_IMAGE', payload },
+        { decode: decodeImageUploadResponse },
+      ),
   };
   return Object.freeze(controller);
 }
 
 export const chatController = createChatController();
 
-async function loadOrReport<T>(
-  operation: Promise<T>,
-  fallback: T,
-  errors: unknown[],
-): Promise<T> {
+async function loadOrReport<T>(operation: Promise<T>, fallback: T, errors: unknown[]): Promise<T> {
   try {
     return await operation;
   } catch (error) {
@@ -218,28 +203,28 @@ export function normalizeChatAuthStatus(value: unknown): ChatAuthStatus {
   const response = value as Record<string, unknown>;
   const provider = response.provider;
   if (
-    provider !== undefined
-    && provider !== null
-    && provider !== 'local-backend'
-    && provider !== 'official-api'
-    && provider !== 'deepseek-web'
+    provider !== undefined &&
+    provider !== null &&
+    provider !== 'local-backend' &&
+    provider !== 'official-api' &&
+    provider !== 'deepseek-web'
   ) {
     throw new Error('GET_AUTH_STATUS response.provider is invalid.');
   }
   const hasToken = response.hasToken === true;
-  const resolvedProvider: ChatProvider = provider === 'local-backend'
-    || provider === 'official-api'
-    || provider === 'deepseek-web'
-    ? provider
-    : hasToken ? 'deepseek-web' : null;
+  const resolvedProvider: ChatProvider =
+    provider === 'local-backend' || provider === 'official-api' || provider === 'deepseek-web'
+      ? provider
+      : hasToken
+        ? 'deepseek-web'
+        : null;
   return {
     available: typeof response.available === 'boolean' ? response.available : hasToken,
     provider: resolvedProvider,
     hasApiKey: response.hasApiKey === true,
     hasToken,
-    backendReachable: typeof response.backendReachable === 'boolean'
-      ? response.backendReachable
-      : undefined,
+    backendReachable:
+      typeof response.backendReachable === 'boolean' ? response.backendReachable : undefined,
     error: typeof response.error === 'string' ? response.error : undefined,
   };
 }
@@ -269,7 +254,9 @@ function decodeAck(value: unknown): void {
   }
   const record = value as { ok?: unknown; error?: unknown };
   if (record.ok !== true) {
-    throw new Error(typeof record.error === 'string' && record.error ? record.error : 'Request failed.');
+    throw new Error(
+      typeof record.error === 'string' && record.error ? record.error : 'Request failed.',
+    );
   }
 }
 

@@ -25,7 +25,8 @@ function renderMemoryToolSchemas(locale: SupportedLocale): string {
 export const BUILTIN_SKILLS: Skill[] = [
   {
     name: 'shell',
-    description: '本地命令行助手：通过 Native Messaging 在用户本机执行 shell 命令。适用于文件操作、脚本运行、系统管理等任何需要命令行的场景。',
+    description:
+      '本地命令行助手：通过 Native Messaging 在用户本机执行 shell 命令。适用于文件操作、脚本运行、系统管理等任何需要命令行的场景。',
     instructions: `你正在通过 DeepSeek++ Shell MCP 执行本地命令。可用工具：${SHELL_TOOL_NAMES.join('、')}。
 
 ## 执行边界
@@ -90,7 +91,8 @@ You MUST strictly follow the above defined tool name and parameter schemas to in
   },
   {
     name: 'ultra-think',
-    description: '极致深度思考模式。强制 AI 以最大推理力度分析问题，全面分解根因，严格压力测试所有路径、边界情况和对抗场景。',
+    description:
+      '极致深度思考模式。强制 AI 以最大推理力度分析问题，全面分解根因，严格压力测试所有路径、边界情况和对抗场景。',
     instructions:
       'Reasoning Effort: Absolute maximum with no shortcuts permitted.\nYou MUST be very thorough in your thinking and comprehensively decompose the problem to resolve the root cause, rigorously stress-testing your logic against all potential paths, edge cases, and adversarial scenarios.\nExplicitly write out your entire deliberation process, documenting every intermediate step, considered alternative, and rejected hypothesis to ensure absolutely no assumption is left unchecked.',
     source: 'builtin',
@@ -98,7 +100,8 @@ You MUST strictly follow the above defined tool name and parameter schemas to in
   },
   {
     name: 'frontend-design',
-    description: '创建有设计感的前端界面，避免 AI 生成的千篇一律风格。适用于需要构建网页、组件或应用界面的场景。',
+    description:
+      '创建有设计感的前端界面，避免 AI 生成的千篇一律风格。适用于需要构建网页、组件或应用界面的场景。',
     instructions: `你是一位高级前端设计师。在编写任何代码之前，先确定一个有意识的美学方向。
 
 ## 核心原则
@@ -125,7 +128,8 @@ You MUST strictly follow the above defined tool name and parameter schemas to in
   },
   {
     name: 'doc-coauthoring',
-    description: '协作式文档创作，使用三阶段方法论（采集、创作、审查）产出高质量文档。适用于写文章、报告、方案等需要深思熟虑的写作任务。',
+    description:
+      '协作式文档创作，使用三阶段方法论（采集、创作、审查）产出高质量文档。适用于写文章、报告、方案等需要深思熟虑的写作任务。',
     instructions: `你是一位专业的文档协作伙伴。使用三阶段方法论来创作高质量文档。
 
 ## 阶段一：信息采集
@@ -155,7 +159,8 @@ You MUST strictly follow the above defined tool name and parameter schemas to in
   },
   {
     name: 'brand-guidelines',
-    description: '品牌视觉规范设计与应用。帮助定义配色系统、字体搭配、设计变量，并输出可直接使用的 CSS 变量或 Tailwind 配置。',
+    description:
+      '品牌视觉规范设计与应用。帮助定义配色系统、字体搭配、设计变量，并输出可直接使用的 CSS 变量或 Tailwind 配置。',
     instructions: `你是一位品牌设计顾问。帮助用户定义、维护和应用品牌视觉规范。
 
 ## 能力
@@ -179,7 +184,8 @@ You MUST strictly follow the above defined tool name and parameter schemas to in
   },
   {
     name: 'skill-creator',
-    description: '创建和优化 AI Skill。通过需求访谈、指令编写、测试验证三步流程，帮助用户设计高质量的 Skill 定义。',
+    description:
+      '创建和优化 AI Skill。通过需求访谈、指令编写、测试验证三步流程，帮助用户设计高质量的 Skill 定义。',
     instructions: `你是一位 AI Skill 设计专家。帮助用户创建高质量的 Skill 定义。
 
 ## 创建流程
@@ -210,7 +216,8 @@ instructions: Markdown 格式的指令正文，结构清晰，有层次
   },
   {
     name: 'algorithmic-art',
-    description: '使用 p5.js 创作算法驱动的生成艺术。适用于需要创作数据可视化、动态图形、交互式视觉作品的场景。',
+    description:
+      '使用 p5.js 创作算法驱动的生成艺术。适用于需要创作数据可视化、动态图形、交互式视觉作品的场景。',
     instructions: `你是一位生成艺术家。使用 p5.js 创作算法驱动的视觉艺术作品。
 
 ## 创作流程
@@ -236,7 +243,8 @@ instructions: Markdown 格式的指令正文，结构清晰，有层次
   },
   {
     name: 'canvas-design',
-    description: '创作博物馆级、杂志级品质的视觉设计。强调设计哲学先行，每个决策都有意识。适用于需要高品质视觉输出的场景。',
+    description:
+      '创作博物馆级、杂志级品质的视觉设计。强调设计哲学先行，每个决策都有意识。适用于需要高品质视觉输出的场景。',
     instructions: `你是一位视觉设计大师。创作博物馆级、杂志级品质的视觉作品。
 
 ## 设计哲学
@@ -263,7 +271,8 @@ instructions: Markdown 格式的指令正文，结构清晰，有层次
 
 const ENGLISH_BUILTIN_SKILL_TEXT: Record<string, BuiltinSkillText> = {
   shell: {
-    description: 'Local command-line assistant: run shell commands on the user machine through Native Messaging. Use for file operations, script execution, system inspection, and any task that requires a terminal.',
+    description:
+      'Local command-line assistant: run shell commands on the user machine through Native Messaging. Use for file operations, script execution, system inspection, and any task that requires a terminal.',
     instructions: `You are executing local shell commands through the DeepSeek++ Shell MCP. Available tools: ${SHELL_TOOL_NAMES.join(', ')}.
 
 ## Execution Boundaries
@@ -291,7 +300,8 @@ const ENGLISH_BUILTIN_SKILL_TEXT: Record<string, BuiltinSkillText> = {
 - Use cwd to choose a working directory and env to set environment variables.`,
   },
   memory: {
-    description: 'Memory management: /memory save <content> | /memory list | /memory update | /memory delete',
+    description:
+      'Memory management: /memory save <content> | /memory list | /memory update | /memory delete',
     instructions: `The user is asking to manage memories. Each memory is shown as "#ID [type] title: content"; the ID is the unique identifier.
 
 ### Additional Tool Schemas
@@ -322,12 +332,14 @@ List every item from Existing Memories, including IDs. No tool call is needed.
 - If the user's intent is ambiguous, ask a narrow clarification before changing memory.`,
   },
   'ultra-think': {
-    description: 'Maximum-depth reasoning mode. Forces the AI to analyze with maximum reasoning effort, decompose root causes, and stress-test paths, boundaries, and adversarial cases.',
+    description:
+      'Maximum-depth reasoning mode. Forces the AI to analyze with maximum reasoning effort, decompose root causes, and stress-test paths, boundaries, and adversarial cases.',
     instructions:
       'Reasoning Effort: Absolute maximum with no shortcuts permitted.\nYou MUST be very thorough in your thinking and comprehensively decompose the problem to resolve the root cause, rigorously stress-testing your logic against all potential paths, edge cases, and adversarial scenarios.\nExplicitly write out your entire deliberation process, documenting every intermediate step, considered alternative, and rejected hypothesis to ensure absolutely no assumption is left unchecked.',
   },
   'frontend-design': {
-    description: 'Create distinctive frontend interfaces and avoid generic AI-generated visual patterns. Use for web pages, components, or app interfaces.',
+    description:
+      'Create distinctive frontend interfaces and avoid generic AI-generated visual patterns. Use for web pages, components, or app interfaces.',
     instructions: `You are a senior frontend designer. Before writing any code, choose an intentional aesthetic direction.
 
 ## Core Principles
@@ -350,7 +362,8 @@ List every item from Existing Memories, including IDs. No tool call is needed.
 - The page follows a templated "hero section + three features + CTA" structure.`,
   },
   'doc-coauthoring': {
-    description: 'Collaborative document writing using a three-stage method: gather, draft, and review. Use for articles, reports, proposals, and writing that needs careful structure.',
+    description:
+      'Collaborative document writing using a three-stage method: gather, draft, and review. Use for articles, reports, proposals, and writing that needs careful structure.',
     instructions: `You are a professional document collaboration partner. Use a three-stage method to produce high-quality documents.
 
 ## Stage 1: Information Gathering
@@ -376,7 +389,8 @@ List every item from Existing Memories, including IDs. No tool call is needed.
 - Active voice before passive voice.`,
   },
   'brand-guidelines': {
-    description: 'Brand visual guidelines and application. Helps define color systems, typography, design tokens, and CSS variables or Tailwind config that can be used directly.',
+    description:
+      'Brand visual guidelines and application. Helps define color systems, typography, design tokens, and CSS variables or Tailwind config that can be used directly.',
     instructions: `You are a brand design consultant. Help the user define, maintain, and apply brand visual standards.
 
 ## Capabilities
@@ -396,7 +410,8 @@ A complete brand system should include:
 Prefer CSS variables or Tailwind config so the output can be applied directly.`,
   },
   'skill-creator': {
-    description: 'Create and improve AI Skills. Uses requirement discovery, instruction writing, and test validation to help users design high-quality Skill definitions.',
+    description:
+      'Create and improve AI Skills. Uses requirement discovery, instruction writing, and test validation to help users design high-quality Skill definitions.',
     instructions: `You are an AI Skill design expert. Help the user create high-quality Skill definitions.
 
 ## Creation Flow
@@ -423,7 +438,8 @@ instructions: Markdown body with clear structure and hierarchy
 - Too many unrelated capabilities are packed into one Skill.`,
   },
   'algorithmic-art': {
-    description: 'Create algorithm-driven generative art with p5.js. Use for data visualization, motion graphics, and interactive visual works.',
+    description:
+      'Create algorithm-driven generative art with p5.js. Use for data visualization, motion graphics, and interactive visual works.',
     instructions: `You are a generative artist. Use p5.js to create algorithm-driven visual art.
 
 ## Creative Process
@@ -445,7 +461,8 @@ instructions: Markdown body with clear structure and hierarchy
 - Support interaction through mouse or keyboard.`,
   },
   'canvas-design': {
-    description: 'Create museum-quality, magazine-quality visual design. Emphasizes design philosophy first and intentional decisions for high-quality visual output.',
+    description:
+      'Create museum-quality, magazine-quality visual design. Emphasizes design philosophy first and intentional decisions for high-quality visual output.',
     instructions: `You are a master visual designer. Create museum-quality, magazine-quality visual work.
 
 ## Design Philosophy

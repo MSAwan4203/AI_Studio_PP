@@ -33,10 +33,12 @@ describe('MemoryPage', () => {
     await renderMemoryPage(sendMessage);
 
     await act(async () => {
-      runtimeListeners.forEach((listener) => listener({
-        type: 'STATE_UPDATED',
-        memories: [createMemory('newer-update')],
-      }));
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'STATE_UPDATED',
+          memories: [createMemory('newer-update')],
+        });
+      });
     });
     expect(container.textContent).toContain('newer-update');
 
@@ -55,10 +57,12 @@ describe('MemoryPage', () => {
     expect(container.textContent).toContain('remember-me');
 
     await act(async () => {
-      runtimeListeners.forEach((listener) => listener({
-        type: 'STATE_UPDATED',
-        memories: [{ name: 'corrupt' }],
-      }));
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'STATE_UPDATED',
+          memories: [{ name: 'corrupt' }],
+        });
+      });
     });
 
     expect(container.textContent).toContain('remember-me');
@@ -87,7 +91,7 @@ describe('MemoryPage', () => {
     expect(container.textContent).toContain('Global preference');
     expect(container.textContent).toContain('Alpha architecture');
 
-    const scopeGroup = container.querySelector('[role="radiogroup"]');
+    const scopeGroup = container.querySelector('fieldset.ds-segmented');
     expect(scopeGroup).not.toBeNull();
     const scopeButtons = Array.from(scopeGroup!.querySelectorAll('button'));
     expect(scopeButtons).toHaveLength(3);
