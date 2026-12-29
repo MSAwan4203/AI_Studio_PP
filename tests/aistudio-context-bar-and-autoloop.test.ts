@@ -5,10 +5,7 @@ import {
   type AiStudioBarCallbacks,
   type AiStudioBarState,
 } from '../core/aistudio/context-bar';
-import {
-  AiStudioPageAutoLoop,
-  parseAiStudioToolCalls,
-} from '../core/aistudio/page-auto-loop';
+import { AiStudioPageAutoLoop, parseAiStudioToolCalls } from '../core/aistudio/page-auto-loop';
 import type { Skill, ToolCall, ToolDescriptor, ToolResult } from '../core/types';
 
 function makeSkill(name: string, description: string): Skill {
@@ -81,12 +78,14 @@ function makeCallbacks(overrides: Partial<AiStudioBarCallbacks> = {}): AiStudioB
     onInsertSkill: vi.fn(async (skill) => ({ ok: true, message: `Inserted ${skill.name}` })),
     onSaveQuickMemory: vi.fn(async () => ({ ok: true, message: 'Saved' })),
     onScanLatestToolCalls: vi.fn(() => []),
-    onExecuteToolCall: vi.fn(async (call): Promise<ToolResult> => ({
-      ok: true,
-      name: call.name,
-      summary: `Executed ${call.name}`,
-      detail: `output:${call.name}`,
-    })),
+    onExecuteToolCall: vi.fn(
+      async (call): Promise<ToolResult> => ({
+        ok: true,
+        name: call.name,
+        summary: `Executed ${call.name}`,
+        detail: `output:${call.name}`,
+      }),
+    ),
     onInsertToolResult: vi.fn(() => ({ ok: true, message: 'Inserted result' })),
     onApproveAndContinueAutoLoop: vi.fn(async () => false),
     onDismissToolCall: vi.fn(async () => false),
@@ -110,7 +109,9 @@ function findButton(root: ParentNode, text: string): HTMLButtonElement {
   const buttons = Array.from(root.querySelectorAll('button'));
   const found = buttons.find((btn) => btn.textContent?.trim() === text);
   if (!found) {
-    throw new Error(`Button "${text}" not found. Available: ${buttons.map((b) => b.textContent?.trim()).join(', ')}`);
+    throw new Error(
+      `Button "${text}" not found. Available: ${buttons.map((b) => b.textContent?.trim()).join(', ')}`,
+    );
   }
   return found;
 }
@@ -163,8 +164,9 @@ describe('AiStudioContextBar Shadow DOM targeted updates', () => {
       expect(inputAfter!.selectionStart).toBe(nextValue.length);
     }
 
-    const items = Array.from(shadow.querySelectorAll('.ais-list-item .ais-item-title'))
-      .map((el) => el.textContent);
+    const items = Array.from(shadow.querySelectorAll('.ais-list-item .ais-item-title')).map(
+      (el) => el.textContent,
+    );
     expect(items).toEqual(['/sentry-triage']);
 
     // Style and shell were never replaced
@@ -292,12 +294,14 @@ describe('AiStudioPageAutoLoop turn-scoped approval batching and dismissal', () 
   }
 
   function createIntegratedHarness(descriptors: ToolDescriptor[]) {
-    const executeToolCall = vi.fn(async (call: ToolCall): Promise<ToolResult> => ({
-      ok: true,
-      name: call.name,
-      summary: `Executed ${call.name}`,
-      detail: `result:${call.name}`,
-    }));
+    const executeToolCall = vi.fn(
+      async (call: ToolCall): Promise<ToolResult> => ({
+        ok: true,
+        name: call.name,
+        summary: `Executed ${call.name}`,
+        detail: `result:${call.name}`,
+      }),
+    );
 
     loop = new AiStudioPageAutoLoop(
       {
@@ -327,7 +331,8 @@ describe('AiStudioPageAutoLoop turn-scoped approval batching and dismissal', () 
       }),
       makeCallbacks({
         onExecuteToolCall: (call) => executeToolCall(call),
-        onApproveAndContinueAutoLoop: (call, result) => loop!.recordApprovedToolResult(call, result),
+        onApproveAndContinueAutoLoop: (call, result) =>
+          loop!.recordApprovedToolResult(call, result),
         onDismissToolCall: (call) => loop!.dismissPendingToolCall(call),
         onResetAutoLoopSteps: () => loop!.resetSteps(),
       }),
@@ -376,10 +381,10 @@ describe('AiStudioPageAutoLoop turn-scoped approval batching and dismissal', () 
       makeHighRiskDescriptor('local_workspace_write'),
     ];
     const { runClicked, textarea } = setupPage(
-      '<div>'
-        + '&lt;tool_call name="local_shell_exec"&gt;{"command":"echo one"}&lt;/tool_call&gt;'
-        + '&lt;tool_call name="local_workspace_write"&gt;{"path":"a.txt","content":"hi"}&lt;/tool_call&gt;'
-        + '</div>',
+      '<div>' +
+        '&lt;tool_call name="local_shell_exec"&gt;{"command":"echo one"}&lt;/tool_call&gt;' +
+        '&lt;tool_call name="local_workspace_write"&gt;{"path":"a.txt","content":"hi"}&lt;/tool_call&gt;' +
+        '</div>',
     );
     const { executeToolCall } = createIntegratedHarness(descriptors);
 
@@ -391,8 +396,9 @@ describe('AiStudioPageAutoLoop turn-scoped approval batching and dismissal', () 
     expect(findButton(shadow, 'Tools (2)')).toBeTruthy();
 
     // Approve first card: executes tool but does NOT submit yet
-    const approveButtonsBefore = Array.from(shadow.querySelectorAll('button'))
-      .filter((btn) => btn.textContent?.trim() === 'Approve & Send Back');
+    const approveButtonsBefore = Array.from(shadow.querySelectorAll('button')).filter(
+      (btn) => btn.textContent?.trim() === 'Approve & Send Back',
+    );
     expect(approveButtonsBefore).toHaveLength(2);
     approveButtonsBefore[0]!.click();
     await flushMicrotasks();
@@ -405,8 +411,9 @@ describe('AiStudioPageAutoLoop turn-scoped approval batching and dismissal', () 
     expect(findButton(shadow, 'Tools (1)')).toBeTruthy();
 
     // Approve second card: executes tool and submits ONE combined payload
-    const approveButtonsRemaining = Array.from(shadow.querySelectorAll('button'))
-      .filter((btn) => btn.textContent?.trim() === 'Approve & Send Back');
+    const approveButtonsRemaining = Array.from(shadow.querySelectorAll('button')).filter(
+      (btn) => btn.textContent?.trim() === 'Approve & Send Back',
+    );
     expect(approveButtonsRemaining).toHaveLength(1);
     approveButtonsRemaining[0]!.click();
     await flushMicrotasks();
@@ -428,10 +435,10 @@ describe('AiStudioPageAutoLoop turn-scoped approval batching and dismissal', () 
       makeHighRiskDescriptor('local_workspace_write'),
     ];
     const { runClicked, textarea } = setupPage(
-      '<div>'
-        + '&lt;tool_call name="local_shell_exec"&gt;{"command":"echo safe"}&lt;/tool_call&gt;'
-        + '&lt;tool_call name="local_workspace_write"&gt;{"path":"risky.txt","content":"no"}&lt;/tool_call&gt;'
-        + '</div>',
+      '<div>' +
+        '&lt;tool_call name="local_shell_exec"&gt;{"command":"echo safe"}&lt;/tool_call&gt;' +
+        '&lt;tool_call name="local_workspace_write"&gt;{"path":"risky.txt","content":"no"}&lt;/tool_call&gt;' +
+        '</div>',
     );
     createIntegratedHarness(descriptors);
 
@@ -439,8 +446,9 @@ describe('AiStudioPageAutoLoop turn-scoped approval batching and dismissal', () 
     const shadow = getShadowRoot();
 
     // Approve first card
-    const approveButtons = Array.from(shadow.querySelectorAll('button'))
-      .filter((btn) => btn.textContent?.trim() === 'Approve & Send Back');
+    const approveButtons = Array.from(shadow.querySelectorAll('button')).filter(
+      (btn) => btn.textContent?.trim() === 'Approve & Send Back',
+    );
     approveButtons[0]!.click();
     await flushMicrotasks();
 
@@ -464,10 +472,10 @@ describe('AiStudioPageAutoLoop turn-scoped approval batching and dismissal', () 
       makeHighRiskDescriptor('local_workspace_write'),
     ];
     const { runClicked, textarea } = setupPage(
-      '<div>'
-        + '&lt;tool_call name="local_shell_exec"&gt;{"command":"echo one"}&lt;/tool_call&gt;'
-        + '&lt;tool_call name="local_workspace_write"&gt;{"path":"a.txt","content":"hi"}&lt;/tool_call&gt;'
-        + '</div>',
+      '<div>' +
+        '&lt;tool_call name="local_shell_exec"&gt;{"command":"echo one"}&lt;/tool_call&gt;' +
+        '&lt;tool_call name="local_workspace_write"&gt;{"path":"a.txt","content":"hi"}&lt;/tool_call&gt;' +
+        '</div>',
     );
     createIntegratedHarness(descriptors);
 
@@ -475,8 +483,9 @@ describe('AiStudioPageAutoLoop turn-scoped approval batching and dismissal', () 
     const shadow = getShadowRoot();
 
     // Approve first card so approvedTurnResults is non-empty
-    const approveButtons = Array.from(shadow.querySelectorAll('button'))
-      .filter((btn) => btn.textContent?.trim() === 'Approve & Send Back');
+    const approveButtons = Array.from(shadow.querySelectorAll('button')).filter(
+      (btn) => btn.textContent?.trim() === 'Approve & Send Back',
+    );
     approveButtons[0]!.click();
     await flushMicrotasks();
     expect(loop!.getState().status).toBe('awaiting-approval');
@@ -498,10 +507,10 @@ describe('AiStudioPageAutoLoop turn-scoped approval batching and dismissal', () 
       makeHighRiskDescriptor('local_workspace_write'),
     ];
     const { runClicked, textarea } = setupPage(
-      '<div>'
-        + '&lt;tool_call name="local_shell_exec"&gt;{"command":"rm -rf /"}&lt;/tool_call&gt;'
-        + '&lt;tool_call name="local_workspace_write"&gt;{"path":"bad.txt","content":"x"}&lt;/tool_call&gt;'
-        + '</div>',
+      '<div>' +
+        '&lt;tool_call name="local_shell_exec"&gt;{"command":"rm -rf /"}&lt;/tool_call&gt;' +
+        '&lt;tool_call name="local_workspace_write"&gt;{"path":"bad.txt","content":"x"}&lt;/tool_call&gt;' +
+        '</div>',
     );
     createIntegratedHarness(descriptors);
 

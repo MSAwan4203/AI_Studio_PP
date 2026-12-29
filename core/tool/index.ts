@@ -147,9 +147,7 @@ export type {
   MemoryToolSaveConfirmation,
 } from './memory';
 
-export type {
-  WebSearchToolName,
-} from './web-search';
+export type { WebSearchToolName } from './web-search';
 
 export type {
   ToolInvocationCatalog,

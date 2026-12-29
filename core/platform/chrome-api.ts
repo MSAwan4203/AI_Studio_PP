@@ -23,13 +23,17 @@ export function hasDeclaredManifestPermission(
 
 function isKnownUnavailableChromeApiError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return message.includes('is not allowed for specified extension ID') ||
-    isExtensionContextInvalidatedError(error);
+  return (
+    message.includes('is not allowed for specified extension ID') ||
+    isExtensionContextInvalidatedError(error)
+  );
 }
 
 export function isExtensionContextInvalidatedError(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return message.includes('Extension context invalidated') ||
+  return (
+    message.includes('Extension context invalidated') ||
     message.includes('context invalidated') ||
-    message.includes('Extension context is unavailable');
+    message.includes('Extension context is unavailable')
+  );
 }
