@@ -12,13 +12,13 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  quality:
-    name: Quality gates
+  static-checks:
+    name: Static & security checks
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
@@ -38,5 +38,148 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run quality gates
-        run: npm run ci:quality
+      - name: Verify workflows
+        run: npm run verify:workflows
+
+      - name: Audit production dependencies
+        run: npm run audit:prod
+
+      - name: Lint with Biome
+        run: npm run lint
+
+      - name: Check formatting with Biome
+        run: npm run format:check
+
+      - name: Verify prompt freeze
+        run: npm run prompt:freeze
+
+      - name: TypeScript compile
+        run: npm run compile
+
+      - name: Verify i18n
+        run: npm run verify:i18n
+
+  tests:
+    name: Tests & runtime smokes
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run unit tests
+        run: npm test
+
+      - name: Verify persistence burst budget
+        run: npm run verify:persistence-burst
+
+      - name: Verify automation contract
+        run: npm run verify:automation
+
+      - name: Run MCP smoke
+        run: npm run smoke:mcp
+
+      - name: Run MCP live mock
+        run: npm run verify:mcp:mock
+
+      - name: Run shell smoke
+        run: npm run smoke:shell
+
+      - name: Run PoW smoke
+        run: npm run smoke:pow
+
+  build-and-package:
+    name: Build & packaging
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build all browsers
+        run: npm run build:all
+
+      - name: Verify bundled skills
+        run: npm run verify:bundled-skills
+
+      - name: Verify sidepanel chunks
+        run: npm run verify:sidepanel-chunks
+
+      - name: Verify extension UTF-8
+        run: npm run verify:extension-utf8
+
+      - name: Verify manifest policy
+        run: npm run verify:manifest-policy
+
+      - name: Package all archives
+        run: npm run zip:all
+
+      - name: Verify release assets
+        run: npm run verify:release-assets
+
+      - name: Verify Firefox AMO package
+        run: npm run verify:firefox-amo
+
+      - name: Run Pyodide offline smoke
+        run: npm run smoke:pyodide
+
+  quality:
+    name: Quality gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs:
+      - static-checks
+      - tests
+      - build-and-package
+    if: always()
+
+    steps:
+      - name: Verify all quality gates passed
+        env:
+          STATIC_RESULT: ${{ needs.static-checks.result }}
+          TESTS_RESULT: ${{ needs.tests.result }}
+          BUILD_RESULT: ${{ needs.build-and-package.result }}
+        run: |
+          echo "Static & security checks: $STATIC_RESULT"
+          echo "Tests & runtime smokes: $TESTS_RESULT"
+          echo "Build & packaging: $BUILD_RESULT"
+
+          failed=()
+          if [ "$STATIC_RESULT" != "success" ]; then
+            failed+=("static-checks ($STATIC_RESULT)")
+          fi
+          if [ "$TESTS_RESULT" != "success" ]; then
+            failed+=("tests ($TESTS_RESULT)")
+          fi
+          if [ "$BUILD_RESULT" != "success" ]; then
+            failed+=("build-and-package ($BUILD_RESULT)")
+          fi
+
+          if [ "${#failed[@]}" -gt 0 ]; then
+            echo "::error::Quality gates failed: ${failed[*]}"
+            exit 1
+          fi
