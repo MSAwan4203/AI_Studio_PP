@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react';
 import { SVG_PATHS } from '../../constants';
 import { useI18n } from '../../i18n';
-import { SegmentedControl, SettingsSection, StatusMessage, TextField, useBanner, useConfirm } from './primitives';
+import {
+  SegmentedControl,
+  SettingsSection,
+  StatusMessage,
+  TextField,
+  useBanner,
+  useConfirm,
+} from './primitives';
 import type { SettingsState } from '../../controllers/useSettingsController';
 import type { SyncConfig, SyncCounts, SyncProvider } from '../../../../core/types';
 import {
@@ -21,7 +28,9 @@ function isSyncReady(config: SyncConfig): boolean {
 }
 
 function isOAuthAuthorized(config: SyncConfig): boolean {
-  return (config.provider === 'gdrive' || config.provider === 'onedrive') && Boolean(config.refreshToken);
+  return (
+    (config.provider === 'gdrive' || config.provider === 'onedrive') && Boolean(config.refreshToken)
+  );
 }
 
 /** Shared fields + authorize button for Google Drive / OneDrive. */
@@ -29,9 +38,10 @@ function OAuthConfigFields({ state }: { state: SettingsState }) {
   const { t } = useI18n();
   const config = state.syncConfig;
   if (config.provider !== 'gdrive' && config.provider !== 'onedrive') return null;
-  const consoleName = config.provider === 'gdrive'
-    ? t('sidepanel.settings.gdriveConsole')
-    : t('sidepanel.settings.onedriveConsole');
+  const consoleName =
+    config.provider === 'gdrive'
+      ? t('sidepanel.settings.gdriveConsole')
+      : t('sidepanel.settings.onedriveConsole');
   const authorized = isOAuthAuthorized(config);
   const redirectUri = state.syncRedirectUri ?? t('sidepanel.settings.redirectUriUnavailable');
 
@@ -74,23 +84,34 @@ function OAuthConfigFields({ state }: { state: SettingsState }) {
       </div>
 
       <button
-        onClick={() => state.handleAuthorizeSync(
-          state.captureSyncTarget(),
-          {
+        type="button"
+        onClick={() =>
+          state.handleAuthorizeSync(state.captureSyncTarget(), {
             success: t('sidepanel.settings.authorizeSuccess'),
             failed: t('sidepanel.settings.operationFailed'),
             configChanged: t('sidepanel.settings.syncConfigChanged'),
             committedWarning: t('sidepanel.settings.syncRemoteCommittedWarning'),
-          },
-        )}
+          })
+        }
         disabled={state.syncBusy || !isSyncReady(config) || !state.syncRedirectUri}
         className="ds-btn-secondary w-full py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5 disabled:opacity-40"
       >
         {state.syncStatus === 'testing' ? (
           <span className="inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
         ) : (
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 7a2 2 0 12-4 2 2 0 014 0zM5 19a4 4 0 014-4h6a4 4 0 014 4M12 11v8m-3-3l3 3 3-3" />
+          <svg
+            aria-hidden="true"
+            className="w-3.5 h-3.5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M15 7a2 2 0 12-4 2 2 0 014 0zM5 19a4 4 0 014-4h6a4 4 0 014 4M12 11v8m-3-3l3 3 3-3"
+            />
           </svg>
         )}
         {authorized ? t('sidepanel.settings.reauthorize') : t('sidepanel.settings.authorize')}
@@ -185,7 +206,8 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
       configChanged: t('sidepanel.settings.syncConfigChanged'),
       failed: t('sidepanel.settings.uploadFailed'),
       committedWarning: t('sidepanel.settings.syncRemoteCommittedWarning'),
-      success: (counts) => t('sidepanel.settings.uploadSuccess', { counts: formatSyncCounts(counts) }),
+      success: (counts) =>
+        t('sidepanel.settings.uploadSuccess', { counts: formatSyncCounts(counts) }),
     });
   };
 
@@ -204,7 +226,8 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
       configChanged: t('sidepanel.settings.syncConfigChanged'),
       failed: t('sidepanel.settings.downloadFailed'),
       committedWarning: t('sidepanel.settings.syncRemoteCommittedWarning'),
-      success: (counts) => t('sidepanel.settings.downloadSuccess', { counts: formatSyncCounts(counts) }),
+      success: (counts) =>
+        t('sidepanel.settings.downloadSuccess', { counts: formatSyncCounts(counts) }),
     });
   };
 
@@ -233,7 +256,8 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
         configChanged: t('sidepanel.settings.syncConfigChanged'),
         failed: t('sidepanel.settings.uploadFailed'),
         committedWarning: t('sidepanel.settings.syncRemoteCommittedWarning'),
-        success: (counts) => t('sidepanel.settings.uploadSuccess', { counts: formatSyncCounts(counts) }),
+        success: (counts) =>
+          t('sidepanel.settings.uploadSuccess', { counts: formatSyncCounts(counts) }),
       },
     );
   };
@@ -322,10 +346,21 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
         >
           <label className="flex items-start justify-between gap-2 cursor-pointer">
             <div className="space-y-0.5">
-              <div className="text-[11px] font-semibold" style={{ color: 'var(--ds-text-primary)' }}>
-                Auto-Sync to {state.syncConfig.provider === 'gdrive' ? 'Google Drive' : state.syncConfig.provider === 'onedrive' ? 'OneDrive' : 'WebDAV'}
+              <div
+                className="text-[11px] font-semibold"
+                style={{ color: 'var(--ds-text-primary)' }}
+              >
+                Auto-Sync to{' '}
+                {state.syncConfig.provider === 'gdrive'
+                  ? 'Google Drive'
+                  : state.syncConfig.provider === 'onedrive'
+                    ? 'OneDrive'
+                    : 'WebDAV'}
               </div>
-              <div className="text-[10px] leading-snug" style={{ color: 'var(--ds-text-tertiary)' }}>
+              <div
+                className="text-[10px] leading-snug"
+                style={{ color: 'var(--ds-text-tertiary)' }}
+              >
                 {autoSync.conflict
                   ? t('sidepanel.settings.autoSyncPausedConflict')
                   : autoSync.enabled && autoSyncReady
@@ -361,23 +396,44 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
             data-testid="sync-conflict-banner"
             className="rounded-lg p-3 space-y-2.5"
             style={{
-              background: 'color-mix(in srgb, var(--ds-warning, #f59e0b) 12%, var(--ds-bg-secondary, transparent))',
-              border: '1px solid color-mix(in srgb, var(--ds-warning, #f59e0b) 45%, var(--ds-border))',
+              background:
+                'color-mix(in srgb, var(--ds-warning, #f59e0b) 12%, var(--ds-bg-secondary, transparent))',
+              border:
+                '1px solid color-mix(in srgb, var(--ds-warning, #f59e0b) 45%, var(--ds-border))',
             }}
           >
             <div className="space-y-1">
-              <div className="text-xs font-semibold flex items-center gap-1.5" style={{ color: 'var(--ds-text-primary, var(--ds-text))' }}>
+              <div
+                className="text-xs font-semibold flex items-center gap-1.5"
+                style={{ color: 'var(--ds-text-primary, var(--ds-text))' }}
+              >
                 <span aria-hidden="true">⚠</span>
                 <span>{t('sidepanel.settings.syncConflictTitle')}</span>
               </div>
-              <p className="text-[11px] leading-relaxed" style={{ color: 'var(--ds-text-secondary)' }}>
+              <p
+                className="text-[11px] leading-relaxed"
+                style={{ color: 'var(--ds-text-secondary)' }}
+              >
                 {t('sidepanel.settings.syncConflictDescription')}
               </p>
-              <div className="text-[10px] space-y-0.5 pt-0.5" style={{ color: 'var(--ds-text-tertiary)' }}>
-                <div>{t('sidepanel.settings.syncConflictLocalTime', { time: formatTime(state.syncConfig.lastSyncAt) })}</div>
-                <div>{t('sidepanel.settings.syncConflictRemoteTime', { time: formatTime(autoSync.conflict.observedRemotePublishedAt) })}</div>
+              <div
+                className="text-[10px] space-y-0.5 pt-0.5"
+                style={{ color: 'var(--ds-text-tertiary)' }}
+              >
+                <div>
+                  {t('sidepanel.settings.syncConflictLocalTime', {
+                    time: formatTime(state.syncConfig.lastSyncAt),
+                  })}
+                </div>
+                <div>
+                  {t('sidepanel.settings.syncConflictRemoteTime', {
+                    time: formatTime(autoSync.conflict.observedRemotePublishedAt),
+                  })}
+                </div>
                 <div className="font-mono truncate">
-                  {t('sidepanel.settings.syncConflictRemoteGen', { id: autoSync.conflict.observedRemoteGenerationId })}
+                  {t('sidepanel.settings.syncConflictRemoteGen', {
+                    id: autoSync.conflict.observedRemoteGenerationId,
+                  })}
                 </div>
               </div>
             </div>
@@ -389,7 +445,11 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
                 className="ds-btn-secondary py-2 px-2.5 text-[11px] font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1 disabled:opacity-40"
                 style={
                   isSyncReady(state.syncConfig) && !state.syncBusy
-                    ? { background: 'var(--ds-blue)', color: 'var(--ds-text-on-primary)', borderColor: 'var(--ds-blue)' }
+                    ? {
+                        background: 'var(--ds-blue)',
+                        color: 'var(--ds-text-on-primary)',
+                        borderColor: 'var(--ds-blue)',
+                      }
                     : undefined
                 }
               >
@@ -410,6 +470,7 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
 
       <div className="grid grid-cols-2 gap-2">
         <button
+          type="button"
           onClick={onTest}
           disabled={!isSyncReady(state.syncConfig) || state.syncBusy}
           className="ds-btn-secondary col-span-2 py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5 disabled:opacity-40"
@@ -417,32 +478,52 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
           {state.syncStatus === 'testing' ? (
             <span className="inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
           ) : (
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
             </svg>
           )}
           {t('sidepanel.settings.testConnection')}
         </button>
         <button
+          type="button"
           onClick={onUpload}
           disabled={!isSyncReady(state.syncConfig) || state.syncBusy}
           className="ds-btn-secondary py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5 disabled:opacity-40"
           style={
             isSyncReady(state.syncConfig) && !state.syncBusy
-              ? { background: 'var(--ds-blue)', color: 'var(--ds-text-on-primary)', borderColor: 'var(--ds-blue)' }
+              ? {
+                  background: 'var(--ds-blue)',
+                  color: 'var(--ds-text-on-primary)',
+                  borderColor: 'var(--ds-blue)',
+                }
               : undefined
           }
         >
           {state.syncStatus === 'uploading' ? (
             <span className="inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
           ) : (
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.upload} />
             </svg>
           )}
           {t('sidepanel.settings.uploadLocal')}
         </button>
         <button
+          type="button"
           onClick={onDownload}
           disabled={!isSyncReady(state.syncConfig) || state.syncBusy}
           className="ds-btn-secondary py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5 disabled:opacity-40"
@@ -450,7 +531,14 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
           {state.syncStatus === 'downloading' ? (
             <span className="inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
           ) : (
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.download} />
             </svg>
           )}
@@ -459,13 +547,15 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
       </div>
 
       {state.syncMessage && (
-        <StatusMessage tone={
-          state.syncStatus === 'error'
-            ? 'error'
-            : state.syncStatus === 'warning'
-              ? 'warning'
-              : 'success'
-        }>
+        <StatusMessage
+          tone={
+            state.syncStatus === 'error'
+              ? 'error'
+              : state.syncStatus === 'warning'
+                ? 'warning'
+                : 'success'
+          }
+        >
           {state.syncMessage}
         </StatusMessage>
       )}
@@ -479,7 +569,9 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
         description={t('sidepanel.settings.dataDescription')}
       >
         <div className="flex justify-between items-center text-sm">
-          <span style={{ color: 'var(--ds-text-secondary)' }}>{t('sidepanel.settings.memoryTotal')}</span>
+          <span style={{ color: 'var(--ds-text-secondary)' }}>
+            {t('sidepanel.settings.memoryTotal')}
+          </span>
           <span className="text-lg font-semibold" style={{ color: 'var(--ds-blue)' }}>
             {state.memoryCount}
           </span>
@@ -487,41 +579,74 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
 
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={state.handleExport}
             className="ds-btn-secondary flex-1 py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5"
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.download} />
             </svg>
             {t('sidepanel.settings.exportMemories')}
           </button>
           <button
-            onClick={() => void state.handleExportLogs().catch(() => banner.show('error', t('sidepanel.settings.operationFailed')))}
+            type="button"
+            onClick={() =>
+              void state
+                .handleExportLogs()
+                .catch(() => banner.show('error', t('sidepanel.settings.operationFailed')))
+            }
             className="ds-btn-secondary flex-1 py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5"
             title={t('sidepanel.settings.exportLogsHint')}
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.download} />
             </svg>
             {t('sidepanel.settings.exportLogs')}
           </button>
           <button
-            onClick={() => state.handleImport(
-              {
-                arrayError: t('sidepanel.settings.importMemoryArrayError'),
-                jsonError: t('sidepanel.settings.jsonFormatError'),
-              },
-              (result) => {
-                if (result.ok) {
-                  banner.show('success', t('sidepanel.settings.importSuccess', { count: result.imported ?? 0 }));
-                } else {
-                  banner.show('error', result.error ?? t('sidepanel.settings.jsonFormatError'));
-                }
-              },
-            )}
+            type="button"
+            onClick={() =>
+              state.handleImport(
+                {
+                  arrayError: t('sidepanel.settings.importMemoryArrayError'),
+                  jsonError: t('sidepanel.settings.jsonFormatError'),
+                },
+                (result) => {
+                  if (result.ok) {
+                    banner.show(
+                      'success',
+                      t('sidepanel.settings.importSuccess', { count: result.imported ?? 0 }),
+                    );
+                  } else {
+                    banner.show('error', result.error ?? t('sidepanel.settings.jsonFormatError'));
+                  }
+                },
+              )
+            }
             className="ds-btn-secondary flex-1 py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5"
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.upload} />
             </svg>
             {t('sidepanel.settings.importMemories')}
@@ -529,6 +654,7 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
         </div>
 
         <button
+          type="button"
           onClick={onClearAll}
           className="ds-btn-danger w-full py-2.5 text-xs font-medium rounded-lg transition-all duration-150"
         >

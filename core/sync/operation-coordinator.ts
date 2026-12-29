@@ -9,10 +9,7 @@ import {
   type VersionedOAuthSyncConfig,
   type VersionedSyncConfig,
 } from './config';
-import {
-  SyncRemoteConflictError,
-  type SyncRemoteConflictDetails,
-} from './generation';
+import { SyncRemoteConflictError, type SyncRemoteConflictDetails } from './generation';
 
 export interface SyncUploadEffectOptions {
   expectedRemoteBase?: SyncCommandExpectedRemoteBase;
@@ -57,7 +54,9 @@ export interface SyncOperationCoordinator {
   getConfig(): Promise<VersionedSyncConfig | null>;
   save(target: SyncCommandTarget): Promise<{ ok: true; revision: number }>;
   test(target: SyncCommandTarget): Promise<{ ok: true; revision: number }>;
-  authorize(target: SyncCommandTarget): Promise<{ ok: true; refreshToken: string; revision: number }>;
+  authorize(
+    target: SyncCommandTarget,
+  ): Promise<{ ok: true; refreshToken: string; revision: number }>;
   upload(target: SyncCommandTarget): Promise<SyncTransferSuccessResponse>;
   download(
     target: SyncCommandTarget,
@@ -120,7 +119,10 @@ class SyncOperationAfterEffectPersistenceError extends Error {
 }
 
 export function extractSyncRemoteConflict(error: unknown): SyncRemoteConflictDetails | null {
-  if (error instanceof SyncRemoteConflictError || error instanceof SyncOperationRemoteConflictError) {
+  if (
+    error instanceof SyncRemoteConflictError ||
+    error instanceof SyncOperationRemoteConflictError
+  ) {
     return error.conflict;
   }
   return null;
@@ -141,11 +143,12 @@ export function createSyncOperationCoordinator(
       return await operation(stored.config, stored.revision);
     } catch (error) {
       if (
-        error instanceof SyncConfigCommitIndeterminateError
-        || error instanceof SyncOperationRemoteConflictError
-        || error instanceof SyncOperationAfterConfigCommitError
-        || error instanceof SyncOperationAfterEffectPersistenceError
-      ) throw error;
+        error instanceof SyncConfigCommitIndeterminateError ||
+        error instanceof SyncOperationRemoteConflictError ||
+        error instanceof SyncOperationAfterConfigCommitError ||
+        error instanceof SyncOperationAfterEffectPersistenceError
+      )
+        throw error;
       if (error instanceof SyncRemoteConflictError) {
         throw new SyncOperationRemoteConflictError(
           error,
@@ -173,13 +176,12 @@ export function createSyncOperationCoordinator(
     revision: number,
     lastSyncAt: number,
     remoteState?: SyncRemotePointerStateUpdate,
-  ) => (
-    persistAfterEffect(() => (
+  ) =>
+    persistAfterEffect(() =>
       remoteState
         ? store.updateLastSyncAt(revision, lastSyncAt, remoteState)
-        : store.updateLastSyncAt(revision, lastSyncAt)
-    ))
-  );
+        : store.updateLastSyncAt(revision, lastSyncAt),
+    );
 
   return Object.freeze({
     getConfig: () => operations.run(async () => (await store.read())?.config ?? null),
@@ -192,10 +194,12 @@ export function createSyncOperationCoordinator(
     },
     test(target: SyncCommandTarget) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(() => runAfterConfigCommit(confirmedTarget, async (config, revision) => {
-        await effects.test(config);
-        return { ok: true as const, revision };
-      }));
+      return operations.run(() =>
+        runAfterConfigCommit(confirmedTarget, async (config, revision) => {
+          await effects.test(config);
+          return { ok: true as const, revision };
+        }),
+      );
     },
     authorize(target: SyncCommandTarget) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
@@ -203,8 +207,8 @@ export function createSyncOperationCoordinator(
         await store.assertExpectedRevision(confirmedTarget.expectedRevision);
         if (confirmedTarget.config.provider === 'webdav') {
           throw new Error(
-            effects.authorizationNotRequiredMessage?.()
-              ?? 'WebDAV sync does not require OAuth authorization',
+            effects.authorizationNotRequiredMessage?.() ??
+              'WebDAV sync does not require OAuth authorization',
           );
         }
         const refreshToken = await effects.authorize(
@@ -220,46 +224,71 @@ export function createSyncOperationCoordinator(
     },
     upload(target: SyncCommandTarget) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(() => runAfterConfigCommit(confirmedTarget, async (config, revision) => {
-        const uploadOptions = confirmedTarget.expectedRemoteBase !== undefined
-          ? { expectedRemoteBase: confirmedTarget.expectedRemoteBase }
-          : undefined;
-        const uploadResult = await effects.upload(config, uploadOptions);
-        const normalized = normalizeUploadEffectResult(uploadResult);
-        const lastSyncAt = effects.now?.() ?? Date.now();
-        const updated = await updateLastSyncAfterEffect(revision, lastSyncAt, normalized.remoteState);
-        return buildTransferResponse(lastSyncAt, normalized.counts, updated.revision, normalized.remoteState, updated.config);
-      }));
+      return operations.run(() =>
+        runAfterConfigCommit(confirmedTarget, async (config, revision) => {
+          const uploadOptions =
+            confirmedTarget.expectedRemoteBase !== undefined
+              ? { expectedRemoteBase: confirmedTarget.expectedRemoteBase }
+              : undefined;
+          const uploadResult = await effects.upload(config, uploadOptions);
+          const normalized = normalizeUploadEffectResult(uploadResult);
+          const lastSyncAt = effects.now?.() ?? Date.now();
+          const updated = await updateLastSyncAfterEffect(
+            revision,
+            lastSyncAt,
+            normalized.remoteState,
+          );
+          return buildTransferResponse(
+            lastSyncAt,
+            normalized.counts,
+            updated.revision,
+            normalized.remoteState,
+            updated.config,
+          );
+        }),
+      );
     },
     download(
       target: SyncCommandTarget,
       notifyCommitted?: (result: SyncDownloadResult) => Promise<void>,
     ) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(() => runAfterConfigCommit(confirmedTarget, async (config, revision) => {
-        const result = await effects.download(config);
-        const remoteState = extractRemoteState(result.remoteGenerationId, result.remotePointerEtag);
-        const lastSyncAt = effects.now?.() ?? Date.now();
-        const updated = await updateLastSyncAfterEffect(revision, lastSyncAt, remoteState);
-        try {
-          await notifyCommitted?.(result);
-        } catch (error) {
-          throw new SyncOperationAfterConfigCommitError(
-            error,
-            updated.revision,
-            updated.config.lastSyncAt,
-            true,
+      return operations.run(() =>
+        runAfterConfigCommit(confirmedTarget, async (config, revision) => {
+          const result = await effects.download(config);
+          const remoteState = extractRemoteState(
+            result.remoteGenerationId,
+            result.remotePointerEtag,
           );
-        }
-        return buildTransferResponse(lastSyncAt, result.counts, updated.revision, remoteState, updated.config);
-      }));
+          const lastSyncAt = effects.now?.() ?? Date.now();
+          const updated = await updateLastSyncAfterEffect(revision, lastSyncAt, remoteState);
+          try {
+            await notifyCommitted?.(result);
+          } catch (error) {
+            throw new SyncOperationAfterConfigCommitError(
+              error,
+              updated.revision,
+              updated.config.lastSyncAt,
+              true,
+            );
+          }
+          return buildTransferResponse(
+            lastSyncAt,
+            result.counts,
+            updated.revision,
+            remoteState,
+            updated.config,
+          );
+        }),
+      );
     },
   });
 }
 
-function normalizeUploadEffectResult(
-  result: SyncCounts | SyncUploadEffectResult,
-): { counts: SyncCounts; remoteState?: SyncRemotePointerStateUpdate } {
+function normalizeUploadEffectResult(result: SyncCounts | SyncUploadEffectResult): {
+  counts: SyncCounts;
+  remoteState?: SyncRemotePointerStateUpdate;
+} {
   if ('counts' in result) {
     return {
       counts: result.counts,

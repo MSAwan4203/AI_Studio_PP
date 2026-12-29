@@ -78,10 +78,7 @@ export class SyncConfigConflictError extends Error {
 export class SyncConfigCommitIndeterminateError extends AggregateError {
   readonly code = 'sync_config_commit_indeterminate' as const;
 
-  constructor(
-    errors: Iterable<unknown>,
-    message = 'Sync configuration commit outcome is unknown',
-  ) {
+  constructor(errors: Iterable<unknown>, message = 'Sync configuration commit outcome is unknown') {
     super(errors, message);
     this.name = 'SyncConfigCommitIndeterminateError';
   }
@@ -90,7 +87,10 @@ export class SyncConfigCommitIndeterminateError extends AggregateError {
 export function createBrowserSyncConfigStoragePort(): SyncConfigStoragePort {
   return {
     async read() {
-      const data = await chrome.storage.local.get(SYNC_CONFIG_STORAGE_KEY) as Record<string, unknown>;
+      const data = (await chrome.storage.local.get(SYNC_CONFIG_STORAGE_KEY)) as Record<
+        string,
+        unknown
+      >;
       return {
         present: Object.hasOwn(data, SYNC_CONFIG_STORAGE_KEY),
         value: data[SYNC_CONFIG_STORAGE_KEY],
@@ -252,13 +252,17 @@ export function decodeSyncCommandTarget(value: unknown): SyncCommandTarget {
   );
   const configObject = clonePlainJsonRecord(object.config, 'Sync command config');
   if (
-    Object.hasOwn(configObject, 'schemaVersion')
-    && configObject.schemaVersion !== SYNC_CONFIG_SCHEMA_VERSION
+    Object.hasOwn(configObject, 'schemaVersion') &&
+    configObject.schemaVersion !== SYNC_CONFIG_SCHEMA_VERSION
   ) {
     throw new Error('Sync command config schema is not supported');
   }
   if (Object.hasOwn(configObject, 'revision')) {
-    const declaredRevision = assertRevision(configObject.revision, 'Sync command config revision', true);
+    const declaredRevision = assertRevision(
+      configObject.revision,
+      'Sync command config revision',
+      true,
+    );
     const projectedExpected = expectedRevision ?? 0;
     if (declaredRevision !== projectedExpected) {
       throw new Error('Sync command config revision does not match expectedRevision');
@@ -294,12 +298,13 @@ export function replaceSyncConfigProvider(
   replacement: SyncConfig,
 ): SyncConfig {
   const extensions = Object.fromEntries(
-    Object.entries(current).filter(([key]) => (
-      !SYNC_CONFIG_METADATA_KEYS.has(key)
-      && !SYNC_CONFIG_PROVIDER_KEYS.has(key)
-      && !SYNC_CONFIG_REMOTE_STATE_KEYS.has(key)
-      && key !== 'lastSyncAt'
-    )),
+    Object.entries(current).filter(
+      ([key]) =>
+        !SYNC_CONFIG_METADATA_KEYS.has(key) &&
+        !SYNC_CONFIG_PROVIDER_KEYS.has(key) &&
+        !SYNC_CONFIG_REMOTE_STATE_KEYS.has(key) &&
+        key !== 'lastSyncAt',
+    ),
   );
   const metadata = Object.fromEntries(
     Object.entries(current).filter(([key]) => SYNC_CONFIG_METADATA_KEYS.has(key)),
@@ -366,9 +371,7 @@ function decodeProvider(
 }
 
 function hasLegacyWebdavShape(object: Record<string, unknown>): boolean {
-  return ['url', 'username', 'password', 'remotePath'].every((key) => (
-    Object.hasOwn(object, key)
-  ));
+  return ['url', 'username', 'password', 'remotePath'].every((key) => Object.hasOwn(object, key));
 }
 
 function decodeLastSyncAt(value: unknown): number | null {

@@ -132,14 +132,15 @@ export async function uploadSyncGenerationWithMeta(
       observedBaseRaw = remote.content;
       observedBaseEtag = remote.etag;
 
-      const generationMismatch = expectedBaseGenerationId === null
-        || parsed.generationId !== expectedBaseGenerationId;
-      const etagMismatch = !generationMismatch
-        && typeof expectedBasePointerEtag === 'string'
-        && expectedBasePointerEtag.length > 0
-        && typeof remote.etag === 'string'
-        && remote.etag.length > 0
-        && remote.etag !== expectedBasePointerEtag;
+      const generationMismatch =
+        expectedBaseGenerationId === null || parsed.generationId !== expectedBaseGenerationId;
+      const etagMismatch =
+        !generationMismatch &&
+        typeof expectedBasePointerEtag === 'string' &&
+        expectedBasePointerEtag.length > 0 &&
+        typeof remote.etag === 'string' &&
+        remote.etag.length > 0 &&
+        remote.etag !== expectedBasePointerEtag;
 
       if (generationMismatch || etagMismatch) {
         throw new SyncRemoteConflictError({
@@ -164,20 +165,20 @@ export async function uploadSyncGenerationWithMeta(
   const manifestChecksum = await createSha256Checksum(manifestContent);
   const pointer: SyncGenerationPointer = observedBasePointer
     ? {
-      kind: SYNC_GENERATION_POINTER_KIND,
-      schemaVersion: SYNC_GENERATION_SCHEMA_VERSION,
-      generationId,
-      publishedAt: createdAt,
-      manifestChecksum,
-      parentGenerationId: observedBasePointer.generationId,
-    }
+        kind: SYNC_GENERATION_POINTER_KIND,
+        schemaVersion: SYNC_GENERATION_SCHEMA_VERSION,
+        generationId,
+        publishedAt: createdAt,
+        manifestChecksum,
+        parentGenerationId: observedBasePointer.generationId,
+      }
     : {
-      kind: SYNC_GENERATION_POINTER_KIND,
-      schemaVersion: SYNC_GENERATION_SCHEMA_VERSION,
-      generationId,
-      publishedAt: createdAt,
-      manifestChecksum,
-    };
+        kind: SYNC_GENERATION_POINTER_KIND,
+        schemaVersion: SYNC_GENERATION_SCHEMA_VERSION,
+        generationId,
+        publishedAt: createdAt,
+        manifestChecksum,
+      };
   const pointerContent = JSON.stringify(pointer);
 
   // Keep staging writes ordered. Some WebDAV and cloud backends apply a very
@@ -188,10 +189,7 @@ export async function uploadSyncGenerationWithMeta(
   const stagedFailures: Array<{ key: SyncFileKey; reason: unknown }> = [];
   for (const sourceFile of sourceFiles) {
     try {
-      await backend.put(
-        getSyncGenerationFileKey(generationId, sourceFile.key),
-        sourceFile.content,
-      );
+      await backend.put(getSyncGenerationFileKey(generationId, sourceFile.key), sourceFile.content);
     } catch (reason) {
       stagedFailures.push({ key: sourceFile.key, reason });
     }
@@ -207,16 +205,20 @@ export async function uploadSyncGenerationWithMeta(
   }
 
   await backend.put(getSyncGenerationManifestKey(generationId), manifestContent);
-  const pointerEtag = await publishPointer(backend, pointerContent, optimisticCheckEnabled
-    ? {
-      expectedBaseGenerationId,
-      expectedBasePointerEtag,
-      observedBasePointer,
-      observedBaseRaw,
-      observedBaseEtag,
-      fallbackPublishedAt: createdAt,
-    }
-    : null);
+  const pointerEtag = await publishPointer(
+    backend,
+    pointerContent,
+    optimisticCheckEnabled
+      ? {
+          expectedBaseGenerationId,
+          expectedBasePointerEtag,
+          observedBasePointer,
+          observedBaseRaw,
+          observedBaseEtag,
+          fallbackPublishedAt: createdAt,
+        }
+      : null,
+  );
   return { manifest, pointer, pointerEtag };
 }
 
@@ -270,7 +272,9 @@ export async function readCurrentSyncGenerationWithMeta(
   };
 }
 
-async function createFileRecord(sourceFile: SyncGenerationSourceFile): Promise<SyncGenerationFileRecord> {
+async function createFileRecord(
+  sourceFile: SyncGenerationSourceFile,
+): Promise<SyncGenerationFileRecord> {
   const bytes = new TextEncoder().encode(sourceFile.content);
   return {
     key: sourceFile.key,
@@ -320,7 +324,8 @@ async function buildConflictErrorFromCurrentRemote(
   return new SyncRemoteConflictError({
     expectedBaseGenerationId: context.expectedBaseGenerationId,
     observedRemoteGenerationId: context.observedBasePointer?.generationId ?? 'unknown',
-    observedRemotePublishedAt: context.observedBasePointer?.publishedAt ?? context.fallbackPublishedAt,
+    observedRemotePublishedAt:
+      context.observedBasePointer?.publishedAt ?? context.fallbackPublishedAt,
     observedRemotePointerEtag: context.observedBaseEtag,
   });
 }
@@ -336,9 +341,10 @@ async function publishPointer(
       return null;
     }
 
-    const expectedEtag: string | null | undefined = optimistic.observedBasePointer === null
-      ? null
-      : (optimistic.observedBaseEtag ?? optimistic.expectedBasePointerEtag ?? undefined);
+    const expectedEtag: string | null | undefined =
+      optimistic.observedBasePointer === null
+        ? null
+        : (optimistic.observedBaseEtag ?? optimistic.expectedBasePointerEtag ?? undefined);
 
     if (typeof backend.putConditional === 'function' && expectedEtag !== undefined) {
       const result = await backend.putConditional(SYNC_CURRENT_POINTER_KEY, pointerContent, {
@@ -430,7 +436,8 @@ function validateSourceFiles(sourceFiles: readonly SyncGenerationSourceFile[]): 
     if (file.key !== SYNC_GENERATION_FILE_KEYS[index]) {
       throw new Error(`Sync generation file order is invalid at index ${index}`);
     }
-    if (typeof file.content !== 'string') throw new Error(`Sync file content must be a string: ${file.key}`);
+    if (typeof file.content !== 'string')
+      throw new Error(`Sync file content must be a string: ${file.key}`);
     keys.add(file.key);
   });
   for (const requiredKey of SYNC_GENERATION_FILE_KEYS) {
@@ -453,7 +460,10 @@ function parsePointer(content: string): SyncGenerationPointer {
     schemaVersion: SYNC_GENERATION_SCHEMA_VERSION,
     generationId,
     publishedAt: validateTimestamp(object.publishedAt, 'Sync generation pointer publishedAt'),
-    manifestChecksum: parseSha256Checksum(object.manifestChecksum, 'Sync generation pointer manifestChecksum'),
+    manifestChecksum: parseSha256Checksum(
+      object.manifestChecksum,
+      'Sync generation pointer manifestChecksum',
+    ),
   };
   if (Object.hasOwn(object, 'parentGenerationId') && object.parentGenerationId !== undefined) {
     if (object.parentGenerationId === null) {
@@ -478,7 +488,8 @@ function parseManifest(content: string): SyncGenerationManifest {
   }
   const generationId = requiredString(object.generationId, 'Sync generation manifest generationId');
   validateGenerationId(generationId);
-  if (!Array.isArray(object.files)) throw new Error('Sync generation manifest files must be an array');
+  if (!Array.isArray(object.files))
+    throw new Error('Sync generation manifest files must be an array');
   const files = object.files.map((value, index) => parseFileRecord(value, index));
   validateSourceFiles(files.map((file) => ({ key: file.key, content: '' })));
   return {
@@ -505,7 +516,10 @@ function parseFileRecord(value: unknown, index: number): SyncGenerationFileRecor
   return {
     key: object.key,
     byteLength: byteLength as number,
-    checksum: parseSha256Checksum(object.checksum, `Sync generation manifest files[${index}].checksum`),
+    checksum: parseSha256Checksum(
+      object.checksum,
+      `Sync generation manifest files[${index}].checksum`,
+    ),
   };
 }
 

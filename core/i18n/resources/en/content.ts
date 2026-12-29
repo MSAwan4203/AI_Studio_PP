@@ -19,7 +19,8 @@ export const content = {
     progress: 'Exporting current conversation...',
     failed: 'Export failed',
     cancelled: 'Export cancelled',
-    partialSuccess: 'Export completed, but some sessions could not be read. Check Export Warnings in the exported file.',
+    partialSuccess:
+      'Export completed, but some sessions could not be read. Check Export Warnings in the exported file.',
     success: 'Current conversation exported.',
   },
   historyOrganizer: {
@@ -75,9 +76,12 @@ export const content = {
       messageFailed: 'Tool message failed',
       backgroundFailed: 'Background tool execution failed',
     },
-    missingResultDetail: 'Background did not return a tool result. Refresh the current Google AI Studio page and try again.',
-    missingSandboxResultDetail: 'The sandbox tool did not return an execution result. Reload the AI Studio++ extension and refresh the current Google AI Studio page, then try again; it does not depend on MCP or Shell Local.',
-    missingMcpResultDetail: 'Background did not return an MCP tool result. Refresh the current Google AI Studio page and try again. If it still fails, retest Shell Local on the MCP page.',
+    missingResultDetail:
+      'Background did not return a tool result. Refresh the current Google AI Studio page and try again.',
+    missingSandboxResultDetail:
+      'The sandbox tool did not return an execution result. Reload the AI Studio++ extension and refresh the current Google AI Studio page, then try again; it does not depend on MCP or Shell Local.',
+    missingMcpResultDetail:
+      'Background did not return an MCP tool result. Refresh the current Google AI Studio page and try again. If it still fails, retest Shell Local on the MCP page.',
     invalidResultDetail: 'Background returned an invalid tool result: {preview}',
   },
   agent: {
@@ -91,7 +95,8 @@ export const content = {
     starting: 'Starting…',
     interrupted: 'Interrupted',
     startFailed: 'Agent failed to start, please retry',
-    budgetReached: 'AI Studio++ paused after {count} automated tool-continuation rounds to avoid presenting incomplete work as a final answer. Send "continue" in this conversation to resume the remaining work.',
+    budgetReached:
+      'AI Studio++ paused after {count} automated tool-continuation rounds to avoid presenting incomplete work as a final answer. Send "continue" in this conversation to resume the remaining work.',
     error: 'Execution error',
     process: 'Process',
     tools: 'Tool calls',
@@ -102,12 +107,14 @@ export const content = {
     consoleError: 'Error · {steps} steps · {tools} tool calls · {seconds}s',
     toolGroup: 'Ran {count} tool calls',
     reasoningStep: 'Thought · step {step}',
-    reasoningNotPersisted: 'The thinking process for this step is not retained in the message stream.',
+    reasoningNotPersisted:
+      'The thinking process for this step is not retained in the message stream.',
     codeRun: 'Run',
     codeRunning: 'Running…',
     codeRunFailed: 'Run failed',
     codeRunnerUnavailable: 'Code runner unavailable',
-    concurrencyGuard: 'An agent is still running. A duplicate task from this message was skipped. To interrupt, click Stop in the agent panel.',
+    concurrencyGuard:
+      'An agent is still running. A duplicate task from this message was skipped. To interrupt, click Stop in the agent panel.',
   },
   permission: {
     webFetch: 'AI Studio++ needs permission to access {origin} so it can fetch that page',
@@ -119,7 +126,8 @@ export const content = {
     hint: '↑↓ Navigate · Enter Select · Esc Close',
   },
   tokenSpeed: {
-    title: 'Accumulated tokens: {tokens}; token output speed: {speed}{idle}. Token source: {tokenSource}; speed source: {speedSource}',
+    title:
+      'Accumulated tokens: {tokens}; token output speed: {speed}{idle}. Token source: {tokenSource}; speed source: {speedSource}',
     idleSuffix: ' (idle)',
     sourceServer: 'server',
     sourceEstimated: 'local estimate',
@@ -135,9 +143,12 @@ export const content = {
     tooMany: 'Attach at most {count} multimodal files per turn',
     unsupported: '{name} is not a supported image or video',
     imageTooLarge: '{name} exceeds the image limit of {limit}',
-    videoTooLarge: '{name} exceeds the inline video limit of {limit}. Use a public video URL or wait for local-path picker support.',
-    invalidRequest: 'The Google AI Studio request body is invalid, so multimodal media cannot be attached.',
+    videoTooLarge:
+      '{name} exceeds the inline video limit of {limit}. Use a public video URL or wait for local-path picker support.',
+    invalidRequest:
+      'The Google AI Studio request body is invalid, so multimodal media cannot be attached.',
     emptyPrompt: 'Type a message before sending multimodal media.',
   },
-  extensionReloaded: 'The extension was reloaded. Refresh the current Google AI Studio page and try again.',
+  extensionReloaded:
+    'The extension was reloaded. Refresh the current Google AI Studio page and try again.',
 } as const;

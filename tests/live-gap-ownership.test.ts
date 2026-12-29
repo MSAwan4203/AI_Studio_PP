@@ -13,10 +13,7 @@ describe('live compatibility gap ownership', () => {
   });
 
   it('gives every retained gap an explicit non-historical deferred owner', () => {
-    const retainedGaps = [
-      ...DEEPSEEK_SSE_CURRENT_GAPS,
-      ...INSTALLER_CURRENT_GAPS,
-    ];
+    const retainedGaps = [...DEEPSEEK_SSE_CURRENT_GAPS, ...INSTALLER_CURRENT_GAPS];
 
     expect(retainedGaps.length).toBeGreaterThan(0);
     for (const gap of retainedGaps) {

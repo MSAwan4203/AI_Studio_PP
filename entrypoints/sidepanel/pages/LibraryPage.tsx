@@ -8,7 +8,10 @@ const SavedPage = lazy(() => import('./SavedPage'));
 
 type LibrarySubTab = 'memory' | 'saved';
 
-const SUB_TABS: { key: LibrarySubTab; labelKey: 'sidepanel.libraryPage.tabs.memory' | 'sidepanel.libraryPage.tabs.saved' }[] = [
+const SUB_TABS: {
+  key: LibrarySubTab;
+  labelKey: 'sidepanel.libraryPage.tabs.memory' | 'sidepanel.libraryPage.tabs.saved';
+}[] = [
   { key: 'memory', labelKey: 'sidepanel.libraryPage.tabs.memory' },
   { key: 'saved', labelKey: 'sidepanel.libraryPage.tabs.saved' },
 ];

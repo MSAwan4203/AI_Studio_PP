@@ -2,11 +2,7 @@ import { SHELL_MCP_NATIVE_HOST, SHELL_TOOL_NAMES } from '../shell';
 import type { Skill } from '../types';
 import { bundledSkillAssets } from './bundled-assets';
 
-const SKILL_ORDER = [
-  'spec-driven-develop',
-  'deep-discuss',
-  'review-spd',
-] as const;
+const SKILL_ORDER = ['spec-driven-develop', 'deep-discuss', 'review-spd'] as const;
 
 const SPEC_DRIVEN_DEVELOP_PROVIDER = 'spec-driven-develop';
 const SPEC_DRIVEN_DEVELOP_HOMEPAGE = 'https://github.com/zhu1090093659/spec_driven_develop';
@@ -32,9 +28,9 @@ export async function loadThirdPartySpecDrivenDevelopSkills(
     }
   }
   return Promise.all(
-    SKILL_ORDER
-      .filter((name) => requested.has(name))
-      .map((name) => createThirdPartySpecDrivenDevelopSkill(name)),
+    SKILL_ORDER.filter((name) => requested.has(name)).map((name) =>
+      createThirdPartySpecDrivenDevelopSkill(name),
+    ),
   );
 }
 
@@ -66,11 +62,7 @@ async function buildOfficialSkillInstructions(
   ]);
   const officialDoc = renderOfficialDoc(doc.name, doc.body);
 
-  const parts = [
-    renderDeepSeekExecutionGuardrails(),
-    officialDoc,
-    ...referenceDocs,
-  ];
+  const parts = [renderDeepSeekExecutionGuardrails(), officialDoc, ...referenceDocs];
 
   if (scriptDocs.length > 0) {
     parts.push(...scriptDocs);
@@ -85,11 +77,13 @@ async function renderReferenceDocs(skillName: string): Promise<string[]> {
     .filter((path) => path.endsWith('.md') && !path.endsWith('/SKILL.md'))
     .sort((a, b) => a.localeCompare(b));
 
-  return Promise.all(paths.map(async (path) => {
-    const relativePath = path.slice(skillPrefix.length);
-    const body = await bundledSkillAssets.read('spec-driven-develop', path);
-    return renderReferenceDoc(relativePath, body);
-  }));
+  return Promise.all(
+    paths.map(async (path) => {
+      const relativePath = path.slice(skillPrefix.length);
+      const body = await bundledSkillAssets.read('spec-driven-develop', path);
+      return renderReferenceDoc(relativePath, body);
+    }),
+  );
 }
 
 async function renderScriptDocs(skillName: string): Promise<string[]> {
@@ -98,11 +92,13 @@ async function renderScriptDocs(skillName: string): Promise<string[]> {
     .filter((path) => /\.(?:py|sh|js)$/.test(path))
     .sort((a, b) => a.localeCompare(b));
 
-  return Promise.all(paths.map(async (path) => {
-    const relativePath = path.slice(skillPrefix.length);
-    const body = await bundledSkillAssets.read('spec-driven-develop', path);
-    return renderScriptDoc(skillName, relativePath, body);
-  }));
+  return Promise.all(
+    paths.map(async (path) => {
+      const relativePath = path.slice(skillPrefix.length);
+      const body = await bundledSkillAssets.read('spec-driven-develop', path);
+      return renderScriptDoc(skillName, relativePath, body);
+    }),
+  );
 }
 
 function renderOfficialDoc(title: string, body: string): string {
@@ -119,7 +115,7 @@ function renderReferenceDoc(relativePath: string, body: string): string {
   ].join('\n');
 }
 
-function renderScriptDoc(skillName: string, relativePath: string, body: string): string {
+function renderScriptDoc(_skillName: string, relativePath: string, body: string): string {
   const fence = '```'.repeat(3);
   const trimmedBody = body.trim();
   const lineCount = trimmedBody.split('\n').length;

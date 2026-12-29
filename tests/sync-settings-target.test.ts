@@ -20,10 +20,9 @@ const INITIAL_CONFIG = {
 let container: HTMLDivElement;
 let root: Root | null;
 let sendMessage: ReturnType<typeof vi.fn>;
-let runtimeMessageListener: ((message: {
-  type?: string;
-  config?: Record<string, unknown> | null;
-}) => void) | null;
+let runtimeMessageListener:
+  | ((message: { type?: string; config?: Record<string, unknown> | null }) => void)
+  | null;
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -34,11 +33,14 @@ beforeEach(() => {
   sendMessage = vi.fn(defaultRuntimeResponse);
   // jsdom has no ResizeObserver; SubTabs uses it to recompute overflow
   // chevrons. Browsers always provide it.
-  vi.stubGlobal('ResizeObserver', class {
-    observe(): void {}
-    disconnect(): void {}
-    unobserve(): void {}
-  });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(): void {}
+      disconnect(): void {}
+      unobserve(): void {}
+    },
+  );
 
   vi.stubGlobal('chrome', {
     runtime: {
@@ -75,21 +77,25 @@ describe('Settings sync confirmed target', () => {
     await confirmDialogAction('上传本地');
     await flushPromises();
 
-    const uploadCalls = sendMessage.mock.calls.filter(([message]) => (
-      (message as { type?: string }).type === 'WEBDAV_UPLOAD_LOCAL'
-    ));
-    expect(uploadCalls).toEqual([[
-      {
-        type: 'WEBDAV_UPLOAD_LOCAL',
-        payload: {
-          config: INITIAL_CONFIG,
-          expectedRevision: 1,
+    const uploadCalls = sendMessage.mock.calls.filter(
+      ([message]) => (message as { type?: string }).type === 'WEBDAV_UPLOAD_LOCAL',
+    );
+    expect(uploadCalls).toEqual([
+      [
+        {
+          type: 'WEBDAV_UPLOAD_LOCAL',
+          payload: {
+            config: INITIAL_CONFIG,
+            expectedRevision: 1,
+          },
         },
-      },
-    ]]);
-    expect(sendMessage.mock.calls.some(([message]) => (
-      (message as { type?: string }).type === 'SAVE_SYNC_CONFIG'
-    ))).toBe(false);
+      ],
+    ]);
+    expect(
+      sendMessage.mock.calls.some(
+        ([message]) => (message as { type?: string }).type === 'SAVE_SYNC_CONFIG',
+      ),
+    ).toBe(false);
     expect(container.textContent).toContain('上传完成');
     expect(container.textContent).toContain('01/01');
   });
@@ -111,7 +117,9 @@ describe('Settings sync confirmed target', () => {
         },
       },
     };
-    const storageListeners = new Set<(changes: Record<string, chrome.storage.StorageChange>, area: string) => void>();
+    const storageListeners = new Set<
+      (changes: Record<string, chrome.storage.StorageChange>, area: string) => void
+    >();
     vi.stubGlobal('chrome', {
       runtime: {
         sendMessage,
@@ -124,7 +132,9 @@ describe('Settings sync confirmed target', () => {
       },
       storage: {
         local: {
-          get: vi.fn(async (key?: string) => (key ? { [key]: storageState[key] } : { ...storageState })),
+          get: vi.fn(async (key?: string) =>
+            key ? { [key]: storageState[key] } : { ...storageState },
+          ),
           set: vi.fn(async (items: Record<string, unknown>) => {
             Object.assign(storageState, items);
           }),
@@ -142,7 +152,11 @@ describe('Settings sync confirmed target', () => {
     sendMessage.mockImplementation(async (message: { type: string; payload?: unknown }) => {
       if (message.type === 'WEBDAV_UPLOAD_LOCAL') {
         const prev = storageState[AUTO_SYNC_SETTINGS_STORAGE_KEY];
-        const next = { ...(prev as Record<string, unknown>), conflict: null, lastAutoSyncError: null };
+        const next = {
+          ...(prev as Record<string, unknown>),
+          conflict: null,
+          lastAutoSyncError: null,
+        };
         storageState[AUTO_SYNC_SETTINGS_STORAGE_KEY] = next;
         for (const fn of storageListeners) {
           fn({ [AUTO_SYNC_SETTINGS_STORAGE_KEY]: { oldValue: prev, newValue: next } }, 'local');
@@ -165,38 +179,42 @@ describe('Settings sync confirmed target', () => {
     expect(banner?.textContent).toContain('检测到同步冲突');
     expect(banner?.textContent).toContain('gen-remote-2');
 
-    const forceButton = Array.from(banner!.querySelectorAll('button'))
-      .find((btn) => btn.textContent === '强制上传本地');
+    const forceButton = Array.from(banner!.querySelectorAll('button')).find(
+      (btn) => btn.textContent === '强制上传本地',
+    );
     expect(forceButton).toBeTruthy();
     await click(forceButton as HTMLButtonElement);
     expect(container.querySelector('[role="dialog"]')).toBeTruthy();
     await confirmDialogAction('强制上传本地');
     await flushPromises();
 
-    const uploadCalls = sendMessage.mock.calls.filter(([message]) => (
-      (message as { type?: string }).type === 'WEBDAV_UPLOAD_LOCAL'
-    ));
-    expect(uploadCalls).toEqual([[
-      {
-        type: 'WEBDAV_UPLOAD_LOCAL',
-        payload: {
-          config: INITIAL_CONFIG,
-          expectedRevision: 1,
-          expectedRemoteBase: {
-            generationId: 'gen-remote-2',
-            pointerEtag: '"etag-remote-2"',
+    const uploadCalls = sendMessage.mock.calls.filter(
+      ([message]) => (message as { type?: string }).type === 'WEBDAV_UPLOAD_LOCAL',
+    );
+    expect(uploadCalls).toEqual([
+      [
+        {
+          type: 'WEBDAV_UPLOAD_LOCAL',
+          payload: {
+            config: INITIAL_CONFIG,
+            expectedRevision: 1,
+            expectedRemoteBase: {
+              generationId: 'gen-remote-2',
+              pointerEtag: '"etag-remote-2"',
+            },
           },
         },
-      },
-    ]]);
+      ],
+    ]);
     expect(container.querySelector('[data-testid="sync-conflict-banner"]')).toBeNull();
   });
 
   it('rejects a target whose form changes after the confirmation opens', async () => {
     await renderDataSettings();
     await openUploadConfirmation();
-    const remotePath = Array.from(container.querySelectorAll<HTMLInputElement>('input'))
-      .find((input) => input.value === 'Target-A');
+    const remotePath = Array.from(container.querySelectorAll<HTMLInputElement>('input')).find(
+      (input) => input.value === 'Target-A',
+    );
     expect(remotePath).toBeTruthy();
 
     await act(async () => {
@@ -206,9 +224,11 @@ describe('Settings sync confirmed target', () => {
     await confirmDialogAction('上传本地');
     await flushPromises();
 
-    expect(sendMessage.mock.calls.some(([message]) => (
-      (message as { type?: string }).type === 'WEBDAV_UPLOAD_LOCAL'
-    ))).toBe(false);
+    expect(
+      sendMessage.mock.calls.some(
+        ([message]) => (message as { type?: string }).type === 'WEBDAV_UPLOAD_LOCAL',
+      ),
+    ).toBe(false);
     expect(container.textContent).toContain('同步设置已变化，请确认当前目标后重试');
   });
 
@@ -274,9 +294,11 @@ describe('Settings sync confirmed target', () => {
     await confirmDialogAction('上传本地');
     await flushPromises();
 
-    const upload = sendMessage.mock.calls.find(([message]) => (
-      (message as { type?: string }).type === 'WEBDAV_UPLOAD_LOCAL'
-    ))?.[0] as { payload?: { config?: { lastSyncAt?: unknown }; expectedRevision?: unknown } } | undefined;
+    const upload = sendMessage.mock.calls.find(
+      ([message]) => (message as { type?: string }).type === 'WEBDAV_UPLOAD_LOCAL',
+    )?.[0] as
+      | { payload?: { config?: { lastSyncAt?: unknown }; expectedRevision?: unknown } }
+      | undefined;
     expect(upload?.payload).toMatchObject({
       config: { lastSyncAt: 99, revision: 3 },
       expectedRevision: 3,
@@ -329,9 +351,9 @@ describe('Settings sync confirmed target', () => {
     await confirmDialogAction('上传本地');
     await flushPromises();
 
-    const uploadCalls = sendMessage.mock.calls.filter(([message]) => (
-      (message as { type?: string }).type === 'WEBDAV_UPLOAD_LOCAL'
-    ));
+    const uploadCalls = sendMessage.mock.calls.filter(
+      ([message]) => (message as { type?: string }).type === 'WEBDAV_UPLOAD_LOCAL',
+    );
     expect(uploadCalls).toHaveLength(2);
     expect(uploadCalls[1][0]).toMatchObject({
       payload: {
@@ -345,9 +367,9 @@ describe('Settings sync confirmed target', () => {
 describe('Settings initial load ordering', () => {
   it('decodes malformed GET_CONFIG responses without leaving Settings loading forever', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    sendMessage.mockImplementation(async (message: { type: string; payload?: unknown }) => (
-      message.type === 'GET_CONFIG' ? true : defaultRuntimeResponse(message)
-    ));
+    sendMessage.mockImplementation(async (message: { type: string; payload?: unknown }) =>
+      message.type === 'GET_CONFIG' ? true : defaultRuntimeResponse(message),
+    );
 
     await renderSettingsProbe();
 
@@ -362,9 +384,9 @@ describe('Settings initial load ordering', () => {
 
   it('keeps a PET_UPDATED event authoritative over an older initial GET_PET response', async () => {
     const petLoad = deferred<unknown>();
-    sendMessage.mockImplementation(async (message: { type: string; payload?: unknown }) => (
-      message.type === 'GET_PET' ? petLoad.promise : defaultRuntimeResponse(message)
-    ));
+    sendMessage.mockImplementation(async (message: { type: string; payload?: unknown }) =>
+      message.type === 'GET_PET' ? petLoad.promise : defaultRuntimeResponse(message),
+    );
 
     await act(async () => {
       root = createRoot(container);
@@ -457,8 +479,9 @@ async function openUploadConfirmation() {
 async function confirmDialogAction(label: string) {
   const dialog = container.querySelector('[role="dialog"]');
   expect(dialog).toBeTruthy();
-  const button = Array.from(dialog!.querySelectorAll('button'))
-    .find((candidate) => candidate.textContent === label);
+  const button = Array.from(dialog!.querySelectorAll('button')).find(
+    (candidate) => candidate.textContent === label,
+  );
   expect(button).toBeTruthy();
   await click(button as HTMLButtonElement);
 }
@@ -476,8 +499,9 @@ function buttonByExactText(label: string): HTMLButtonElement {
 }
 
 function findButtonByExactText(label: string): HTMLButtonElement | undefined {
-  return Array.from(container.querySelectorAll('button'))
-    .find((candidate) => candidate.textContent === label);
+  return Array.from(container.querySelectorAll('button')).find(
+    (candidate) => candidate.textContent === label,
+  );
 }
 
 async function flushPromises() {
@@ -516,21 +540,29 @@ function multimodalStatus() {
 
 async function defaultRuntimeResponse(message: { type: string; payload?: unknown }) {
   switch (message.type) {
-    case 'GET_SYNC_CONFIG': return structuredClone(INITIAL_CONFIG);
-    case 'GET_CONFIG': return { version: '1.10.0' };
-    case 'GET_MEMORIES': return [];
-    case 'GET_DEEPSEEK_API_KEY_STATUS': return { configured: false };
-    case 'GET_MULTIMODAL_SETTINGS_STATUS': return multimodalStatus();
+    case 'GET_SYNC_CONFIG':
+      return structuredClone(INITIAL_CONFIG);
+    case 'GET_CONFIG':
+      return { version: '1.10.0' };
+    case 'GET_MEMORIES':
+      return [];
+    case 'GET_DEEPSEEK_API_KEY_STATUS':
+      return { configured: false };
+    case 'GET_MULTIMODAL_SETTINGS_STATUS':
+      return multimodalStatus();
     case 'GET_MODEL_TYPE':
     case 'GET_BACKGROUND':
-    case 'GET_PET': return null;
-    case 'WEBDAV_UPLOAD_LOCAL': return {
-      ok: true,
-      lastSyncAt: 99,
-      revision: 3,
-      counts: syncCounts(),
-    };
-    default: return null;
+    case 'GET_PET':
+      return null;
+    case 'WEBDAV_UPLOAD_LOCAL':
+      return {
+        ok: true,
+        lastSyncAt: 99,
+        revision: 3,
+        counts: syncCounts(),
+      };
+    default:
+      return null;
   }
 }
 

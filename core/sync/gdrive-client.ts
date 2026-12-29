@@ -50,12 +50,10 @@ function normalizeEtag(value: string | null): string | null {
 }
 
 function buildDriveMetaEtag(meta: DriveFileMeta): string | null {
-  const versionToken = meta.version !== undefined && String(meta.version).length > 0
-    ? String(meta.version)
-    : meta.headRevisionId
-      ?? meta.md5Checksum
-      ?? meta.modifiedTime
-      ?? null;
+  const versionToken =
+    meta.version !== undefined && String(meta.version).length > 0
+      ? String(meta.version)
+      : (meta.headRevisionId ?? meta.md5Checksum ?? meta.modifiedTime ?? null);
   if (!versionToken) return null;
   return `${SYNTHETIC_GDRIVE_ETAG_PREFIX}${meta.id}:${versionToken}"`;
 }
@@ -92,12 +90,16 @@ export async function authorizeGDrive(
   t: SyncErrorTranslator = defaultSyncErrorTranslator,
 ): Promise<string> {
   const code = await runAuthCodeFlow(buildAuthUrl(config, t), t);
-  const tokens = await exchangeCodeForTokens(TOKEN_URL, {
-    code,
-    client_id: config.clientId,
-    client_secret: config.clientSecret,
-    redirect_uri: getRedirectUri(t),
-  }, t);
+  const tokens = await exchangeCodeForTokens(
+    TOKEN_URL,
+    {
+      code,
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      redirect_uri: getRedirectUri(t),
+    },
+    t,
+  );
   if (!tokens.refreshToken) {
     throw new Error(t('background.sync.gdriveMissingRefreshToken'));
   }
@@ -130,8 +132,9 @@ async function findFileMeta(
     { method: 'GET' },
     t,
   );
-  if (!res.ok) throw new Error(t('background.sync.gdriveQueryFailed', { name, status: res.status }));
-  const data = await res.json() as { files?: DriveFileMeta[] };
+  if (!res.ok)
+    throw new Error(t('background.sync.gdriveQueryFailed', { name, status: res.status }));
+  const data = (await res.json()) as { files?: DriveFileMeta[] };
   const matches = (data.files ?? [])
     .filter((file) => file.name === name)
     .sort(compareDriveFilesNewestFirst);
@@ -180,7 +183,8 @@ async function createFile(
     },
     t,
   );
-  if (!res.ok) throw new Error(t('background.sync.gdriveUploadFailed', { name, status: res.status }));
+  if (!res.ok)
+    throw new Error(t('background.sync.gdriveUploadFailed', { name, status: res.status }));
   return { etag: await extractDriveResponseEtag(res) };
 }
 
@@ -196,9 +200,9 @@ async function updateFile(
     'Content-Type': 'application/json; charset=utf-8',
   };
   if (
-    typeof expectedEtag === 'string'
-    && expectedEtag.length > 0
-    && !expectedEtag.startsWith(SYNTHETIC_GDRIVE_ETAG_PREFIX)
+    typeof expectedEtag === 'string' &&
+    expectedEtag.length > 0 &&
+    !expectedEtag.startsWith(SYNTHETIC_GDRIVE_ETAG_PREFIX)
   ) {
     requestHeaders['If-Match'] = expectedEtag;
   }
@@ -218,7 +222,8 @@ async function updateFile(
   if (res.status === 412) {
     throw new StoragePreconditionFailedError(name, expectedEtag ?? null);
   }
-  if (!res.ok) throw new Error(t('background.sync.gdriveUploadFailed', { name, status: res.status }));
+  if (!res.ok)
+    throw new Error(t('background.sync.gdriveUploadFailed', { name, status: res.status }));
   return { etag: await extractDriveResponseEtag(res) };
 }
 
@@ -226,7 +231,7 @@ async function extractDriveResponseEtag(res: Response): Promise<string | null> {
   const headerEtag = normalizeEtag(res.headers.get('etag'));
   if (headerEtag) return headerEtag;
   try {
-    const meta = await res.json() as Partial<DriveFileMeta>;
+    const meta = (await res.json()) as Partial<DriveFileMeta>;
     if (meta && typeof meta.id === 'string') {
       return buildDriveMetaEtag({
         id: meta.id,
@@ -259,7 +264,11 @@ export function createGDriveBackend(
     async test(): Promise<void> {
       requireRefreshToken(config, t);
       // A successful appDataFolder list == credentials + token are valid.
-      const params = new URLSearchParams({ spaces: 'appDataFolder', pageSize: '1', fields: 'files(id)' });
+      const params = new URLSearchParams({
+        spaces: 'appDataFolder',
+        pageSize: '1',
+        fields: 'files(id)',
+      });
       const res = await authedFetch(
         cacheKey(config),
         requireRefreshToken(config, t),
@@ -270,7 +279,8 @@ export function createGDriveBackend(
         t,
       );
       if (res.status === 401) throw new Error(t('background.sync.gdriveAuthorizationExpired'));
-      if (!res.ok) throw new Error(t('background.sync.gdriveConnectFailed', { status: res.status }));
+      if (!res.ok)
+        throw new Error(t('background.sync.gdriveConnectFailed', { status: res.status }));
     },
 
     async ensureStore(): Promise<void> {
@@ -295,7 +305,8 @@ export function createGDriveBackend(
         t,
       );
       if (res.status === 404) return null;
-      if (!res.ok) throw new Error(t('background.sync.gdriveDownloadFailed', { key, status: res.status }));
+      if (!res.ok)
+        throw new Error(t('background.sync.gdriveDownloadFailed', { key, status: res.status }));
       return {
         content: await res.text(),
         etag: normalizeEtag(res.headers.get('etag')) ?? buildDriveMetaEtag(meta),
@@ -324,9 +335,9 @@ export function createGDriveBackend(
         }
         const observedMetaEtag = buildDriveMetaEtag(meta);
         if (
-          options.expectedEtag.startsWith(SYNTHETIC_GDRIVE_ETAG_PREFIX)
-          && observedMetaEtag !== null
-          && observedMetaEtag !== options.expectedEtag
+          options.expectedEtag.startsWith(SYNTHETIC_GDRIVE_ETAG_PREFIX) &&
+          observedMetaEtag !== null &&
+          observedMetaEtag !== options.expectedEtag
         ) {
           throw new StoragePreconditionFailedError(key, options.expectedEtag);
         }

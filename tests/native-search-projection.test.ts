@@ -78,24 +78,38 @@ describe('projectToolDescriptorsForNativeSearch', () => {
   });
 
   it('identifies the local extension web_search by provider contract rather than name alone', () => {
-    expect(isExtensionOwnedWebSearchDescriptor(createDefaultToolDescriptors('en')
-      .find((descriptor) => descriptor.name === 'web_search')!)).toBe(true);
+    expect(
+      isExtensionOwnedWebSearchDescriptor(
+        createDefaultToolDescriptors('en').find((descriptor) => descriptor.name === 'web_search')!,
+      ),
+    ).toBe(true);
     expect(isExtensionOwnedWebSearchDescriptor(mcpWebSearchDescriptor())).toBe(false);
-    expect(isExtensionOwnedWebSearchDescriptor(createDefaultToolDescriptors('en')
-      .find((descriptor) => descriptor.name === 'web_fetch')!)).toBe(false);
+    expect(
+      isExtensionOwnedWebSearchDescriptor(
+        createDefaultToolDescriptors('en').find((descriptor) => descriptor.name === 'web_fetch')!,
+      ),
+    ).toBe(false);
 
-    expect(isExtensionOwnedWebFetchDescriptor(createDefaultToolDescriptors('en')
-      .find((descriptor) => descriptor.name === 'web_fetch')!)).toBe(true);
-    expect(isExtensionOwnedWebFetchDescriptor(createDefaultToolDescriptors('en')
-      .find((descriptor) => descriptor.name === 'web_search')!)).toBe(false);
+    expect(
+      isExtensionOwnedWebFetchDescriptor(
+        createDefaultToolDescriptors('en').find((descriptor) => descriptor.name === 'web_fetch')!,
+      ),
+    ).toBe(true);
+    expect(
+      isExtensionOwnedWebFetchDescriptor(
+        createDefaultToolDescriptors('en').find((descriptor) => descriptor.name === 'web_search')!,
+      ),
+    ).toBe(false);
     expect(isExtensionOwnedWebFetchDescriptor(mcpWebSearchDescriptor())).toBe(false);
 
-    expect(isExtensionOwnedBrowserControlDescriptor(
-      createBrowserControlToolDescriptors('en')[0],
-    )).toBe(true);
-    expect(isExtensionOwnedBrowserControlDescriptor(
-      createDefaultToolDescriptors('en').find((descriptor) => descriptor.name === 'web_search')!,
-    )).toBe(false);
+    expect(
+      isExtensionOwnedBrowserControlDescriptor(createBrowserControlToolDescriptors('en')[0]),
+    ).toBe(true);
+    expect(
+      isExtensionOwnedBrowserControlDescriptor(
+        createDefaultToolDescriptors('en').find((descriptor) => descriptor.name === 'web_search')!,
+      ),
+    ).toBe(false);
   });
 });
 

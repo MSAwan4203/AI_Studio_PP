@@ -36,10 +36,7 @@ beforeEach(() => {
             return { [keys]: storage[keys] };
           }
           return Object.fromEntries(
-            Object.entries(keys).map(([key, defaultValue]) => [
-              key,
-              storage[key] ?? defaultValue,
-            ]),
+            Object.entries(keys).map(([key, defaultValue]) => [key, storage[key] ?? defaultValue]),
           );
         }),
         set: vi.fn(async (values: Record<string, unknown>) => {

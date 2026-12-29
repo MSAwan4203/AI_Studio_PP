@@ -55,10 +55,14 @@ describe('Tools page host permission controls', () => {
     await clickButton('授权全部网站');
 
     expect(request).toHaveBeenCalledWith({ origins: ['http://*/*', 'https://*/*'] });
-    expect(sendMessage).not.toHaveBeenCalledWith(expect.objectContaining({
-      type: 'REQUEST_HOST_PERMISSION',
-    }));
-    expect(container.textContent).toContain('权限被拒绝，请重试或前往 chrome://extensions 手动添加');
+    expect(sendMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'REQUEST_HOST_PERMISSION',
+      }),
+    );
+    expect(container.textContent).toContain(
+      '权限被拒绝，请重试或前往 chrome://extensions 手动添加',
+    );
   });
 });
 
@@ -76,8 +80,9 @@ async function flushPromises() {
 }
 
 async function clickButton(label: string) {
-  const button = Array.from(container.querySelectorAll('button'))
-    .find((candidate) => candidate.textContent === label);
+  const button = Array.from(container.querySelectorAll('button')).find(
+    (candidate) => candidate.textContent === label,
+  );
   expect(button).toBeTruthy();
   await act(async () => {
     button?.dispatchEvent(new MouseEvent('click', { bubbles: true }));

@@ -56,7 +56,8 @@ export async function webdavMkcol(config: WebdavSyncConfig): Promise<void> {
     headers: headers(config),
   });
   if (res.status === 405 || res.status === 301 || res.ok) return;
-  if (res.status === 409) throw new Error(`无法创建远程目录，请确认父目录存在: ${config.remotePath}`);
+  if (res.status === 409)
+    throw new Error(`无法创建远程目录，请确认父目录存在: ${config.remotePath}`);
   throw new Error(`创建远程目录失败 (HTTP ${res.status})`);
 }
 
@@ -82,7 +83,11 @@ export async function webdavGetWithMeta(
   };
 }
 
-export async function webdavPut(config: WebdavSyncConfig, file: string, content: string): Promise<void> {
+export async function webdavPut(
+  config: WebdavSyncConfig,
+  file: string,
+  content: string,
+): Promise<void> {
   await webdavPutConditional(config, file, content);
 }
 
