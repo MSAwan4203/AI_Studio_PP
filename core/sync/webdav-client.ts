@@ -49,7 +49,8 @@ export async function webdavMkcol(config: WebdavSyncConfig): Promise<void> {
     headers: headers(config),
   });
   if (res.status === 405 || res.status === 301 || res.ok) return;
-  if (res.status === 409) throw new Error(`无法创建远程目录，请确认父目录存在: ${config.remotePath}`);
+  if (res.status === 409)
+    throw new Error(`无法创建远程目录，请确认父目录存在: ${config.remotePath}`);
   throw new Error(`创建远程目录失败 (HTTP ${res.status})`);
 }
 
@@ -64,7 +65,11 @@ export async function webdavGet(config: WebdavSyncConfig, file: string): Promise
   return res.text();
 }
 
-export async function webdavPut(config: WebdavSyncConfig, file: string, content: string): Promise<void> {
+export async function webdavPut(
+  config: WebdavSyncConfig,
+  file: string,
+  content: string,
+): Promise<void> {
   const url = buildUrl(config, file);
   const res = await fetch(url, {
     method: 'PUT',
@@ -111,14 +116,18 @@ function parseWebdavPropfindEntries(
 ): StorageListEntry[] {
   const collectionPath = normalizePathname(new URL(collectionUrl).pathname);
   const entries = new Map<string, StorageListEntry>();
-  const responsePattern = /<(?:[a-z0-9_-]+:)?response\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?response>/gi;
+  const responsePattern =
+    /<(?:[a-z0-9_-]+:)?response\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?response>/gi;
 
-  let match: RegExpExecArray | null;
-  while ((match = responsePattern.exec(xml)) !== null) {
+  let match = responsePattern.exec(xml);
+  while (match !== null) {
     const block = match[1];
+    match = responsePattern.exec(xml);
     if (isWebdavCollectionBlock(block)) continue;
 
-    const hrefMatch = /<(?:[a-z0-9_-]+:)?href\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?href>/i.exec(block);
+    const hrefMatch = /<(?:[a-z0-9_-]+:)?href\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?href>/i.exec(
+      block,
+    );
     if (!hrefMatch) continue;
 
     const rawHref = decodeXmlEntities(hrefMatch[1].trim());
@@ -129,7 +138,9 @@ function parseWebdavPropfindEntries(
     if (prefix && !key.startsWith(prefix)) continue;
 
     const modifiedMatch =
-      /<(?:[a-z0-9_-]+:)?getlastmodified\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?getlastmodified>/i.exec(block);
+      /<(?:[a-z0-9_-]+:)?getlastmodified\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?getlastmodified>/i.exec(
+        block,
+      );
     const parsedModified = modifiedMatch
       ? Date.parse(decodeXmlEntities(modifiedMatch[1].trim()))
       : Number.NaN;
@@ -146,7 +157,9 @@ function parseWebdavPropfindEntries(
 
 function isWebdavCollectionBlock(block: string): boolean {
   const resourceTypeMatch =
-    /<(?:[a-z0-9_-]+:)?resourcetype\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?resourcetype>/i.exec(block);
+    /<(?:[a-z0-9_-]+:)?resourcetype\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?resourcetype>/i.exec(
+      block,
+    );
   if (!resourceTypeMatch) return false;
   return /<(?:[a-z0-9_-]+:)?collection\b/i.test(resourceTypeMatch[1]);
 }

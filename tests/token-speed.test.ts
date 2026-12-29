@@ -193,7 +193,9 @@ describe('extractResponseUsageStatsFromParsed', () => {
   }
 
   it('extracts ready model type and update_session timestamps', () => {
-    const ready = parseOne('event: ready\ndata: {"request_message_id":1,"response_message_id":2,"model_type":"vision"}\n\n');
+    const ready = parseOne(
+      'event: ready\ndata: {"request_message_id":1,"response_message_id":2,"model_type":"vision"}\n\n',
+    );
     const update = parseOne('event: update_session\ndata: {"updated_at":1781763676.655633}\n\n');
 
     expect(extractResponseUsageStatsFromParsed(ready.parsed, ready.event.type)).toEqual({
@@ -205,8 +207,12 @@ describe('extractResponseUsageStatsFromParsed', () => {
   });
 
   it('extracts inserted_at and accumulated_token_usage from response payloads and batches', () => {
-    const start = parseOne('data: {"v":{"response":{"inserted_at":1781763673.5456538,"accumulated_token_usage":0}}}\n\n');
-    const batch = parseOne('data: {"p":"response","o":"BATCH","v":[{"p":"accumulated_token_usage","v":3302},{"p":"quasi_status","v":"FINISHED"}]}\n\n');
+    const start = parseOne(
+      'data: {"v":{"response":{"inserted_at":1781763673.5456538,"accumulated_token_usage":0}}}\n\n',
+    );
+    const batch = parseOne(
+      'data: {"p":"response","o":"BATCH","v":[{"p":"accumulated_token_usage","v":3302},{"p":"quasi_status","v":"FINISHED"}]}\n\n',
+    );
 
     expect(extractResponseUsageStatsFromParsed(start.parsed, start.event.type)).toEqual({
       insertedAt: 1781763673.5456538,
@@ -218,7 +224,9 @@ describe('extractResponseUsageStatsFromParsed', () => {
   });
 });
 
-function createProgress(overrides: Partial<ResponseTokenSpeedPayload> = {}): ResponseTokenSpeedPayload {
+function createProgress(
+  overrides: Partial<ResponseTokenSpeedPayload> = {},
+): ResponseTokenSpeedPayload {
   return {
     requestId: undefined,
     chatSessionId: null,
@@ -248,19 +256,23 @@ describe('extractResponseTextForTokenSpeed', () => {
   });
 
   it('counts thinking patches even when they are not visible response content', () => {
-    expect(extractResponseTextForTokenSpeed({
-      p: 'response/fragments/0/thinking_content',
-      v: '思考内容',
-    })).toBe('思考内容');
+    expect(
+      extractResponseTextForTokenSpeed({
+        p: 'response/fragments/0/thinking_content',
+        v: '思考内容',
+      }),
+    ).toBe('思考内容');
   });
 
   it('combines visible and thinking text inside batch patches', () => {
-    expect(extractResponseTextForTokenSpeed({
-      o: 'BATCH',
-      v: [
-        { p: 'response/content', o: 'APPEND', v: '答案' },
-        { p: 'response/fragments/0/thinking_content', v: '思考' },
-      ],
-    })).toBe('答案思考');
+    expect(
+      extractResponseTextForTokenSpeed({
+        o: 'BATCH',
+        v: [
+          { p: 'response/content', o: 'APPEND', v: '答案' },
+          { p: 'response/fragments/0/thinking_content', v: '思考' },
+        ],
+      }),
+    ).toBe('答案思考');
   });
 });

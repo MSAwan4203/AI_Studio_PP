@@ -20,11 +20,19 @@ const SOURCE_LABELS: Record<string, { labelKey: LocaleMessageKey; tone: 'muted' 
   remote: { labelKey: 'sidepanel.skill.sources.remote', tone: 'muted' },
 };
 
-export default function SkillCard({ skill, onEdit, onDelete, onToggleEnabled, onUpdate, busy }: Props) {
+export default function SkillCard({
+  skill,
+  onEdit,
+  onDelete,
+  onToggleEnabled,
+  onUpdate,
+  busy,
+}: Props) {
   const { t } = useI18n();
-  const badge = skill.remote?.provider === 'local'
-    ? { labelKey: 'sidepanel.skill.sources.local' as LocaleMessageKey, tone: 'accent' as const }
-    : SOURCE_LABELS[skill.source];
+  const badge =
+    skill.remote?.provider === 'local'
+      ? { labelKey: 'sidepanel.skill.sources.local' as LocaleMessageKey, tone: 'accent' as const }
+      : SOURCE_LABELS[skill.source];
   const enabled = skill.enabled !== false;
   const hasActions = Boolean(onEdit || onDelete || onToggleEnabled);
   const toggleLabel = enabled
@@ -81,8 +89,23 @@ export default function SkillCard({ skill, onEdit, onDelete, onToggleEnabled, on
                 className="ds-action-btn w-7 h-7 flex items-center justify-center"
                 style={{ borderRadius: 'var(--radius-ctrl)' }}
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d={enabled ? 'M18.364 18.364A9 9 0 015.636 5.636m12.728 12.728A9 9 0 005.636 5.636m12.728 12.728L5.636 5.636' : 'M5 13l4 4L19 7'} />
+                <svg
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d={
+                      enabled
+                        ? 'M18.364 18.364A9 9 0 015.636 5.636m12.728 12.728A9 9 0 005.636 5.636m12.728 12.728L5.636 5.636'
+                        : 'M5 13l4 4L19 7'
+                    }
+                  />
                 </svg>
               </button>
             )}
@@ -95,7 +118,14 @@ export default function SkillCard({ skill, onEdit, onDelete, onToggleEnabled, on
                 className="ds-action-btn ds-action-btn-edit w-7 h-7 flex items-center justify-center"
                 style={{ borderRadius: 'var(--radius-ctrl)' }}
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                <svg
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                >
                   <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.edit} />
                 </svg>
               </button>
@@ -116,8 +146,19 @@ export default function SkillCard({ skill, onEdit, onDelete, onToggleEnabled, on
                     aria-hidden="true"
                   />
                 ) : (
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.582m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  <svg
+                    aria-hidden="true"
+                    className="w-3.5 h-3.5"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2.2}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.582m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                    />
                   </svg>
                 )}
               </button>
@@ -131,7 +172,14 @@ export default function SkillCard({ skill, onEdit, onDelete, onToggleEnabled, on
                 className="ds-action-btn ds-action-btn-delete w-7 h-7 flex items-center justify-center"
                 style={{ borderRadius: 'var(--radius-ctrl)' }}
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2}>
+                <svg
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2.2}
+                >
                   <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.trash} />
                 </svg>
               </button>
@@ -141,28 +189,44 @@ export default function SkillCard({ skill, onEdit, onDelete, onToggleEnabled, on
       </div>
 
       {/* Description — give it air */}
-      <p className="text-xs leading-relaxed" style={{ color: 'var(--ds-text-secondary)', marginTop: '8px' }}>
+      <p
+        className="text-xs leading-relaxed"
+        style={{ color: 'var(--ds-text-secondary)', marginTop: '8px' }}
+      >
         {skill.description}
       </p>
 
       {/* Meta — a quiet rule-separated line, not a cluster of pills */}
-      {((skill.remote && (skill.remote.repository || skill.remote.path)) || skill.memoryEnabled) && (
+      {((skill.remote && (skill.remote.repository || skill.remote.path)) ||
+        skill.memoryEnabled) && (
         <div
           className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px]"
-          style={{ marginTop: '10px', paddingTop: '8px', borderTop: '1px solid var(--ds-border)', color: 'var(--ds-text-tertiary)' }}
+          style={{
+            marginTop: '10px',
+            paddingTop: '8px',
+            borderTop: '1px solid var(--ds-border)',
+            color: 'var(--ds-text-tertiary)',
+          }}
         >
           {skill.remote && skill.remote.repository && (
             <span className="font-mono">{skill.remote.repository}</span>
           )}
-          {skill.remote && skill.remote.path && (
-            <span>{skill.remote.path}</span>
-          )}
+          {skill.remote && skill.remote.path && <span>{skill.remote.path}</span>}
           {skill.remote && skill.remote.provider === 'local' && skill.remote.localDirectory && (
-            <span className="font-mono">{skill.remote.localDirectory ?? skill.remote.localRootPath}</span>
+            <span className="font-mono">
+              {skill.remote.localDirectory ?? skill.remote.localRootPath}
+            </span>
           )}
           {skill.memoryEnabled && (
             <span className="inline-flex items-center gap-1" style={{ color: 'var(--ds-success)' }}>
-              <svg className="w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <svg
+                aria-hidden="true"
+                className="w-2.5 h-2.5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
                 <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.chip} />
               </svg>
               {t('sidepanel.skill.memoryEnabledBadge')}

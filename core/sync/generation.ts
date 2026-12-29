@@ -257,7 +257,9 @@ export async function readCurrentSyncGeneration(
   return contents;
 }
 
-async function createFileRecord(sourceFile: SyncGenerationSourceFile): Promise<SyncGenerationFileRecord> {
+async function createFileRecord(
+  sourceFile: SyncGenerationSourceFile,
+): Promise<SyncGenerationFileRecord> {
   const bytes = new TextEncoder().encode(sourceFile.content);
   return {
     key: sourceFile.key,
@@ -266,10 +268,7 @@ async function createFileRecord(sourceFile: SyncGenerationSourceFile): Promise<S
   };
 }
 
-async function rollbackStagedKeys(
-  backend: StorageBackend,
-  keys: readonly string[],
-): Promise<void> {
+async function rollbackStagedKeys(backend: StorageBackend, keys: readonly string[]): Promise<void> {
   for (const key of keys) {
     try {
       await backend.delete(key);
@@ -302,11 +301,14 @@ interface GenerationGroup {
 function groupGenerationEntries(
   entries: readonly StorageListEntry[],
 ): Map<string, GenerationGroup> {
-  const raw = new Map<string, {
-    manifestKey: string | null;
-    payloadKeys: Set<string>;
-    latestModifiedAt: number | null;
-  }>();
+  const raw = new Map<
+    string,
+    {
+      manifestKey: string | null;
+      payloadKeys: Set<string>;
+      latestModifiedAt: number | null;
+    }
+  >();
 
   for (const entry of entries) {
     const parsed = parseGenerationKey(entry.key);
@@ -322,9 +324,10 @@ function groupGenerationEntries(
       bucket.payloadKeys.add(entry.key);
     }
     if (typeof entry.modifiedAt === 'number' && Number.isFinite(entry.modifiedAt)) {
-      bucket.latestModifiedAt = bucket.latestModifiedAt === null
-        ? entry.modifiedAt
-        : Math.max(bucket.latestModifiedAt, entry.modifiedAt);
+      bucket.latestModifiedAt =
+        bucket.latestModifiedAt === null
+          ? entry.modifiedAt
+          : Math.max(bucket.latestModifiedAt, entry.modifiedAt);
     }
   }
 
@@ -342,9 +345,7 @@ function groupGenerationEntries(
   return groups;
 }
 
-function parseGenerationKey(
-  key: string,
-): { generationId: string; isManifest: boolean } | null {
+function parseGenerationKey(key: string): { generationId: string; isManifest: boolean } | null {
   if (!key.startsWith(SYNC_GENERATION_KEY_PREFIX)) return null;
   const remainder = key.slice(SYNC_GENERATION_KEY_PREFIX.length);
   const separatorIndex = remainder.lastIndexOf('--');
@@ -418,7 +419,8 @@ function validateSourceFiles(sourceFiles: readonly SyncGenerationSourceFile[]): 
     if (file.key !== SYNC_GENERATION_FILE_KEYS[index]) {
       throw new Error(`Sync generation file order is invalid at index ${index}`);
     }
-    if (typeof file.content !== 'string') throw new Error(`Sync file content must be a string: ${file.key}`);
+    if (typeof file.content !== 'string')
+      throw new Error(`Sync file content must be a string: ${file.key}`);
     keys.add(file.key);
   });
   for (const requiredKey of SYNC_GENERATION_FILE_KEYS) {
@@ -441,7 +443,10 @@ function parsePointer(content: string): SyncGenerationPointer {
     schemaVersion: SYNC_GENERATION_SCHEMA_VERSION,
     generationId,
     publishedAt: validateTimestamp(object.publishedAt, 'Sync generation pointer publishedAt'),
-    manifestChecksum: parseSha256Checksum(object.manifestChecksum, 'Sync generation pointer manifestChecksum'),
+    manifestChecksum: parseSha256Checksum(
+      object.manifestChecksum,
+      'Sync generation pointer manifestChecksum',
+    ),
   };
 }
 
@@ -455,7 +460,8 @@ function parseManifest(content: string): SyncGenerationManifest {
   }
   const generationId = requiredString(object.generationId, 'Sync generation manifest generationId');
   validateGenerationId(generationId);
-  if (!Array.isArray(object.files)) throw new Error('Sync generation manifest files must be an array');
+  if (!Array.isArray(object.files))
+    throw new Error('Sync generation manifest files must be an array');
   const files = object.files.map((value, index) => parseFileRecord(value, index));
   validateSourceFiles(files.map((file) => ({ key: file.key, content: '' })));
   return {
@@ -482,7 +488,10 @@ function parseFileRecord(value: unknown, index: number): SyncGenerationFileRecor
   return {
     key: object.key,
     byteLength: byteLength as number,
-    checksum: parseSha256Checksum(object.checksum, `Sync generation manifest files[${index}].checksum`),
+    checksum: parseSha256Checksum(
+      object.checksum,
+      `Sync generation manifest files[${index}].checksum`,
+    ),
   };
 }
 

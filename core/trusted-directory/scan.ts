@@ -94,12 +94,74 @@ const TEXT_MIME_TYPES = new Set([
 ]);
 
 const TEXT_EXTENSIONS = new Set([
-  'astro', 'awk', 'bash', 'bat', 'c', 'cc', 'cfg', 'clj', 'cmd', 'conf', 'cpp', 'cs', 'csh',
-  'css', 'csv', 'cxx', 'dart', 'dockerfile', 'ex', 'exs', 'fish', 'fs', 'go', 'gradle',
-  'graphql', 'groovy', 'h', 'hpp', 'hs', 'html', 'ini', 'java', 'js', 'json', 'jsx', 'kt',
-  'less', 'lua', 'm', 'makefile', 'md', 'ml', 'mjs', 'php', 'pl', 'prisma', 'proto', 'ps1',
-  'py', 'r', 'rb', 'rs', 'sass', 'scala', 'scss', 'sh', 'sql', 'svelte', 'swift', 'toml',
-  'ts', 'tsx', 'txt', 'vue', 'xml', 'yaml', 'yml', 'zsh',
+  'astro',
+  'awk',
+  'bash',
+  'bat',
+  'c',
+  'cc',
+  'cfg',
+  'clj',
+  'cmd',
+  'conf',
+  'cpp',
+  'cs',
+  'csh',
+  'css',
+  'csv',
+  'cxx',
+  'dart',
+  'dockerfile',
+  'ex',
+  'exs',
+  'fish',
+  'fs',
+  'go',
+  'gradle',
+  'graphql',
+  'groovy',
+  'h',
+  'hpp',
+  'hs',
+  'html',
+  'ini',
+  'java',
+  'js',
+  'json',
+  'jsx',
+  'kt',
+  'less',
+  'lua',
+  'm',
+  'makefile',
+  'md',
+  'ml',
+  'mjs',
+  'php',
+  'pl',
+  'prisma',
+  'proto',
+  'ps1',
+  'py',
+  'r',
+  'rb',
+  'rs',
+  'sass',
+  'scala',
+  'scss',
+  'sh',
+  'sql',
+  'svelte',
+  'swift',
+  'toml',
+  'ts',
+  'tsx',
+  'txt',
+  'vue',
+  'xml',
+  'yaml',
+  'yml',
+  'zsh',
 ]);
 
 /** Hard index budgets (per the #475 safety boundary). */
@@ -149,9 +211,9 @@ export function classifyTrustedFile(file: TrustedFileLike): TrustedFileKind {
   const extension = getExtension(file.name);
   if (mime.startsWith('image/') || IMAGE_EXTENSIONS.has(extension)) return 'image';
   if (
-    TEXT_MIME_PREFIXES.some((prefix) => mime.startsWith(prefix))
-    || TEXT_MIME_TYPES.has(mime)
-    || TEXT_EXTENSIONS.has(extension)
+    TEXT_MIME_PREFIXES.some((prefix) => mime.startsWith(prefix)) ||
+    TEXT_MIME_TYPES.has(mime) ||
+    TEXT_EXTENSIONS.has(extension)
   ) {
     return 'text';
   }
@@ -185,10 +247,7 @@ export function scanTrustedFiles(files: readonly TrustedFileLike[]): TrustedScan
       skippedCount += 1;
       continue;
     }
-    if (
-      indexed.length >= MAX_TRUSTED_FILES
-      || totalBytes + file.size > MAX_TOTAL_INDEX_BYTES
-    ) {
+    if (indexed.length >= MAX_TRUSTED_FILES || totalBytes + file.size > MAX_TOTAL_INDEX_BYTES) {
       truncated = true;
       continue;
     }

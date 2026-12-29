@@ -6,10 +6,7 @@ import {
   executeMcpCapabilityToolCall,
 } from '../core/mcp/capability-tools';
 import { getToolCallHistory } from '../core/tool/history';
-import {
-  ToolProviderRegistry,
-  type RuntimeToolProvider,
-} from '../core/tool/provider-registry';
+import { ToolProviderRegistry, type RuntimeToolProvider } from '../core/tool/provider-registry';
 import { createRuntimeToolRuntime } from '../core/tool/runtime';
 import type { ToolCall, ToolDescriptor, ToolResult } from '../core/types';
 
@@ -28,8 +25,18 @@ beforeEach(() => {
   });
   vi.stubGlobal('chrome', {
     storage: {
-      local: createStorageArea(() => localStorage, (value) => { localStorage = value; }),
-      session: createStorageArea(() => sessionStorage, (value) => { sessionStorage = value; }),
+      local: createStorageArea(
+        () => localStorage,
+        (value) => {
+          localStorage = value;
+        },
+      ),
+      session: createStorageArea(
+        () => sessionStorage,
+        (value) => {
+          sessionStorage = value;
+        },
+      ),
     },
   });
 });
@@ -43,14 +50,16 @@ describe('MCP capability invoke runtime', () => {
     const target = createTargetDescriptor();
     target.description = 'x'.repeat(481);
     const controls = createMcpCapabilityToolDescriptors('en');
-    const targetExecute = vi.fn(async (call: ToolCall, descriptor: ToolDescriptor): Promise<ToolResult> => ({
-      ok: true,
-      summary: 'target completed',
-      name: descriptor.name,
-      descriptorId: descriptor.id,
-      provider: descriptor.provider,
-      output: { observedPath: typeof call.payload.path === 'string' ? call.payload.path : '' },
-    }));
+    const targetExecute = vi.fn(
+      async (call: ToolCall, descriptor: ToolDescriptor): Promise<ToolResult> => ({
+        ok: true,
+        summary: 'target completed',
+        name: descriptor.name,
+        descriptorId: descriptor.id,
+        provider: descriptor.provider,
+        output: { observedPath: typeof call.payload.path === 'string' ? call.payload.path : '' },
+      }),
+    );
     const registry = new ToolProviderRegistry([
       createCapabilityProvider(controls),
       {
@@ -109,10 +118,14 @@ describe('MCP capability invoke runtime', () => {
     expect(output.candidates[0]?.descriptionTruncated).toBe(true);
 
     const invoked = await runtime.executeToolCall(
-      createCall(invoke, {
-        capability: output.candidates[0]!.capability,
-        arguments: { path: '/workspace/plan.md' },
-      }, 'call-invoke'),
+      createCall(
+        invoke,
+        {
+          capability: output.candidates[0]!.capability,
+          arguments: { path: '/workspace/plan.md' },
+        },
+        'call-invoke',
+      ),
       'sidepanel_chat',
       'en',
       { trustedCapabilityScopeId: 'chat-turn-1' },
@@ -147,10 +160,14 @@ describe('MCP capability invoke runtime', () => {
     });
 
     const replay = await runtime.executeToolCall(
-      createCall(invoke, {
-        capability: output.candidates[0]!.capability,
-        arguments: { path: '/workspace/replay.md' },
-      }, 'call-replay'),
+      createCall(
+        invoke,
+        {
+          capability: output.candidates[0]!.capability,
+          arguments: { path: '/workspace/replay.md' },
+        },
+        'call-replay',
+      ),
       'sidepanel_chat',
       'en',
       { trustedCapabilityScopeId: 'chat-turn-1' },
@@ -171,7 +188,10 @@ function createCapabilityProvider(controls: readonly ToolDescriptor[]): RuntimeT
   };
 }
 
-function findControl(descriptors: readonly ToolDescriptor[], invocationName: string): ToolDescriptor {
+function findControl(
+  descriptors: readonly ToolDescriptor[],
+  invocationName: string,
+): ToolDescriptor {
   const descriptor = descriptors.find((candidate) => candidate.invocationName === invocationName);
   if (!descriptor) throw new Error(`Missing capability control ${invocationName}.`);
   return descriptor;
@@ -226,9 +246,7 @@ function createStorageArea(
   write: (value: Record<string, unknown>) => void,
 ) {
   return {
-    get: vi.fn(async (key: string) => (
-      Object.hasOwn(read(), key) ? { [key]: read()[key] } : {}
-    )),
+    get: vi.fn(async (key: string) => (Object.hasOwn(read(), key) ? { [key]: read()[key] } : {})),
     set: vi.fn(async (values: Record<string, unknown>) => {
       write({ ...read(), ...values });
     }),

@@ -41,7 +41,8 @@ export const background = {
     onedriveDeleteFailed: '删除 {key} 失败 (HTTP {status})',
   },
   chat: {
-    continueWithToolResults: '[TOOL_RESULTS]\n{toolResults}\n[/TOOL_RESULTS]\n\n请根据上述工具执行结果继续回答。',
+    continueWithToolResults:
+      '[TOOL_RESULTS]\n{toolResults}\n[/TOOL_RESULTS]\n\n请根据上述工具执行结果继续回答。',
     maxToolSteps: '(达到最大工具调用步数，对话结束)',
     interrupted: '助手被中断，请重新发送你的消息。',
   },
