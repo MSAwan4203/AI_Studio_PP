@@ -107,12 +107,18 @@ jobs:
             exit 1
           fi
 
-          mapfile -t ZIP_FILES < <(find dist -maxdepth 1 -type f -name '*.zip' | sort)
+          mapfile -t ZIP_FILES < <(find dist -maxdepth 1 -type f -name '*.zip' | LC_ALL=C sort)
           if [ "${#ZIP_FILES[@]}" -ne 4 ]; then
             echo "Expected 4 zip packages in dist/, found ${#ZIP_FILES[@]}" >&2
             printf '%s\n' "${ZIP_FILES[@]}" >&2
             exit 1
           fi
+
+          (
+            cd dist || exit 1
+            sha256sum "${ZIP_FILES[@]#dist/}" > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
 
           echo "shell_package_name=$SHELL_PACKAGE_NAME" >> "$GITHUB_OUTPUT"
 
@@ -144,7 +150,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: release-extension-zips
-          path: dist/*.zip
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS
           if-no-files-found: error
           retention-days: 1
 
@@ -162,7 +170,8 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     environment: npm-release
-    permissions: {}
+    permissions:
+      id-token: write
 
     steps:
       - name: Setup Node.js
@@ -225,7 +234,7 @@ jobs:
             exit 1
           fi
 
-          npm publish "$TARBALL" --access public
+          npm publish "$TARBALL" --access public --provenance
           if ! wait_for_published_version 12; then
             echo "npm publish completed but registry does not expose ${SHELL_PACKAGE_NAME}@${VERSION}" >&2
             exit 1
@@ -240,6 +249,8 @@ jobs:
     environment: github-release
     permissions:
       contents: write
+      id-token: write
+      attestations: write
 
     steps:
       - name: Download GitHub Release zip artifacts
@@ -255,6 +266,38 @@ jobs:
           name: release-notes
           path: release-notes
 
+      - name: Verify release packages and checksums
+        id: package
+        shell: bash
+        run: |
+          mapfile -t ZIP_FILES < <(find release-assets -maxdepth 1 -type f -name '*.zip' | LC_ALL=C sort)
+          if [ "${#ZIP_FILES[@]}" -ne 4 ]; then
+            echo "Expected 4 zip packages in release-assets/, found ${#ZIP_FILES[@]}" >&2
+            printf '%s\n' "${ZIP_FILES[@]}" >&2
+            exit 1
+          fi
+
+          if [ ! -f release-assets/SHA256SUMS ]; then
+            echo "Missing checksum manifest release-assets/SHA256SUMS" >&2
+            exit 1
+          fi
+
+          (
+            cd release-assets || exit 1
+            sha256sum -c SHA256SUMS
+          )
+
+          {
+            echo "zip_files<<EOF"
+            printf '%s\n' "${ZIP_FILES[@]}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: ${{ steps.package.outputs.zip_files }}
+
       - name: Publish GitHub Release
         shell: bash
         env:
@@ -263,13 +306,14 @@ jobs:
           TAG: ${{ needs.build.outputs.tag }}
           VERSION: ${{ needs.build.outputs.version }}
           HAS_NOTES: ${{ needs.build.outputs.has_notes }}
+          ZIP_FILES: ${{ steps.package.outputs.zip_files }}
         run: |
-          mapfile -t RELEASE_FILES < <(find release-assets -maxdepth 1 -type f -name '*.zip' | sort)
-          if [ "${#RELEASE_FILES[@]}" -ne 4 ]; then
-            echo "Expected 4 zip packages in release-assets/, found ${#RELEASE_FILES[@]}" >&2
-            printf '%s\n' "${RELEASE_FILES[@]}" >&2
+          mapfile -t RELEASE_FILES <<< "$ZIP_FILES"
+          if [ ! -f release-assets/SHA256SUMS ]; then
+            echo "Missing checksum manifest release-assets/SHA256SUMS" >&2
             exit 1
           fi
+          RELEASE_FILES+=("release-assets/SHA256SUMS")
 
           TITLE="AI Studio++ ${VERSION}"
           NOTES_FILE="release-notes/${VERSION}.md"
