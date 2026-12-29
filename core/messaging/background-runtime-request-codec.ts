@@ -14,8 +14,8 @@ import {
   decodeScenarioRuntimeRequest,
   type ScenarioRuntimeRequest,
 } from '../scenario/runtime-request-codec';
-import { decodeSyncCommandTarget } from '../sync/config';
-import type { SyncCommandTarget } from '../types';
+import { decodeSyncCommandTarget, decodeSyncDisconnectPayload } from '../sync/config';
+import type { SyncCommandTarget, SyncDisconnectPayload } from '../types';
 import { normalizeUsageRangeDays } from '../usage/stats';
 import { normalizeUsageTurnInput } from '../usage/input-codec';
 import type { UsageRangeDays, UsageTurnRecord } from '../usage/types';
@@ -27,6 +27,7 @@ interface DecodedBackgroundRuntimePayloads {
   RECORD_USAGE_TURN: UsageTurnRecord;
   GET_USAGE_SUMMARY: { rangeDays: UsageRangeDays };
   SAVE_SYNC_CONFIG: SyncCommandTarget;
+  DISCONNECT_SYNC: SyncDisconnectPayload;
   WEBDAV_TEST: SyncCommandTarget;
   SYNC_AUTHORIZE: SyncCommandTarget;
   WEBDAV_UPLOAD_LOCAL: SyncCommandTarget;
@@ -59,6 +60,7 @@ export const BACKGROUND_RUNTIME_PAYLOAD_DECODERS: BackgroundRuntimePayloadDecode
     return { rangeDays: normalizeUsageRangeDays(payload.rangeDays) };
   },
   SAVE_SYNC_CONFIG: decodeSyncCommandTarget,
+  DISCONNECT_SYNC: decodeSyncDisconnectPayload,
   WEBDAV_TEST: decodeSyncCommandTarget,
   SYNC_AUTHORIZE: decodeSyncCommandTarget,
   WEBDAV_UPLOAD_LOCAL: decodeSyncCommandTarget,

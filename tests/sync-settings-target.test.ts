@@ -241,6 +241,108 @@ describe('Settings sync confirmed target', () => {
       },
     });
   });
+
+  it('keeps disconnect enabled when inputs are cleared, sends DISCONNECT_SYNC on confirm, and resets state', async () => {
+    sendMessage.mockImplementation(async (message: { type: string; payload?: unknown }) => {
+      if (message.type === 'DISCONNECT_SYNC') {
+        return { ok: true, provider: 'webdav', revocation: 'not_applicable' };
+      }
+      return defaultRuntimeResponse(message);
+    });
+    await renderDataSettings();
+
+    // Clear all WebDAV inputs — Test/Upload/Download become disabled, Disconnect stays enabled.
+    const urlInput = Array.from(container.querySelectorAll<HTMLInputElement>('input'))
+      .find((input) => input.value === INITIAL_CONFIG.url);
+    expect(urlInput).toBeTruthy();
+    await act(async () => {
+      setInputValue(urlInput!, '');
+      urlInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    const disconnectBtn = buttonByExactText('断开连接并清除凭据');
+    expect(disconnectBtn.disabled).toBe(false);
+    expect(buttonByExactText('测试连接').disabled).toBe(true);
+
+    await click(disconnectBtn);
+    await confirmDialogAction('断开连接并清除凭据');
+    await flushPromises();
+
+    const disconnectCalls = sendMessage.mock.calls.filter(([message]) => (
+      (message as { type?: string }).type === 'DISCONNECT_SYNC'
+    ));
+    expect(disconnectCalls).toEqual([[{
+      type: 'DISCONNECT_SYNC',
+      payload: { expectedRevision: 1 },
+    }]]);
+    expect(container.textContent).toContain('已断开云同步并清除本地凭据');
+    expect(buttonByExactText('断开连接并清除凭据').disabled).toBe(true);
+  });
+
+  it('displays Google manual revocation warning and OneDrive consent guidance after disconnect', async () => {
+    sendMessage.mockImplementation(async (message: { type: string; payload?: unknown }) => {
+      if (message.type === 'GET_SYNC_CONFIG') {
+        return {
+          provider: 'gdrive',
+          clientId: 'cid',
+          clientSecret: 'sec',
+          refreshToken: 'rtok',
+          lastSyncAt: null,
+          schemaVersion: 1,
+          revision: 2,
+        };
+      }
+      if (message.type === 'DISCONNECT_SYNC') {
+        return {
+          ok: true,
+          provider: 'gdrive',
+          revocation: 'failed',
+          manualRevocationUrl: 'https://myaccount.google.com/permissions',
+        };
+      }
+      return defaultRuntimeResponse(message);
+    });
+    await renderDataSettings();
+
+    await click(buttonByExactText('断开连接并清除凭据'));
+    await confirmDialogAction('断开连接并清除凭据');
+    await flushPromises();
+
+    expect(container.textContent).toContain('myaccount.google.com/permissions');
+
+    // Now test OneDrive manual consent notice.
+    act(() => root?.unmount());
+    root = null;
+    sendMessage.mockImplementation(async (message: { type: string; payload?: unknown }) => {
+      if (message.type === 'GET_SYNC_CONFIG') {
+        return {
+          provider: 'onedrive',
+          clientId: 'od-cid',
+          clientSecret: 'od-sec',
+          refreshToken: 'od-rtok',
+          lastSyncAt: null,
+          schemaVersion: 1,
+          revision: 4,
+        };
+      }
+      if (message.type === 'DISCONNECT_SYNC') {
+        return {
+          ok: true,
+          provider: 'onedrive',
+          revocation: 'manual_required',
+          manualRevocationUrl: 'https://account.live.com/consent/Manage',
+        };
+      }
+      return defaultRuntimeResponse(message);
+    });
+    await renderDataSettings();
+
+    await click(buttonByExactText('断开连接并清除凭据'));
+    await confirmDialogAction('断开连接并清除凭据');
+    await flushPromises();
+
+    expect(container.textContent).toContain('account.live.com/consent/Manage');
+  });
 });
 
 describe('Settings initial load ordering', () => {

@@ -304,6 +304,13 @@ class InstrumentedSyncConfigStorage implements SyncConfigStoragePort {
     this.present = true;
     this.value = clone(value);
   }
+
+  async remove() {
+    await delay(MODELED_WRITE_LATENCY_MS);
+    this.writes += 1;
+    this.present = false;
+    this.value = undefined;
+  }
 }
 
 function createSyncCoordinator(

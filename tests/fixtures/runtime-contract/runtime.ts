@@ -1,13 +1,13 @@
 export const RUNTIME_TOPOLOGY = {
-  liveCommands: 141,
-  declaredActions: 100,
-  shared: 98,
+  liveCommands: 142,
+  declaredActions: 101,
+  shared: 99,
   liveOnly: 43,
   declaredOnly: 2,
-  readsPayload: 92,
+  readsPayload: 93,
   ignoresPayload: 49,
   directPayloadCasts: 0,
-  decodedPayloads: 92,
+  decodedPayloads: 93,
   delegatedPayloads: 0,
 } as const;
 

@@ -101,8 +101,10 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // Refreshed after PR #9 (07847cc, shared codec-primitives.ts refactor):
 // rolldown's shared-module wrapper added +44 raw / +10 gzip to initialShell
 // across chrome/edge/firefox (409132 raw / 124822 gzip under Node 22).
+// Refreshed for sync disconnect + token revocation: 7 sidepanel.settings.disconnectSync*
+// i18n keys (zh-CN/en) added to the shared resource tree (411019 raw / 125315 gzip under Node 22).
 const BASELINE = Object.freeze({
-  initialShell: { raw: 409_132, gzip: 124_822 },
+  initialShell: { raw: 411_019, gzip: 125_315 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },
@@ -166,7 +168,7 @@ const BUDGET = Object.freeze({
     raw: BASELINE.initialShell.raw,
     gzip: BASELINE.initialShell.gzip + GZIP_ENCODER_VARIANCE_BYTES,
   },
-  firstChatScreen: { raw: 440_000, gzip: 136_000 },
+  firstChatScreen: { raw: 442_000, gzip: 136_000 },
   richRendererIncrement: { raw: 120_000, gzip: 36_000 },
   routeChunks: {
     ChatPage: { raw: 25_000, gzip: 8_000 },

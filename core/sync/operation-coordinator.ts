@@ -1,4 +1,9 @@
-import type { SyncCommandTarget, SyncCounts } from '../types';
+import type {
+  SyncCommandTarget,
+  SyncCounts,
+  SyncDisconnectResult,
+  SyncTokenRevocationStatus,
+} from '../types';
 import { createSerialOperationQueue } from '../persistence/serial-operation-queue';
 import {
   SyncConfigCommitIndeterminateError,
@@ -15,11 +20,17 @@ export interface SyncDownloadResult {
   savedItemsChanged: boolean;
 }
 
+export interface SyncDisconnectEffectResult {
+  revocation: SyncTokenRevocationStatus;
+  manualRevocationUrl?: string;
+}
+
 export interface SyncOperationEffects {
   test(config: VersionedSyncConfig): Promise<void>;
   authorize(config: VersionedOAuthSyncConfig): Promise<string>;
   upload(config: VersionedSyncConfig): Promise<SyncCounts>;
   download(config: VersionedSyncConfig): Promise<SyncDownloadResult>;
+  disconnect?(config: VersionedSyncConfig | null): Promise<SyncDisconnectEffectResult>;
   authorizationNotRequiredMessage?: () => string;
   now?: () => number;
 }
@@ -34,6 +45,7 @@ export interface SyncOperationCoordinator {
     target: SyncCommandTarget,
     notifyCommitted?: (result: SyncDownloadResult) => Promise<void>,
   ): Promise<{ ok: true; lastSyncAt: number; counts: SyncCounts; revision: number }>;
+  disconnect(expectedRevision: number | null): Promise<SyncDisconnectResult>;
 }
 
 export interface SyncCommandErrorResponse {
@@ -179,6 +191,34 @@ export function createSyncOperationCoordinator(
         }
         return { ok: true as const, lastSyncAt, counts: result.counts, revision: updated.revision };
       }));
+    },
+    disconnect(expectedRevision: number | null) {
+      return operations.run(async () => {
+        const cleared = await store.clear(expectedRevision);
+        const config = cleared?.config ?? null;
+        let effectResult: SyncDisconnectEffectResult = { revocation: 'not_applicable' };
+        if (effects.disconnect) {
+          try {
+            effectResult = await effects.disconnect(config);
+          } catch {
+            effectResult = config?.provider === 'gdrive' && config.refreshToken
+              ? {
+                revocation: 'failed',
+                manualRevocationUrl: 'https://myaccount.google.com/permissions',
+              }
+              : { revocation: 'not_applicable' };
+          }
+        }
+        const response: SyncDisconnectResult = {
+          ok: true,
+          provider: config?.provider ?? null,
+          revocation: effectResult.revocation,
+        };
+        if (effectResult.manualRevocationUrl) {
+          response.manualRevocationUrl = effectResult.manualRevocationUrl;
+        }
+        return response;
+      });
     },
   });
 }

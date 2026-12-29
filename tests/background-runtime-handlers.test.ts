@@ -19,6 +19,7 @@ const R44_COMMANDS = [
   'CLEAR_USAGE_STATS',
   'GET_SYNC_CONFIG',
   'SAVE_SYNC_CONFIG',
+  'DISCONNECT_SYNC',
   'WEBDAV_TEST',
   'SYNC_AUTHORIZE',
   'WEBDAV_UPLOAD_LOCAL',
@@ -37,6 +38,7 @@ const R44_PAYLOAD_COMMANDS = [
   'RECORD_USAGE_TURN',
   'GET_USAGE_SUMMARY',
   'SAVE_SYNC_CONFIG',
+  'DISCONNECT_SYNC',
   'WEBDAV_TEST',
   'SYNC_AUTHORIZE',
   'WEBDAV_UPLOAD_LOCAL',
@@ -115,6 +117,21 @@ describe('R4.4 background runtime closure', () => {
       payload: { config: { provider: 'unknown' }, expectedRevision: null },
     })).rejects.toThrow();
     expect(dependencies.sync.coordinator.upload).not.toHaveBeenCalled();
+
+    await expect(dispatch(handlers, {
+      type: 'DISCONNECT_SYNC',
+      payload: { expectedRevision: 2 },
+    })).resolves.toEqual({
+      ok: true,
+      provider: 'webdav',
+      revocation: 'not_applicable',
+    });
+    expect(dependencies.sync.coordinator.disconnect).toHaveBeenCalledWith(2);
+
+    await expect(dispatch(handlers, {
+      type: 'DISCONNECT_SYNC',
+      payload: { expectedRevision: -1 },
+    })).rejects.toThrow('expectedRevision');
   });
 
   it('notifies downloaded state only through the committed coordinator callback', async () => {
@@ -249,6 +266,11 @@ function createDependencies(): BackgroundRuntimeHandlerDependencies {
         authorize: vi.fn(async () => ({ ok: true as const, refreshToken: 'token', revision: 1 })),
         upload: vi.fn(async () => ({ ok: true as const, lastSyncAt: 1, counts: syncCounts(), revision: 1 })),
         download: vi.fn(async () => ({ ok: true as const, lastSyncAt: 1, counts: syncCounts(), revision: 1 })),
+        disconnect: vi.fn(async () => ({
+          ok: true as const,
+          provider: 'webdav' as const,
+          revocation: 'not_applicable' as const,
+        })),
       },
       notifyDownloadedState: vi.fn(async () => undefined),
     },

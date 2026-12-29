@@ -1,10 +1,12 @@
-import type { OneDriveSyncConfig } from '../types';
+import type { OneDriveSyncConfig, SyncTokenRevocationStatus } from '../types';
 import type { StorageBackend } from './storage-backend';
 import {
   authedFetch,
+  clearProviderTokens,
   defaultSyncErrorTranslator,
   exchangeCodeForTokens,
   getRedirectUri,
+  invalidateToken,
   runAuthCodeFlow,
   type SyncErrorTranslator,
 } from './oauth-client';
@@ -22,6 +24,12 @@ const SCOPES = ['Files.ReadWrite.AppFolder', 'offline_access'];
 const AUTH_URL = 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize';
 const TOKEN_URL = 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
 const API_BASE = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
+export const ONEDRIVE_MANUAL_REVOCATION_URL = 'https://account.live.com/consent/Manage';
+
+export interface OneDriveDisconnectResult {
+  revocation: SyncTokenRevocationStatus;
+  manualRevocationUrl: string;
+}
 
 /** Minimal credentials needed to run the authorization flow (no timestamp). */
 type OneDriveAuthInput = Pick<OneDriveSyncConfig, 'clientId' | 'clientSecret'>;
@@ -74,6 +82,24 @@ export async function authorizeOneDrive(
     throw new Error(t('background.sync.onedriveMissingRefreshToken'));
   }
   return tokens.refreshToken;
+}
+
+/**
+ * Invalidate in-memory OneDrive access tokens and indicate that Microsoft
+ * personal accounts require manual consent removal because Microsoft identity
+ * platform v2.0 exposes no public RFC 7009 token revocation endpoint.
+ */
+export function disconnectOneDrive(
+  config: Pick<OneDriveSyncConfig, 'clientId'>,
+): OneDriveDisconnectResult {
+  if (config.clientId) {
+    invalidateToken(`onedrive:${config.clientId}`);
+  }
+  clearProviderTokens('onedrive');
+  return {
+    revocation: 'manual_required',
+    manualRevocationUrl: ONEDRIVE_MANUAL_REVOCATION_URL,
+  };
 }
 
 export function createOneDriveBackend(

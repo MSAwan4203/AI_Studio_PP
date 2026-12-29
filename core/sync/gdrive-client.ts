@@ -1,10 +1,12 @@
-import type { GDriveSyncConfig } from '../types';
+import type { GDriveSyncConfig, SyncTokenRevocationStatus } from '../types';
 import type { StorageBackend } from './storage-backend';
 import {
   authedFetch,
+  clearProviderTokens,
   defaultSyncErrorTranslator,
   exchangeCodeForTokens,
   getRedirectUri,
+  invalidateToken,
   runAuthCodeFlow,
   type SyncErrorTranslator,
 } from './oauth-client';
@@ -20,7 +22,14 @@ import {
 const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
+const REVOKE_URL = 'https://oauth2.googleapis.com/revoke';
 const API_BASE = 'https://www.googleapis.com/drive/v3';
+export const GDRIVE_MANUAL_REVOCATION_URL = 'https://myaccount.google.com/permissions';
+
+export interface GDriveRevocationResult {
+  revocation: SyncTokenRevocationStatus;
+  manualRevocationUrl?: string;
+}
 
 /** Minimal credentials needed to run the authorization flow (no timestamp). */
 type GDriveAuthInput = Pick<GDriveSyncConfig, 'clientId' | 'clientSecret'>;
@@ -74,6 +83,45 @@ export async function authorizeGDrive(
     throw new Error(t('background.sync.gdriveMissingRefreshToken'));
   }
   return tokens.refreshToken;
+}
+
+/**
+ * Revoke the stored Google Drive refresh token at oauth2.googleapis.com/revoke
+ * and clear any cached in-memory access tokens. Never throws on remote errors
+ * so local credential erasure always completes.
+ */
+export async function revokeGDriveToken(
+  config: Pick<GDriveSyncConfig, 'clientId' | 'refreshToken'>,
+): Promise<GDriveRevocationResult> {
+  if (config.clientId) {
+    invalidateToken(`gdrive:${config.clientId}`);
+  }
+  clearProviderTokens('gdrive');
+
+  if (!config.refreshToken) {
+    return { revocation: 'not_applicable' };
+  }
+
+  try {
+    const body = new URLSearchParams({ token: config.refreshToken });
+    const res = await fetch(REVOKE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body,
+    });
+    if (res.ok) {
+      return { revocation: 'revoked' };
+    }
+    return {
+      revocation: 'failed',
+      manualRevocationUrl: GDRIVE_MANUAL_REVOCATION_URL,
+    };
+  } catch {
+    return {
+      revocation: 'failed',
+      manualRevocationUrl: GDRIVE_MANUAL_REVOCATION_URL,
+    };
+  }
 }
 
 // Escape a string for safe embedding in a Drive API `q` filter literal.

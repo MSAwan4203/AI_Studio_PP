@@ -1,4 +1,4 @@
-import type { SyncCommandTarget, SyncConfig } from '../types';
+import type { SyncCommandTarget, SyncConfig, SyncDisconnectPayload } from '../types';
 
 export const SYNC_CONFIG_STORAGE_KEY = 'deepseek_pp_sync_config';
 export const SYNC_CONFIG_SCHEMA_VERSION = 1 as const;
@@ -38,6 +38,7 @@ export interface SyncConfigStorageValue {
 export interface SyncConfigStoragePort {
   read(): Promise<SyncConfigStorageValue>;
   write(value: VersionedSyncConfig): Promise<void>;
+  remove(): Promise<void>;
 }
 
 export interface SyncConfigStore {
@@ -45,6 +46,7 @@ export interface SyncConfigStore {
   assertExpectedRevision(expectedRevision: number | null): Promise<SyncConfigRecord | null>;
   replace(target: SyncCommandTarget): Promise<SyncConfigRecord>;
   updateLastSyncAt(expectedRevision: number, lastSyncAt: number): Promise<SyncConfigRecord>;
+  clear(expectedRevision: number | null): Promise<SyncConfigRecord | null>;
 }
 
 export class SyncConfigConflictError extends Error {
@@ -83,6 +85,9 @@ export function createBrowserSyncConfigStoragePort(): SyncConfigStoragePort {
     },
     async write(value) {
       await chrome.storage.local.set({ [SYNC_CONFIG_STORAGE_KEY]: value });
+    },
+    async remove() {
+      await chrome.storage.local.remove(SYNC_CONFIG_STORAGE_KEY);
     },
   };
 }
@@ -168,6 +173,26 @@ export function createSyncConfigStore(
       await commit(record);
       return record;
     },
+    async clear(expectedRevision: number | null) {
+      const current = await assertExpectedRevision(expectedRevision);
+      if (!current) return null;
+      try {
+        await storage.remove();
+        return current;
+      } catch (removeError) {
+        let observed: SyncConfigStorageValue;
+        try {
+          observed = await storage.read();
+        } catch (verificationError) {
+          throw new SyncConfigCommitIndeterminateError(
+            [removeError, verificationError],
+            options.commitIndeterminateMessage?.(),
+          );
+        }
+        if (!observed.present) return current;
+        throw removeError;
+      }
+    },
   });
 }
 
@@ -241,6 +266,24 @@ export function createSyncCommandTarget(
   expectedRevision: number | null,
 ): SyncCommandTarget {
   return decodeSyncCommandTarget({ config, expectedRevision });
+}
+
+export function decodeSyncDisconnectPayload(value: unknown): SyncDisconnectPayload {
+  const object = clonePlainJsonRecord(value, 'Sync disconnect payload');
+  for (const key of Object.keys(object)) {
+    if (key !== 'expectedRevision') {
+      throw new Error(`Sync disconnect payload contains an unsupported field: ${key}`);
+    }
+  }
+  if (!Object.hasOwn(object, 'expectedRevision')) {
+    throw new Error('Sync disconnect payload expectedRevision is required');
+  }
+  const expectedRevision = assertRevision(
+    object.expectedRevision,
+    'Sync disconnect expectedRevision',
+    true,
+  );
+  return deepFreeze({ expectedRevision });
 }
 
 /**

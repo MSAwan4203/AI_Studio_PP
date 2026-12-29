@@ -119,8 +119,8 @@ const DEFAULT_BACKGROUND_CONFIG: BackgroundConfig = {
 
 export type ApiKeyStatus = 'idle' | 'saving' | 'clearing' | 'success' | 'error';
 export type MultimodalStatus = 'idle' | 'saving' | 'clearing' | 'success' | 'error';
-export type SyncStatus = 'idle' | 'testing' | 'uploading' | 'downloading' | 'success' | 'warning' | 'error';
-type ActiveSyncStatus = Extract<SyncStatus, 'testing' | 'uploading' | 'downloading'>;
+export type SyncStatus = 'idle' | 'testing' | 'uploading' | 'downloading' | 'disconnecting' | 'success' | 'warning' | 'error';
+type ActiveSyncStatus = Extract<SyncStatus, 'testing' | 'uploading' | 'downloading' | 'disconnecting'>;
 
 class CommittedRemoteSyncWarning extends Error {
   constructor(message: string) {
@@ -198,6 +198,7 @@ export function useSettingsController() {
 
   // --- sync ---
   const [syncConfig, setSyncConfig] = useState<SyncConfig>(DEFAULT_WEBDAV_CONFIG);
+  const [syncRevision, setSyncRevision] = useState<number | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [syncMessage, setSyncMessage] = useState('');
   const [activeSyncStatus, setActiveSyncStatus] = useState<ActiveSyncStatus | null>(null);
@@ -248,6 +249,7 @@ export function useSettingsController() {
     syncConfigRef.current = next;
     syncRevisionRef.current = revision;
     syncFormVersionRef.current += 1;
+    setSyncRevision(revision);
     setSyncConfig(next);
   }, []);
 
@@ -715,6 +717,7 @@ export function useSettingsController() {
     const next = { ...config, schemaVersion: 1 as const, revision };
     syncConfigRef.current = next;
     syncRevisionRef.current = revision;
+    setSyncRevision(revision);
     setSyncConfig(next);
   }, []);
 
@@ -928,6 +931,86 @@ export function useSettingsController() {
     [runSyncAction],
   );
 
+  const handleDisconnectSync = useCallback(
+    async (
+      expectedRevision: number | null,
+      labels: {
+        success: string;
+        gdriveRevoked: string;
+        gdriveRevokeFailed: string;
+        onedriveManualRevoke: string;
+        failed: string;
+        configChanged: string;
+      },
+    ) => {
+      if (syncBusyRef.current || expectedRevision === null) return;
+      if (expectedRevision !== syncRevisionRef.current) {
+        setSyncStatus('error');
+        setSyncMessage(labels.configChanged);
+        return;
+      }
+
+      const operationId = syncOperationRef.current + 1;
+      syncOperationRef.current = operationId;
+      syncBusyRef.current = true;
+      setActiveSyncStatus('disconnecting');
+      setSyncStatus('disconnecting');
+      setSyncMessage('');
+      try {
+        const result = await settingsSyncRuntimeController.disconnect({ expectedRevision });
+        if (isRuntimeFailure(result)) {
+          const failure = result as {
+            ok: false;
+            error?: unknown;
+            code?: unknown;
+          };
+          if (
+            failure.code === 'sync_config_conflict'
+            || failure.code === 'sync_config_commit_indeterminate'
+          ) {
+            const latest = await settingsSyncRuntimeController.getConfig();
+            if (!isRuntimeFailure(latest)) {
+              loadSyncConfigValue(latest);
+            }
+          }
+          throw new Error(failure.error ? String(failure.error) : labels.failed);
+        }
+        if (!isPlainRecord(result) || result.ok !== true) {
+          throw new Error(labels.failed);
+        }
+
+        applySyncSnapshot({ ...DEFAULT_WEBDAV_CONFIG }, null);
+        if (syncOperationRef.current === operationId) {
+          const revocation = result.revocation;
+          if (revocation === 'failed') {
+            setSyncStatus('warning');
+            setSyncMessage(labels.gdriveRevokeFailed);
+          } else if (revocation === 'manual_required') {
+            setSyncStatus('warning');
+            setSyncMessage(labels.onedriveManualRevoke);
+          } else if (revocation === 'revoked') {
+            setSyncStatus('success');
+            setSyncMessage(labels.gdriveRevoked);
+          } else {
+            setSyncStatus('success');
+            setSyncMessage(labels.success);
+          }
+        }
+      } catch (error) {
+        if (syncOperationRef.current === operationId) {
+          setSyncStatus('error');
+          setSyncMessage(getRuntimeErrorMessage(error) || labels.failed);
+        }
+      } finally {
+        if (syncOperationRef.current === operationId) {
+          syncBusyRef.current = false;
+          setActiveSyncStatus(null);
+        }
+      }
+    },
+    [applySyncSnapshot, loadSyncConfigValue],
+  );
+
   // --- data ---
   const handleExport = useCallback(async () => {
     const memories = await libraryController.getMemories();
@@ -1068,6 +1151,8 @@ export function useSettingsController() {
     handleMcpRequestTimeoutChange,
     // sync
     syncConfig,
+    syncRevision,
+    hasSavedSyncConfig: syncRevision !== null,
     captureSyncTarget,
     updateSyncField,
     switchSyncProvider,
@@ -1079,6 +1164,7 @@ export function useSettingsController() {
     handleUploadSync,
     handleDownloadSync,
     handleAuthorizeSync,
+    handleDisconnectSync,
     // data
     handleExport,
     handleExportLogs,

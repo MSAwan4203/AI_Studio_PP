@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GDriveSyncConfig, OneDriveSyncConfig, WebdavSyncConfig } from '../core/types';
 import { createStorageBackend } from '../core/sync/backend-factory';
 import {
+  clearProviderTokens,
   getAccessToken,
   getOptionalRedirectUri,
   getRedirectUri,
@@ -9,8 +10,23 @@ import {
   authedFetch,
   runAuthCodeFlow,
 } from '../core/sync/oauth-client';
-import { createGDriveBackend } from '../core/sync/gdrive-client';
-import { createOneDriveBackend } from '../core/sync/onedrive-client';
+import {
+  GDRIVE_MANUAL_REVOCATION_URL,
+  createGDriveBackend,
+  revokeGDriveToken,
+} from '../core/sync/gdrive-client';
+import {
+  ONEDRIVE_MANUAL_REVOCATION_URL,
+  createOneDriveBackend,
+  disconnectOneDrive,
+} from '../core/sync/onedrive-client';
+import { createSyncRuntimeService } from '../entrypoints/background/sync-runtime-service';
+import {
+  AUTO_SYNC_ALARM_NAME,
+  AUTO_SYNC_SETTINGS_STORAGE_KEY,
+  AutoSyncScheduler,
+  teardownAutoSync,
+} from '../core/sync/auto-sync';
 import type { LocaleMessageKey, MessageParams } from '../core/i18n';
 
 beforeEach(() => {
@@ -333,5 +349,149 @@ describe('OneDrive backend', () => {
     ) ?? [];
     expect(calledUrl).toBeDefined();
     expect((init as RequestInit | undefined)?.method).toBe('PUT');
+  });
+
+  it('disconnectOneDrive clears cached token and returns manual consent removal guidance', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ access_token: 'od-tok', expires_in: 3600 }));
+    vi.stubGlobal('fetch', fetchImpl);
+
+    await getAccessToken(`onedrive:${config.clientId}`, 'rtok', 'https://login.microsoftonline.com/common/oauth2/v2.0/token', { client_id: config.clientId });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+
+    const result = disconnectOneDrive(config);
+    expect(result).toEqual({
+      revocation: 'manual_required',
+      manualRevocationUrl: ONEDRIVE_MANUAL_REVOCATION_URL,
+    });
+
+    // Cached token was evicted so a subsequent request must refresh.
+    await getAccessToken(`onedrive:${config.clientId}`, 'rtok', 'https://login.microsoftonline.com/common/oauth2/v2.0/token', { client_id: config.clientId });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('OAuth disconnect & Google token revocation', () => {
+  afterEach(() => {
+    clearProviderTokens('gdrive');
+    clearProviderTokens('onedrive');
+    vi.unstubAllGlobals();
+  });
+
+  it('clearProviderTokens evicts only the target provider entries', async () => {
+    const fetchImpl = vi.fn(async () => jsonResponse({ access_token: 'tok', expires_in: 3600 }));
+    vi.stubGlobal('fetch', fetchImpl);
+
+    await getAccessToken('gdrive:c1', 'r1', 'https://oauth2.googleapis.com/token', { client_id: 'c1' });
+    await getAccessToken('onedrive:c2', 'r2', 'https://login.microsoftonline.com/common/oauth2/v2.0/token', { client_id: 'c2' });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+
+    clearProviderTokens('gdrive');
+
+    // gdrive must refresh, onedrive remains cached.
+    await getAccessToken('gdrive:c1', 'r1', 'https://oauth2.googleapis.com/token', { client_id: 'c1' });
+    await getAccessToken('onedrive:c2', 'r2', 'https://login.microsoftonline.com/common/oauth2/v2.0/token', { client_id: 'c2' });
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it('revokes Google Drive refresh token via POST to oauth2.googleapis.com/revoke and clears cache', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/oauth2.googleapis.com/token')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      return new Response('', { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    await getAccessToken('gdrive:cid', 'secret-refresh-token', 'https://oauth2.googleapis.com/token', { client_id: 'cid' });
+    const result = await revokeGDriveToken({ clientId: 'cid', refreshToken: 'secret-refresh-token' });
+
+    expect(result).toEqual({ revocation: 'revoked' });
+    const revokeCall = fetchImpl.mock.calls.find(([input]) => (
+      (typeof input === 'string' ? input : input.toString()) === 'https://oauth2.googleapis.com/revoke'
+    ));
+    expect(revokeCall).toBeDefined();
+    expect(revokeCall?.[1]?.method).toBe('POST');
+    expect((revokeCall?.[1]?.body as URLSearchParams).get('token')).toBe('secret-refresh-token');
+
+    // Verify token cache was cleared.
+    await getAccessToken('gdrive:cid', 'secret-refresh-token', 'https://oauth2.googleapis.com/token', { client_id: 'cid' });
+    const tokenCalls = fetchImpl.mock.calls.filter(([input]) => (
+      (typeof input === 'string' ? input : input.toString()).includes('/oauth2.googleapis.com/token')
+    ));
+    expect(tokenCalls).toHaveLength(2);
+  });
+
+  it('returns fallback warning without throwing when Google revocation fails due to HTTP or network error', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('invalid_token', { status: 400 })));
+    await expect(revokeGDriveToken({ clientId: 'cid', refreshToken: 'rtok' })).resolves.toEqual({
+      revocation: 'failed',
+      manualRevocationUrl: GDRIVE_MANUAL_REVOCATION_URL,
+    });
+
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    }));
+    await expect(revokeGDriveToken({ clientId: 'cid', refreshToken: 'rtok' })).resolves.toEqual({
+      revocation: 'failed',
+      manualRevocationUrl: GDRIVE_MANUAL_REVOCATION_URL,
+    });
+  });
+
+  it('always runs auto-sync teardown including alarm clear and settings reset even when revocation fails', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => {
+      throw new Error('offline');
+    }));
+    const alarmsClear = vi.fn(async () => true);
+    const storageState: Record<string, unknown> = {
+      [AUTO_SYNC_SETTINGS_STORAGE_KEY]: {
+        enabled: true,
+        intervalMinutes: 15,
+        debounceMs: 15_000,
+        lastAutoSyncAt: 1700000000000,
+        lastAutoSyncError: 'previous error',
+      },
+    };
+    vi.stubGlobal('chrome', {
+      alarms: { clear: alarmsClear },
+      storage: {
+        local: {
+          get: vi.fn(async (key: string) => ({ [key]: storageState[key] })),
+          set: vi.fn(async (patch: Record<string, unknown>) => {
+            Object.assign(storageState, patch);
+          }),
+        },
+      },
+    });
+    const runSync = vi.fn(async () => {});
+    const scheduler = new AutoSyncScheduler({ debounceMs: 5_000, runSync });
+    scheduler.schedule('pending_before_disconnect');
+    const cancelSpy = vi.spyOn(scheduler, 'cancel');
+
+    const service = createSyncRuntimeService({
+      translate: testT,
+      beginLocalApply: async (stage) => stage(),
+      teardownAutoSync: () => teardownAutoSync(scheduler),
+    });
+
+    const result = await service.disconnect({
+      provider: 'gdrive',
+      clientId: 'cid',
+      clientSecret: 'sec',
+      refreshToken: 'rtok',
+      lastSyncAt: null,
+    });
+
+    expect(result).toEqual({
+      revocation: 'failed',
+      manualRevocationUrl: GDRIVE_MANUAL_REVOCATION_URL,
+    });
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+    expect(alarmsClear).toHaveBeenCalledWith(AUTO_SYNC_ALARM_NAME);
+    expect(storageState[AUTO_SYNC_SETTINGS_STORAGE_KEY]).toMatchObject({
+      lastAutoSyncAt: null,
+      lastAutoSyncError: null,
+    });
+    scheduler.dispose();
   });
 });

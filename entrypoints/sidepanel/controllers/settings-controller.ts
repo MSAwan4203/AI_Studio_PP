@@ -4,7 +4,7 @@ import {
   type FloatingChatRuntimeState,
 } from '../../../core/floating-chat/runtime-state';
 import { getFloatingChatEnabled, setFloatingChatEnabled } from '../../../core/floating-chat/store';
-import type { SyncCommandTarget } from '../../../core/types';
+import type { SyncCommandTarget, SyncDisconnectPayload } from '../../../core/types';
 import {
   sidepanelRuntimeClient,
   type SidepanelRuntimeClient,
@@ -89,6 +89,7 @@ export type SyncRuntimeCommandType =
 
 export interface SettingsSyncRuntimeController {
   execute(type: SyncRuntimeCommandType, target: SyncCommandTarget): Promise<unknown>;
+  disconnect(payload: SyncDisconnectPayload): Promise<unknown>;
   getConfig(): Promise<unknown>;
 }
 
@@ -117,6 +118,12 @@ export function createSettingsSyncRuntimeController(
       }
       return runtimeClient.request(
         { type: 'WEBDAV_DOWNLOAD_REMOTE', payload: target },
+        { acceptFailure: true, decode: (value) => value },
+      );
+    },
+    disconnect(payload) {
+      return runtimeClient.request(
+        { type: 'DISCONNECT_SYNC', payload },
         { acceptFailure: true, decode: (value) => value },
       );
     },

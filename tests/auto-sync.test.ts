@@ -83,4 +83,32 @@ describe('Google Drive & Cloud Auto-Sync', () => {
       vi.useRealTimers();
     }
   });
+
+  it('cancels a pending debounced upload without permanently disposing the scheduler', async () => {
+    vi.useFakeTimers();
+    try {
+      const reasons: string[] = [];
+      const scheduler = new AutoSyncScheduler({
+        debounceMs: 1000,
+        runSync: async (reason) => {
+          reasons.push(reason);
+        },
+      });
+
+      scheduler.schedule('before_disconnect');
+      scheduler.cancel();
+
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(reasons).toEqual([]);
+
+      // Reconnecting later still allows scheduling new auto-syncs.
+      scheduler.schedule('after_reconnect');
+      await vi.advanceTimersByTimeAsync(1100);
+      expect(reasons).toEqual(['after_reconnect']);
+
+      scheduler.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -93,6 +93,23 @@ export function updateAutoSyncSettings(
   });
 }
 
+/**
+ * Cancel any pending debounced upload, clear the periodic auto-sync alarm,
+ * and reset last auto-sync timestamp and error metadata on sync disconnect.
+ */
+export async function teardownAutoSync(
+  scheduler: Pick<AutoSyncScheduler, 'cancel'>,
+): Promise<void> {
+  scheduler.cancel();
+  if (typeof chrome !== 'undefined' && chrome.alarms?.clear) {
+    await chrome.alarms.clear(AUTO_SYNC_ALARM_NAME);
+  }
+  await updateAutoSyncSettings({
+    lastAutoSyncAt: null,
+    lastAutoSyncError: null,
+  });
+}
+
 export interface AutoSyncSchedulerOptions {
   debounceMs?: number;
   runSync: (reason: string) => Promise<void>;
@@ -159,12 +176,17 @@ export class AutoSyncScheduler {
     }
   }
 
-  dispose(): void {
-    this.disposed = true;
+  /** Cancel any pending debounced upload without permanently disposing the scheduler. */
+  cancel(): void {
     this.pendingReason = null;
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;
     }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.cancel();
   }
 }

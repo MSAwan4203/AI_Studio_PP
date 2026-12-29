@@ -284,6 +284,23 @@ export interface SyncCommandTarget {
   expectedRevision: number | null;
 }
 
+export interface SyncDisconnectPayload {
+  expectedRevision: number | null;
+}
+
+export type SyncTokenRevocationStatus =
+  | 'not_applicable'
+  | 'revoked'
+  | 'failed'
+  | 'manual_required';
+
+export interface SyncDisconnectResult {
+  ok: true;
+  provider: SyncProvider | null;
+  revocation: SyncTokenRevocationStatus;
+  manualRevocationUrl?: string;
+}
+
 export interface SyncCounts {
   memories: number;
   skills: number;
@@ -659,6 +676,7 @@ export type MessageAction =
   | { type: 'SYNC_AUTHORIZE'; payload: SyncCommandTarget }
   | { type: 'GET_SYNC_CONFIG' }
   | { type: 'SAVE_SYNC_CONFIG'; payload: SyncCommandTarget }
+  | { type: 'DISCONNECT_SYNC'; payload: SyncDisconnectPayload }
   | { type: 'GET_BACKGROUND' }
   | { type: 'SAVE_BACKGROUND'; payload: BackgroundConfig }
   | { type: 'CLEAR_BACKGROUND' }

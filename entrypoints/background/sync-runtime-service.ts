@@ -31,10 +31,13 @@ import {
   readCurrentSyncGeneration,
   uploadSyncGeneration,
 } from '../../core/sync/generation';
-import { authorizeGDrive } from '../../core/sync/gdrive-client';
+import { authorizeGDrive, revokeGDriveToken } from '../../core/sync/gdrive-client';
 import { mergeLocalSkillImportsIntoSyncSnapshot } from '../../core/sync/local-skill-merge';
-import type { SyncDownloadResult } from '../../core/sync/operation-coordinator';
-import { authorizeOneDrive } from '../../core/sync/onedrive-client';
+import type {
+  SyncDisconnectEffectResult,
+  SyncDownloadResult,
+} from '../../core/sync/operation-coordinator';
+import { authorizeOneDrive, disconnectOneDrive } from '../../core/sync/onedrive-client';
 import type { SyncErrorTranslator } from '../../core/sync/oauth-client';
 import {
   parseValidatedArray,
@@ -51,6 +54,7 @@ import type { SyncConfig, SyncCounts } from '../../core/types';
 export interface SyncRuntimeServiceDependencies {
   translate: SyncErrorTranslator;
   beginLocalApply(stage: () => Promise<SyncDataSnapshot>): Promise<SyncDataSnapshot>;
+  teardownAutoSync?: () => Promise<void>;
 }
 
 export interface SyncRuntimeService {
@@ -58,6 +62,7 @@ export interface SyncRuntimeService {
   authorize(config: VersionedOAuthSyncConfig): Promise<string>;
   upload(config: SyncConfig): Promise<SyncCounts>;
   download(config: SyncConfig): Promise<SyncDownloadResult>;
+  disconnect(config: SyncConfig | null): Promise<SyncDisconnectEffectResult>;
 }
 
 export function createSyncRuntimeService(
@@ -96,7 +101,21 @@ export function createSyncRuntimeService(
     };
   };
 
-  return Object.freeze({ test, authorize, upload, download });
+  const disconnect = async (config: SyncConfig | null): Promise<SyncDisconnectEffectResult> => {
+    let result: SyncDisconnectEffectResult = { revocation: 'not_applicable' };
+    try {
+      if (config?.provider === 'gdrive') {
+        result = await revokeGDriveToken(config);
+      } else if (config?.provider === 'onedrive') {
+        result = disconnectOneDrive(config);
+      }
+    } finally {
+      await dependencies.teardownAutoSync?.();
+    }
+    return result;
+  };
+
+  return Object.freeze({ test, authorize, upload, download, disconnect });
 }
 
 async function getLocalSyncDataSnapshot(): Promise<SyncDataSnapshot> {

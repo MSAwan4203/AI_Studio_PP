@@ -8,6 +8,7 @@ import {
   createSyncConfigStore,
   decodeStoredSyncConfig,
   decodeSyncCommandTarget,
+  decodeSyncDisconnectPayload,
   replaceSyncConfigProvider,
   type SyncConfigStoragePort,
   type VersionedSyncConfig,
@@ -241,6 +242,65 @@ describe('sync configuration codec and store', () => {
     expect(replacement).not.toHaveProperty('url');
     expect(replacement).not.toHaveProperty('password');
   });
+
+  it('clears stored config with optimistic revision check and rejects stale revisions', async () => {
+    const storage = new MemorySyncConfigStorage({
+      ...webdav('Configured'),
+      schemaVersion: 1,
+      revision: 3,
+    });
+    const store = createSyncConfigStore(storage);
+
+    await expect(store.clear(2)).rejects.toMatchObject({
+      name: 'SyncConfigConflictError',
+      code: 'sync_config_conflict',
+      expectedRevision: 2,
+      currentRevision: 3,
+    });
+    expect(storage.present).toBe(true);
+
+    const cleared = await store.clear(3);
+    expect(cleared).toMatchObject({
+      revision: 3,
+      config: { provider: 'webdav', remotePath: 'Configured' },
+    });
+    expect(storage.present).toBe(false);
+    expect(await store.read()).toBeNull();
+
+    // Clearing an already absent store with expectedRevision null is a no-op.
+    await expect(store.clear(null)).resolves.toBeNull();
+  });
+
+  it('verifies a lost remove response and throws indeterminate error when read-back fails', async () => {
+    const committed = new MemorySyncConfigStorage({
+      ...webdav('Committed'),
+      schemaVersion: 1,
+      revision: 1,
+    });
+    committed.commitThenFailRemoves.add(1);
+    const committedStore = createSyncConfigStore(committed);
+    await expect(committedStore.clear(1)).resolves.toMatchObject({ revision: 1 });
+    expect(committed.present).toBe(false);
+
+    const unknown = new MemorySyncConfigStorage({
+      ...webdav('Unknown'),
+      schemaVersion: 1,
+      revision: 1,
+    });
+    unknown.failBeforeRemoves.add(1);
+    unknown.failReads.add(2);
+    const unknownStore = createSyncConfigStore(unknown);
+    await expect(unknownStore.clear(1)).rejects.toBeInstanceOf(SyncConfigCommitIndeterminateError);
+    expect(unknown.present).toBe(true);
+  });
+
+  it('decodes and validates disconnect payloads', () => {
+    expect(decodeSyncDisconnectPayload({ expectedRevision: 4 })).toEqual({ expectedRevision: 4 });
+    expect(decodeSyncDisconnectPayload({ expectedRevision: null })).toEqual({ expectedRevision: null });
+    expect(() => decodeSyncDisconnectPayload({})).toThrow('expectedRevision is required');
+    expect(() => decodeSyncDisconnectPayload({ expectedRevision: -1 })).toThrow('expectedRevision');
+    expect(() => decodeSyncDisconnectPayload({ expectedRevision: 1, extra: true })).toThrow('unsupported field');
+  });
 });
 
 function webdav(remotePath: string): Extract<SyncConfig, { provider: 'webdav' }> {
@@ -266,9 +326,12 @@ class MemorySyncConfigStorage implements SyncConfigStoragePort {
   value: unknown;
   reads = 0;
   writes = 0;
+  removes = 0;
   readonly failReads = new Set<number>();
   readonly failBeforeWrites = new Set<number>();
   readonly commitThenFailWrites = new Set<number>();
+  readonly failBeforeRemoves = new Set<number>();
+  readonly commitThenFailRemoves = new Set<number>();
 
   constructor(value?: unknown) {
     this.present = arguments.length > 0;
@@ -288,6 +351,16 @@ class MemorySyncConfigStorage implements SyncConfigStoragePort {
     this.value = clone(value);
     if (this.commitThenFailWrites.has(this.writes)) {
       throw new Error('Injected lost sync config write response');
+    }
+  }
+
+  async remove() {
+    this.removes += 1;
+    if (this.failBeforeRemoves.has(this.removes)) throw new Error('Injected sync config remove failure');
+    this.present = false;
+    this.value = undefined;
+    if (this.commitThenFailRemoves.has(this.removes)) {
+      throw new Error('Injected lost sync config remove response');
     }
   }
 }

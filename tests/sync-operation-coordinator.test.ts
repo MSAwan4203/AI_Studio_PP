@@ -321,6 +321,92 @@ describe('sync operation coordinator', () => {
     });
     expect(storage.value).toMatchObject({ remotePath: 'A', lastSyncAt: 99, revision: 2 });
   });
+
+  it('serializes disconnect behind in-flight operations and rejects stale revision', async () => {
+    const storage = new MemoryStorage();
+    const uploadStarted = deferred<void>();
+    const releaseUpload = deferred<void>();
+    const events: string[] = [];
+    const coordinator = createCoordinator(storage, {
+      upload: async () => {
+        events.push('upload:start');
+        uploadStarted.resolve();
+        await releaseUpload.promise;
+        events.push('upload:end');
+        return COUNTS;
+      },
+      disconnect: async () => {
+        events.push('disconnect');
+        return { revocation: 'not_applicable' };
+      },
+      now: () => 50,
+    });
+
+    const upload = coordinator.upload(createSyncCommandTarget(webdav('A'), null));
+    await uploadStarted.promise;
+    const staleDisconnect = coordinator.disconnect(1);
+    const validDisconnect = coordinator.disconnect(2);
+
+    releaseUpload.resolve();
+    await expect(upload).resolves.toMatchObject({ revision: 2 });
+    await expect(staleDisconnect).rejects.toMatchObject({ code: 'sync_config_conflict' });
+    await expect(validDisconnect).resolves.toEqual({
+      ok: true,
+      provider: 'webdav',
+      revocation: 'not_applicable',
+    });
+    expect(events).toEqual(['upload:start', 'upload:end', 'disconnect']);
+    expect(storage.present).toBe(false);
+    expect(await coordinator.getConfig()).toBeNull();
+  });
+
+  it('erases local credentials even when remote revocation effect fails or throws', async () => {
+    const storage = new MemoryStorage(versioned({
+      ...gdrive('cid'),
+      refreshToken: 'refresh-tok',
+    }, 3));
+    const coordinator = createCoordinator(storage, {
+      disconnect: async () => {
+        throw new Error('network offline');
+      },
+    });
+
+    await expect(coordinator.disconnect(3)).resolves.toEqual({
+      ok: true,
+      provider: 'gdrive',
+      revocation: 'failed',
+      manualRevocationUrl: 'https://myaccount.google.com/permissions',
+    });
+    expect(storage.present).toBe(false);
+    expect(await coordinator.getConfig()).toBeNull();
+  });
+
+  it('passes provider revocation status and manual URL from disconnect effect', async () => {
+    const storage = new MemoryStorage(versioned({
+      provider: 'onedrive',
+      clientId: 'od-cid',
+      clientSecret: 'od-sec',
+      refreshToken: 'od-rtok',
+      lastSyncAt: null,
+    }, 1));
+    const disconnect = vi.fn(async () => ({
+      revocation: 'manual_required' as const,
+      manualRevocationUrl: 'https://account.live.com/consent/Manage',
+    }));
+    const coordinator = createCoordinator(storage, { disconnect });
+
+    await expect(coordinator.disconnect(1)).resolves.toEqual({
+      ok: true,
+      provider: 'onedrive',
+      revocation: 'manual_required',
+      manualRevocationUrl: 'https://account.live.com/consent/Manage',
+    });
+    expect(disconnect).toHaveBeenCalledWith(expect.objectContaining({
+      provider: 'onedrive',
+      clientId: 'od-cid',
+    }));
+    expect(storage.present).toBe(false);
+  });
 });
 
 function createCoordinator(
@@ -336,6 +422,7 @@ function createCoordinator(
       projectContextChanged: false,
       savedItemsChanged: false,
     })),
+    disconnect: overrides.disconnect,
     authorizationNotRequiredMessage: overrides.authorizationNotRequiredMessage,
     now: overrides.now,
   });
@@ -390,6 +477,11 @@ class MemoryStorage implements SyncConfigStoragePort {
     if (this.failBeforeWrites.has(this.writes)) throw new Error('Injected write failure');
     this.force(value);
     if (this.commitThenFailWrites.has(this.writes)) throw new Error('Injected lost response');
+  }
+
+  async remove() {
+    this.present = false;
+    this.value = undefined;
   }
 
   force(value: unknown) {

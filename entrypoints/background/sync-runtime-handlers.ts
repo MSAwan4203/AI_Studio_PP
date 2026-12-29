@@ -28,6 +28,9 @@ export function createSyncRuntimeHandlers(
     defineBackgroundPayloadRuntimeCommandHandler('SAVE_SYNC_CONFIG', (target) => (
       runSyncCommand(() => dependencies.coordinator.save(target))
     )),
+    defineBackgroundPayloadRuntimeCommandHandler('DISCONNECT_SYNC', ({ expectedRevision }) => (
+      runSyncCommand(() => dependencies.coordinator.disconnect(expectedRevision))
+    )),
     defineBackgroundPayloadRuntimeCommandHandler('WEBDAV_TEST', (target) => (
       runSyncCommand(() => dependencies.coordinator.test(target))
     )),

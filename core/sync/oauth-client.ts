@@ -164,6 +164,16 @@ export function invalidateToken(cacheKey: string): void {
   tokenCache.delete(cacheKey);
 }
 
+/** Clear all cached access tokens for a disconnected OAuth provider. */
+export function clearProviderTokens(provider: 'gdrive' | 'onedrive'): void {
+  const prefix = `${provider}:`;
+  for (const key of tokenCache.keys()) {
+    if (key.startsWith(prefix)) {
+      tokenCache.delete(key);
+    }
+  }
+}
+
 /**
  * Run an authenticated request, retrying once with a fresh token on 401.
  */

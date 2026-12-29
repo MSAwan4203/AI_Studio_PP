@@ -208,6 +208,26 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
     });
   };
 
+  const onDisconnect = async () => {
+    const expectedRevision = state.syncRevision;
+    if (expectedRevision === null) return;
+    const ok = await confirm({
+      title: t('sidepanel.settings.disconnectSync'),
+      message: t('sidepanel.settings.disconnectSyncConfirm'),
+      confirmLabel: t('sidepanel.settings.disconnectSync'),
+      cancelLabel: t('common.cancel'),
+    });
+    if (!ok) return;
+    await state.handleDisconnectSync(expectedRevision, {
+      success: t('sidepanel.settings.disconnectSyncSuccess'),
+      gdriveRevoked: t('sidepanel.settings.disconnectSyncGdriveRevoked'),
+      gdriveRevokeFailed: t('sidepanel.settings.disconnectSyncGdriveRevokeFailed'),
+      onedriveManualRevoke: t('sidepanel.settings.disconnectSyncOnedriveManual'),
+      failed: t('sidepanel.settings.disconnectSyncFailed'),
+      configChanged: t('sidepanel.settings.syncConfigChanged'),
+    });
+  };
+
   const onClearAll = async () => {
     const ok = await confirm({
       title: t('sidepanel.settings.clearAllMemories'),
@@ -371,6 +391,16 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
             </svg>
           )}
           {t('sidepanel.settings.downloadRemote')}
+        </button>
+        <button
+          onClick={onDisconnect}
+          disabled={!state.hasSavedSyncConfig || state.syncBusy}
+          className="ds-btn-danger col-span-2 py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5 disabled:opacity-40"
+        >
+          {state.syncStatus === 'disconnecting' && (
+            <span className="inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+          )}
+          {t('sidepanel.settings.disconnectSync')}
         </button>
       </div>
 

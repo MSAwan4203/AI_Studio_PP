@@ -60,6 +60,7 @@ import {
   AutoSyncScheduler,
   getAutoSyncSettings,
   shouldRunAutoSync,
+  teardownAutoSync,
   updateAutoSyncSettings,
 } from '../core/sync/auto-sync';
 import {
@@ -423,12 +424,14 @@ const syncRuntimeService = createSyncRuntimeService({
   beginLocalApply(stage) {
     return syncLocalRecoveryBarrier.trackApply(stageAndApplySyncSnapshotLocally(stage));
   },
+  teardownAutoSync: teardownAutoSyncOnDisconnect,
 });
 const syncOperationCoordinator = createSyncOperationCoordinator(syncConfigStore, {
   test: syncRuntimeService.test,
   authorize: syncRuntimeService.authorize,
   upload: syncRuntimeService.upload,
   download: syncRuntimeService.download,
+  disconnect: syncRuntimeService.disconnect,
   authorizationNotRequiredMessage: () => backgroundT('background.sync.authorizationNotRequired'),
 });
 const autoSyncScheduler = new AutoSyncScheduler({
@@ -868,6 +871,10 @@ async function ensureAutoSyncAlarm() {
   await chrome.alarms.create(AUTO_SYNC_ALARM_NAME, {
     periodInMinutes: settings.intervalMinutes,
   });
+}
+
+async function teardownAutoSyncOnDisconnect(): Promise<void> {
+  await teardownAutoSync(autoSyncScheduler);
 }
 
 async function runBackgroundAutoSyncUpload(): Promise<void> {

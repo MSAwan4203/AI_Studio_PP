@@ -9,6 +9,7 @@ import type {
   MessageAction,
   SyncConfig,
   SyncCounts,
+  SyncDisconnectResult,
 } from '../types';
 import type {
   UsageSummary,
@@ -74,6 +75,10 @@ export interface BackgroundRuntimeCommandContracts {
   SAVE_SYNC_CONFIG: {
     request: DeclaredRuntimeRequest<'SAVE_SYNC_CONFIG'>;
     response: SyncRevisionSuccess | SyncRuntimeErrorResponse;
+  };
+  DISCONNECT_SYNC: {
+    request: DeclaredRuntimeRequest<'DISCONNECT_SYNC'>;
+    response: SyncDisconnectResult | SyncRuntimeErrorResponse;
   };
   WEBDAV_TEST: {
     request: DeclaredRuntimeRequest<'WEBDAV_TEST'>;

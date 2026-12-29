@@ -165,6 +165,7 @@ export const RUNTIME_COMMAND_CONTRACTS = {
   SET_MCP_REQUEST_TIMEOUT: typedCommand('payload-decoded', 'ack'),
   GET_SYNC_CONFIG: typedCommand('none', 'nullable-value'),
   SAVE_SYNC_CONFIG: typedCommand('payload-decoded', 'status-or-domain-error'),
+  DISCONNECT_SYNC: typedCommand('payload-decoded', 'status-or-domain-error'),
   WEBDAV_TEST: typedCommand('payload-decoded', 'status-or-domain-error'),
   SYNC_AUTHORIZE: typedCommand('payload-decoded', 'status-or-domain-error'),
   WEBDAV_UPLOAD_LOCAL: typedCommand('payload-decoded', 'status-or-domain-error'),
