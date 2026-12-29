@@ -3,7 +3,11 @@ import { dirname, resolve } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { normalizeMcpToolDescriptor, type McpServerConfig, type McpToolDefinition } from '../core/mcp';
+import {
+  normalizeMcpToolDescriptor,
+  type McpServerConfig,
+  type McpToolDefinition,
+} from '../core/mcp';
 import { buildPromptAugmentation } from '../core/prompt';
 import {
   createMemoryToolDescriptors,
@@ -32,11 +36,14 @@ describe('prompt output compatibility contract', () => {
       forceResponseLanguage: 'zh-CN',
     });
 
-    expectUtf8Golden('prompt/zh-chat-no-tools.txt', [
-      result.augmented,
-      `usedMemoryIds=${JSON.stringify(result.usedMemoryIds)}`,
-      `renderedToolCount=${result.renderedToolCount}`,
-    ].join('\n'));
+    expectUtf8Golden(
+      'prompt/zh-chat-no-tools.txt',
+      [
+        result.augmented,
+        `usedMemoryIds=${JSON.stringify(result.usedMemoryIds)}`,
+        `renderedToolCount=${result.renderedToolCount}`,
+      ].join('\n'),
+    );
   });
 });
 
@@ -53,17 +60,45 @@ describe('tool XML compatibility contract', () => {
       'after',
     ].join('\n');
 
-    expectUtf8Golden('tools/catalog-and-tags.json', JSON.stringify({
-      invocationNames: catalog.invocationNames,
-      tags: catalog.invocationNames.map((name) => [getToolOpenTag(name), getToolCloseTag(name)]),
-      opening: findFirstXmlToolTag(text, names, { closing: false }),
-      closing: findFirstXmlToolTag(text, names, { closing: true }),
-      partialOpeningTail: getPartialXmlToolTagTailLength('prefix < mcp_shell_local_shell', names, { closing: false }),
-      partialClosingTail: getPartialXmlToolTagTailLength('prefix < / mcp_shell_local_shell', names, { closing: true }),
-      partialOpeningEightSpaces: getPartialXmlToolTagTailLength(`<${' '.repeat(8)}mcp_shell_local_shell`, names, { closing: false }),
-      partialOpeningNineSpaces: getPartialXmlToolTagTailLength(`<${' '.repeat(9)}mcp_shell_local_shell`, names, { closing: false }),
-      completeOpeningNineSpaces: findFirstXmlToolTag(`<${' '.repeat(9)}shell_exec>`, names, { closing: false }),
-    }, null, 2));
+    expectUtf8Golden(
+      'tools/catalog-and-tags.json',
+      JSON.stringify(
+        {
+          invocationNames: catalog.invocationNames,
+          tags: catalog.invocationNames.map((name) => [
+            getToolOpenTag(name),
+            getToolCloseTag(name),
+          ]),
+          opening: findFirstXmlToolTag(text, names, { closing: false }),
+          closing: findFirstXmlToolTag(text, names, { closing: true }),
+          partialOpeningTail: getPartialXmlToolTagTailLength(
+            'prefix < mcp_shell_local_shell',
+            names,
+            { closing: false },
+          ),
+          partialClosingTail: getPartialXmlToolTagTailLength(
+            'prefix < / mcp_shell_local_shell',
+            names,
+            { closing: true },
+          ),
+          partialOpeningEightSpaces: getPartialXmlToolTagTailLength(
+            `<${' '.repeat(8)}mcp_shell_local_shell`,
+            names,
+            { closing: false },
+          ),
+          partialOpeningNineSpaces: getPartialXmlToolTagTailLength(
+            `<${' '.repeat(9)}mcp_shell_local_shell`,
+            names,
+            { closing: false },
+          ),
+          completeOpeningNineSpaces: findFirstXmlToolTag(`<${' '.repeat(9)}shell_exec>`, names, {
+            closing: false,
+          }),
+        },
+        null,
+        2,
+      ),
+    );
   });
 
   it('freezes one-shot deletion after an externalized payload name mismatch', () => {
@@ -160,9 +195,10 @@ function mcpServer(
     id,
     displayName,
     enabled: true,
-    transport: transportKind === 'native_messaging'
-      ? { kind: transportKind, nativeHost: 'com.deepseek_pp.shell' }
-      : { kind: transportKind, url: 'https://example.test/mcp' },
+    transport:
+      transportKind === 'native_messaging'
+        ? { kind: transportKind, nativeHost: 'com.deepseek_pp.shell' }
+        : { kind: transportKind, url: 'https://example.test/mcp' },
     headers: [],
     secrets: [],
     timeouts: { connectMs: 5_000, requestMs: 60_000, discoveryMs: 10_000 },

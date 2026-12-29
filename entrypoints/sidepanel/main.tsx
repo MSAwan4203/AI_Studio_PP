@@ -35,7 +35,8 @@ function applyStoredTheme() {
 
   const requestFence = createRequestGenerationFence();
   const generation = requestFence.begin();
-  sidepanelRuntimeClient.request({ type: 'GET_DEEPSEEK_THEME' })
+  sidepanelRuntimeClient
+    .request({ type: 'GET_DEEPSEEK_THEME' })
     .then((theme) => {
       if (requestFence.isCurrent(generation)) applyTheme(theme);
     })

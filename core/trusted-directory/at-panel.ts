@@ -41,8 +41,8 @@ export function searchTrustedFiles(
   const matches: TrustedFileMeta[] = [];
   for (const file of files) {
     if (
-      file.relativePath.toLowerCase().includes(normalized)
-      || file.name.toLowerCase().includes(normalized)
+      file.relativePath.toLowerCase().includes(normalized) ||
+      file.name.toLowerCase().includes(normalized)
     ) {
       matches.push(file);
       if (matches.length >= limit) break;
