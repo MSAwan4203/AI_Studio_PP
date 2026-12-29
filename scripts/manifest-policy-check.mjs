@@ -167,7 +167,7 @@ for (const permission of ['storage', 'alarms', 'contextMenus', 'nativeMessaging'
   assertIncludes(submission, `#### \`${permission}\``, `Chrome Web Store submission notes must justify ${permission}`);
 }
 
-const zhPolicyHeading = '# AI Studio++ 隐私政策';
+const zhPolicyHeading = '# AI Studio++ \u9690\u79c1\u653f\u7b56';
 const zhPolicyIndex = privacyPolicy.indexOf(zhPolicyHeading);
 assert(zhPolicyIndex > 0, 'privacy policy must include both English and Chinese sections');
 const privacyPolicyEn = zhPolicyIndex > 0 ? privacyPolicy.slice(0, zhPolicyIndex) : privacyPolicy;
