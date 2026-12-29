@@ -14,8 +14,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: chrome-web-store-${{ github.ref }}
@@ -24,6 +23,8 @@ concurrency:
 jobs:
   publish:
     name: Delegate to Store Publish (chrome)
+    permissions:
+      contents: read
     uses: ./.github/workflows/store-publish.yml
     with:
       channels: chrome

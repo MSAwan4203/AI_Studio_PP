@@ -23,8 +23,12 @@ before merge. The job runs:
 
 1. Update the version truth sources and release notes.
 2. Push a `v*.*.*` tag.
-3. `.github/workflows/release.yml` runs the same quality gates as CI.
-4. The release workflow publishes exactly four GitHub Release assets:
+3. `.github/workflows/release.yml` runs the same quality gates as CI in an isolated
+   read-only `build` job, packs `deepseek-pp-shell-host`, and uploads verified
+   release artifacts.
+4. Separate `publish-npm` (`npm-release` environment) and `publish-github-release`
+   (`github-release` environment) jobs download the verified artifacts and publish
+   the npm package plus the four GitHub Release assets:
    Chrome zip, Edge zip, Firefox zip, and source zip.
 5. Confirm the remote GitHub Release and assets before treating the release as closed.
 
@@ -32,9 +36,11 @@ before merge. The job runs:
 
 `.github/workflows/store-publish.yml` is manual by design (`workflow_dispatch`)
 with inputs for `channels` (`all`, `chrome`, `firefox`, `edge`), `dry_run`
-(default `true`), and `submit_review` (default `false`). It runs one shared
-`npm run ci:quality` build/verification job and fans out into per-store matrix
-jobs (`fail-fast: false`) backed by `wxt submit`.
+(default `true`), and `submit_review` (default `false`). Its isolated read-only
+`build-and-verify` job runs `npm run ci:quality` with zero store secrets and
+uploads the verified package archives; separate per-store `publish` matrix jobs
+(`fail-fast: false`) download those archives and inject channel-specific secrets
+only during `wxt submit`.
 
 `.github/workflows/chrome-web-store.yml` is retained as a thin compatibility
 wrapper that delegates to `store-publish.yml` with `channels: chrome`.

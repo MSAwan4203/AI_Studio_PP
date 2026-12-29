@@ -10,8 +10,11 @@ import {
 import { AiStudioContextBar } from '../core/aistudio/context-bar';
 import { AiStudioPageAutoLoop, parseAiStudioToolCalls } from '../core/aistudio/page-auto-loop';
 import type { LocalBackendStatusResponse } from '../core/local-backend/client';
+import type { LocalBackendRuntimeCommandContracts } from '../core/messaging/local-backend-runtime-contracts';
 import type {
+  DeepSeekTheme,
   Memory,
+  MessageAction,
   Skill,
   SystemPromptPreset,
   ToolCall,
@@ -19,6 +22,12 @@ import type {
   ToolResult,
 } from '../core/types';
 import { initSkillPopup, stopSkillPopup } from '../core/ui/skill-popup';
+
+type LocalBackendRuntimeRequest =
+  LocalBackendRuntimeCommandContracts[keyof LocalBackendRuntimeCommandContracts]['request'];
+type ContentRuntimeRequest = MessageAction | LocalBackendRuntimeRequest;
+type SetDeepSeekThemeMessage = Extract<MessageAction, { type: 'SET_DEEPSEEK_THEME' }>;
+type SetDeepSeekThemeResponse = { ok: true } | { ok: false; error?: string };
 
 const PAGE_AUTOMATION_STORAGE_KEY = 'aistudio_pp_page_automation';
 
@@ -35,6 +44,9 @@ const DEFAULT_PAGE_AUTOMATION_PREFS: PageAutomationPrefs = {
 let activeBar: AiStudioContextBar | null = null;
 let activeAutoLoop: AiStudioPageAutoLoop | null = null;
 let themeObserver: MutationObserver | null = null;
+let lastSyncedTheme: DeepSeekTheme | null = null;
+let pendingSyncedTheme: DeepSeekTheme | null = null;
+let themeSyncGeneration = 0;
 let autoInjectObserver: MutationObserver | null = null;
 let autoInjectTimer: ReturnType<typeof setTimeout> | null = null;
 let lastHref = '';
@@ -197,6 +209,9 @@ function stopAiStudioContent(): void {
   activeBar = null;
   themeObserver?.disconnect();
   themeObserver = null;
+  lastSyncedTheme = null;
+  pendingSyncedTheme = null;
+  themeSyncGeneration += 1;
   if (runtimeListener) {
     chrome.runtime.onMessage.removeListener(runtimeListener);
     runtimeListener = null;
@@ -255,7 +270,31 @@ function startThemeSync(): void {
   const syncTheme = () => {
     const theme = detectAiStudioTheme(document);
     activeBar?.update({ theme });
-    void sendRuntime({ type: 'SET_DEEPSEEK_THEME', payload: theme }).catch(() => undefined);
+    if (
+      (theme === lastSyncedTheme && pendingSyncedTheme === null) ||
+      theme === pendingSyncedTheme
+    ) {
+      return;
+    }
+
+    const generation = ++themeSyncGeneration;
+    pendingSyncedTheme = theme;
+    const message: SetDeepSeekThemeMessage = {
+      type: 'SET_DEEPSEEK_THEME',
+      payload: { theme },
+    };
+    void sendRuntime<SetDeepSeekThemeResponse>(message)
+      .then((response) => {
+        if (generation !== themeSyncGeneration) return;
+        pendingSyncedTheme = null;
+        if (response?.ok === true) {
+          lastSyncedTheme = theme;
+        }
+      })
+      .catch(() => {
+        if (generation !== themeSyncGeneration) return;
+        pendingSyncedTheme = null;
+      });
   };
   syncTheme();
 
@@ -528,7 +567,7 @@ function handleInsertToolResult(
   return { ok: true, message: `Inserted ${call.name} result into AI Studio` };
 }
 
-function sendRuntime<T = unknown>(message: Record<string, unknown>): Promise<T> {
+function sendRuntime<T = unknown>(message: ContentRuntimeRequest): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     chrome.runtime.sendMessage(message, (response) => {
       const err = chrome.runtime.lastError;

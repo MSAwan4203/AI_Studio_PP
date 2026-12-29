@@ -41,8 +41,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: store-publish-${{ github.ref }}
@@ -52,6 +51,8 @@ jobs:
   build-and-verify:
     name: Build and verify packages
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 30
     outputs:
       channels: ${{ steps.plan.outputs.channels }}
@@ -69,15 +70,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Setup Go for actionlint
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-
-      - name: Install actionlint
-        run: |
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+      - name: Setup actionlint
+        uses: ./.github/actions/setup-actionlint
 
       - name: Install dependencies
         run: npm ci
@@ -124,6 +118,8 @@ jobs:
     name: Publish (${{ matrix.channel }})
     needs: build-and-verify
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 20
     strategy:
       fail-fast: false
