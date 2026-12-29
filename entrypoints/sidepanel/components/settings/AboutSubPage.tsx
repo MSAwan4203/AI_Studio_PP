@@ -13,7 +13,9 @@ export default function AboutSubPage({ state }: { state: SettingsState }) {
         <div className="flex items-center gap-2.5">
           <div
             className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-[11px] font-bold"
-            style={{ background: 'linear-gradient(135deg, var(--ds-blue), var(--ds-logo-gradient-end))' }}
+            style={{
+              background: 'linear-gradient(135deg, var(--ds-blue), var(--ds-logo-gradient-end))',
+            }}
           >
             A+
           </div>

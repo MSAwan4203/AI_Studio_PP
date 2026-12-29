@@ -4,10 +4,7 @@ import {
   executeMemoryToolCall,
   type MemoryToolRuntime,
 } from '../core/tool/memory';
-import {
-  createWebSearchToolDescriptors,
-  executeWebSearchToolCall,
-} from '../core/tool/web-search';
+import { createWebSearchToolDescriptors, executeWebSearchToolCall } from '../core/tool/web-search';
 import type { ToolCall } from '../core/tool/types';
 
 function memorySaveCall(payload: Record<string, unknown>): ToolCall {
@@ -19,7 +16,9 @@ function memorySaveCall(payload: Record<string, unknown>): ToolCall {
 }
 
 function schemaPropertyDescription(
-  descriptor: ReturnType<typeof createMemoryToolDescriptors>[number] | ReturnType<typeof createWebSearchToolDescriptors>[number],
+  descriptor:
+    | ReturnType<typeof createMemoryToolDescriptors>[number]
+    | ReturnType<typeof createWebSearchToolDescriptors>[number],
   propertyName: string,
 ): string {
   const property = descriptor.inputSchema.properties?.[propertyName];
@@ -63,12 +62,15 @@ describe('memory tool validation', () => {
       async deleteMemory() {},
     };
 
-    const result = await executeMemoryToolCall(runtime, memorySaveCall({
-      type: 'topic',
-      name: '',
-      content: 'content',
-      tags: [],
-    }));
+    const result = await executeMemoryToolCall(
+      runtime,
+      memorySaveCall({
+        type: 'topic',
+        name: '',
+        content: 'content',
+        tags: [],
+      }),
+    );
 
     expect(result.ok).toBe(false);
     expect(result.error?.code).toBe('memory_invalid_payload');
@@ -89,19 +91,27 @@ describe('memory tool validation', () => {
       async deleteMemory() {},
     };
 
-    const english = await executeMemoryToolCall(runtime, memorySaveCall({
-      type: 'topic',
-      name: '',
-      content: 'content',
-      tags: [],
-    }), 'en');
+    const english = await executeMemoryToolCall(
+      runtime,
+      memorySaveCall({
+        type: 'topic',
+        name: '',
+        content: 'content',
+        tags: [],
+      }),
+      'en',
+    );
 
-    const chinese = await executeMemoryToolCall(runtime, memorySaveCall({
-      type: 'topic',
-      name: '',
-      content: 'content',
-      tags: [],
-    }), 'zh-CN');
+    const chinese = await executeMemoryToolCall(
+      runtime,
+      memorySaveCall({
+        type: 'topic',
+        name: '',
+        content: 'content',
+        tags: [],
+      }),
+      'zh-CN',
+    );
 
     expect(english.summary).toBe('Invalid memory payload');
     expect(english.detail).toBe('name must be a non-empty string');
@@ -122,12 +132,16 @@ describe('memory tool validation', () => {
       async deleteMemory() {},
     };
 
-    const result = await executeMemoryToolCall(runtime, memorySaveCall({
-      type: 'topic',
-      name: 'Pinned decision',
-      content: 'Keep tool names stable.',
-      tags: ['i18n'],
-    }), 'en');
+    const result = await executeMemoryToolCall(
+      runtime,
+      memorySaveCall({
+        type: 'topic',
+        name: 'Pinned decision',
+        content: 'Keep tool names stable.',
+        tags: ['i18n'],
+      }),
+      'en',
+    );
 
     expect(result.ok).toBe(true);
     expect(result.summary).toBe('Saved');
@@ -152,23 +166,32 @@ describe('web tool localization', () => {
   });
 
   it('returns localized web validation errors without network access', async () => {
-    const englishSearch = await executeWebSearchToolCall({
-      name: 'web_search',
-      payload: { query: '' },
-      raw: '<web_search />',
-    }, 'en');
+    const englishSearch = await executeWebSearchToolCall(
+      {
+        name: 'web_search',
+        payload: { query: '' },
+        raw: '<web_search />',
+      },
+      'en',
+    );
 
-    const chineseSearch = await executeWebSearchToolCall({
-      name: 'web_search',
-      payload: { query: '' },
-      raw: '<web_search />',
-    }, 'zh-CN');
+    const chineseSearch = await executeWebSearchToolCall(
+      {
+        name: 'web_search',
+        payload: { query: '' },
+        raw: '<web_search />',
+      },
+      'zh-CN',
+    );
 
-    const englishFetch = await executeWebSearchToolCall({
-      name: 'web_fetch',
-      payload: { url: '' },
-      raw: '<web_fetch />',
-    }, 'en');
+    const englishFetch = await executeWebSearchToolCall(
+      {
+        name: 'web_fetch',
+        payload: { url: '' },
+        raw: '<web_fetch />',
+      },
+      'en',
+    );
 
     expect(englishSearch.summary).toBe('Search query cannot be empty');
     expect(chineseSearch.summary).toBe('搜索查询不能为空');

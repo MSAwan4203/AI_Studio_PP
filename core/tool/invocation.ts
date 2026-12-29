@@ -7,13 +7,11 @@ import { findFirstXmlToolTag } from './xml-tags';
 export function createDefaultToolDescriptors(
   locale: SupportedLocale = DEFAULT_LOCALE,
 ): readonly ToolDescriptor[] {
-  return [
-    ...createMemoryToolDescriptors(locale),
-    ...createWebSearchToolDescriptors(locale),
-  ];
+  return [...createMemoryToolDescriptors(locale), ...createWebSearchToolDescriptors(locale)];
 }
 
-export const DEFAULT_TOOL_DESCRIPTORS: readonly ToolDescriptor[] = createDefaultToolDescriptors(DEFAULT_LOCALE);
+export const DEFAULT_TOOL_DESCRIPTORS: readonly ToolDescriptor[] =
+  createDefaultToolDescriptors(DEFAULT_LOCALE);
 
 export interface ToolInvocationCatalog {
   descriptors: readonly ToolDescriptor[];
@@ -147,8 +145,7 @@ export function getToolInvocationLabel(
   catalog: ToolInvocationCatalog = createToolInvocationCatalog(),
 ): string {
   const descriptor =
-    catalog.descriptorByInvocationName.get(name) ||
-    catalog.descriptorByName.get(name);
+    catalog.descriptorByInvocationName.get(name) || catalog.descriptorByName.get(name);
   return descriptor?.title || name;
 }
 
@@ -164,7 +161,7 @@ export function hasXmlToolMarker(text: string, catalog: ToolInvocationCatalog): 
   const names = new Set(catalog.invocationNames);
   return Boolean(
     findFirstXmlToolTag(text, names, { closing: false }) ||
-    findFirstXmlToolTag(text, names, { closing: true }),
+      findFirstXmlToolTag(text, names, { closing: true }),
   );
 }
 

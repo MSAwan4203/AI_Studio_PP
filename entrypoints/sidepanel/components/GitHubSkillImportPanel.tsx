@@ -1,7 +1,4 @@
-import type {
-  GitHubSkillImportResult,
-  GitHubSkillPreview,
-} from '../../../core/types';
+import type { GitHubSkillImportResult, GitHubSkillPreview } from '../../../core/types';
 import { requestGitHubApiPermission } from '../github-permission';
 import { useI18n } from '../i18n';
 import { sidepanelRuntimeClient } from '../runtime-client';
@@ -67,7 +64,7 @@ export default function GitHubSkillImportPanel({ onImported, onCancel }: SkillIm
       description={t('sidepanel.githubSkillImport.description')}
       closeLabel={t('common.close')}
       onCancel={onCancel}
-      inputRow={(
+      inputRow={
         <div className="flex gap-2">
           <input
             type="url"
@@ -87,50 +84,66 @@ export default function GitHubSkillImportPanel({ onImported, onCancel }: SkillIm
             {t('common.preview')}
           </button>
         </div>
-      )}
+      }
       hintTags={GITHUB_HINT_TAGS}
       hasPreview={Boolean(preview)}
       sourceSummary={preview ? <SourceSummary preview={preview} /> : null}
-      selectionBar={preview ? (
-        <SkillImportSelectionBar
-          allSelected={allSelected}
-          selectAllLabel={t('sidepanel.githubSkillImport.selectAll')}
-          clearSelectionLabel={t('sidepanel.githubSkillImport.clearSelection')}
-          summaryText={t('sidepanel.githubSkillImport.selectedSummary', {
-            selected: selectedCount,
-            total: preview.skills.length,
-            bytes: formatBytes(selectedBytes),
-          })}
-          onToggleAll={toggleAll}
-        />
-      ) : null}
-      previewRows={preview ? preview.skills.map((skill) => (
-        <SkillImportPreviewRow
-          key={skill.path}
-          skill={skill}
-          checked={selectedPaths.has(skill.path)}
-          renamedBadgeLabel={t('sidepanel.githubSkillImport.renamedBadge')}
-          resourceCountLabel={t('sidepanel.githubSkillImport.resourceCount', { count: skill.includedFiles.length })}
-          omittedFilesLabel={skill.omittedFiles.length > 0
-            ? t('sidepanel.githubSkillImport.omittedCount', { count: skill.omittedFiles.length })
-            : undefined}
-          onToggle={() => togglePath(skill.path)}
-        />
-      )) : null}
+      selectionBar={
+        preview ? (
+          <SkillImportSelectionBar
+            allSelected={allSelected}
+            selectAllLabel={t('sidepanel.githubSkillImport.selectAll')}
+            clearSelectionLabel={t('sidepanel.githubSkillImport.clearSelection')}
+            summaryText={t('sidepanel.githubSkillImport.selectedSummary', {
+              selected: selectedCount,
+              total: preview.skills.length,
+              bytes: formatBytes(selectedBytes),
+            })}
+            onToggleAll={toggleAll}
+          />
+        ) : null
+      }
+      previewRows={
+        preview
+          ? preview.skills.map((skill) => (
+              <SkillImportPreviewRow
+                key={skill.path}
+                skill={skill}
+                checked={selectedPaths.has(skill.path)}
+                renamedBadgeLabel={t('sidepanel.githubSkillImport.renamedBadge')}
+                resourceCountLabel={t('sidepanel.githubSkillImport.resourceCount', {
+                  count: skill.includedFiles.length,
+                })}
+                omittedFilesLabel={
+                  skill.omittedFiles.length > 0
+                    ? t('sidepanel.githubSkillImport.omittedCount', {
+                        count: skill.omittedFiles.length,
+                      })
+                    : undefined
+                }
+                onToggle={() => togglePath(skill.path)}
+              />
+            ))
+          : null
+      }
       cancelLabel={t('common.cancel')}
       importLabel={t('sidepanel.githubSkillImport.importSelected')}
       canImport={canImport}
       importing={state === 'importing'}
       onImport={runImport}
-      status={message ? (
-        <SkillImportStatusMessage
-          state={state}
-          message={message}
-          renamedNotice={result && result.renamed > 0
-            ? t('sidepanel.githubSkillImport.renamedNotice', { count: result.renamed })
-            : null}
-        />
-      ) : null}
+      status={
+        message ? (
+          <SkillImportStatusMessage
+            state={state}
+            message={message}
+            renamedNotice={
+              result && result.renamed > 0
+                ? t('sidepanel.githubSkillImport.renamedNotice', { count: result.renamed })
+                : null
+            }
+          />
+        ) : null
+      }
     />
   );
 }
@@ -140,7 +153,9 @@ function SourceSummary({ preview }: { preview: GitHubSkillPreview }) {
   const { source } = preview;
   const warnings = [
     ...preview.warnings,
-    ...preview.skills.flatMap((skill) => skill.warnings.map((warning) => `${skill.importName}: ${warning}`)),
+    ...preview.skills.flatMap((skill) =>
+      skill.warnings.map((warning) => `${skill.importName}: ${warning}`),
+    ),
   ];
 
   return (
@@ -151,7 +166,8 @@ function SourceSummary({ preview }: { preview: GitHubSkillPreview }) {
             {source.repository}
           </div>
           <div className="text-[11px] mt-1 truncate" style={{ color: 'var(--ds-text-tertiary)' }}>
-            {source.rootPath || t('sidepanel.githubSkillImport.repoRoot')} · {source.ref} · {shortSha(source.commitSha)}
+            {source.rootPath || t('sidepanel.githubSkillImport.repoRoot')} · {source.ref} ·{' '}
+            {shortSha(source.commitSha)}
           </div>
         </div>
         <a
@@ -160,17 +176,46 @@ function SourceSummary({ preview }: { preview: GitHubSkillPreview }) {
           rel="noreferrer"
           className="ds-btn-secondary shrink-0 w-7 h-7 rounded-lg flex items-center justify-center"
           title={t('sidepanel.githubSkillImport.openRepository')}
+          aria-label={t('sidepanel.githubSkillImport.openRepository')}
         >
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.1}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H18m0 0v4.5M18 6l-7.5 7.5M6 6h3m-3 0v12h12v-3" />
+          <span className="sr-only">{t('sidepanel.githubSkillImport.openRepository')}</span>
+          <svg
+            aria-hidden="true"
+            className="w-3.5 h-3.5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2.1}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M13.5 6H18m0 0v4.5M18 6l-7.5 7.5M6 6h3m-3 0v12h12v-3"
+            />
           </svg>
         </a>
       </div>
       <div className="grid grid-cols-2 gap-2 text-[11px]">
-        <SkillImportMeta label={t('sidepanel.githubSkillImport.meta.license')} value={source.licenseSpdxId ?? source.licenseName ?? t('sidepanel.githubSkillImport.unknownLicense')} />
-        <SkillImportMeta label={t('sidepanel.githubSkillImport.meta.version')} value={source.packageVersion ?? '-'} />
-        <SkillImportMeta label={t('sidepanel.githubSkillImport.meta.skill')} value={String(preview.skills.length)} />
-        <SkillImportMeta label={t('sidepanel.githubSkillImport.meta.defaultBranch')} value={source.defaultBranch} />
+        <SkillImportMeta
+          label={t('sidepanel.githubSkillImport.meta.license')}
+          value={
+            source.licenseSpdxId ??
+            source.licenseName ??
+            t('sidepanel.githubSkillImport.unknownLicense')
+          }
+        />
+        <SkillImportMeta
+          label={t('sidepanel.githubSkillImport.meta.version')}
+          value={source.packageVersion ?? '-'}
+        />
+        <SkillImportMeta
+          label={t('sidepanel.githubSkillImport.meta.skill')}
+          value={String(preview.skills.length)}
+        />
+        <SkillImportMeta
+          label={t('sidepanel.githubSkillImport.meta.defaultBranch')}
+          value={source.defaultBranch}
+        />
       </div>
       <SkillImportWarningBox
         warnings={warnings}

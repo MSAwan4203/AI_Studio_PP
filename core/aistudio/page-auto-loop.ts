@@ -50,8 +50,7 @@ export function parseAiStudioToolCalls(
   const seen = new Set<string>();
 
   const tagRegex = /<tool_call\s+name="([^"]+)"\s*>([\s\S]*?)<\/tool_call>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = tagRegex.exec(text)) !== null) {
+  for (let match = tagRegex.exec(text); match !== null; match = tagRegex.exec(text)) {
     const raw = match[0];
     const name = match[1]?.trim() ?? '';
     const body = match[2]?.trim() ?? '';
@@ -94,7 +93,9 @@ export function isToolReadOnlyForAutoLoop(
   descriptors: readonly ToolDescriptor[],
 ): boolean {
   if (READ_ONLY_TOOL_NAMES.has(call.name)) return true;
-  const descriptor = descriptors.find((item) => item.name === call.name || item.invocationName === call.name);
+  const descriptor = descriptors.find(
+    (item) => item.name === call.name || item.invocationName === call.name,
+  );
   if (!descriptor) return false;
   return descriptor.execution?.risk === 'low';
 }
@@ -102,13 +103,15 @@ export function isToolReadOnlyForAutoLoop(
 export function formatToolResultsForAiStudio(
   entries: ReadonlyArray<{ call: ToolCall; result: ToolResult }>,
 ): string {
-  return entries
-    .map(({ call, result }) => {
-      const status = result.ok ? 'ok' : 'error';
-      const body = (result.detail || result.summary || '').trim();
-      return `<tool_result name="${call.name}" status="${status}">\n${body}\n</tool_result>`;
-    })
-    .join('\n\n') + '\n';
+  return (
+    entries
+      .map(({ call, result }) => {
+        const status = result.ok ? 'ok' : 'error';
+        const body = (result.detail || result.summary || '').trim();
+        return `<tool_result name="${call.name}" status="${status}">\n${body}\n</tool_result>`;
+      })
+      .join('\n\n') + '\n'
+  );
 }
 
 export class AiStudioPageAutoLoop {
@@ -174,7 +177,10 @@ export class AiStudioPageAutoLoop {
     const promptInput = findAiStudioPromptInput(this.root);
     if (!promptInput) {
       this.setStatus('error', 'AI Studio prompt input not found');
-      this.callbacks.onNotify('Could not find AI Studio prompt input to send tool results.', 'error');
+      this.callbacks.onNotify(
+        'Could not find AI Studio prompt input to send tool results.',
+        'error',
+      );
       return false;
     }
 
@@ -192,13 +198,19 @@ export class AiStudioPageAutoLoop {
         `Sent tool result (${this.stepsUsed}/${this.maxSteps})`,
       );
       if (this.stepsUsed >= this.maxSteps) {
-        this.callbacks.onNotify(`Auto-Loop paused after ${this.maxSteps} autonomous steps. Click Reset to continue.`, 'info');
+        this.callbacks.onNotify(
+          `Auto-Loop paused after ${this.maxSteps} autonomous steps. Click Reset to continue.`,
+          'info',
+        );
       }
       return true;
     }
 
     this.setStatus('watching', 'Inserted tool result — click Run in AI Studio');
-    this.callbacks.onNotify('Inserted tool result into AI Studio prompt. Click Run to continue.', 'info');
+    this.callbacks.onNotify(
+      'Inserted tool result into AI Studio prompt. Click Run to continue.',
+      'info',
+    );
     return false;
   }
 

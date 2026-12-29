@@ -19,10 +19,7 @@ export const DEFAULT_SHELL_MCP_ALLOWLIST_TOOL_NAMES = [
   'local_folder_pick',
 ] as const;
 
-export const LOCAL_SKILL_SHELL_TOOL_NAMES = [
-  'local_skill_preview',
-  'local_folder_pick',
-] as const;
+export const LOCAL_SKILL_SHELL_TOOL_NAMES = ['local_skill_preview', 'local_folder_pick'] as const;
 
 export const LOCAL_FILE_SHELL_TOOL_NAMES = [
   'local_file_stat',
@@ -65,8 +62,10 @@ export function createShellMcpPresetInput(
 export function isShellMcpServer(
   server: Pick<McpServerConfig, 'displayName' | 'transport'>,
 ): boolean {
-  return server.displayName === SHELL_MCP_SERVER_NAME ||
-    server.transport.nativeHost === SHELL_MCP_NATIVE_HOST;
+  return (
+    server.displayName === SHELL_MCP_SERVER_NAME ||
+    server.transport.nativeHost === SHELL_MCP_NATIVE_HOST
+  );
 }
 
 export function buildShellAllowlistUpgrade(allowlist: McpToolAllowlist): McpToolAllowlist | null {
