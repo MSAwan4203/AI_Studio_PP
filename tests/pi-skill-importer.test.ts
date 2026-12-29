@@ -19,7 +19,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../core/mcp/store', () => ({
   getAllMcpServers: vi.fn(),
@@ -77,7 +77,9 @@ describe('SKILL.md parsing contract (pi-ecosystem format)', () => {
 
   it('falls back to H1, then parent directory name, then path', () => {
     expect(parseSkillDoc('# H1 Title\n\nBody', '/skills/a/SKILL.md').name).toBe('h1-title');
-    expect(parseSkillDoc('Body without H1', '/skills/parent-name/SKILL.md').name).toBe('parent-name');
+    expect(parseSkillDoc('Body without H1', '/skills/parent-name/SKILL.md').name).toBe(
+      'parent-name',
+    );
     expect(parseSkillDoc('Body', '/skills/SKILL.md').name).toBe('skills');
   });
 
@@ -94,7 +96,10 @@ describe('SKILL.md parsing contract (pi-ecosystem format)', () => {
     // the whole document being the body (current-gap, owning follow-up:
     // explicit malformed-frontmatter rejection). The contract pins the
     // accepted behavior so a change is visible.
-    const parsed = parseSkillDoc('---\nname: broken\nBody without closing fence', '/skills/x/SKILL.md');
+    const parsed = parseSkillDoc(
+      '---\nname: broken\nBody without closing fence',
+      '/skills/x/SKILL.md',
+    );
     expect(parsed.body).toContain('---');
     expect(parsed.name).toBeTruthy();
   });
@@ -218,8 +223,12 @@ describe('pi-ecosystem SKILL.md end-to-end import compatibility (B3-T5)', () => 
   // flow through the released local-import pipeline unchanged. The pipeline
   // is exercised with the same MCP mock seam as local-skill-importer tests.
   it('imports a pi-ecosystem SKILL.md directory with extra frontmatter fields', async () => {
-    const { executeMcpToolCall, getMcpToolDescriptors, refreshMcpServerDiscovery } = await import('../core/mcp/discovery');
-    const { getAllMcpServers, getMcpToolCache, updateMcpServer } = await import('../core/mcp/store');
+    const { executeMcpToolCall, getMcpToolDescriptors, refreshMcpServerDiscovery } = await import(
+      '../core/mcp/discovery'
+    );
+    const { getAllMcpServers, getMcpToolCache, updateMcpServer } = await import(
+      '../core/mcp/store'
+    );
     const { importLocalSkillSource } = await import('../core/skill/local-importer');
     const { SHELL_MCP_NATIVE_HOST, SHELL_MCP_SERVER_NAME } = await import('../core/shell');
     vi.mocked(getAllMcpServers).mockResolvedValue([]);
@@ -230,7 +239,8 @@ describe('pi-ecosystem SKILL.md end-to-end import compatibility (B3-T5)', () => 
         local: {
           get: vi.fn(async (key: string | string[] | null | undefined) => {
             if (typeof key === 'string') return { [key]: storage[key] };
-            if (Array.isArray(key)) return Object.fromEntries(key.map((item) => [item, storage[item]]));
+            if (Array.isArray(key))
+              return Object.fromEntries(key.map((item) => [item, storage[item]]));
             return { ...storage };
           }),
           set: vi.fn(async (values: Record<string, unknown>) => {
@@ -259,7 +269,10 @@ describe('pi-ecosystem SKILL.md end-to-end import compatibility (B3-T5)', () => 
       enabled: true,
       transport: { kind: 'native_messaging' as const, nativeHost: SHELL_MCP_NATIVE_HOST },
       execution: { enabled: true, mode: 'auto' as const },
-      allowlist: { mode: 'allow' as const, toolNames: ['local_skill_preview', 'local_folder_pick'] },
+      allowlist: {
+        mode: 'allow' as const,
+        toolNames: ['local_skill_preview', 'local_folder_pick'],
+      },
       timeouts: { connectMs: 1, requestMs: 1, discoveryMs: 1 },
       limits: { maxResultBytes: 128_000, maxToolCount: 8 },
       headers: [],
@@ -272,11 +285,14 @@ describe('pi-ecosystem SKILL.md end-to-end import compatibility (B3-T5)', () => 
       updatedAt: 1,
     };
     vi.mocked(getAllMcpServers).mockResolvedValue([shellServer as never]);
-    vi.mocked(updateMcpServer).mockImplementation(async (_id, patch) => ({
-      ...shellServer,
-      ...(patch as object),
-      allowlist: (patch as { allowlist?: unknown }).allowlist ?? shellServer.allowlist,
-    }) as never);
+    vi.mocked(updateMcpServer).mockImplementation(
+      async (_id, patch) =>
+        ({
+          ...shellServer,
+          ...(patch as object),
+          allowlist: (patch as { allowlist?: unknown }).allowlist ?? shellServer.allowlist,
+        }) as never,
+    );
     vi.mocked(refreshMcpServerDiscovery).mockResolvedValue({} as never);
     const now = Date.now();
     vi.mocked(getMcpToolCache).mockResolvedValue({
@@ -330,15 +346,17 @@ describe('pi-ecosystem SKILL.md end-to-end import compatibility (B3-T5)', () => 
       },
     } as never);
 
-    const result = await importLocalSkillSource({
-      rootPath: '/pi/skills/pi-community-tool',
-      selectedPaths: ['SKILL.md'],
-    }, {
-      executeToolCall: (call: ToolCall) => (
-        executeMcpToolCall as unknown as (value: ToolCall) => Promise<ToolResult>
-      )(call),
-      runLocalStateMutation: async (stage) => (await stage())(),
-    });
+    const result = await importLocalSkillSource(
+      {
+        rootPath: '/pi/skills/pi-community-tool',
+        selectedPaths: ['SKILL.md'],
+      },
+      {
+        executeToolCall: (call: ToolCall) =>
+          (executeMcpToolCall as unknown as (value: ToolCall) => Promise<ToolResult>)(call),
+        runLocalStateMutation: async (stage) => (await stage())(),
+      },
+    );
 
     expect(result.ok).toBe(true);
     if (!result.ok) throw new Error(result.error);

@@ -31,11 +31,17 @@ function createLocalSkillPreviewResult(args) {
 
   try {
     const selectedPaths = Array.isArray(args?.selectedPaths)
-      ? new Set(args.selectedPaths.filter(item => typeof item === 'string' && item.trim()).map(normalizeRelativePath))
+      ? new Set(
+          args.selectedPaths
+            .filter((item) => typeof item === 'string' && item.trim())
+            .map(normalizeRelativePath),
+        )
       : null;
     const data = scanLocalSkillFolder(rootInput, selectedPaths);
     return {
-      content: [{ type: 'text', text: `Found ${data.skills.length} local Skill(s) in ${data.rootPath}` }],
+      content: [
+        { type: 'text', text: `Found ${data.skills.length} local Skill(s) in ${data.rootPath}` },
+      ],
       structuredContent: {
         ok: true,
         data,
@@ -62,12 +68,14 @@ function scanLocalSkillFolder(rootInput, selectedPaths) {
     throw new Error(`No SKILL.md found under ${rootPath}`);
   }
   if (allSkillPaths.length > MAX_LOCAL_SKILLS) {
-    warnings.push(`Found ${allSkillPaths.length} Skills; preview is limited to ${MAX_LOCAL_SKILLS}.`);
+    warnings.push(
+      `Found ${allSkillPaths.length} Skills; preview is limited to ${MAX_LOCAL_SKILLS}.`,
+    );
   }
 
   const limitedPaths = allSkillPaths.slice(0, MAX_LOCAL_SKILLS);
   const selected = selectedPaths
-    ? limitedPaths.filter(path => selectedPaths.has(path))
+    ? limitedPaths.filter((path) => selectedPaths.has(path))
     : limitedPaths;
   if (selectedPaths && selected.length === 0) {
     throw new Error('Selected local Skill paths were not found under the root path.');
@@ -88,7 +96,9 @@ function scanLocalSkillFolder(rootInput, selectedPaths) {
     directoryName: basename(rootPath) || rootPath,
     skills,
     warnings: dedupeStrings(warnings),
-    truncated: allSkillPaths.length > MAX_LOCAL_SKILLS || warnings.some(warning => warning.includes('content budget')),
+    truncated:
+      allSkillPaths.length > MAX_LOCAL_SKILLS ||
+      warnings.some((warning) => warning.includes('content budget')),
   };
 }
 
@@ -114,7 +124,12 @@ function readLocalSkill(rootPath, skillPath, usedContentBytes) {
   const content = readTextFile(absoluteSkillPath);
   const directory = normalizeRelativePath(dirname(skillPath));
   const directoryPath = dirname(absoluteSkillPath);
-  const bundle = collectLocalSkillResources(rootPath, directory, content, usedContentBytes + Buffer.byteLength(content, 'utf8'));
+  const bundle = collectLocalSkillResources(
+    rootPath,
+    directory,
+    content,
+    usedContentBytes + Buffer.byteLength(content, 'utf8'),
+  );
   const skill = {
     path: skillPath,
     directory,
@@ -126,7 +141,8 @@ function readLocalSkill(rootPath, skillPath, usedContentBytes) {
     scriptFiles: bundle.scriptFiles,
     warnings: bundle.warnings,
   };
-  const contentBytes = skill.bodyBytes + bundle.includedFiles.reduce((sum, file) => sum + file.bytes, 0);
+  const contentBytes =
+    skill.bodyBytes + bundle.includedFiles.reduce((sum, file) => sum + file.bytes, 0);
   return {
     skill,
     contentBytes,
@@ -137,25 +153,34 @@ function readLocalSkill(rootPath, skillPath, usedContentBytes) {
 function collectLocalSkillResources(rootPath, directory, skillBody, startingContentBytes) {
   const prefix = directory ? directory + '/' : '';
   const candidates = [];
-  walkLocalDirectory(resolveUnderRoot(rootPath, directory || '.'), prefix, (relativePath, absolutePath, entry) => {
-    if (!entry.isFile()) return;
-    const normalized = normalizeRelativePath(relativePath);
-    if (normalized === `${prefix}SKILL.md` || normalized.endsWith('/SKILL.md')) return;
-    const stat = safeStat(absolutePath);
-    if (!stat) return;
-    candidates.push({
-      path: normalized,
-      absolutePath,
-      bytes: stat.size,
-    });
-  }, { stopAtNestedSkillRoots: true });
+  walkLocalDirectory(
+    resolveUnderRoot(rootPath, directory || '.'),
+    prefix,
+    (relativePath, absolutePath, entry) => {
+      if (!entry.isFile()) return;
+      const normalized = normalizeRelativePath(relativePath);
+      if (normalized === `${prefix}SKILL.md` || normalized.endsWith('/SKILL.md')) return;
+      const stat = safeStat(absolutePath);
+      if (!stat) return;
+      candidates.push({
+        path: normalized,
+        absolutePath,
+        bytes: stat.size,
+      });
+    },
+    { stopAtNestedSkillRoots: true },
+  );
 
   const scriptFiles = candidates
-    .filter(candidate => isLocalScriptFile(candidate.path))
+    .filter((candidate) => isLocalScriptFile(candidate.path))
     .map(({ path, bytes }) => ({ path, bytes }));
   const textCandidates = candidates
-    .filter(candidate => isLocalTextResource(candidate.path))
-    .sort((a, b) => rankLocalResource(a.path, skillBody) - rankLocalResource(b.path, skillBody) || a.path.localeCompare(b.path));
+    .filter((candidate) => isLocalTextResource(candidate.path))
+    .sort(
+      (a, b) =>
+        rankLocalResource(a.path, skillBody) - rankLocalResource(b.path, skillBody) ||
+        a.path.localeCompare(b.path),
+    );
 
   const includedFiles = [];
   const omittedFiles = [];
@@ -179,7 +204,9 @@ function collectLocalSkillResources(rootPath, directory, skillBody, startingCont
     }
     if (totalBytes + candidate.bytes > MAX_LOCAL_TOTAL_CONTENT_BYTES) {
       omittedFiles.push({ path: candidate.path, bytes: candidate.bytes });
-      warnings.push(`${candidate.path} was omitted because the local Skill preview reached the content budget.`);
+      warnings.push(
+        `${candidate.path} was omitted because the local Skill preview reached the content budget.`,
+      );
       continue;
     }
 
@@ -199,7 +226,13 @@ function walkLocalDirectory(rootPath, prefix, visit, options = {}) {
     const current = stack.pop();
     const entries = safeReadDirectory(current.absolutePath);
     for (const entry of entries) {
-      if (entry.name === 'node_modules' || entry.name === '.git' || entry.name === '.svn' || entry.name === '.hg') continue;
+      if (
+        entry.name === 'node_modules' ||
+        entry.name === '.git' ||
+        entry.name === '.svn' ||
+        entry.name === '.hg'
+      )
+        continue;
       const absolutePath = join(current.absolutePath, entry.name);
       const relativePath = normalizeRelativePath(join(current.relativePrefix, entry.name));
       visit(relativePath, absolutePath, entry);
@@ -240,7 +273,9 @@ function pathExtension(path) {
 }
 
 function normalizeRelativePath(path) {
-  const normalized = String(path || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+  const normalized = String(path || '')
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/g, '');
   return normalized === '.' ? '' : normalized;
 }
 

@@ -1,11 +1,7 @@
 const MAX_TRACKED_USAGE_PROGRESS = 200;
 
 export interface UsageProgressWriteCoordinator {
-  persist(
-    requestId: string,
-    signature: string,
-    write: () => Promise<void>,
-  ): Promise<boolean>;
+  persist(requestId: string, signature: string, write: () => Promise<void>): Promise<boolean>;
 }
 
 /**

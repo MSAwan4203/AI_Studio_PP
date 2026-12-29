@@ -7,10 +7,7 @@ import PresetForm from '../components/PresetForm';
 import { SkeletonList, useBanner, useConfirm } from '../components/settings/primitives';
 import { useI18n } from '../i18n';
 import { createRequestGenerationFence } from '../async-state';
-import {
-  decodeRuntimeResponse,
-  getRuntimeErrorMessage,
-} from '../runtime-response';
+import { decodeRuntimeResponse, getRuntimeErrorMessage } from '../runtime-response';
 import { sidepanelRuntimeClient } from '../runtime-client';
 
 export default function PresetPage() {
@@ -27,9 +24,12 @@ export default function PresetPage() {
   const { confirm, node: confirmNode } = useConfirm();
 
   const showOperationError = (error: unknown) => {
-    banner.show('error', t('sidepanel.presetPage.operationFailed', {
-      error: getRuntimeErrorMessage(error),
-    }));
+    banner.show(
+      'error',
+      t('sidepanel.presetPage.operationFailed', {
+        error: getRuntimeErrorMessage(error),
+      }),
+    );
   };
 
   const load = async () => {
@@ -48,11 +48,12 @@ export default function PresetPage() {
           {
             acceptFailure: true,
             unavailableMessage: t('sidepanel.presetPage.backendUnavailable'),
-            decode: (value) => decodeRuntimeResponse(
-              value,
-              (candidate) => decodeActivePreset(candidate, 'activePresetResponse'),
-              t('sidepanel.presetPage.backendUnavailable'),
-            ),
+            decode: (value) =>
+              decodeRuntimeResponse(
+                value,
+                (candidate) => decodeActivePreset(candidate, 'activePresetResponse'),
+                t('sidepanel.presetPage.backendUnavailable'),
+              ),
           },
         ),
       ]);
@@ -68,9 +69,11 @@ export default function PresetPage() {
       if (loadFence.current.isCurrent(generation)) setLoading(false);
     }
   };
+  const loadRef = useRef(load);
+  loadRef.current = load;
 
   useEffect(() => {
-    void load();
+    void loadRef.current();
     return () => loadFence.current.invalidate();
   }, []);
 
@@ -101,7 +104,8 @@ export default function PresetPage() {
       for (const { name, content } of entries) {
         if (!content) continue;
         const now = Date.now();
-        await sidepanelRuntimeClient.request({
+        await sidepanelRuntimeClient.request(
+          {
             type: 'SAVE_PRESET',
             payload: {
               id: crypto.randomUUID(),
@@ -110,7 +114,9 @@ export default function PresetPage() {
               createdAt: now,
               updatedAt: now,
             } satisfies SystemPromptPreset,
-          }, { unavailableMessage: t('sidepanel.presetPage.backendUnavailable') });
+          },
+          { unavailableMessage: t('sidepanel.presetPage.backendUnavailable') },
+        );
       }
       await load();
     } catch (error) {
@@ -182,8 +188,10 @@ export default function PresetPage() {
       <PageIntro
         title={t('sidepanel.presetPage.title')}
         description={t('sidepanel.presetPage.description')}
-        meta={activeId ? t('sidepanel.presetPage.activeMeta') : t('sidepanel.presetPage.inactiveMeta')}
-        actions={(
+        meta={
+          activeId ? t('sidepanel.presetPage.activeMeta') : t('sidepanel.presetPage.inactiveMeta')
+        }
+        actions={
           <>
             <input
               ref={fileInputRef}
@@ -194,25 +202,48 @@ export default function PresetPage() {
               onChange={(e) => e.target.files?.length && handleImportFiles(e.target.files)}
             />
             <button
+              type="button"
               onClick={() => fileInputRef.current?.click()}
               className="ds-btn-cancel px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center gap-1"
             >
-              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+              <svg
+                aria-hidden="true"
+                className="w-3 h-3"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"
+                />
               </svg>
               {t('sidepanel.presetPage.import')}
             </button>
             <button
-              onClick={() => { setEditing(undefined); setShowForm(!showForm); }}
+              type="button"
+              onClick={() => {
+                setEditing(undefined);
+                setShowForm(!showForm);
+              }}
               className="ds-btn-primary px-3 py-1.5 text-xs font-medium text-white rounded-lg transition-all duration-150 flex items-center gap-1"
             >
-              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <svg
+                aria-hidden="true"
+                className="w-3 h-3"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
               </svg>
               {t('sidepanel.presetPage.create')}
             </button>
           </>
-        )}
+        }
       />
 
       {showForm && (
@@ -229,8 +260,19 @@ export default function PresetPage() {
       ) : presets.length === 0 && loadFailed ? null : presets.length === 0 ? (
         <div className="ds-empty-state">
           <div className="ds-empty-state-icon">
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            <svg
+              aria-hidden="true"
+              className="w-6 h-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={1.8}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+              />
             </svg>
           </div>
           <div className="ds-empty-state-title">{t('sidepanel.presetPage.empty')}</div>
@@ -239,9 +281,9 @@ export default function PresetPage() {
       ) : (
         <>
           <div className="space-y-2">
-            {presets.map((p, index) => (
+            {presets.map((p) => (
               <PresetCard
-                key={`${p.id}:${index}`}
+                key={p.id}
                 preset={p}
                 isActive={p.id === activeId}
                 onActivate={() => handleActivate(p.id)}

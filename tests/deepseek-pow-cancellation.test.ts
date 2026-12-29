@@ -29,10 +29,10 @@ describe('Legacy DeepSeek PoW removal', () => {
 
     await expect(
       solvePowChallengeLocally(SAMPLE_CHALLENGE, undefined, new AbortController().signal),
-    ).rejects.toSatisfy((error: unknown) => (
-      error instanceof DeepSeekPowError
-      && error.message === LEGACY_DEEPSEEK_POW_REMOVED_MESSAGE
-    ));
+    ).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof DeepSeekPowError && error.message === LEGACY_DEEPSEEK_POW_REMOVED_MESSAGE,
+    );
 
     expect(fetchMock).not.toHaveBeenCalled();
     expect(instantiateSpy).not.toHaveBeenCalled();
@@ -57,30 +57,39 @@ describe('Legacy DeepSeek PoW removal', () => {
   });
 
   it('surfaces DeepSeekPowError cleanly from createPowHeadersForPath without double-wrapping', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-      data: {
-        biz_code: 0,
-        biz_data: {
-          challenge: {
-            algorithm: SAMPLE_CHALLENGE.algorithm,
-            challenge: SAMPLE_CHALLENGE.challenge,
-            salt: SAMPLE_CHALLENGE.salt,
-            difficulty: SAMPLE_CHALLENGE.difficulty,
-            signature: SAMPLE_CHALLENGE.signature,
-            expire_at: SAMPLE_CHALLENGE.expireAt,
-          },
-        },
-      },
-    }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({
+              data: {
+                biz_code: 0,
+                biz_data: {
+                  challenge: {
+                    algorithm: SAMPLE_CHALLENGE.algorithm,
+                    challenge: SAMPLE_CHALLENGE.challenge,
+                    salt: SAMPLE_CHALLENGE.salt,
+                    difficulty: SAMPLE_CHALLENGE.difficulty,
+                    signature: SAMPLE_CHALLENGE.signature,
+                    expire_at: SAMPLE_CHALLENGE.expireAt,
+                  },
+                },
+              },
+            }),
+            {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            },
+          ),
+      ),
+    );
 
     await expect(
       createPowHeadersForPath({ authorization: 'Bearer test-token' }, '/api/v0/chat/completion'),
-    ).rejects.toSatisfy((error: unknown) => (
-      error instanceof DeepSeekPowError
-      && error.message === LEGACY_DEEPSEEK_POW_REMOVED_MESSAGE
-    ));
+    ).rejects.toSatisfy(
+      (error: unknown) =>
+        error instanceof DeepSeekPowError && error.message === LEGACY_DEEPSEEK_POW_REMOVED_MESSAGE,
+    );
   });
 });
