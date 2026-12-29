@@ -55,14 +55,11 @@ export const REJECTED_LEGACY_ARTIFACT_STATES = {
   ],
 } as const;
 
-export const LEGACY_ARTIFACTS_OVER_RETENTION_LIMIT = Array.from(
-  { length: 51 },
-  (_, index) => ({
-    ...LEGACY_ARTIFACT_RECORD,
-    id: `artifact-contract-${String(index).padStart(2, '0')}`,
-    filename: `contract-${String(index).padStart(2, '0')}.md`,
-    content: `# Persistence contract ${index}`,
-    sizeBytes: 24 + String(index).length,
-    createdAt: 1_000 + index,
-  }),
-);
+export const LEGACY_ARTIFACTS_OVER_RETENTION_LIMIT = Array.from({ length: 51 }, (_, index) => ({
+  ...LEGACY_ARTIFACT_RECORD,
+  id: `artifact-contract-${String(index).padStart(2, '0')}`,
+  filename: `contract-${String(index).padStart(2, '0')}.md`,
+  content: `# Persistence contract ${index}`,
+  sizeBytes: 24 + String(index).length,
+  createdAt: 1_000 + index,
+}));

@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // @ts-ignore - .mjs files have no type declarations; tested via runtime only
@@ -66,7 +66,7 @@ describe('installer createWrapper + detectLogFile round-trip', () => {
     tempRoots.push(dir);
     const hostPath = join(dir, 'shell-mcp-host.mjs');
     writeFileSync(hostPath, '', 'utf8');
-    const logFile = '/tmp/o\'reilly/dpp-host.log';
+    const logFile = "/tmp/o'reilly/dpp-host.log";
 
     const wrapperPath = createWrapper(hostPath, logFile);
     expect(detectLogFile(wrapperPath)).toBe(logFile);
@@ -126,8 +126,9 @@ describe('installer createWrapper + detectLogFile round-trip', () => {
     const hostPath = join(dir, 'shell-mcp-host.mjs');
     writeFileSync(hostPath, '', 'utf8');
 
-    expect(() => createWrapper(hostPath, '/tmp/host.log\nmalicious-command'))
-      .toThrow('--log-file must be a single filesystem path without control characters.');
+    expect(() => createWrapper(hostPath, '/tmp/host.log\nmalicious-command')).toThrow(
+      '--log-file must be a single filesystem path without control characters.',
+    );
   });
 });
 
@@ -162,14 +163,20 @@ describe('installer createNativeHostManifest', () => {
   const wrapperPath = '/tmp/shell-mcp-host';
 
   it('uses the default Firefox extension ID when --extension-id is omitted', () => {
-    const manifest = createNativeHostManifest({ browser: 'firefox', extensionId: null }, wrapperPath);
+    const manifest = createNativeHostManifest(
+      { browser: 'firefox', extensionId: null },
+      wrapperPath,
+    );
     expect(FIREFOX_EXTENSION_ID).toBe('aistudio-pp@local.extension');
     expect(manifest.allowed_extensions).toEqual(['aistudio-pp@local.extension']);
     expect(manifest.allowed_origins).toBeUndefined();
   });
 
   it('falls back to the default Firefox extension ID when --extension-id is whitespace', () => {
-    const manifest = createNativeHostManifest({ browser: 'firefox', extensionId: '   \t  ' }, wrapperPath);
+    const manifest = createNativeHostManifest(
+      { browser: 'firefox', extensionId: '   \t  ' },
+      wrapperPath,
+    );
     expect(manifest.allowed_extensions).toEqual([FIREFOX_EXTENSION_ID]);
   });
 
@@ -184,10 +191,14 @@ describe('installer createNativeHostManifest', () => {
 
   it('requires --extension-id and emits allowed_origins for Chrome, Chromium, and Edge', () => {
     for (const browser of ['chrome', 'chromium', 'edge']) {
-      expect(() => createNativeHostManifest({ browser, extensionId: null }, wrapperPath))
-        .toThrow('--extension-id is required for Chrome/Edge/Chromium.');
+      expect(() => createNativeHostManifest({ browser, extensionId: null }, wrapperPath)).toThrow(
+        '--extension-id is required for Chrome/Edge/Chromium.',
+      );
 
-      const manifest = createNativeHostManifest({ browser, extensionId: 'abcdefghijklmnop' }, wrapperPath);
+      const manifest = createNativeHostManifest(
+        { browser, extensionId: 'abcdefghijklmnop' },
+        wrapperPath,
+      );
       expect(manifest.allowed_origins).toEqual(['chrome-extension://abcdefghijklmnop/']);
       expect(manifest.allowed_extensions).toBeUndefined();
     }

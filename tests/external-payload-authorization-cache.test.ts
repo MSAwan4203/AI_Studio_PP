@@ -15,8 +15,15 @@ describe('external payload authorization cache', () => {
 
     expect(cache.has(binding, 1_500)).toBe(true);
     expect(cache.has({ ...binding, invocationName: 'local_file_write' }, 1_500)).toBe(false);
-    expect(cache.has({ ...binding, subject: { ...binding.subject, documentSessionId: 'document-2' } }, 1_500)).toBe(false);
-    expect(cache.has({ ...binding, subject: { ...binding.subject, chatSessionId: 'chat-2' } }, 1_500)).toBe(false);
+    expect(
+      cache.has(
+        { ...binding, subject: { ...binding.subject, documentSessionId: 'document-2' } },
+        1_500,
+      ),
+    ).toBe(false);
+    expect(
+      cache.has({ ...binding, subject: { ...binding.subject, chatSessionId: 'chat-2' } }, 1_500),
+    ).toBe(false);
   });
 
   it('expires a cached collection capability at the grant deadline', () => {

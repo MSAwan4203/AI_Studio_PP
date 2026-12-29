@@ -7,7 +7,9 @@ import type {
   ExportedSession,
 } from './types';
 
-export function createConversationExportMarkdownArtifact(exportData: ConversationExport): ConversationExportArtifact {
+export function createConversationExportMarkdownArtifact(
+  exportData: ConversationExport,
+): ConversationExportArtifact {
   return {
     format: 'markdown',
     filename: createExportFilename(exportData, 'md'),
@@ -49,7 +51,10 @@ export function renderConversationExportMarkdown(exportData: ConversationExport)
     lines.push('');
   }
 
-  return `${lines.join('\n').replace(/\n{3,}/g, '\n\n').trim()}\n`;
+  return `${lines
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()}\n`;
 }
 
 function renderSession(session: ExportedSession, attachments: ExportedAttachment[]): string[] {
@@ -87,9 +92,10 @@ function renderMessage(message: ExportedMessage, attachments: ExportedAttachment
     for (const ref of message.attachmentRefs) {
       const attachment = attachments.find((item) => item.id === ref.id);
       const label = attachment?.fileName ?? ref.id;
-      const size = attachment?.sizeBytes === null || attachment?.sizeBytes === undefined
-        ? ''
-        : `, ${formatBytes(attachment.sizeBytes)}`;
+      const size =
+        attachment?.sizeBytes === null || attachment?.sizeBytes === undefined
+          ? ''
+          : `, ${formatBytes(attachment.sizeBytes)}`;
       lines.push(`- ${label} (${ref.id}${size})`);
     }
   }
@@ -104,13 +110,20 @@ function renderAttachment(attachment: ExportedAttachment): string {
     `status=${attachment.status}`,
     attachment.sizeBytes === null ? null : `size=${formatBytes(attachment.sizeBytes)}`,
     attachment.mimeType ? `type=${attachment.mimeType}` : null,
-    attachment.sourceMessageIds.length > 0 ? `messages=${attachment.sourceMessageIds.join(',')}` : null,
+    attachment.sourceMessageIds.length > 0
+      ? `messages=${attachment.sourceMessageIds.join(',')}`
+      : null,
   ].filter((part): part is string => Boolean(part));
   return `- ${parts.join('; ')}`;
 }
 
 function escapeMarkdownHeading(text: string): string {
-  return text.replace(/\s+/g, ' ').trim().replace(/^#+\s*/, '') || '未命名对话';
+  return (
+    text
+      .replace(/\s+/g, ' ')
+      .trim()
+      .replace(/^#+\s*/, '') || '未命名对话'
+  );
 }
 
 function formatBytes(bytes: number): string {
