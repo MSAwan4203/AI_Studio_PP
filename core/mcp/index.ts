@@ -102,6 +102,7 @@ export {
 
 export {
   McpTransportError,
+  computeRetryDelayMs,
   createMcpBridgeTransport,
   createMcpHttpTransport,
   createMcpNativeMessagingTransport,
@@ -114,9 +115,13 @@ export {
   getMcpEndpointUrl,
   getMcpOriginPattern,
   hasMcpServerOriginPermission,
+  isRetryableHttpStatus,
   normalizeJsonRpcResponse,
+  parseRetryAfterMs,
+  parseSseEvent,
   readJsonRpcResponse,
   readSseJsonRpcResponse,
+  sleepWithAbort,
 } from './transports';
 
 export type {

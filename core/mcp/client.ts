@@ -25,6 +25,7 @@ import { getExtensionVersion } from '../version';
 import { MCP_PROTOCOL_VERSION, MCP_SUPPORTED_PROTOCOL_VERSIONS } from './constants';
 import { createMcpDescriptorId, createMcpInvocationName } from './descriptor-identity';
 import { isShellMcpServer } from '../shell/policy';
+import { McpTransportError } from './transports/common';
 
 const CLIENT_NAME = 'DeepSeek++';
 
@@ -176,6 +177,10 @@ export async function callMcpTool(
     return callLocalFileReadAuto(server, transport, options);
   }
 
+  const retryOnAmbiguousFailure =
+    options.descriptor?.annotations?.readOnlyHint === 'true' &&
+    options.descriptor?.annotations?.destructiveHint !== 'true';
+
   try {
     const response = await transport.request<Record<string, unknown>, McpCallToolResult>(
       createMcpRequest('tools/call', {
@@ -186,6 +191,7 @@ export async function callMcpTool(
         timeoutMs: options.timeoutMs ?? server.timeouts.requestMs,
         maxResponseBytes: options.maxResultBytes ?? server.limits.maxResultBytes,
         signal: options.signal,
+        retryOnAmbiguousFailure,
       },
     );
     const result = unwrapMcpResponse(response, 'mcp_tool_call_failed') as McpCallToolResult;
@@ -209,9 +215,15 @@ export async function callMcpTool(
       completedAt: Date.now(),
       durationMs: Date.now() - startedAt,
       error: {
-        code: err instanceof McpProtocolError ? err.code : 'mcp_tool_call_failed',
+        code:
+          err instanceof McpProtocolError || err instanceof McpTransportError
+            ? err.code
+            : 'mcp_tool_call_failed',
         message: err instanceof Error ? err.message : String(err),
-        retryable: err instanceof McpProtocolError ? err.retryable : true,
+        retryable:
+          err instanceof McpProtocolError || err instanceof McpTransportError
+            ? err.retryable
+            : true,
         details:
           err instanceof McpProtocolError && err.details?.externalOutcome === 'confirmed'
             ? err.details
