@@ -112,7 +112,12 @@ describe('Shell Host modular runtime ownership', () => {
       cwd: resolve('packages/shell-host'),
       encoding: 'utf8',
     });
-    const [{ filename }] = JSON.parse(packOutput) as Array<{ filename: string }>;
+    const jsonStart = packOutput.indexOf('[');
+    const jsonEnd = packOutput.lastIndexOf(']');
+    const [{ filename }] = JSON.parse(packOutput.slice(jsonStart, jsonEnd + 1)) as Array<{ filename: string }>;
+    expect(existsSync(resolve('packages/shell-host/LICENSE'))).toBe(false);
+    expect(existsSync(resolve('packages/shell-host/NOTICE'))).toBe(false);
+
     const tarball = resolve(packDir, filename);
     execFileSync(npm, [
       'install',
@@ -127,6 +132,8 @@ describe('Shell Host modular runtime ownership', () => {
 
     const installedRoot = join(installDir, 'node_modules', shellPackage.name);
     const installedPackage = readJson(join(installedRoot, 'package.json'));
+    expect(readFileSync(join(installedRoot, 'LICENSE'))).toEqual(readFileSync(resolve('LICENSE')));
+    expect(readFileSync(join(installedRoot, 'NOTICE'))).toEqual(readFileSync(resolve('NOTICE')));
     const hostPath = join(installedRoot, 'native', 'shell-mcp-host.mjs');
     expect(existsSync(hostPath)).toBe(true);
 

@@ -2,6 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   MULTIMODAL_MCP_PACKAGE_NAME,
 } from '../../../core/multimodal';
+import {
+  SHELL_HOST_PACKAGE_NAME,
+} from '../../../core/shell';
 import type { LocaleMessageKey, MessageParams, SupportedLocale } from '../../../core/i18n';
 import type {
   McpCapabilityExposureMode,
@@ -1498,7 +1501,7 @@ function shellInstallCommand(): {
   const extensionArg = usesExtensionId ? ` --extension-id ${chrome.runtime.id || '<extension-id>'}` : '';
   const installArgs = `install --browser ${browser}${extensionArg} --skip-officecli`;
   const localCommand = `npm run shell:install -- ${installArgs}`;
-  const publishedCommand = `npx deepseek-pp-shell-host ${installArgs}`;
+  const publishedCommand = `npx ${SHELL_HOST_PACKAGE_NAME} ${installArgs}`;
 
   if (isUnpackedExtension()) {
     return { browser, command: localCommand, fallbackCommand: publishedCommand, usesExtensionId, mode: 'local' };

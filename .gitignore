@@ -43,3 +43,7 @@ docs/archives/*
 
 # Local-only secret config (kept on disk, never committed)
 firebase-applet-config.json
+
+# Transient prepack copies synced from root LICENSE and NOTICE
+packages/shell-host/LICENSE
+packages/shell-host/NOTICE

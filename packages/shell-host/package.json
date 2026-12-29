@@ -1,19 +1,35 @@
 {
-  "name": "deepseek-pp-shell-host",
+  "name": "@aistudio-plus-plus/shell-host",
   "version": "1.14.0",
   "description": "Native Messaging Shell MCP host installer for AI Studio++",
   "type": "module",
   "private": false,
   "license": "Apache-2.0",
+  "author": "MSAwan4203",
+  "homepage": "https://github.com/MSAwan4203/AI_Studio_PP#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MSAwan4203/AI_Studio_PP.git",
+    "directory": "packages/shell-host"
+  },
+  "bugs": {
+    "url": "https://github.com/MSAwan4203/AI_Studio_PP/issues"
+  },
   "bin": {
-    "deepseek-pp-shell-host": "bin/deepseek-pp-shell-host.mjs"
+    "aistudio-shell-host": "bin/aistudio-shell-host.mjs"
   },
   "files": [
+    "LICENSE",
+    "NOTICE",
     "bin/",
     "lib/",
     "native/",
     "README.md"
   ],
+  "scripts": {
+    "prepack": "node -e \"import { copyFileSync } from 'node:fs'; import { resolve } from 'node:path'; for (const f of ['LICENSE', 'NOTICE']) copyFileSync(resolve('..', '..', f), resolve(f));\"",
+    "postpack": "node -e \"import { rmSync } from 'node:fs'; import { resolve } from 'node:path'; for (const f of ['LICENSE', 'NOTICE']) rmSync(resolve(f), { force: true });\""
+  },
   "engines": {
     "node": ">=18.17"
   },

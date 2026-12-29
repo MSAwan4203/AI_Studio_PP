@@ -80,8 +80,13 @@ jobs:
           TAG="${INPUT_TAG:-${GITHUB_REF_NAME}}"
           VERSION="${TAG#v}"
           ROOT_VERSION="$(node -p "require('./package.json').version")"
+          SHELL_PACKAGE_NAME="$(node -p "require('./packages/shell-host/package.json').name")"
           SHELL_VERSION="$(node -p "require('./packages/shell-host/package.json').version")"
 
+          if [ -z "$SHELL_PACKAGE_NAME" ]; then
+            echo "packages/shell-host/package.json name is missing" >&2
+            exit 1
+          fi
           if [ "$ROOT_VERSION" != "$VERSION" ]; then
             echo "package.json version $ROOT_VERSION does not match release tag $TAG" >&2
             exit 1
@@ -92,7 +97,7 @@ jobs:
           fi
 
           read_published_version() {
-            npm view "deepseek-pp-shell-host@$VERSION" version --prefer-online 2>/dev/null || true
+            npm view "${SHELL_PACKAGE_NAME}@${VERSION}" version --prefer-online 2>/dev/null || true
           }
 
           wait_for_published_version() {
@@ -112,18 +117,18 @@ jobs:
           }
 
           if wait_for_published_version 1; then
-            echo "deepseek-pp-shell-host@$VERSION is already published"
+            echo "${SHELL_PACKAGE_NAME}@${VERSION} is already published"
             exit 0
           fi
 
           if [ -z "$NODE_AUTH_TOKEN" ]; then
-            echo "NPM_TOKEN secret is required because deepseek-pp-shell-host@$VERSION is not published." >&2
+            echo "NPM_TOKEN secret is required because ${SHELL_PACKAGE_NAME}@${VERSION} is not published." >&2
             exit 1
           fi
 
           npm publish --workspace packages/shell-host --access public
           if ! wait_for_published_version 12; then
-            echo "npm publish completed but registry does not expose deepseek-pp-shell-host@$VERSION" >&2
+            echo "npm publish completed but registry does not expose ${SHELL_PACKAGE_NAME}@${VERSION}" >&2
             exit 1
           fi
 

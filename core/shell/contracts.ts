@@ -2,6 +2,7 @@ import type { ToolRiskLevel } from '../tool/types';
 
 export const SHELL_MCP_SERVER_NAME = 'Shell Local';
 export const SHELL_MCP_NATIVE_HOST = 'com.deepseek_pp.shell';
+export const SHELL_HOST_PACKAGE_NAME = '@aistudio-plus-plus/shell-host';
 
 export const OFFICECLI_BIN_PATH = 'officecli';
 
