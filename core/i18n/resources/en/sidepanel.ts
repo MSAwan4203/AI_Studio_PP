@@ -206,14 +206,14 @@ export const sidepanel = {
   },
   whatsNew: {
     title: "What's new",
-    subtitle: 'This release adds Browser Control and tightens side-panel feedback, third-party Skill management, and permission copy.',
+    subtitle: 'AI Studio++ 1.14.0 adds local companion pairing, automatic System Instructions sync, and Strict Read-Only MCP.',
     versionBadge: 'v{version}',
     dismiss: 'Got it',
     items: {
-      browserControl: 'Browser Control can select a target tab from the side panel and perform visible web actions for AI Studio++.',
-      browserControlBoundary: 'Browser Control stays off by default and only adds text snapshots and browser action tools to new conversations after it is enabled.',
-      sidepanelFeedback: 'Saved items, projects, and prompt controls now show clearer success, failure, and unavailable-state feedback.',
-      thirdPartySkills: 'Third-party Skills are grouped by source and can be enabled, disabled, checked for updates, or synced independently.',
+      localCompanionSync: 'Pair with the local companion to auto-sync System Instructions, presets, and read-only Auto-Loop without a Gemini API key.',
+      strictReadOnlyMcp: 'Strict Read-Only MCP for GitHub, Sentry, Cloudflare, and custom HTTP/stdio servers blocks write and deploy tools.',
+      memoryAndSkills: 'Manage long-term memory, / slash-command Skills, and confined local workspace tools with write approval.',
+      floatingChatAndSync: 'Toggleable floating chat on webpages, optional Browser Control, and private Google Drive appDataFolder sync.',
     },
   },
   memoryPage: {

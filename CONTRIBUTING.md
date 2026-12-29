@@ -32,16 +32,24 @@ npm run verify:mcp:mock
 npm run verify:automation
 ```
 
-4. Provide evidence for user-facing features.
-   - If the PR adds or changes a feature, UI workflow, browser permission path, built-in tool, MCP flow, automation flow, or continuation-loop behavior, attach screenshots or a short screen recording in the PR.
+4. Keep the PR template headings intact for non-draft PRs.
+   - `.github/workflows/pr-contribution-rules.yml` automatically validates every non-draft PR against these four required template headings:
+     - `## PR Type` — check at least one category that applies.
+     - `## Latest Codebase Confirmation` — check the confirmation box that the PR is based on the latest `main` branch.
+     - `## Local Validation` — fill in both `Commands run:` and `Result summary:` (do not leave either blank).
+     - `## Local Feature Evidence` — required for user-facing changes (see below).
+
+5. Provide evidence for user-facing features.
+   - If `User-facing feature or behavior change` is checked in `## PR Type` (for example, adding or changing a feature, UI workflow, browser permission path, built-in tool, MCP flow, automation flow, or continuation-loop behavior), attach screenshots or a short screen recording (or a Markdown image / direct image or video URL) under `## Local Feature Evidence`.
    - The evidence must show:
      - the extension loaded locally from the latest code or this PR head;
      - the feature enabled or configured when applicable;
      - successful use of the feature;
      - the visible result or output;
      - result feedback or continuation behavior when the feature participates in agent loops.
+   - **Repository owner exemption**: PRs authored by the repository owner (`pr.user.login === context.repo.owner`) are exempt from the automated `Local Feature Evidence` screenshot/recording check because owner-authored PRs are self-reviewed against the released build and validated by automated suites. External contributors must provide visual evidence for user-facing changes.
 
-5. Do not hide failures.
+6. Do not hide failures.
    - Report failing commands, browser errors, and limitations in the PR body.
    - Do not add silent fallbacks, mock success paths, or swallowed errors to make a feature appear to work.
 

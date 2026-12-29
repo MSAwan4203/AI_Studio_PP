@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   dismissWhatsNew,
@@ -5,6 +6,7 @@ import {
   hasPendingWhatsNew,
   markWhatsNewPending,
   shouldShowWhatsNew,
+  WHATS_NEW_VERSION,
 } from '../core/whats-new';
 
 const LAST_SEEN_VERSION_KEY = 'deepseek_pp_whats_new_dismissed_version';
@@ -91,5 +93,10 @@ describe('whats-new state', () => {
 
     expect(storage[PENDING_UPDATE_VERSION_KEY]).toBeUndefined();
     expect(await hasPendingWhatsNew()).toBe(false);
+  });
+
+  it('matches the package.json version via WHATS_NEW_VERSION', () => {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
+    expect(WHATS_NEW_VERSION).toBe(pkg.version);
   });
 });

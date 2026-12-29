@@ -206,14 +206,14 @@ export const sidepanel = {
   },
   whatsNew: {
     title: '版本更新内容',
-    subtitle: '本次重点新增浏览器控制，并继续收紧侧边栏反馈、第三方 Skill 管理和权限说明。',
+    subtitle: 'AI Studio++ 1.14.0 新增本地伴侣配对、系统指令自动同步与严格只读 MCP。',
     versionBadge: 'v{version}',
     dismiss: '知道了',
     items: {
-      browserControl: '浏览器控制可在侧边栏选择目标标签页，让 AI Studio++ 执行可见网页操作。',
-      browserControlBoundary: '浏览器控制默认关闭，启用后只向新会话提供文本快照和浏览器动作工具。',
-      sidepanelFeedback: '保存项、项目和提示词控制增加更明确的成功、失败和不可用状态反馈。',
-      thirdPartySkills: '第三方 Skill 会按来源分组展示，可单独启用、停用、检查更新或同步。',
+      localCompanionSync: '本地伴侣配对后自动同步系统指令、预设与只读 Auto-Loop，无需 Gemini API Key。',
+      strictReadOnlyMcp: '严格只读 MCP 支持 GitHub、Sentry、Cloudflare 与自定义 HTTP/stdio，自动拦截写入与部署工具。',
+      memoryAndSkills: '侧边栏管理长期记忆、/ 斜杠命令 Skill，以及需审批的受限本地工作区工具。',
+      floatingChatAndSync: '支持网页悬浮聊天开关、可选浏览器控制及 Google Drive 私有应用目录备份同步。',
     },
   },
   memoryPage: {

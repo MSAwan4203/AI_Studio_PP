@@ -12,11 +12,13 @@ export interface WhatsNewState {
   pendingUpdate: boolean;
 }
 
+export const WHATS_NEW_VERSION = '1.14.0';
+
 export const WHATS_NEW_ITEMS: WhatsNewItem[] = [
-  { id: 'browser-control', titleKey: 'sidepanel.whatsNew.items.browserControl' },
-  { id: 'browser-control-boundary', titleKey: 'sidepanel.whatsNew.items.browserControlBoundary' },
-  { id: 'sidepanel-feedback', titleKey: 'sidepanel.whatsNew.items.sidepanelFeedback' },
-  { id: 'third-party-skills', titleKey: 'sidepanel.whatsNew.items.thirdPartySkills' },
+  { id: 'local-companion-sync', titleKey: 'sidepanel.whatsNew.items.localCompanionSync' },
+  { id: 'strict-readonly-mcp', titleKey: 'sidepanel.whatsNew.items.strictReadOnlyMcp' },
+  { id: 'memory-and-skills', titleKey: 'sidepanel.whatsNew.items.memoryAndSkills' },
+  { id: 'floating-chat-and-sync', titleKey: 'sidepanel.whatsNew.items.floatingChatAndSync' },
 ];
 
 const LAST_SEEN_VERSION_KEY = 'deepseek_pp_whats_new_dismissed_version';

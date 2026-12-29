@@ -3,103 +3,180 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, statSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const root = resolve(import.meta.dirname, '..');
-const packageJson = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
-const version = packageJson.version;
-const distDir = resolve(root, 'dist');
 const failures = [];
+let packageJson;
+let version;
+let distDir;
 const pyodidePolicyEntry = 'scripts/pyodide-package-policy.json';
-const pyodidePolicy = readPyodidePolicy(resolve(root, pyodidePolicyEntry));
+let pyodidePolicy;
 const bundledSkillPolicyEntry = 'scripts/bundled-skill-package-policy.json';
-const bundledSkillPolicy = readBundledSkillPolicy(resolve(root, bundledSkillPolicyEntry));
-const bundledSkillSourceRoots = {
-  officecli: resolve(root, 'core/skill/officecli-official'),
-  'spec-driven-develop': resolve(root, 'core/skill/spec-driven-develop-official'),
-};
-const bundledSkillGroups = {
-  officecli: collectFiles(bundledSkillSourceRoots.officecli).filter((path) =>
-    /^skills\/[^/]+\/SKILL\.md$/.test(path) || path === 'styles/INDEX.md',
-  ),
-  'spec-driven-develop': collectFiles(bundledSkillSourceRoots['spec-driven-develop']).filter((path) =>
-    /\.(?:md|py|sh|js)$/.test(path),
-  ),
-};
+let bundledSkillPolicy;
+let bundledSkillSourceRoots;
+let bundledSkillGroups;
 
-const extensionZips = ['chrome', 'edge', 'firefox'].map((browser) => ({
-  browser,
-  path: resolve(distDir, `aistudio-plus-plus-${version}-${browser}.zip`),
-}));
-const sourceZip = resolve(distDir, `aistudio-plus-plus-${version}-sources.zip`);
-
-for (const zip of extensionZips) {
-  assertFile(zip.path, `${zip.browser} zip`);
-  if (!existsSync(zip.path)) continue;
-
-  assertSingleExtensionManifest(zip.browser, zip.path);
-  const manifest = readZipJson(zip.path, 'manifest.json');
-  if (!manifest) continue;
-  if (manifest.version !== version) {
-    failures.push(`${zip.browser} zip manifest version ${manifest.version} does not match ${version}`);
-  }
-  if (manifest.name !== '__MSG_extension_name__') {
-    failures.push(`${zip.browser} zip manifest name mismatch: ${manifest.name}`);
-  }
-  if (manifest.default_locale !== 'en') {
-    failures.push(`${zip.browser} zip default_locale mismatch: ${manifest.default_locale}`);
-  }
-  assertZipContains(zip.path, 'background.js', `${zip.browser} zip must contain background.js`);
-  assertZipContains(zip.path, '_locales/en/messages.json', `${zip.browser} zip must contain English locale messages`);
-  assertZipContains(zip.path, '_locales/zh_CN/messages.json', `${zip.browser} zip must contain Chinese locale messages`);
-  inspectPyodidePackage(zip.browser, zip.path);
-  inspectBundledSkillPackage(zip.browser, zip.path);
-}
-
-assertFile(sourceZip, 'source zip');
-if (existsSync(sourceZip)) {
-  const sourcePackage = readZipJson(sourceZip, 'package.json');
-  const sourceLock = readZipJson(sourceZip, 'package-lock.json');
-  const sourceShellPackage = readZipJson(sourceZip, 'packages/shell-host/package.json');
-  assertVersion(sourcePackage?.version, version, 'source zip package.json');
-  assertVersion(sourceLock?.version, version, 'source zip package-lock.json');
-  assertVersion(sourceLock?.packages?.['']?.version, version, 'source zip package-lock root package');
-  assertVersion(sourceShellPackage?.version, version, 'source zip Shell Host package');
-  assertVersion(
-    sourceLock?.packages?.['packages/shell-host']?.version,
-    version,
-    'source zip package-lock Shell Host package',
-  );
-  assertZipContains(sourceZip, 'package.json', 'source zip must contain package.json');
-  assertZipContains(sourceZip, 'wxt.config.ts', 'source zip must contain wxt.config.ts');
-  assertZipContains(
-    sourceZip,
-    `docs/releases/${version}.md`,
-    `source zip must contain docs/releases/${version}.md`,
-  );
-  assertZipContains(sourceZip, pyodidePolicyEntry, `source zip must contain ${pyodidePolicyEntry}`);
-  assertZipContains(sourceZip, bundledSkillPolicyEntry, `source zip must contain ${bundledSkillPolicyEntry}`);
-  assertZipContains(sourceZip, '.github/workflows/release.yml', 'source zip must contain release workflow');
-  assertZipDoesNotContain(sourceZip, 'node_modules/', 'source zip must not contain node_modules');
-  assertZipDoesNotContain(sourceZip, 'dist/', 'source zip must not contain dist');
-  assertZipDoesNotContain(sourceZip, 'bundled-skills/', 'source zip must not duplicate generated bundled Skill assets');
-  const sourcePyodidePayloads = readZipListing(sourceZip).filter((entry) =>
-    pyodidePolicy.assets.some(({ file }) =>
-      entry === `pyodide/${file}` || entry.endsWith(`/pyodide/${file}`),
+function main() {
+  packageJson = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+  version = packageJson.version;
+  distDir = resolve(root, 'dist');
+  pyodidePolicy = readPyodidePolicy(resolve(root, pyodidePolicyEntry));
+  bundledSkillPolicy = readBundledSkillPolicy(resolve(root, bundledSkillPolicyEntry));
+  bundledSkillSourceRoots = {
+    officecli: resolve(root, 'core/skill/officecli-official'),
+    'spec-driven-develop': resolve(root, 'core/skill/spec-driven-develop-official'),
+  };
+  bundledSkillGroups = {
+    officecli: collectFiles(bundledSkillSourceRoots.officecli).filter((path) =>
+      /^skills\/[^/]+\/SKILL\.md$/.test(path) || path === 'styles/INDEX.md',
     ),
-  );
-  if (sourcePyodidePayloads.length > 0) {
-    failures.push(`source zip must not duplicate built Pyodide payloads: ${sourcePyodidePayloads.join(', ')}`);
+    'spec-driven-develop': collectFiles(bundledSkillSourceRoots['spec-driven-develop']).filter((path) =>
+      /\.(?:md|py|sh|js)$/.test(path),
+    ),
+  };
+
+  const extensionZips = ['chrome', 'edge', 'firefox'].map((browser) => ({
+    browser,
+    path: resolve(distDir, `aistudio-plus-plus-${version}-${browser}.zip`),
+  }));
+  const sourceZip = resolve(distDir, `aistudio-plus-plus-${version}-sources.zip`);
+
+  const releaseNotesEntry = `docs/releases/${version}.md`;
+  const workspaceReleaseNotesPath = resolve(root, releaseNotesEntry);
+  if (existsSync(workspaceReleaseNotesPath)) {
+    failures.push(...validateReleaseNotesContent(readFileSync(workspaceReleaseNotesPath, 'utf8'), version, releaseNotesEntry));
+  } else {
+    failures.push(`release notes file is missing: ${releaseNotesEntry}`);
   }
-  console.log(`Pyodide source payload count: ${sourcePyodidePayloads.length}`);
+
+  const whatsNewEntry = 'core/whats-new.ts';
+  const workspaceWhatsNewPath = resolve(root, whatsNewEntry);
+  if (existsSync(workspaceWhatsNewPath)) {
+    failures.push(...validateWhatsNewVersionSource(readFileSync(workspaceWhatsNewPath, 'utf8'), version, whatsNewEntry));
+  } else {
+    failures.push(`whats-new source file is missing: ${whatsNewEntry}`);
+  }
+
+  for (const zip of extensionZips) {
+    assertFile(zip.path, `${zip.browser} zip`);
+    if (!existsSync(zip.path)) continue;
+
+    assertSingleExtensionManifest(zip.browser, zip.path);
+    const manifest = readZipJson(zip.path, 'manifest.json');
+    if (!manifest) continue;
+    if (manifest.version !== version) {
+      failures.push(`${zip.browser} zip manifest version ${manifest.version} does not match ${version}`);
+    }
+    if (manifest.name !== '__MSG_extension_name__') {
+      failures.push(`${zip.browser} zip manifest name mismatch: ${manifest.name}`);
+    }
+    if (manifest.default_locale !== 'en') {
+      failures.push(`${zip.browser} zip default_locale mismatch: ${manifest.default_locale}`);
+    }
+    assertZipContains(zip.path, 'background.js', `${zip.browser} zip must contain background.js`);
+    assertZipContains(zip.path, '_locales/en/messages.json', `${zip.browser} zip must contain English locale messages`);
+    assertZipContains(zip.path, '_locales/zh_CN/messages.json', `${zip.browser} zip must contain Chinese locale messages`);
+    inspectPyodidePackage(zip.browser, zip.path);
+    inspectBundledSkillPackage(zip.browser, zip.path);
+  }
+
+  assertFile(sourceZip, 'source zip');
+  if (existsSync(sourceZip)) {
+    const sourcePackage = readZipJson(sourceZip, 'package.json');
+    const sourceLock = readZipJson(sourceZip, 'package-lock.json');
+    const sourceShellPackage = readZipJson(sourceZip, 'packages/shell-host/package.json');
+    assertVersion(sourcePackage?.version, version, 'source zip package.json');
+    assertVersion(sourceLock?.version, version, 'source zip package-lock.json');
+    assertVersion(sourceLock?.packages?.['']?.version, version, 'source zip package-lock root package');
+    assertVersion(sourceShellPackage?.version, version, 'source zip Shell Host package');
+    assertVersion(
+      sourceLock?.packages?.['packages/shell-host']?.version,
+      version,
+      'source zip package-lock Shell Host package',
+    );
+    assertZipContains(sourceZip, 'package.json', 'source zip must contain package.json');
+    assertZipContains(sourceZip, 'wxt.config.ts', 'source zip must contain wxt.config.ts');
+    assertZipContains(
+      sourceZip,
+      releaseNotesEntry,
+      `source zip must contain ${releaseNotesEntry}`,
+    );
+    const sourceReleaseNotes = readZipText(sourceZip, releaseNotesEntry);
+    if (sourceReleaseNotes !== null) {
+      failures.push(...validateReleaseNotesContent(sourceReleaseNotes, version, `source zip ${releaseNotesEntry}`));
+    }
+    assertZipContains(sourceZip, whatsNewEntry, `source zip must contain ${whatsNewEntry}`);
+    const sourceWhatsNew = readZipText(sourceZip, whatsNewEntry);
+    if (sourceWhatsNew !== null) {
+      failures.push(...validateWhatsNewVersionSource(sourceWhatsNew, version, `source zip ${whatsNewEntry}`));
+    }
+    assertZipContains(sourceZip, pyodidePolicyEntry, `source zip must contain ${pyodidePolicyEntry}`);
+    assertZipContains(sourceZip, bundledSkillPolicyEntry, `source zip must contain ${bundledSkillPolicyEntry}`);
+    assertZipContains(sourceZip, '.github/workflows/release.yml', 'source zip must contain release workflow');
+    assertZipDoesNotContain(sourceZip, 'node_modules/', 'source zip must not contain node_modules');
+    assertZipDoesNotContain(sourceZip, 'dist/', 'source zip must not contain dist');
+    assertZipDoesNotContain(sourceZip, 'bundled-skills/', 'source zip must not duplicate generated bundled Skill assets');
+    const sourcePyodidePayloads = readZipListing(sourceZip).filter((entry) =>
+      pyodidePolicy.assets.some(({ file }) =>
+        entry === `pyodide/${file}` || entry.endsWith(`/pyodide/${file}`),
+      ),
+    );
+    if (sourcePyodidePayloads.length > 0) {
+      failures.push(`source zip must not duplicate built Pyodide payloads: ${sourcePyodidePayloads.join(', ')}`);
+    }
+    console.log(`Pyodide source payload count: ${sourcePyodidePayloads.length}`);
+  }
+
+  if (failures.length > 0) {
+    console.error('Release asset check failed:');
+    for (const failure of failures) console.error(`- ${failure}`);
+    process.exit(1);
+  }
+
+  console.log('Release asset check passed');
 }
 
-if (failures.length > 0) {
-  console.error('Release asset check failed:');
-  for (const failure of failures) console.error(`- ${failure}`);
-  process.exit(1);
+export function validateReleaseNotesContent(content, expectedVersion, label = `docs/releases/${expectedVersion}.md`) {
+  const errors = [];
+  const normalized = typeof content === 'string' ? content.replace(/\r\n/g, '\n') : '';
+  const expectedHeading = `## AI Studio++ ${expectedVersion}`;
+  const headingPattern = new RegExp(`^## AI Studio\\+\\+ ${escapeRegExp(expectedVersion)}[ \\t]*$`, 'm');
+  if (!headingPattern.test(normalized)) {
+    errors.push(`${label} must contain heading "${expectedHeading}"`);
+  }
+  if (/deepseek\+\+/i.test(normalized)) {
+    errors.push(`${label} must not contain legacy DeepSeek++ branding`);
+  }
+  return errors;
 }
 
-console.log('Release asset check passed');
+export function validateWhatsNewVersionSource(source, expectedVersion, label = 'core/whats-new.ts') {
+  const errors = [];
+  const text = typeof source === 'string' ? source : '';
+  const match = text.match(/\bexport\s+const\s+WHATS_NEW_VERSION\s*=\s*['"]([^'"]+)['"]/);
+  if (!match) {
+    errors.push(`${label} must export WHATS_NEW_VERSION string literal`);
+    return errors;
+  }
+  if (match[1] !== expectedVersion) {
+    errors.push(`${label} WHATS_NEW_VERSION ${match[1]} does not match ${expectedVersion}`);
+  }
+  return errors;
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function readZipText(zipFile, entry) {
+  const contents = readZipEntry(zipFile, entry);
+  return contents ? contents.toString('utf8') : null;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}
 
 function assertFile(file, label) {
   if (!existsSync(file)) {
