@@ -27,6 +27,8 @@ export const SYNC_GENERATION_SCHEMA_VERSION = 1 as const;
 export const SYNC_GENERATION_KIND = 'deepseek-pp.sync-generation' as const;
 export const SYNC_GENERATION_POINTER_KIND = 'deepseek-pp.sync-generation-pointer' as const;
 export const SYNC_CURRENT_POINTER_KEY = 'sync-current.json' as const;
+export const SYNC_GENERATION_KEY_PREFIX = 'sync-generation-' as const;
+export const SYNC_GENERATION_MANIFEST_SUFFIX = 'manifest.json' as const;
 
 const SYNC_FILE_KEY_SET: ReadonlySet<string> = new Set(Object.values(SYNC_FILE_KEYS));
 
@@ -35,9 +37,9 @@ export function isSyncFileKey(value: unknown): value is SyncFileKey {
 }
 
 export function getSyncGenerationFileKey(generationId: string, file: SyncFileKey): string {
-  return `sync-generation-${generationId}--${file}`;
+  return `${SYNC_GENERATION_KEY_PREFIX}${generationId}--${file}`;
 }
 
 export function getSyncGenerationManifestKey(generationId: string): string {
-  return `sync-generation-${generationId}--manifest.json`;
+  return `${SYNC_GENERATION_KEY_PREFIX}${generationId}--${SYNC_GENERATION_MANIFEST_SUFFIX}`;
 }

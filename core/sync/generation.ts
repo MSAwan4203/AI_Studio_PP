@@ -1,7 +1,9 @@
 import {
   SYNC_CURRENT_POINTER_KEY,
   SYNC_GENERATION_FILE_KEYS,
+  SYNC_GENERATION_KEY_PREFIX,
   SYNC_GENERATION_KIND,
+  SYNC_GENERATION_MANIFEST_SUFFIX,
   SYNC_GENERATION_POINTER_KIND,
   SYNC_GENERATION_SCHEMA_VERSION,
   getSyncGenerationFileKey,
@@ -16,9 +18,14 @@ import {
   parseSha256Checksum,
   type Sha256Checksum,
 } from './checksum';
-import type { StorageBackend } from './storage-backend';
+import type { StorageBackend, StorageListEntry } from './storage-backend';
 
 const GENERATION_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,127}$/i;
+const GENERATED_ID_TIMESTAMP_PATTERN = /^([a-z0-9]{1,12})-[a-f0-9]{32}$/i;
+
+export const DEFAULT_RETAIN_PUBLISHED_GENERATIONS = 3;
+export const DEFAULT_UNPUBLISHED_GENERATION_GRACE_MS = 60 * 60 * 1000;
+export const DEFAULT_MAX_GC_DELETE_GENERATIONS = 10;
 
 export interface SyncGenerationSourceFile {
   key: SyncFileKey;
@@ -49,9 +56,22 @@ export interface SyncGenerationPointer {
   manifestChecksum: SyncChecksum;
 }
 
+export interface SyncGenerationGcOptions {
+  now?: () => number;
+  retainPublishedGenerations?: number;
+  unpublishedGraceMs?: number;
+  maxDeleteGenerations?: number;
+}
+
+export interface SyncGenerationGcResult {
+  deletedKeys: string[];
+  failedKeys: string[];
+}
+
 export interface SyncGenerationUploadOptions {
   now?: () => number;
   createGenerationId?: (createdAt: number) => string;
+  gc?: Omit<SyncGenerationGcOptions, 'now'>;
 }
 
 export async function uploadSyncGeneration(
@@ -88,19 +108,21 @@ export async function uploadSyncGeneration(
   // small write-concurrency limit; parallel payload uploads can otherwise
   // reject one member of a complete generation with a transient 503. We still
   // attempt every payload so an error reports the full staging outcome, but a
-  // failure prevents both manifest and current-pointer publication.
+  // failure prevents both manifest and current-pointer publication and triggers
+  // best-effort rollback of staged keys.
+  const stagedKeys: string[] = [];
   const stagedFailures: Array<{ key: SyncFileKey; reason: unknown }> = [];
   for (const sourceFile of sourceFiles) {
+    const remoteKey = getSyncGenerationFileKey(generationId, sourceFile.key);
+    stagedKeys.push(remoteKey);
     try {
-      await backend.put(
-        getSyncGenerationFileKey(generationId, sourceFile.key),
-        sourceFile.content,
-      );
+      await backend.put(remoteKey, sourceFile.content);
     } catch (reason) {
       stagedFailures.push({ key: sourceFile.key, reason });
     }
   }
   if (stagedFailures.length > 0) {
+    await rollbackStagedKeys(backend, stagedKeys);
     const detail = stagedFailures
       .map(({ key, reason }) => `${key}: ${errorMessage(reason)}`)
       .join('; ');
@@ -110,9 +132,90 @@ export async function uploadSyncGeneration(
     );
   }
 
-  await backend.put(getSyncGenerationManifestKey(generationId), manifestContent);
+  const manifestKey = getSyncGenerationManifestKey(generationId);
+  stagedKeys.push(manifestKey);
+  try {
+    await backend.put(manifestKey, manifestContent);
+  } catch (manifestError) {
+    await rollbackStagedKeys(backend, stagedKeys);
+    throw manifestError;
+  }
+
   await publishPointer(backend, pointerContent);
+  await bestEffortGarbageCollect(backend, generationId, {
+    ...options.gc,
+    now: options.now ?? (() => Date.now()),
+  });
   return manifest;
+}
+
+export async function garbageCollectSyncGenerations(
+  backend: StorageBackend,
+  activeGenerationId: string,
+  options: SyncGenerationGcOptions = {},
+): Promise<SyncGenerationGcResult> {
+  validateGenerationId(activeGenerationId);
+  const now = options.now?.() ?? Date.now();
+  validateTimestamp(now, 'gc now');
+  const retainPublished = Math.max(
+    0,
+    Math.floor(options.retainPublishedGenerations ?? DEFAULT_RETAIN_PUBLISHED_GENERATIONS),
+  );
+  const unpublishedGraceMs = Math.max(
+    0,
+    Math.floor(options.unpublishedGraceMs ?? DEFAULT_UNPUBLISHED_GENERATION_GRACE_MS),
+  );
+  const maxDeleteGenerations = Math.max(
+    0,
+    Math.floor(options.maxDeleteGenerations ?? DEFAULT_MAX_GC_DELETE_GENERATIONS),
+  );
+
+  if (maxDeleteGenerations === 0) {
+    return { deletedKeys: [], failedKeys: [] };
+  }
+
+  const entries = await backend.list(SYNC_GENERATION_KEY_PREFIX);
+  const groups = groupGenerationEntries(entries);
+
+  const publishedGroups: GenerationGroup[] = [];
+  const unpublishedGroups: GenerationGroup[] = [];
+
+  for (const group of groups.values()) {
+    if (group.generationId === activeGenerationId) continue;
+    if (group.hasManifest) {
+      publishedGroups.push(group);
+    } else {
+      unpublishedGroups.push(group);
+    }
+  }
+
+  publishedGroups.sort(compareGenerationGroupsNewestFirst);
+  const expiredPublished = publishedGroups.slice(retainPublished);
+  const expiredUnpublished = unpublishedGroups.filter(
+    (group) => group.timestamp !== null && now - group.timestamp >= unpublishedGraceMs,
+  );
+
+  const expired = [...expiredPublished, ...expiredUnpublished]
+    .sort(compareGenerationGroupsOldestFirst)
+    .slice(0, maxDeleteGenerations);
+
+  const deletedKeys: string[] = [];
+  const failedKeys: string[] = [];
+
+  for (const group of expired) {
+    const orderedKeys = [...group.payloadKeys, ...(group.manifestKey ? [group.manifestKey] : [])];
+    for (const key of orderedKeys) {
+      try {
+        await backend.delete(key);
+        deletedKeys.push(key);
+      } catch (error) {
+        failedKeys.push(key);
+        console.warn(`[sync] Failed to delete expired generation key ${key}:`, error);
+      }
+    }
+  }
+
+  return { deletedKeys, failedKeys };
 }
 
 export async function readCurrentSyncGeneration(
@@ -161,6 +264,119 @@ async function createFileRecord(sourceFile: SyncGenerationSourceFile): Promise<S
     byteLength: bytes.byteLength,
     checksum: await createSha256ChecksumFromBytes(bytes),
   };
+}
+
+async function rollbackStagedKeys(
+  backend: StorageBackend,
+  keys: readonly string[],
+): Promise<void> {
+  for (const key of keys) {
+    try {
+      await backend.delete(key);
+    } catch (error) {
+      console.warn(`[sync] Failed to roll back staged key ${key}:`, error);
+    }
+  }
+}
+
+async function bestEffortGarbageCollect(
+  backend: StorageBackend,
+  activeGenerationId: string,
+  options: SyncGenerationGcOptions,
+): Promise<void> {
+  try {
+    await garbageCollectSyncGenerations(backend, activeGenerationId, options);
+  } catch (error) {
+    console.warn('[sync] Post-publish generation cleanup failed:', error);
+  }
+}
+
+interface GenerationGroup {
+  generationId: string;
+  hasManifest: boolean;
+  manifestKey: string | null;
+  payloadKeys: string[];
+  timestamp: number | null;
+}
+
+function groupGenerationEntries(
+  entries: readonly StorageListEntry[],
+): Map<string, GenerationGroup> {
+  const raw = new Map<string, {
+    manifestKey: string | null;
+    payloadKeys: Set<string>;
+    latestModifiedAt: number | null;
+  }>();
+
+  for (const entry of entries) {
+    const parsed = parseGenerationKey(entry.key);
+    if (!parsed) continue;
+    let bucket = raw.get(parsed.generationId);
+    if (!bucket) {
+      bucket = { manifestKey: null, payloadKeys: new Set(), latestModifiedAt: null };
+      raw.set(parsed.generationId, bucket);
+    }
+    if (parsed.isManifest) {
+      bucket.manifestKey = entry.key;
+    } else {
+      bucket.payloadKeys.add(entry.key);
+    }
+    if (typeof entry.modifiedAt === 'number' && Number.isFinite(entry.modifiedAt)) {
+      bucket.latestModifiedAt = bucket.latestModifiedAt === null
+        ? entry.modifiedAt
+        : Math.max(bucket.latestModifiedAt, entry.modifiedAt);
+    }
+  }
+
+  const groups = new Map<string, GenerationGroup>();
+  for (const [generationId, bucket] of raw.entries()) {
+    const timestamp = bucket.latestModifiedAt ?? parseGenerationIdTimestamp(generationId);
+    groups.set(generationId, {
+      generationId,
+      hasManifest: bucket.manifestKey !== null,
+      manifestKey: bucket.manifestKey,
+      payloadKeys: Array.from(bucket.payloadKeys),
+      timestamp,
+    });
+  }
+  return groups;
+}
+
+function parseGenerationKey(
+  key: string,
+): { generationId: string; isManifest: boolean } | null {
+  if (!key.startsWith(SYNC_GENERATION_KEY_PREFIX)) return null;
+  const remainder = key.slice(SYNC_GENERATION_KEY_PREFIX.length);
+  const separatorIndex = remainder.lastIndexOf('--');
+  if (separatorIndex <= 0) return null;
+  const generationId = remainder.slice(0, separatorIndex);
+  const suffix = remainder.slice(separatorIndex + 2);
+  if (!GENERATION_ID_PATTERN.test(generationId)) return null;
+  if (suffix === SYNC_GENERATION_MANIFEST_SUFFIX) {
+    return { generationId, isManifest: true };
+  }
+  if (isSyncFileKey(suffix)) {
+    return { generationId, isManifest: false };
+  }
+  return null;
+}
+
+function parseGenerationIdTimestamp(generationId: string): number | null {
+  const match = GENERATED_ID_TIMESTAMP_PATTERN.exec(generationId);
+  if (!match) return null;
+  const parsed = Number.parseInt(match[1], 36);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+function compareGenerationGroupsNewestFirst(left: GenerationGroup, right: GenerationGroup): number {
+  const leftTime = left.timestamp ?? Number.NEGATIVE_INFINITY;
+  const rightTime = right.timestamp ?? Number.NEGATIVE_INFINITY;
+  if (rightTime !== leftTime) return rightTime - leftTime;
+  return right.generationId.localeCompare(left.generationId);
+}
+
+function compareGenerationGroupsOldestFirst(left: GenerationGroup, right: GenerationGroup): number {
+  return compareGenerationGroupsNewestFirst(right, left);
 }
 
 async function publishPointer(backend: StorageBackend, pointerContent: string): Promise<void> {

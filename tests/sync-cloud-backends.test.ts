@@ -46,9 +46,93 @@ describe('createStorageBackend routing', () => {
     const onedrive: OneDriveSyncConfig = { provider: 'onedrive', clientId: 'c', clientSecret: 's', lastSyncAt: null };
 
     // No throw + distinct objects per provider is the contract.
-    expect(typeof createStorageBackend(webdav).put).toBe('function');
-    expect(typeof createStorageBackend(gdrive).put).toBe('function');
-    expect(typeof createStorageBackend(onedrive).put).toBe('function');
+    for (const cfg of [webdav, gdrive, onedrive]) {
+      const backend = createStorageBackend(cfg);
+      expect(typeof backend.test).toBe('function');
+      expect(typeof backend.ensureStore).toBe('function');
+      expect(typeof backend.get).toBe('function');
+      expect(typeof backend.put).toBe('function');
+      expect(typeof backend.list).toBe('function');
+      expect(typeof backend.delete).toBe('function');
+    }
+  });
+});
+
+describe('WebDAV backend', () => {
+  const config: WebdavSyncConfig = {
+    provider: 'webdav',
+    url: 'https://dav.example.test/remote.php/dav/files/alice',
+    username: 'alice',
+    password: 'secret',
+    remotePath: 'ai-studio-pp',
+    lastSyncAt: null,
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('list issues PROPFIND with Depth: 1, skips collections, filters by prefix, and handles 404', async () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+      <D:multistatus xmlns:D="DAV:">
+        <D:response>
+          <D:href>/remote.php/dav/files/alice/ai-studio-pp/</D:href>
+          <D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat>
+        </D:response>
+        <D:response>
+          <D:href>/remote.php/dav/files/alice/ai-studio-pp/subdir/</D:href>
+          <D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat>
+        </D:response>
+        <D:response>
+          <D:href>/remote.php/dav/files/alice/ai-studio-pp/sync-current.json</D:href>
+          <D:propstat><D:prop><D:getlastmodified>Mon, 28 Dec 2026 10:00:00 GMT</D:getlastmodified><D:resourcetype/></D:prop></D:propstat>
+        </D:response>
+        <D:response>
+          <D:href>/remote.php/dav/files/alice/ai-studio-pp/sync-generation-g1--manifest.json</D:href>
+          <D:propstat><D:prop><D:getlastmodified>Mon, 28 Dec 2026 11:00:00 GMT</D:getlastmodified><D:resourcetype/></D:prop></D:propstat>
+        </D:response>
+      </D:multistatus>`;
+
+    let missingDir = false;
+    const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
+      expect(init?.method).toBe('PROPFIND');
+      expect((init?.headers as Record<string, string>)?.Depth).toBe('1');
+      if (missingDir) return new Response('not found', { status: 404 });
+      return new Response(xml, { status: 207, headers: { 'Content-Type': 'application/xml' } });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createStorageBackend(config);
+    const filtered = await backend.list('sync-generation-');
+    expect(filtered).toEqual([
+      {
+        key: 'sync-generation-g1--manifest.json',
+        modifiedAt: Date.parse('Mon, 28 Dec 2026 11:00:00 GMT'),
+      },
+    ]);
+
+    missingDir = true;
+    expect(await backend.list('sync-generation-')).toEqual([]);
+  });
+
+  it('delete issues HTTP DELETE and treats 404 as a successful no-op', async () => {
+    let status = 204;
+    const fetchImpl = vi.fn<typeof fetch>(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      expect(init?.method).toBe('DELETE');
+      expect(url).toBe('https://dav.example.test/remote.php/dav/files/alice/ai-studio-pp/sync-generation-g1--memories.json');
+      return new Response(null, { status });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createStorageBackend(config);
+    await expect(backend.delete('sync-generation-g1--memories.json')).resolves.toBeUndefined();
+
+    status = 404;
+    await expect(backend.delete('sync-generation-g1--memories.json')).resolves.toBeUndefined();
+
+    status = 500;
+    await expect(backend.delete('sync-generation-g1--memories.json')).rejects.toThrow('HTTP 500');
   });
 });
 
@@ -282,6 +366,85 @@ describe('Google Drive backend', () => {
     await backend.put('memories.json', '{"a":2}');
     expect(fetchImpl.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true);
   });
+
+  it('list paginates across nextPageToken and filters by prefix', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/oauth2.googleapis.com/token')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      const parsed = new URL(url);
+      const token = parsed.searchParams.get('pageToken');
+      if (!token) {
+        return jsonResponse({
+          nextPageToken: 'page-2',
+          files: [
+            { id: '1', name: 'sync-current.json', modifiedTime: '2026-12-28T10:00:00.000Z' },
+            { id: '2', name: 'sync-generation-g1--memories.json', modifiedTime: '2026-12-28T09:00:00.000Z' },
+          ],
+        });
+      }
+      if (token === 'page-2') {
+        return jsonResponse({
+          files: [
+            { id: '3', name: 'sync-generation-g1--manifest.json', modifiedTime: '2026-12-28T09:01:00.000Z' },
+          ],
+        });
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createGDriveBackend(config);
+    const entries = await backend.list('sync-generation-');
+
+    expect(entries).toEqual([
+      {
+        key: 'sync-generation-g1--memories.json',
+        modifiedAt: Date.parse('2026-12-28T09:00:00.000Z'),
+      },
+      {
+        key: 'sync-generation-g1--manifest.json',
+        modifiedAt: Date.parse('2026-12-28T09:01:00.000Z'),
+      },
+    ]);
+    expect(fetchImpl.mock.calls.some(([input]) => String(input).includes('pageToken=page-2'))).toBe(true);
+  });
+
+  it('delete removes matching file IDs and treats missing files and 404 responses as no-ops', async () => {
+    const deletedIds: string[] = [];
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/oauth2.googleapis.com/token')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
+        const q = new URL(url).searchParams.get('q') ?? '';
+        if (q.includes('missing.json')) return jsonResponse({ files: [] });
+        return jsonResponse({
+          files: [
+            { id: 'id-1', name: 'sync-generation-g1--memories.json', modifiedTime: '2026-12-28T09:00:00.000Z' },
+            { id: 'id-2', name: 'sync-generation-g1--memories.json', modifiedTime: '2026-12-28T09:01:00.000Z' },
+          ],
+        });
+      }
+      if (url.includes('/drive/v3/files/id-2') && init?.method === 'DELETE') {
+        deletedIds.push('id-2');
+        return new Response(null, { status: 204 });
+      }
+      if (url.includes('/drive/v3/files/id-1') && init?.method === 'DELETE') {
+        deletedIds.push('id-1');
+        return new Response('not found', { status: 404 });
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createGDriveBackend(config);
+    await expect(backend.delete('missing.json')).resolves.toBeUndefined();
+    await expect(backend.delete('sync-generation-g1--memories.json')).resolves.toBeUndefined();
+    expect(deletedIds).toEqual(['id-2', 'id-1']);
+  });
 });
 
 describe('OneDrive backend', () => {
@@ -333,5 +496,69 @@ describe('OneDrive backend', () => {
     ) ?? [];
     expect(calledUrl).toBeDefined();
     expect((init as RequestInit | undefined)?.method).toBe('PUT');
+  });
+
+  it('list paginates across @odata.nextLink, skips folders, and filters by prefix', async () => {
+    const nextLink = 'https://graph.microsoft.com/v1.0/me/drive/special/approot/children?$skiptoken=page2';
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('login.microsoftonline.com')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (url === nextLink) {
+        return jsonResponse({
+          value: [
+            { name: 'sync-generation-g1--manifest.json', lastModifiedDateTime: '2026-12-28T09:01:00.000Z' },
+          ],
+        });
+      }
+      return jsonResponse({
+        value: [
+          { name: 'subfolder', folder: { childCount: 1 } },
+          { name: 'sync-current.json', lastModifiedDateTime: '2026-12-28T10:00:00.000Z' },
+          { name: 'sync-generation-g1--memories.json', lastModifiedDateTime: '2026-12-28T09:00:00.000Z' },
+        ],
+        '@odata.nextLink': nextLink,
+      });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createOneDriveBackend(config);
+    const entries = await backend.list('sync-generation-');
+
+    expect(entries).toEqual([
+      {
+        key: 'sync-generation-g1--memories.json',
+        modifiedAt: Date.parse('2026-12-28T09:00:00.000Z'),
+      },
+      {
+        key: 'sync-generation-g1--manifest.json',
+        modifiedAt: Date.parse('2026-12-28T09:01:00.000Z'),
+      },
+    ]);
+    expect(fetchImpl.mock.calls.some(([input]) => String(input) === nextLink)).toBe(true);
+  });
+
+  it('delete issues HTTP DELETE and treats 404 as a successful no-op', async () => {
+    let status = 204;
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('login.microsoftonline.com')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      expect(init?.method).toBe('DELETE');
+      expect(url).toBe('https://graph.microsoft.com/v1.0/me/drive/special/approot:/sync-generation-g1--memories.json');
+      return new Response(null, { status });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createOneDriveBackend(config);
+    await expect(backend.delete('sync-generation-g1--memories.json')).resolves.toBeUndefined();
+
+    status = 404;
+    await expect(backend.delete('sync-generation-g1--memories.json')).resolves.toBeUndefined();
+
+    status = 500;
+    await expect(backend.delete('sync-generation-g1--memories.json')).rejects.toThrow('HTTP 500');
   });
 });

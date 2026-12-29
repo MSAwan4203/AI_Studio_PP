@@ -1,5 +1,5 @@
 import type { OneDriveSyncConfig } from '../types';
-import type { StorageBackend } from './storage-backend';
+import type { StorageBackend, StorageListEntry } from './storage-backend';
 import {
   authedFetch,
   defaultSyncErrorTranslator,
@@ -22,6 +22,36 @@ const SCOPES = ['Files.ReadWrite.AppFolder', 'offline_access'];
 const AUTH_URL = 'https://login.microsoftonline.com/common/oauth2/v2.0/authorize';
 const TOKEN_URL = 'https://login.microsoftonline.com/common/oauth2/v2.0/token';
 const API_BASE = 'https://graph.microsoft.com/v1.0/me/drive/special/approot';
+const GRAPH_ORIGIN = new URL(API_BASE).origin;
+
+interface OneDriveChildItem {
+  name?: string;
+  lastModifiedDateTime?: string;
+  createdDateTime?: string;
+  folder?: unknown;
+}
+
+function parseIsoTimestamp(value: string | undefined): number | undefined {
+  if (!value) return undefined;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function resolveNextGraphUrl(nextLink: string | undefined): string | undefined {
+  if (!nextLink) return undefined;
+  try {
+    const parsed = new URL(nextLink);
+    if (parsed.origin !== GRAPH_ORIGIN) {
+      throw new Error('Unexpected OneDrive pagination host');
+    }
+    return parsed.toString();
+  } catch (error) {
+    if (error instanceof Error && error.message === 'Unexpected OneDrive pagination host') {
+      throw error;
+    }
+    throw new Error('Invalid OneDrive pagination URL');
+  }
+}
 
 /** Minimal credentials needed to run the authorization flow (no timestamp). */
 type OneDriveAuthInput = Pick<OneDriveSyncConfig, 'clientId' | 'clientSecret'>;
@@ -132,6 +162,61 @@ export function createOneDriveBackend(
         t,
       );
       if (!res.ok) throw new Error(t('background.sync.onedriveUploadFailed', { key, status: res.status }));
+    },
+
+    async list(prefix?: string): Promise<StorageListEntry[]> {
+      const entries: StorageListEntry[] = [];
+      const seenUrls = new Set<string>();
+      let nextUrl: string | undefined =
+        `${API_BASE}/children?$select=name,lastModifiedDateTime,createdDateTime,folder&$top=200`;
+
+      while (nextUrl) {
+        if (seenUrls.has(nextUrl)) break;
+        seenUrls.add(nextUrl);
+        const res = await authedFetch(
+          cacheKey(config),
+          requireRefreshToken(config, t),
+          TOKEN_URL,
+          refreshParams(config),
+          nextUrl,
+          { method: 'GET' },
+          t,
+        );
+        if (res.status === 404) return [];
+        if (!res.ok) {
+          throw new Error(t('background.sync.onedriveListFailed', { status: res.status }));
+        }
+        const data = await res.json() as {
+          value?: OneDriveChildItem[];
+          '@odata.nextLink'?: string;
+        };
+        for (const item of data.value ?? []) {
+          if (!item.name || item.folder) continue;
+          if (prefix && !item.name.startsWith(prefix)) continue;
+          const modifiedAt = parseIsoTimestamp(item.lastModifiedDateTime)
+            ?? parseIsoTimestamp(item.createdDateTime);
+          entries.push(
+            modifiedAt !== undefined ? { key: item.name, modifiedAt } : { key: item.name },
+          );
+        }
+        nextUrl = resolveNextGraphUrl(data['@odata.nextLink']);
+      }
+
+      return entries;
+    },
+
+    async delete(key: string): Promise<void> {
+      const res = await authedFetch(
+        cacheKey(config),
+        requireRefreshToken(config, t),
+        TOKEN_URL,
+        refreshParams(config),
+        `${API_BASE}:/${encodeURIComponent(key)}`,
+        { method: 'DELETE' },
+        t,
+      );
+      if (res.status === 404) return;
+      if (!res.ok) throw new Error(t('background.sync.onedriveDeleteFailed', { key, status: res.status }));
     },
   };
 }

@@ -4,8 +4,14 @@
  * Each remote sync object is addressed by an opaque string key. Every backend
  * maps that key to its own physical location
  * (WebDAV path / Drive appDataFolder file id / OneDrive app-root item) and
- * owns auth concerns. The sync flow only sees get/put/test/ensureStore.
+ * owns auth concerns. The sync flow only sees get/put/list/delete/test/ensureStore.
  */
+export interface StorageListEntry {
+  key: string;
+  /** Optional last-modified timestamp in milliseconds since Unix epoch. */
+  modifiedAt?: number;
+}
+
 export interface StorageBackend {
   /** Verify credentials / connectivity. Throws on auth or network failure. */
   test(): Promise<void>;
@@ -21,4 +27,10 @@ export interface StorageBackend {
 
   /** Write a key, overwriting if present. */
   put(key: string, content: string): Promise<void>;
+
+  /** List keys in the remote store, optionally filtered by key prefix. */
+  list(prefix?: string): Promise<StorageListEntry[]>;
+
+  /** Delete a key. Missing objects (404) are treated as successful no-ops. */
+  delete(key: string): Promise<void>;
 }
