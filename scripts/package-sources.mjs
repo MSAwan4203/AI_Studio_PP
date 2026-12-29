@@ -17,7 +17,13 @@ const output = resolve(distDir, `aistudio-plus-plus-${version}-sources.zip`);
 
 execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: root, stdio: 'ignore' });
 
-const status = execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' }).trim();
+// Generated build/zip outputs under dist/ are excluded from the source archive via .gitattributes
+// and are produced earlier in ci:quality (build:all, zip:chrome/edge/firefox).
+const status = execFileSync(
+  'git',
+  ['status', '--porcelain', '--', '.', ':(exclude)dist'],
+  { cwd: root, encoding: 'utf8' },
+).trim();
 if (status && process.env.CI === 'true') {
   throw new Error('Source package requires a clean git tree in CI');
 }
