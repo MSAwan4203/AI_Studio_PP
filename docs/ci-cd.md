@@ -5,17 +5,30 @@ release packaging, and Chrome Web Store uploads.
 
 ## Required Checks
 
-Protect `main` and require the `Quality gates` job from `.github/workflows/ci.yml`
-before merge. The job runs:
+Protect `main` and require the `Quality gates` aggregator job from
+`.github/workflows/ci.yml` before merge. CI runs three independent jobs in
+parallel and fails `Quality gates` unless all three succeed:
 
-- GitHub Actions workflow lint via `actionlint`.
-- Production dependency audit: `npm audit --audit-level=high --omit=dev`.
-- Prompt contract freeze check.
-- TypeScript compile.
-- Automation, MCP, shell host, MCP mock, and extension smoke checks.
-- Chrome, Edge, and Firefox builds.
-- Manifest policy checks for permissions and Web Store documentation alignment.
-- Chrome, Edge, Firefox, and source zip packaging with release asset validation.
+- **Static & security checks** (`static-checks`):
+  - GitHub Actions workflow lint via `actionlint` (`verify:workflows`).
+  - Production dependency audit (`audit:prod`: `npm audit --audit-level=high --omit=dev`).
+  - Biome linting and formatting checks (`lint`, `format:check`).
+  - Prompt contract freeze check (`prompt:freeze`).
+  - TypeScript compile (`compile`).
+  - Locale and i18n coverage checks (`verify:i18n`).
+- **Tests & runtime smokes** (`tests`):
+  - Unit tests (`test`) and persistence burst budget (`verify:persistence-burst`).
+  - Automation contract, MCP, MCP live mock, shell host, and PoW smoke checks
+    (`verify:automation`, `smoke:mcp`, `verify:mcp:mock`, `smoke:shell`, `smoke:pow`).
+- **Build & packaging** (`build-and-package`):
+  - Chrome, Edge, and Firefox builds (`build:all`).
+  - Bundled skill package, sidepanel chunk budget, UTF-8, and manifest policy checks
+    (`verify:bundled-skills`, `verify:sidepanel-chunks`, `verify:extension-utf8`, `verify:manifest-policy`).
+  - Chrome, Edge, Firefox, and source zip packaging with release asset validation
+    and Pyodide offline smoke (`zip:all`, `verify:release-assets`, `smoke:pyodide`).
+
+Concurrency cancellation applies only to `pull_request` runs so pushes to `main`
+complete without canceling in-flight `main` checks.
 
 ## Release Flow
 
