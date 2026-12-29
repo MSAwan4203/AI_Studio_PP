@@ -17,8 +17,8 @@ const output = resolve(distDir, `aistudio-plus-plus-${version}-sources.zip`);
 
 execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: root, stdio: 'ignore' });
 
-// Generated build/zip outputs under dist/ are excluded from the source archive via .gitattributes
-// and are produced earlier in ci:quality (build:all, zip:chrome/edge/firefox).
+// Generated build/zip outputs under dist/ are excluded from the source archive and dirty-tree check
+// because they are produced earlier in ci:quality (build:all, zip:chrome/edge/firefox).
 const status = execFileSync('git', ['status', '--porcelain', '--', '.', ':(exclude)dist'], {
   cwd: root,
   encoding: 'utf8',
@@ -32,9 +32,13 @@ if (status) {
 
 mkdirSync(distDir, { recursive: true });
 rmSync(output, { force: true });
-execFileSync('git', ['archive', '--format=zip', '--output', output, 'HEAD'], {
-  cwd: root,
-  stdio: 'inherit',
-});
+execFileSync(
+  'git',
+  ['archive', '--format=zip', '--output', output, 'HEAD', '--', '.', ':(exclude)dist'],
+  {
+    cwd: root,
+    stdio: 'inherit',
+  },
+);
 
 console.log(`Created ${output}`);

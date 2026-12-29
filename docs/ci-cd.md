@@ -36,11 +36,11 @@ defined in `package.json`:
 
 1. Update the version truth sources (`package.json`, `package-lock.json`, `packages/shell-host/package.json`), `WHATS_NEW_VERSION` in `core/whats-new.ts`, and `docs/releases/<version>.md`.
 2. Push a `v*.*.*` tag (or trigger `.github/workflows/release.yml` via `workflow_dispatch` with the tag).
-3. `.github/workflows/release.yml` verifies the checked-out commit matches the tag and runs `npm run ci:quality`.
-4. Before publishing to npm, the workflow checks that both `package.json` and `packages/shell-host/package.json` match the release tag version, then publishes `deepseek-pp-shell-host` (`packages/shell-host`) with `--access public` using the `NPM_TOKEN` repository secret (skipping publish if that exact version is already live on npm, and polling the registry to confirm availability).
-5. The workflow publishes the GitHub Release titled `AI Studio++ <version>` using `docs/releases/<version>.md` and attaches exactly four zip assets:
-   Chrome zip, Edge zip, Firefox zip, and source zip.
-6. Confirm the remote GitHub Release, attached assets, and npm package before treating the release as closed.
+3. `.github/workflows/release.yml` runs the same quality gates (`npm run ci:quality`) as CI in an isolated read-only `build` job, verifies the checked-out commit matches the tag and that both `package.json` and `packages/shell-host/package.json` match the release tag version, packs `deepseek-pp-shell-host` (`packages/shell-host`), and uploads verified release artifacts.
+4. Separate `publish-npm` (`npm-release` environment) and `publish-github-release` (`github-release` environment) jobs download the verified artifacts:
+   - `publish-npm` publishes `deepseek-pp-shell-host` with `--access public` using the `NPM_TOKEN` secret (skipping publish if that exact version is already live on npm, and polling the registry to confirm availability).
+   - `publish-github-release` publishes the GitHub Release titled `AI Studio++ <version>` using `docs/releases/<version>.md` and attaches exactly four zip assets: Chrome zip, Edge zip, Firefox zip, and source zip.
+5. Confirm the remote GitHub Release, attached assets, and npm package before treating the release as closed.
 
 ## Governance Workflows
 
@@ -49,8 +49,10 @@ defined in `package.json`:
 
 ## Chrome Web Store Flow
 
-`.github/workflows/chrome-web-store.yml` is manual by design. It runs the same
-quality gates before calling `wxt submit`.
+`.github/workflows/chrome-web-store.yml` is manual by design. Its read-only `build`
+job runs the same quality gates with zero store secrets and uploads the Chrome zip
+artifact; the isolated `publish` job (`chrome-web-store` environment) downloads
+that archive and injects the store secrets only during submission.
 
 Required repository secrets:
 
