@@ -10,6 +10,7 @@ lerna-debug.log*
 node_modules
 .output
 .codegraph/
+dist/
 .env
 .env.submit
 .env.chrome-web-store

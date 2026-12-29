@@ -163,7 +163,7 @@ export interface ToolCallHistoryRecord {
 }
 
 export type ToolAuthorizationSurface =
-  'deepseek_content' | 'extension_context' | 'background_workflow';
+  'deepseek_content' | 'extension_context' | 'background_workflow' | 'aistudio_content';
 
 /**
  * Receiver-owned identity for the runtime that is allowed to execute a tool.
