@@ -15,7 +15,8 @@ let pyodidePromise: Promise<PyodideRuntime> | null = null;
 self.onmessage = async (event: MessageEvent<PythonWorkerRequest>) => {
   const { runId: rawRunId, code, input, outputLimit, pyodideBaseUrl } = event.data || {};
   const runId = typeof rawRunId === 'string' && rawRunId.length > 0 ? rawRunId : undefined;
-  const limit = typeof outputLimit === 'number' && Number.isFinite(outputLimit) ? outputLimit : 12_000;
+  const limit =
+    typeof outputLimit === 'number' && Number.isFinite(outputLimit) ? outputLimit : 12_000;
   const stdin = typeof input === 'string' ? input : '';
   const stdoutLines: string[] = [];
   const stderrLines: string[] = [];
@@ -37,8 +38,16 @@ self.onmessage = async (event: MessageEvent<PythonWorkerRequest>) => {
         return stdin;
       },
     });
-    pyodide.setStdout({ batched: (text) => { if (text) stdoutLines.push(String(text)); } });
-    pyodide.setStderr({ batched: (text) => { if (text) stderrLines.push(String(text)); } });
+    pyodide.setStdout({
+      batched: (text) => {
+        if (text) stdoutLines.push(String(text));
+      },
+    });
+    pyodide.setStderr({
+      batched: (text) => {
+        if (text) stderrLines.push(String(text));
+      },
+    });
 
     const globals = typeof pyodide.toPy === 'function' ? pyodide.toPy({}) : undefined;
     let result: unknown;
@@ -58,19 +67,31 @@ self.onmessage = async (event: MessageEvent<PythonWorkerRequest>) => {
         truncated: stdout.truncated || stderr.truncated || resultText.truncated,
       });
     } finally {
-      if (result && typeof result === 'object' && 'destroy' in result && typeof result.destroy === 'function') {
+      if (
+        result &&
+        typeof result === 'object' &&
+        'destroy' in result &&
+        typeof result.destroy === 'function'
+      ) {
         result.destroy();
       }
-      if (globals && typeof globals === 'object' && 'destroy' in globals && typeof globals.destroy === 'function') {
+      if (
+        globals &&
+        typeof globals === 'object' &&
+        'destroy' in globals &&
+        typeof globals.destroy === 'function'
+      ) {
         globals.destroy();
       }
     }
   } catch (error) {
     const stdout = limitText(stdoutLines.join('\n'), limit);
-    const stderr = limitText([
-      stderrLines.join('\n'),
-      error instanceof Error && error.stack ? error.stack : String(error),
-    ].filter(Boolean).join('\n'), limit);
+    const stderr = limitText(
+      [stderrLines.join('\n'), error instanceof Error && error.stack ? error.stack : String(error)]
+        .filter(Boolean)
+        .join('\n'),
+      limit,
+    );
     postMessage({
       ...(runId ? { runId } : {}),
       ok: false,
@@ -106,7 +127,11 @@ function formatPythonValue(value: unknown): string {
   } catch {
     // Fall through to String(value).
   }
-  try { return String(value); } catch { return Object.prototype.toString.call(value); }
+  try {
+    return String(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
 }
 
 function limitText(text: string, limit: number): { text: string; truncated: boolean } {

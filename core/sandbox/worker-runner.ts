@@ -5,10 +5,12 @@ import PythonWorker from './python-worker?worker&inline';
 const WORKER_OUTPUT_LIMIT = 12_000;
 
 export function canRunWorkerSandbox(language: SandboxLanguage): boolean {
-  return (language === 'javascript' || language === 'typescript' || language === 'python') &&
+  return (
+    (language === 'javascript' || language === 'typescript' || language === 'python') &&
     typeof Worker !== 'undefined' &&
     typeof Blob !== 'undefined' &&
-    typeof URL !== 'undefined';
+    typeof URL !== 'undefined'
+  );
 }
 
 export function runWorkerSandbox(input: {
@@ -32,7 +34,9 @@ export function runWorkerSandbox(input: {
 
   return new Promise((resolve) => {
     const startedAt = Date.now();
-    const workerUrl = URL.createObjectURL(new Blob([createWorkerSource()], { type: 'text/javascript' }));
+    const workerUrl = URL.createObjectURL(
+      new Blob([createWorkerSource()], { type: 'text/javascript' }),
+    );
     const worker = new Worker(workerUrl);
     let settled = false;
 
@@ -186,8 +190,8 @@ function pumpPythonQueue(): void {
   if (activePythonRun) return;
 
   while (pythonRunQueue.length > 0) {
-    const next = pythonRunQueue.shift()!;
-    if (next.settled) continue;
+    const next = pythonRunQueue.shift();
+    if (!next || next.settled) continue;
 
     if (Date.now() >= next.deadlineAt) {
       settlePythonEntry(next, {
@@ -216,13 +220,16 @@ function pumpPythonQueue(): void {
       });
       return;
     } catch (error) {
-      finishActivePythonRun({
-        ok: false,
-        stdout: '',
-        stderr: error instanceof Error ? error.message : String(error),
-        truncated: false,
-        error: 'sandbox_pyodide_worker_error',
-      }, true);
+      finishActivePythonRun(
+        {
+          ok: false,
+          stdout: '',
+          stderr: error instanceof Error ? error.message : String(error),
+          truncated: false,
+          error: 'sandbox_pyodide_worker_error',
+        },
+        true,
+      );
       return;
     }
   }
@@ -253,13 +260,16 @@ function ensureWarmPythonWorker(pyodideBaseUrl: string): Worker {
       terminateWarmPythonWorker();
       return;
     }
-    finishActivePythonRun({
-      ok: false,
-      stdout: '',
-      stderr: event.message,
-      truncated: false,
-      error: 'sandbox_pyodide_worker_error',
-    }, true);
+    finishActivePythonRun(
+      {
+        ok: false,
+        stdout: '',
+        stderr: event.message,
+        truncated: false,
+        error: 'sandbox_pyodide_worker_error',
+      },
+      true,
+    );
   };
 
   return worker;
@@ -359,8 +369,14 @@ function normalizeWorkerResult(value: unknown): Omit<SandboxExecutionResult, 'du
   // Hard caps on every string field regardless of envelope provenance: user
   // code inside the worker can self.postMessage a fabricated envelope, so the
   // receiver must not trust the worker-side truncation (H2).
-  const stdout = limitText(typeof result.stdout === 'string' ? result.stdout : '', WORKER_RESULT_MAX_CHARS);
-  const stderr = limitText(typeof result.stderr === 'string' ? result.stderr : '', WORKER_STDERR_MAX_CHARS);
+  const stdout = limitText(
+    typeof result.stdout === 'string' ? result.stdout : '',
+    WORKER_RESULT_MAX_CHARS,
+  );
+  const stderr = limitText(
+    typeof result.stderr === 'string' ? result.stderr : '',
+    WORKER_STDERR_MAX_CHARS,
+  );
   const rawResult = typeof result.result === 'string' ? result.result : undefined;
   const resultText = limitText(rawResult ?? '', WORKER_RESULT_MAX_CHARS);
   return {
@@ -368,7 +384,8 @@ function normalizeWorkerResult(value: unknown): Omit<SandboxExecutionResult, 'du
     stdout: stdout.text,
     stderr: stderr.text,
     result: rawResult === undefined ? undefined : resultText.text,
-    truncated: result.truncated === true || stdout.truncated || stderr.truncated || resultText.truncated,
+    truncated:
+      result.truncated === true || stdout.truncated || stderr.truncated || resultText.truncated,
     error: typeof result.error === 'string' ? result.error : undefined,
   };
 }

@@ -9,9 +9,27 @@ import { scenarioCodec } from './codec';
 export const SCENARIO_STORAGE_KEY = 'scenarioConfigs';
 
 const BUILT_IN_SCENARIOS: ScenarioConfig[] = [
-  { id: 'summarize', label: '总结', template: '请用简洁的语言总结以下内容：\n\n{text}', builtIn: true, enabled: true },
-  { id: 'explain', label: '解释', template: '请解释以下内容：\n\n{text}', builtIn: true, enabled: true },
-  { id: 'translate', label: '翻译', template: '请将以下内容翻译成中文：\n\n{text}', builtIn: true, enabled: true },
+  {
+    id: 'summarize',
+    label: '总结',
+    template: '请用简洁的语言总结以下内容：\n\n{text}',
+    builtIn: true,
+    enabled: true,
+  },
+  {
+    id: 'explain',
+    label: '解释',
+    template: '请解释以下内容：\n\n{text}',
+    builtIn: true,
+    enabled: true,
+  },
+  {
+    id: 'translate',
+    label: '翻译',
+    template: '请将以下内容翻译成中文：\n\n{text}',
+    builtIn: true,
+    enabled: true,
+  },
 ];
 
 const scenarioRepository = createVersionedRepository({
@@ -84,8 +102,8 @@ function mergeSavedScenarios(savedScenarios: readonly ScenarioConfig[]): Scenari
           }
         : { ...scenario };
     }),
-    ...savedScenarios.filter((scenario) => (
-      !BUILT_IN_SCENARIOS.some((builtIn) => builtIn.id === scenario.id)
-    )),
+    ...savedScenarios.filter(
+      (scenario) => !BUILT_IN_SCENARIOS.some((builtIn) => builtIn.id === scenario.id),
+    ),
   ];
 }

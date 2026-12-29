@@ -64,7 +64,8 @@ describe('Python worker real Pyodide integration', () => {
 });
 
 async function dispatch(runId: string, code: string, input = ''): Promise<void> {
-  const handler = (globalThis as unknown as { onmessage?: (event: MessageEvent) => Promise<void> }).onmessage;
+  const handler = (globalThis as unknown as { onmessage?: (event: MessageEvent) => Promise<void> })
+    .onmessage;
   if (!handler) throw new Error('Python worker message handler is unavailable');
   await handler({
     data: {

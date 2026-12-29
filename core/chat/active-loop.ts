@@ -25,17 +25,17 @@ export interface InterruptedChatLoop {
 }
 
 async function readMarker(): Promise<ActiveChatLoop | null> {
-  const data = await chrome.storage.session
-    .get(SESSION_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.session.get(SESSION_STORAGE_KEY)) as Record<string, unknown>;
   const value = data[SESSION_STORAGE_KEY];
   if (!value || typeof value !== 'object') return null;
   const marker = value as Partial<ActiveChatLoop>;
   if (marker.active !== true || typeof marker.startedAt !== 'number') return null;
-  const provider: ChatLoopProvider = marker.provider === 'local-backend'
-    ? 'local-backend'
-    : marker.provider === 'official-api'
-      ? 'official-api'
-      : 'web';
+  const provider: ChatLoopProvider =
+    marker.provider === 'local-backend'
+      ? 'local-backend'
+      : marker.provider === 'official-api'
+        ? 'official-api'
+        : 'web';
   return {
     active: true,
     startedAt: marker.startedAt,

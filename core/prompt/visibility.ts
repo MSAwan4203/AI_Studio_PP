@@ -45,8 +45,10 @@ function extractVisibleUserPromptMetadata(text: string): string | null {
   const metadataLineEnd = visiblePromptStart - 1;
   const metadataLineStart = text.lastIndexOf('\n', metadataLineEnd - 1) + 1;
   const metadataLine = text.slice(metadataLineStart, metadataLineEnd);
-  if (!metadataLine.startsWith(VISIBLE_USER_PROMPT_METADATA_PREFIX) ||
-    !metadataLine.endsWith(VISIBLE_USER_PROMPT_METADATA_SUFFIX)) {
+  if (
+    !metadataLine.startsWith(VISIBLE_USER_PROMPT_METADATA_PREFIX) ||
+    !metadataLine.endsWith(VISIBLE_USER_PROMPT_METADATA_SUFFIX)
+  ) {
     return null;
   }
 
@@ -61,10 +63,7 @@ function extractVisibleUserPromptMetadata(text: string): string | null {
   }
 }
 
-export function sanitizeInternalPromptText(
-  text: string,
-  fallbackVisiblePrompt?: string,
-): string {
+export function sanitizeInternalPromptText(text: string, fallbackVisiblePrompt?: string): string {
   const visiblePrompt = extractVisibleUserPrompt(text);
   if (visiblePrompt !== null) return visiblePrompt;
 
@@ -78,10 +77,12 @@ export function sanitizeInternalPromptText(
 }
 
 export function containsInternalPromptMarker(text: string): boolean {
-  return text.includes(VISIBLE_USER_PROMPT_START) ||
+  return (
+    text.includes(VISIBLE_USER_PROMPT_START) ||
     text.includes(VISIBLE_USER_PROMPT_METADATA_PREFIX) ||
     containsToolFormatReminder(text) ||
-    isToolReminderOnly(text);
+    isToolReminderOnly(text)
+  );
 }
 
 function trimSingleBoundaryNewline(text: string): string {
