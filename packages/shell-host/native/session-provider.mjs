@@ -87,16 +87,82 @@ export function createSessionProvider({ logLine }) {
       lastActivityAt: Date.now(),
       idleTimer: null,
       closed: false,
+      lastError: null,
+      activeCommand: null,
     };
+
+    let startupSettled = false;
+    let resolveStartup = null;
+    let rejectStartup = null;
+    const startupPromise = new Promise((resolve, reject) => {
+      resolveStartup = resolve;
+      rejectStartup = reject;
+    });
+
+    function handleSessionStreamError(source, err) {
+      const code = err && typeof err === 'object' && 'code' in err && err.code ? ` (${err.code})` : '';
+      const message = err instanceof Error ? err.message : String(err);
+      const summary = `Session ${sessionId} ${source} error${code} (${shellBin}): ${message}`;
+      session.lastError = summary;
+      session.closed = true;
+      logLine(summary);
+
+      if (!startupSettled) {
+        startupSettled = true;
+        rejectStartup(new Error(`Failed to start persistent shell: ${message}`));
+      }
+
+      if (session.activeCommand) {
+        const active = session.activeCommand;
+        session.activeCommand = null;
+        active.fail(new Error(summary));
+      }
+
+      if (shellSessions.has(sessionId)) {
+        closeShellSession(sessionId, `${source}_error`);
+      }
+    }
+
+    child.on('error', (err) => {
+      handleSessionStreamError('child', err);
+    });
+
+    if (child.stdin) {
+      child.stdin.on('error', (err) => {
+        handleSessionStreamError('stdin', err);
+      });
+    }
+
+    child.once('spawn', () => {
+      if (startupSettled) return;
+      startupSettled = true;
+      resolveStartup();
+    });
 
     // Between commands the shell blocks reading stdin and emits nothing, so we do
     // not attach a background drain listener — runInSession takes exclusive
     // ownership of stdout/stderr for the duration of each command. A second 'data'
     // listener here would race with it and swallow the marker bytes.
-    child.on('exit', () => {
+    child.on('exit', (code, signal) => {
       session.closed = true;
+      logLine(`Session ${sessionId} process exited (code=${code ?? 'null'}, signal=${signal ?? 'none'}).`);
+      if (!startupSettled) {
+        startupSettled = true;
+        rejectStartup(new Error(`Failed to start persistent shell: exited before ready (code=${code ?? 'null'}, signal=${signal ?? 'none'})`));
+      }
       if (shellSessions.has(sessionId)) closeShellSession(sessionId, 'process_exited');
     });
+
+    try {
+      await startupPromise;
+    } catch (err) {
+      session.closed = true;
+      shellSessions.delete(sessionId);
+      return {
+        isError: true,
+        content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }],
+      };
+    }
 
     shellSessions.set(sessionId, session);
     armSessionIdleTimer(session);
@@ -211,6 +277,19 @@ export function createSessionProvider({ logLine }) {
   function runInSession(session, command, { timeoutMs }) {
     return new Promise((resolve, reject) => {
       const { child } = session;
+      if (
+        session.closed
+        || child.exitCode !== null
+        || child.signalCode !== null
+        || !child.stdin
+        || child.stdin.destroyed
+        || !child.stdin.writable
+        || child.stdin.writableEnded
+      ) {
+        reject(new Error('Failed to write to session shell: stdin is not writable.'));
+        return;
+      }
+
       const token = randomUUID();
       const markerLine = buildSessionEndMarkerLine(token);
       const markerText = `${SESSION_MARKER_PREFIX}${token}__:`;
@@ -221,32 +300,39 @@ export function createSessionProvider({ logLine }) {
       const script = platform() === 'win32'
         ? `${command}\n${markerLine}\n`
         : `${command}\n${markerLine}\n`;
-      try {
-        child.stdin.write(script);
-      } catch (err) {
-        reject(new Error(`Failed to write to session shell: ${err.message}`));
-        return;
-      }
 
       const stdoutChunks = [];
       let stdoutBytes = 0;
       let stderrText = '';
       let stderrBytes = 0;
-      let resolved = false;
+      let settled = false;
       let timedOut = false;
       let onExit = null;
-
-      const timer = setTimeout(() => {
-        timedOut = true;
-        detach();
-        reject(new Error(`Command timed out after ${timeoutMs} ms; session shell killed.`));
-      }, timeoutMs);
 
       function detach() {
         child.stdout.off('data', onStdout);
         child.stderr.off('data', onStderr);
         if (onExit) child.off('exit', onExit);
+        if (session.activeCommand === activeCommand) {
+          session.activeCommand = null;
+        }
       }
+
+      function fail(err) {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        detach();
+        reject(err instanceof Error ? err : new Error(String(err)));
+      }
+
+      const activeCommand = { fail };
+      session.activeCommand = activeCommand;
+
+      const timer = setTimeout(() => {
+        timedOut = true;
+        fail(new Error(`Command timed out after ${timeoutMs} ms; session shell killed.`));
+      }, timeoutMs);
 
       function onStderr(chunk) {
         if (stderrBytes < SESSION_MAX_OUTPUT_BYTES) {
@@ -257,6 +343,7 @@ export function createSessionProvider({ logLine }) {
       }
 
       function onStdout(chunk) {
+        if (settled) return;
         const text = chunk.toString('utf8');
         // Scan for the marker line; accumulate everything before it as stdout.
         const combined = stdoutChunks.concat([text]).join('');
@@ -273,7 +360,7 @@ export function createSessionProvider({ logLine }) {
         }
 
         // Marker found. Parse exit code from the rest of the marker line.
-        resolved = true;
+        settled = true;
         clearTimeout(timer);
         detach();
 
@@ -305,7 +392,8 @@ export function createSessionProvider({ logLine }) {
       // exit code as the command's result rather than a generic failure. The
       // session is dead either way — caller will get "session not found" on reuse.
       onExit = (exitCode) => {
-        if (resolved || timedOut) return;
+        if (settled || timedOut) return;
+        settled = true;
         clearTimeout(timer);
         detach();
         resolve({
@@ -321,6 +409,20 @@ export function createSessionProvider({ logLine }) {
         });
       };
       child.once('exit', onExit);
+
+      try {
+        child.stdin.write(script, (err) => {
+          if (!err) return;
+          const code = err && typeof err === 'object' && 'code' in err && err.code ? ` (${err.code})` : '';
+          logLine(`Session ${session.id} stdin write error${code}: ${err.message}`);
+          fail(new Error(`Failed to write to session shell${code}: ${err.message}`));
+        });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        const code = err && typeof err === 'object' && 'code' in err && err.code ? ` (${err.code})` : '';
+        logLine(`Session ${session.id} stdin write error${code}: ${message}`);
+        fail(new Error(`Failed to write to session shell${code}: ${message}`));
+      }
     });
   }
 

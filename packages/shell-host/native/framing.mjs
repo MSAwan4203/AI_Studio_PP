@@ -58,7 +58,12 @@ export function createNativeMessageChannel({
     drainBuffer();
   });
   input.on('end', settleEnd);
-  input.on('error', settleEnd);
+  input.on('error', (error) => {
+    const code = error && typeof error === 'object' && 'code' in error && error.code ? ` code=${error.code}` : '';
+    const message = error instanceof Error ? error.message : String(error);
+    logLine(`Native input stream error:${code} ${message}`);
+    settleEnd();
+  });
 
   return {
     readMessage() {

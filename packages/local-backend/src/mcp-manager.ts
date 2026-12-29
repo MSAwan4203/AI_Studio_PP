@@ -181,6 +181,12 @@ interface StdioSession {
     reject: (reason: Error) => void;
     timer: ReturnType<typeof setTimeout>;
   }>;
+  stderrChunks: Buffer[];
+  stderrBytes: number;
+  closing: boolean;
+  failed: boolean;
+  lastNonJsonWarnAt: number;
+  suppressedNonJsonLines: number;
 }
 
 interface ManagedServer {
@@ -194,6 +200,8 @@ interface ManagedServer {
 }
 
 const MCP_REQUEST_TIMEOUT_MS = 20_000;
+export const STDIO_STDERR_BUFFER_MAX_BYTES = 8 * 1024;
+const NON_JSON_STDOUT_WARN_INTERVAL_MS = 5_000;
 
 export class LocalMcpManager {
   private readonly servers = new Map<string, ManagedServer>();
@@ -518,7 +526,16 @@ export class LocalMcpManager {
   }
 
   private ensureStdioSession(entry: ManagedServer): StdioSession {
-    if (entry.stdio && !entry.stdio.process.killed) return entry.stdio;
+    if (
+      entry.stdio
+      && !entry.stdio.closing
+      && !entry.stdio.failed
+      && !entry.stdio.process.killed
+      && entry.stdio.process.exitCode === null
+      && entry.stdio.process.signalCode === null
+    ) {
+      return entry.stdio;
+    }
     if (!entry.config.command) {
       throw new Error(`MCP stdio server "${entry.config.name}" is missing a command.`);
     }
@@ -537,7 +554,43 @@ export class LocalMcpManager {
       buffer: '',
       nextId: 1,
       pending: new Map(),
+      stderrChunks: [],
+      stderrBytes: 0,
+      closing: false,
+      failed: false,
+      lastNonJsonWarnAt: 0,
+      suppressedNonJsonLines: 0,
     };
+
+    const appendStderr = (chunk: Buffer | string) => {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, 'utf8');
+      if (buf.length === 0) return;
+      if (buf.length >= STDIO_STDERR_BUFFER_MAX_BYTES) {
+        session.stderrChunks = [buf.subarray(buf.length - STDIO_STDERR_BUFFER_MAX_BYTES)];
+        session.stderrBytes = STDIO_STDERR_BUFFER_MAX_BYTES;
+        return;
+      }
+      session.stderrChunks.push(buf);
+      session.stderrBytes += buf.length;
+      while (session.stderrBytes > STDIO_STDERR_BUFFER_MAX_BYTES && session.stderrChunks.length > 0) {
+        const overflow = session.stderrBytes - STDIO_STDERR_BUFFER_MAX_BYTES;
+        const first = session.stderrChunks[0]!;
+        if (first.length <= overflow) {
+          session.stderrChunks.shift();
+          session.stderrBytes -= first.length;
+        } else {
+          session.stderrChunks[0] = first.subarray(overflow);
+          session.stderrBytes -= overflow;
+        }
+      }
+    };
+
+    child.stderr.on('data', appendStderr);
+    child.stderr.on('error', (error: NodeJS.ErrnoException) => {
+      console.warn(
+        `[AI Studio++ Backend] MCP server "${entry.config.name}" stderr stream error${formatErrorCode(error)}: ${error.message}`,
+      );
+    });
 
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
@@ -560,24 +613,125 @@ export class LocalMcpManager {
               }
             }
           } catch {
-            // Ignore non-JSON stdout noise from child process.
+            const now = Date.now();
+            if (
+              session.lastNonJsonWarnAt === 0
+              || now - session.lastNonJsonWarnAt >= NON_JSON_STDOUT_WARN_INTERVAL_MS
+            ) {
+              const suppressedNote = session.suppressedNonJsonLines > 0
+                ? ` (${session.suppressedNonJsonLines} earlier non-JSON line(s) suppressed)`
+                : '';
+              const preview = line.length > 200 ? `${line.slice(0, 200)}...` : line;
+              console.warn(
+                `[AI Studio++ Backend] MCP server "${entry.config.name}" emitted non-JSON stdout${suppressedNote}: ${preview}`,
+              );
+              session.lastNonJsonWarnAt = now;
+              session.suppressedNonJsonLines = 0;
+            } else {
+              session.suppressedNonJsonLines += 1;
+            }
           }
         }
         newlineIdx = session.buffer.indexOf('\n');
       }
     });
 
-    child.on('exit', () => {
-      entry.connected = false;
-      for (const waiter of session.pending.values()) {
-        clearTimeout(waiter.timer);
-        waiter.reject(new Error(`MCP server "${entry.config.name}" exited unexpectedly.`));
+    child.on('error', (error: NodeJS.ErrnoException) => {
+      this.failStdioSession(
+        entry,
+        session,
+        `MCP server "${entry.config.name}" process error${formatErrorCode(error)}: ${error.message}`,
+      );
+    });
+
+    child.stdin.on('error', (error: NodeJS.ErrnoException) => {
+      this.failStdioSession(
+        entry,
+        session,
+        `MCP server "${entry.config.name}" stdin error${formatErrorCode(error)}: ${error.message}`,
+      );
+    });
+
+    child.on('exit', (code, signal) => {
+      if (entry.stdio === session) {
+        entry.stdio = undefined;
       }
-      session.pending.clear();
+      entry.connected = false;
+      if (session.closing || session.failed) {
+        for (const waiter of session.pending.values()) {
+          clearTimeout(waiter.timer);
+          waiter.reject(new Error(entry.lastError || `MCP server "${entry.config.name}" closed.`));
+        }
+        session.pending.clear();
+        return;
+      }
+      const stderrTail = getStdioStderrTail(session);
+      const baseMessage = `MCP server "${entry.config.name}" exited unexpectedly (code=${code ?? 'null'}, signal=${signal ?? 'none'}).`;
+      const fullMessage = stderrTail ? `${baseMessage} Recent stderr: ${stderrTail}` : baseMessage;
+      this.failStdioSession(entry, session, fullMessage);
     });
 
     entry.stdio = session;
     return session;
+  }
+
+  private failStdioSession(entry: ManagedServer, session: StdioSession, message: string): void {
+    if (session.failed) return;
+    session.failed = true;
+    entry.connected = false;
+    if (entry.stdio === session) {
+      entry.stdio = undefined;
+    }
+    const stderrTail = getStdioStderrTail(session);
+    const fullMessage = stderrTail && !message.includes('Recent stderr:')
+      ? `${message} Recent stderr: ${stderrTail}`
+      : message;
+    entry.lastError = fullMessage;
+    console.error(`[AI Studio++ Backend] ${fullMessage}`);
+    for (const waiter of session.pending.values()) {
+      clearTimeout(waiter.timer);
+      waiter.reject(new Error(fullMessage));
+    }
+    session.pending.clear();
+  }
+
+  private writeStdioLine(
+    entry: ManagedServer,
+    session: StdioSession,
+    payload: string,
+    onFailure?: (error: Error) => void,
+  ): boolean {
+    const stdin = session.process.stdin;
+    if (
+      session.closing
+      || session.failed
+      || !stdin
+      || stdin.destroyed
+      || !stdin.writable
+      || stdin.writableEnded
+    ) {
+      const reason = `MCP server "${entry.config.name}" stdin is not writable.`;
+      this.failStdioSession(entry, session, reason);
+      onFailure?.(new Error(entry.lastError || reason));
+      return false;
+    }
+
+    try {
+      stdin.write(payload, (error?: Error | null) => {
+        if (!error) return;
+        const errno = error as NodeJS.ErrnoException;
+        const reason = `MCP server "${entry.config.name}" stdin write failed${formatErrorCode(errno)}: ${error.message}`;
+        this.failStdioSession(entry, session, reason);
+        onFailure?.(new Error(entry.lastError || reason));
+      });
+      return true;
+    } catch (error) {
+      const err = error instanceof Error ? error : new Error(String(error));
+      const reason = `MCP server "${entry.config.name}" stdin write failed${formatErrorCode(err as NodeJS.ErrnoException)}: ${err.message}`;
+      this.failStdioSession(entry, session, reason);
+      onFailure?.(new Error(entry.lastError || reason));
+      return false;
+    }
   }
 
   private async rpcRequest(
@@ -589,12 +743,35 @@ export class LocalMcpManager {
       const session = this.ensureStdioSession(entry);
       const id = session.nextId++;
       return new Promise<unknown>((resolve, reject) => {
+        let settled = false;
+        const settleResolve = (value: unknown) => {
+          if (settled) return;
+          settled = true;
+          resolve(value);
+        };
+        const settleReject = (reason: Error) => {
+          if (settled) return;
+          settled = true;
+          reject(reason);
+        };
         const timer = setTimeout(() => {
           session.pending.delete(id);
-          reject(new Error(`MCP request "${method}" timed out.`));
+          settleReject(new Error(`MCP request "${method}" timed out.`));
         }, MCP_REQUEST_TIMEOUT_MS);
-        session.pending.set(id, { resolve, reject, timer });
-        session.process.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+        session.pending.set(id, { resolve: settleResolve, reject: settleReject, timer });
+        this.writeStdioLine(
+          entry,
+          session,
+          `${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`,
+          (error) => {
+            const pending = session.pending.get(id);
+            if (pending) {
+              clearTimeout(pending.timer);
+              session.pending.delete(id);
+            }
+            settleReject(error);
+          },
+        );
       });
     }
 
@@ -648,7 +825,39 @@ export class LocalMcpManager {
   ): Promise<void> {
     if (entry.config.transport === 'stdio') {
       const session = this.ensureStdioSession(entry);
-      session.process.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`);
+      const payload = `${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`;
+      const stdin = session.process.stdin;
+      if (
+        session.closing
+        || session.failed
+        || !stdin
+        || stdin.destroyed
+        || !stdin.writable
+        || stdin.writableEnded
+      ) {
+        const reason = `MCP server "${entry.config.name}" stdin is not writable.`;
+        this.failStdioSession(entry, session, reason);
+        throw new Error(entry.lastError || reason);
+      }
+      await new Promise<void>((resolve, reject) => {
+        try {
+          stdin.write(payload, (error?: Error | null) => {
+            if (!error) {
+              resolve();
+              return;
+            }
+            const errno = error as NodeJS.ErrnoException;
+            const reason = `MCP server "${entry.config.name}" stdin write failed${formatErrorCode(errno)}: ${error.message}`;
+            this.failStdioSession(entry, session, reason);
+            reject(new Error(entry.lastError || reason));
+          });
+        } catch (error) {
+          const err = error instanceof Error ? error : new Error(String(error));
+          const reason = `MCP server "${entry.config.name}" stdin write failed${formatErrorCode(err as NodeJS.ErrnoException)}: ${err.message}`;
+          this.failStdioSession(entry, session, reason);
+          reject(new Error(entry.lastError || reason));
+        }
+      });
       return;
     }
     if (!entry.config.url) return;
@@ -666,6 +875,7 @@ export class LocalMcpManager {
 
   private closeServerSession(entry: ManagedServer): void {
     if (entry.stdio) {
+      entry.stdio.closing = true;
       for (const waiter of entry.stdio.pending.values()) {
         clearTimeout(waiter.timer);
         waiter.reject(new Error('MCP server closed.'));
@@ -680,6 +890,15 @@ export class LocalMcpManager {
     }
     entry.httpSessionId = undefined;
   }
+}
+
+function getStdioStderrTail(session: StdioSession): string {
+  if (session.stderrChunks.length === 0) return '';
+  return Buffer.concat(session.stderrChunks).toString('utf8').trim();
+}
+
+function formatErrorCode(error: NodeJS.ErrnoException | null | undefined): string {
+  return error?.code ? ` (${error.code})` : '';
 }
 
 function normalizeMcpServerInput(value: unknown): LocalMcpServerConfig | null {

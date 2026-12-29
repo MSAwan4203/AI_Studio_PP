@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { EventEmitter } from 'node:events';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
@@ -12,9 +13,14 @@ import {
   readJsonBody,
   sendJson,
 } from '../packages/local-backend/src/api-routes';
-import { isMcpToolReadOnly, LocalMcpManager } from '../packages/local-backend/src/mcp-manager';
+import {
+  isMcpToolReadOnly,
+  LocalMcpManager,
+  STDIO_STDERR_BUFFER_MAX_BYTES,
+} from '../packages/local-backend/src/mcp-manager';
 import {
   isMainModuleUrl,
+  registerProcessErrorHandlers,
   startLocalBackendServer,
   type RunningLocalBackend,
 } from '../packages/local-backend/src/server';
@@ -569,6 +575,191 @@ describe('shared local backend api-routes helpers and router', () => {
     } finally {
       mcpManager.shutdownAll();
       rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('LocalMcpManager stdio lifecycle hardening', () => {
+  it('handles missing stdio MCP command (ENOENT) without crashing and records lastError', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-mcp-enoent-'));
+    const manager = new LocalMcpManager(tempDir);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const status = await manager.addServer({
+        id: 'missing-bin',
+        name: 'missing-bin',
+        transport: 'stdio',
+        command: join(tempDir, 'definitely-does-not-exist-binary'),
+        args: [],
+        enabled: true,
+        readOnly: true,
+      });
+      expect(status.connected).toBe(false);
+      expect(status.lastError).toBeTruthy();
+      expect(status.lastError).toMatch(/ENOENT|spawn/i);
+      expect(errorSpy).toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+      manager.shutdownAll();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('drains noisy stderr into a bounded buffer and includes exit code, signal, and stderr tail on unexpected exit', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-mcp-stderr-'));
+    const scriptPath = join(tempDir, 'noisy-mcp.mjs');
+    writeFileSync(
+      scriptPath,
+      [
+        'import readline from "node:readline";',
+        'const rl = readline.createInterface({ input: process.stdin });',
+        'const chunk = "E".repeat(1024) + "\\n";',
+        'for (let i = 0; i < 16; i++) process.stderr.write(`noise-${i}:${chunk}`);',
+        'process.stderr.write("FINAL_STDERR_MARKER_42\\n");',
+        'process.stdout.write("non-json-line-1\\n");',
+        'process.stdout.write("non-json-line-2\\n");',
+        'rl.on("line", (line) => {',
+        '  const msg = JSON.parse(line);',
+        '  if (msg.method === "initialize") {',
+        '    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: "2025-03-26", capabilities: {} } }) + "\\n");',
+        '  } else if (msg.method === "tools/list") {',
+        '    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { tools: [{ name: "list_items", description: "List items" }] } }) + "\\n");',
+        '  } else if (msg.method === "tools/call") {',
+        '    process.stderr.write("CRASH_REASON_BEFORE_EXIT\\n");',
+        '    setTimeout(() => process.exit(7), 20);',
+        '  }',
+        '});',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const manager = new LocalMcpManager(tempDir);
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const status = await manager.addServer({
+        id: 'noisy-server',
+        name: 'noisy',
+        transport: 'stdio',
+        command: process.execPath,
+        args: [scriptPath],
+        enabled: true,
+        readOnly: true,
+        requireApproval: false,
+      });
+      expect(status.connected).toBe(true);
+      // Throttled warning should log the first non-JSON line and suppress the immediate second one.
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(String(warnSpy.mock.calls[0]?.[0] ?? '')).toContain('non-json-line-1');
+
+      const execResult = await manager.executeTool('mcp_noisy_list_items', {}, { approved: true });
+      expect(execResult.ok).toBe(false);
+      expect(execResult.detail).toContain('code=7');
+      expect(execResult.detail).toContain('signal=none');
+      expect(execResult.detail).toContain('CRASH_REASON_BEFORE_EXIT');
+      // Verify stderr tail is bounded to STDIO_STDERR_BUFFER_MAX_BYTES (+ framing prefix).
+      expect(Buffer.byteLength(execResult.detail, 'utf8')).toBeLessThanOrEqual(STDIO_STDERR_BUFFER_MAX_BYTES + 512);
+
+      const afterStatus = manager.getServerStatus('noisy-server');
+      expect(afterStatus?.connected).toBe(false);
+      expect(afterStatus?.lastError).toContain('code=7');
+      expect(afterStatus?.lastError).toContain('signal=none');
+      expect(afterStatus?.lastError).toContain('CRASH_REASON_BEFORE_EXIT');
+    } finally {
+      warnSpy.mockRestore();
+      errorSpy.mockRestore();
+      manager.shutdownAll();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('handles stdin EPIPE without crashing when child closes stdin or dies before write', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-mcp-epipe-'));
+    const scriptPath = join(tempDir, 'epipe-mcp.mjs');
+    writeFileSync(
+      scriptPath,
+      [
+        'import readline from "node:readline";',
+        'const rl = readline.createInterface({ input: process.stdin });',
+        'rl.on("line", (line) => {',
+        '  const msg = JSON.parse(line);',
+        '  if (msg.method === "initialize") {',
+        '    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: "2025-03-26", capabilities: {} } }) + "\\n");',
+        '  } else if (msg.method === "tools/list") {',
+        '    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { tools: [{ name: "list_epipe", description: "Trigger EPIPE" }] } }) + "\\n");',
+        '  }',
+        '});',
+      ].join('\n'),
+      'utf8',
+    );
+
+    const manager = new LocalMcpManager(tempDir);
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const status = await manager.addServer({
+        id: 'epipe-server',
+        name: 'epipe',
+        transport: 'stdio',
+        command: process.execPath,
+        args: [scriptPath],
+        enabled: true,
+        readOnly: true,
+        requireApproval: false,
+      });
+      expect(status.connected).toBe(true);
+
+      // Force stdin error (EPIPE) directly on the live stdio session to verify no uncaught crash.
+      const internalEntry = (manager as unknown as { servers: Map<string, { stdio?: { process: { stdin: EventEmitter & { destroy: () => void } } } }> }).servers.get('epipe-server');
+      expect(internalEntry?.stdio).toBeDefined();
+      const epipeError = Object.assign(new Error('write EPIPE'), { code: 'EPIPE' });
+      internalEntry!.stdio!.process.stdin.emit('error', epipeError);
+
+      const afterStatus = manager.getServerStatus('epipe-server');
+      expect(afterStatus?.connected).toBe(false);
+      expect(afterStatus?.lastError).toContain('EPIPE');
+      expect(errorSpy).toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+      manager.shutdownAll();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Local backend fatal process error handlers', () => {
+  it('logs structured diagnostics, runs graceful shutdown, and exits non-zero on uncaughtException and unhandledRejection', async () => {
+    for (const eventName of ['uncaughtException', 'unhandledRejection'] as const) {
+      const fakeProcess = new EventEmitter();
+      const logs: Array<{ message: string; payload?: Record<string, unknown> }> = [];
+      let closeCalls = 0;
+      const exitCodes: number[] = [];
+
+      const unregister = registerProcessErrorHandlers({
+        targetProcess: fakeProcess as unknown as NodeJS.Process,
+        log: (message, payload) => logs.push({ message, payload }),
+        close: async () => {
+          closeCalls += 1;
+        },
+        exit: (code) => {
+          exitCodes.push(code);
+        },
+        shutdownTimeoutMs: 500,
+      });
+
+      const simulatedError = Object.assign(new Error(`boom-${eventName}`), { code: 'ERR_TEST' });
+      fakeProcess.emit(eventName, simulatedError);
+
+      await vi.waitFor(() => expect(exitCodes).toEqual([1]));
+      expect(closeCalls).toBe(1);
+      expect(logs).toHaveLength(1);
+      expect(logs[0]?.message).toContain(eventName);
+      expect(logs[0]?.payload).toMatchObject({
+        event: eventName,
+        message: `boom-${eventName}`,
+        code: 'ERR_TEST',
+      });
+
+      unregister();
     }
   });
 });

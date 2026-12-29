@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { TOOL_DEFINITIONS } from './contracts.mjs';
 import { createFileToolHandlers } from './file-provider.mjs';
 import { createNativeMessageChannel, NATIVE_EOF } from './framing.mjs';
-import { createHostLogger } from './logger.mjs';
+import { createHostLogger, registerFatalErrorHandlers } from './logger.mjs';
 import { initializeHostEnvironment } from './os-adapter.mjs';
 import { readShellHostPackageMetadata } from './package-metadata.mjs';
 import { createPickerToolHandlers } from './picker-provider.mjs';
@@ -20,6 +20,10 @@ const logger = createHostLogger();
 const hostEnvironmentReady = Promise.resolve(initializeHostEnvironment(packageRoot, logger.logLine));
 
 const sessionProvider = createSessionProvider({ logLine: logger.logLine });
+registerFatalErrorHandlers({
+  logger,
+  shutdown: () => sessionProvider.shutdown(),
+});
 const router = createNativeRouter({
   toolDefinitions: TOOL_DEFINITIONS,
   toolHandlerGroups: [

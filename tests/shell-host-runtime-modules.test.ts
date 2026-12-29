@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -11,9 +12,13 @@ import { REQUIRED_HOST_RUNTIME_FILES, getMissingHostRuntimeFiles } from '../pack
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { createNativeMessageChannel, NATIVE_EOF } from '../packages/shell-host/native/framing.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
+import { createHostLogger, registerFatalErrorHandlers } from '../packages/shell-host/native/logger.mjs';
+// @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { createToolRegistry } from '../packages/shell-host/native/router.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { createNativeEnvelopeDispatcher } from '../packages/shell-host/native/runtime-dispatcher.mjs';
+// @ts-ignore - Shell Host runtime modules are executable .mjs files.
+import { createSessionProvider } from '../packages/shell-host/native/session-provider.mjs';
 
 const tempRoots: string[] = [];
 const shellPackage = readJson(resolve('packages/shell-host/package.json'));
@@ -232,6 +237,198 @@ describe('Shell Host modular runtime ownership', () => {
       { id: 'tool-1' },
       { id: 'tool-2' },
     ]);
+  });
+
+  it('logs native input stream errors with error code before resolving NATIVE_EOF', async () => {
+    const input = new PassThrough();
+    const output = new PassThrough();
+    const logs: string[] = [];
+    const channel = createNativeMessageChannel({
+      input,
+      output,
+      logLine: (message: unknown) => logs.push(String(message)),
+      onInvalidFrame: () => { throw new Error('unexpected invalid frame'); },
+    });
+
+    const pendingRead = channel.readMessage();
+    const streamError = Object.assign(new Error('broken native stdin pipe'), { code: 'EPIPE' });
+    input.emit('error', streamError);
+
+    await expect(pendingRead).resolves.toBe(NATIVE_EOF);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toContain('code=EPIPE');
+    expect(logs[0]).toContain('broken native stdin pipe');
+  });
+
+  it('handles async spawn ENOENT in beginShellSession and concurrent stdin EPIPE in runInSession without crashing', async () => {
+    const logs: string[] = [];
+    const provider = createSessionProvider({
+      logLine: (message: unknown) => logs.push(String(message)),
+    });
+    const begin = provider.handlers.find((h: { name: string }) => h.name === 'shell_session_begin').handle;
+    const exec = provider.handlers.find((h: { name: string }) => h.name === 'shell_session_exec').handle;
+
+    try {
+      // 1. Missing shell binary triggers async ENOENT error event.
+      const badStart = await begin({
+        shell: join(tmpdir(), 'nonexistent-shell-binary-dpp-test'),
+      });
+      expect(badStart.isError).toBe(true);
+      expect(badStart.content[0].text).toMatch(/ENOENT|Failed to start persistent shell/i);
+      expect(logs.some((line) => line.includes('child error') && line.includes('ENOENT'))).toBe(true);
+
+      // 2. Start a real persistent shell, kill it right before exec to force broken pipe / unwritable stdin.
+      const goodStart = await begin({ cwd: tmpdir() });
+      expect(goodStart.isError).toBeUndefined();
+      const sessionId = goodStart.structuredContent.data.session_id as string;
+      const pid = goodStart.structuredContent.data.pid as number;
+      expect(typeof pid).toBe('number');
+
+      // Kill the shell and immediately attempt a large write to trigger concurrent EPIPE or unwritable stdin.
+      process.kill(pid, 'SIGKILL');
+      const largePayload = `echo ${'x'.repeat(128 * 1024)}`;
+      const execResult = await exec({ session_id: sessionId, command: largePayload, timeout_ms: 2_000 });
+      expect(execResult.isError).toBe(true);
+      expect(execResult.content[0].text).toMatch(/Failed to write to session shell|exited|EPIPE|not writable|Session not found/i);
+    } finally {
+      provider.shutdown();
+    }
+  });
+
+  it('rotates DPP_LOG_FILE to <logFile>.1 when exceeding byte limit and recovers write-failure reporting', () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'deepseek-pp-log-rotation-'));
+    tempRoots.push(tempDir);
+    const logFile = join(tempDir, 'host.log');
+    const backupFile = `${logFile}.1`;
+
+    let now = 1_000;
+    const stderrChunks: string[] = [];
+    const fakeStderr = {
+      write(chunk: string) {
+        stderrChunks.push(chunk);
+        return true;
+      },
+    };
+
+    const logger = createHostLogger(logFile, {
+      maxBytes: 220,
+      failureNoticeIntervalMs: 10_000,
+      now: () => now,
+      stderr: fakeStderr,
+    });
+
+    for (let i = 0; i < 6; i++) {
+      logger.logLine(`rotation-entry-${i}-${'A'.repeat(40)}`);
+    }
+
+    expect(existsSync(logFile)).toBe(true);
+    expect(existsSync(backupFile)).toBe(true);
+    expect(readFileSync(logFile, 'utf8')).toContain('rotation-entry-5');
+    expect(readFileSync(backupFile, 'utf8')).toContain('rotation-entry-');
+
+    // Test recurring write-failure rate limiting and recovery reset:
+    // Point logger at a path that is currently a directory (causes EISDIR on appendFileSync).
+    const blockedPath = join(tempDir, 'blocked.log');
+    mkdirSync(blockedPath);
+    const failureStderr: string[] = [];
+    const failingLogger = createHostLogger(blockedPath, {
+      maxBytes: 1024,
+      failureNoticeIntervalMs: 10_000,
+      now: () => now,
+      stderr: {
+        write(chunk: string) {
+          failureStderr.push(chunk);
+          return true;
+        },
+      },
+    });
+
+    // Startup failure was reported once.
+    const countFailureNotices = () => failureStderr.filter((line) => line.includes('failed to')).length;
+    expect(countFailureNotices()).toBe(1);
+
+    // Within rate-limit window, additional failures are suppressed.
+    now += 1_000;
+    failingLogger.logLine('fail-while-suppressed-1');
+    failingLogger.logLine('fail-while-suppressed-2');
+    expect(countFailureNotices()).toBe(1);
+
+    // After rate-limit window elapses, next failure is reported with suppressed count.
+    now += 10_000;
+    failingLogger.logLine('fail-after-window');
+    expect(countFailureNotices()).toBe(2);
+    expect(failureStderr.at(-1)).toContain('2 earlier write failure(s) suppressed');
+
+    // Remove the blocking directory so writes recover, then re-block to prove suppression was reset.
+    rmSync(blockedPath, { recursive: true, force: true });
+    now += 100;
+    failingLogger.logLine('recovered-write');
+    expect(readFileSync(blockedPath, 'utf8')).toContain('recovered-write');
+
+    // Re-block within the old window: because recovery reset suppression, the new failure reports immediately.
+    rmSync(blockedPath, { force: true });
+    mkdirSync(blockedPath);
+    now += 100;
+    failingLogger.logLine('fail-after-recovery');
+    expect(countFailureNotices()).toBe(3);
+  });
+
+  it('registers fatal error handlers that log structured diagnostics, shut down, and exit non-zero', () => {
+    for (const eventName of ['uncaughtException', 'unhandledRejection'] as const) {
+      const fakeProcess = new EventEmitter();
+      const logs: string[] = [];
+      let shutdownCalls = 0;
+      const exitCodes: number[] = [];
+
+      const unregister = registerFatalErrorHandlers({
+        logger: { logLine: (msg: string) => logs.push(msg) },
+        shutdown: () => {
+          shutdownCalls += 1;
+        },
+        targetProcess: fakeProcess,
+        exit: (code: number) => exitCodes.push(code),
+      });
+
+      const err = Object.assign(new Error(`host-fatal-${eventName}`), { code: 'ERR_HOST_TEST' });
+      fakeProcess.emit(eventName, err);
+
+      expect(shutdownCalls).toBe(1);
+      expect(exitCodes).toEqual([1]);
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toContain(eventName);
+      expect(logs[0]).toContain(`host-fatal-${eventName}`);
+      expect(logs[0]).toContain('ERR_HOST_TEST');
+
+      unregister();
+    }
+  });
+
+  it('logs and exits non-zero in the real shell-mcp-host.mjs entrypoint on uncaughtException', async () => {
+    const hostPath = resolve('packages/shell-host/native/shell-mcp-host.mjs');
+    const triggerModule = 'data:text/javascript,setTimeout(() => { throw new Error("simulated-host-crash"); }, 50);';
+    const result = await new Promise<{ code: number | null; stderr: string }>((resolveRun, rejectRun) => {
+      const child = spawn(process.execPath, ['--import', triggerModule, hostPath], {
+        stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      let stderr = '';
+      const timer = setTimeout(() => {
+        child.kill('SIGKILL');
+        rejectRun(new Error(`Timed out waiting for shell-mcp-host fatal exit. stderr=${stderr}`));
+      }, 5_000);
+      child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
+      child.on('error', (err) => {
+        clearTimeout(timer);
+        rejectRun(err);
+      });
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        resolveRun({ code, stderr });
+      });
+    });
+
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain('Fatal uncaughtException');
+    expect(result.stderr).toContain('simulated-host-crash');
   });
 });
 

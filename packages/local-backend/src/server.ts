@@ -126,10 +126,87 @@ export function isMainModuleUrl(importMetaUrl: string, argv1: string | undefined
   return importMetaUrl === pathToFileURL(path.resolve(argv1)).href;
 }
 
+export interface ProcessErrorHandlerOptions {
+  close: () => Promise<void> | void;
+  log?: (message: string, payload?: Record<string, unknown>) => void;
+  targetProcess?: Pick<NodeJS.Process, 'on' | 'off'>;
+  exit?: (code: number) => void;
+  shutdownTimeoutMs?: number;
+}
+
+export function registerProcessErrorHandlers(options: ProcessErrorHandlerOptions): () => void {
+  const target = options.targetProcess ?? process;
+  const log = options.log ?? ((message: string, payload?: Record<string, unknown>) => {
+    console.error(message, payload ? JSON.stringify(payload) : '');
+  });
+  const exit = options.exit ?? ((code: number) => process.exit(code));
+  const shutdownTimeoutMs = options.shutdownTimeoutMs ?? 5_000;
+  let shuttingDown = false;
+
+  const handleFatal = (event: 'uncaughtException' | 'unhandledRejection', error: unknown) => {
+    const errObj = error instanceof Error ? error : null;
+    const diagnostic = {
+      timestamp: new Date().toISOString(),
+      event,
+      name: errObj?.name ?? typeof error,
+      message: errObj?.message ?? String(error),
+      code: errObj && 'code' in errObj ? (errObj as NodeJS.ErrnoException).code : undefined,
+      stack: errObj?.stack,
+    };
+    log(`[AI Studio++ Backend] Fatal ${event}:`, diagnostic);
+
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    let finished = false;
+    const finalize = () => {
+      if (finished) return;
+      finished = true;
+      clearTimeout(failsafeTimer);
+      exit(1);
+    };
+
+    const failsafeTimer = setTimeout(finalize, shutdownTimeoutMs);
+    if (typeof failsafeTimer === 'object' && typeof failsafeTimer.unref === 'function') {
+      failsafeTimer.unref();
+    }
+
+    Promise.resolve()
+      .then(() => options.close())
+      .catch((closeError) => {
+        log('[AI Studio++ Backend] Graceful shutdown after fatal error failed:', {
+          message: closeError instanceof Error ? closeError.message : String(closeError),
+        });
+      })
+      .finally(finalize);
+  };
+
+  const onUncaughtException = (error: Error) => handleFatal('uncaughtException', error);
+  const onUnhandledRejection = (reason: unknown) => handleFatal('unhandledRejection', reason);
+
+  target.on('uncaughtException', onUncaughtException);
+  target.on('unhandledRejection', onUnhandledRejection);
+
+  return () => {
+    target.off('uncaughtException', onUncaughtException);
+    target.off('unhandledRejection', onUnhandledRejection);
+  };
+}
+
 const isMainModule = isMainModuleUrl(import.meta.url, process.argv[1]);
 if (isMainModule) {
+  let runningBackend: RunningLocalBackend | null = null;
+  registerProcessErrorHandlers({
+    close: async () => {
+      if (runningBackend) {
+        await runningBackend.close();
+      }
+    },
+  });
+
   void startLocalBackendServer()
     .then((running) => {
+      runningBackend = running;
       const { config } = running;
       console.log('');
       console.log('AI Studio++ Local Backend running');
