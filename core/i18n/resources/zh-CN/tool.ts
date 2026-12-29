@@ -212,4 +212,9 @@ export const tool = {
     evaluateScriptTitle: '执行脚本',
     evaluateScriptDescription: '在受控页面中执行 JavaScript 表达式并返回可序列化结果。',
   },
+  localBackend: {
+    mcpProviderName: '本地后端 MCP',
+    shellProviderName: '本地后端 Shell',
+    toolFailed: '本地后端工具执行失败',
+  },
 } as const;

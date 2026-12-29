@@ -1,14 +1,28 @@
+import {
+  translate as translateBackground,
+  type LocaleMessageKey,
+  type MessageParams,
+  type SupportedLocale,
+} from '../i18n/background';
 import type { RuntimeToolProvider } from '../tool/provider-registry';
 import type { JsonValue, ToolDescriptor, ToolResult } from '../tool/types';
 import { executeLocalBackendTool, listLocalBackendTools } from './client';
 import { getLocalBackendConfig } from './config';
+import { localizeLocalBackendError } from './error-i18n';
 
 export const LOCAL_BACKEND_TOOL_PROVIDER_ID = 'local-backend';
 
-export function createLocalBackendToolProvider(): RuntimeToolProvider {
+export interface LocalBackendToolProviderOptions {
+  translate?: (locale: SupportedLocale, key: LocaleMessageKey, params?: MessageParams) => string;
+}
+
+export function createLocalBackendToolProvider(
+  options?: LocalBackendToolProviderOptions,
+): RuntimeToolProvider {
+  const translate = options?.translate ?? ((locale, key, params) => translateBackground(locale, key, params));
   return {
     registration: { kind: 'local', id: LOCAL_BACKEND_TOOL_PROVIDER_ID },
-    async listTools(): Promise<ToolDescriptor[]> {
+    async listTools(context): Promise<ToolDescriptor[]> {
       const config = await getLocalBackendConfig();
       if (!config.enableLocalTools || !config.pairingToken) return [];
       const tools = await listLocalBackendTools(config);
@@ -17,7 +31,9 @@ export function createLocalBackendToolProvider(): RuntimeToolProvider {
         provider: {
           kind: 'local',
           id: LOCAL_BACKEND_TOOL_PROVIDER_ID,
-          displayName: tool.provider === 'local-mcp' ? 'Local Backend MCP' : 'Local Backend Shell',
+          displayName: tool.provider === 'local-mcp'
+            ? translate(context.locale, 'tool.localBackend.mcpProviderName')
+            : translate(context.locale, 'tool.localBackend.shellProviderName'),
           transport: 'in_process',
         },
         name: tool.name,
@@ -71,11 +87,14 @@ export function createLocalBackendToolProvider(): RuntimeToolProvider {
           durationMs: result.durationMs,
         };
       } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = localizeLocalBackendError(
+          error,
+          (key, params) => translate(context.locale, key, params),
+        );
         return {
           ok: false,
           name: call.name,
-          summary: 'Local backend tool failed',
+          summary: translate(context.locale, 'tool.localBackend.toolFailed'),
           detail: message,
           startedAt,
           completedAt: Date.now(),

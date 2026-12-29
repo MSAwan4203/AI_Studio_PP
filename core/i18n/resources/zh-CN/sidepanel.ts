@@ -586,7 +586,7 @@ export const sidepanel = {
     },
     transportHints: {
       streamableHttp: '推荐，兼容新版 MCP HTTP 服务',
-      http: 'JSON-RPC over HTTP POST',
+      http: '基于 HTTP POST 的 JSON-RPC',
       sse: '旧版 MCP SSE 传输',
       stdioBridge: '连接已暴露为 MCP HTTP 的本地 stdio 桥接服务；进程启动由桥接服务负责',
       nativeMessaging: '通过 Browser Native Messaging Host 访问本机能力',
@@ -620,10 +620,10 @@ export const sidepanel = {
       save: '保存',
     },
     headers: {
-      headerName: 'Header',
-      headerValue: 'Value',
-      secretValue: 'Secret value',
-      secretHeaderName: 'Header name',
+      headerName: '请求头',
+      headerValue: '值',
+      secretValue: '密钥值',
+      secretHeaderName: '请求头名称',
     },
     validation: {
       nameRequired: '名称不能为空',
@@ -682,15 +682,15 @@ export const sidepanel = {
       hintCollapse: '收起安装指引',
     },
     status: {
-      ready: 'ready',
-      error: 'error',
-      disabled: 'disabled',
-      unknown: 'unknown',
+      ready: '就绪',
+      error: '错误',
+      disabled: '已禁用',
+      unknown: '未知',
     },
     endpoint: {
-      nativeMessaging: 'Native Messaging',
-      bridgeUrl: 'Bridge URL',
-      command: 'command',
+      nativeMessaging: '原生消息',
+      bridgeUrl: '桥接 URL',
+      command: '命令',
     },
     shellSetup: {
       localIntro: '打开终端，在项目根目录执行以下命令：',
@@ -781,7 +781,7 @@ export const sidepanel = {
     stop: '停止',
   },
   toolsPage: {
-    diagnosticsDefaultQuery: '橘鸦 up主',
+    diagnosticsDefaultQuery: 'Google AI Studio 最新动态',
     diagnosticsRunning: '诊断中...',
     diagnosticsRun: '诊断',
     bytes: '{count} 字节',

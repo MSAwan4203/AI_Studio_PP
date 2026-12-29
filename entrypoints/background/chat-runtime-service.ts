@@ -1,3 +1,9 @@
+import {
+  translate as translateBackground,
+  type LocaleMessageKey,
+  type MessageParams,
+} from '../../core/i18n/background';
+import { localizeLocalBackendError } from '../../core/local-backend/error-i18n';
 import type { OfficialApiChatConfig } from '../../core/chat/official-api-config-contract';
 import type { ChatLoopProvider, InterruptedChatLoop } from '../../core/chat/active-loop';
 import type { ModelTurn, SubmitPromptInput } from '../../core/deepseek/automation-client-port';
@@ -117,6 +123,7 @@ export interface ChatRuntimeServiceDependencies {
   maxToolStepsMessage(): string;
   missingAuthMessage(): string;
   interruptedMessage(): string;
+  translate?: (key: LocaleMessageKey, params?: MessageParams) => string;
   reportError(code: string, error: unknown): void;
 }
 
@@ -170,6 +177,14 @@ interface PausedLocalBackendApprovalState {
 export function createChatRuntimeService(
   dependencies: ChatRuntimeServiceDependencies,
 ): ChatRuntimeService {
+  const t = (key: LocaleMessageKey, params?: MessageParams): string => (
+    dependencies.translate ? dependencies.translate(key, params) : translateBackground('en', key, params)
+  );
+  const assertSignalActive = (signal: AbortSignal): void => {
+    if (!signal.aborted) return;
+    if (signal.reason instanceof Error) throw signal.reason;
+    throw new DOMException(t('background.chat.operationCancelled'), 'AbortError');
+  };
   let chatSessionId: string | null = null;
   let chatParentMessageId: number | null = null;
   let officialApiChatMessages: OfficialDeepSeekMessage[] = [];
@@ -471,7 +486,7 @@ export function createChatRuntimeService(
   ): Promise<void> => {
     const backend = dependencies.localBackend;
     if (!backend) {
-      throw new Error('Local backend is not configured.');
+      throw new Error(t('background.localBackend.notConfigured'));
     }
     const config = await backend.getConfig();
     assertTurnActive(turn);
@@ -586,7 +601,7 @@ export function createChatRuntimeService(
       }
     } catch (error) {
       if (!isExpectedCancellation(turn, activeTurn, generation)) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = localizeLocalBackendError(error, t);
         emitChunk(turn, { text: '', done: true, error: message }, excludeTabId);
         if (
           message.includes('auth')
@@ -638,7 +653,7 @@ export function createChatRuntimeService(
       );
     } catch (error) {
       if (!isExpectedCancellation(turn, activeTurn, generation)) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = localizeLocalBackendError(error, t);
         emitChunk(turn, { text: '', done: true, error: message }, excludeTabId);
       }
     } finally {
@@ -715,13 +730,13 @@ export function createChatRuntimeService(
     }
     const paused = pausedApprovalState;
     if (!paused) {
-      return { ok: false, error: 'No pending tool approvals.' };
+      return { ok: false, error: t('background.localBackend.noPendingToolApprovals') };
     }
     pausedApprovalState = null;
 
     if (payload.approvedCalls.length === 0) {
       dependencies.broadcastChunk({
-        text: '\n\n*(Tool execution cancelled by user.)*',
+        text: t('background.localBackend.toolExecutionCancelled'),
         done: false,
         phase: 'answer',
       }, excludeTabId);
@@ -743,7 +758,7 @@ export function createChatRuntimeService(
   const abortActiveTurn: ChatRuntimeService['abortActiveTurn'] = async () => {
     const turn = activeTurn;
     if (!turn) return;
-    turn.controller.abort(new DOMException('Chat turn aborted by user.', 'AbortError'));
+    turn.controller.abort(new DOMException(t('background.chat.turnAborted'), 'AbortError'));
     await turn.settled.catch(() => {});
     dependencies.broadcastChunk({ text: '', done: true });
   };
@@ -798,9 +813,9 @@ export function createChatRuntimeService(
     pausedApprovalState = null;
     const turn = activeTurn;
     const uploads = [...activeUploads];
-    turn?.controller.abort(new DOMException('Chat session was reset.', 'AbortError'));
+    turn?.controller.abort(new DOMException(t('background.chat.sessionReset'), 'AbortError'));
     for (const upload of uploads) {
-      upload.controller.abort(new DOMException('Chat session was reset.', 'AbortError'));
+      upload.controller.abort(new DOMException(t('background.chat.sessionReset'), 'AbortError'));
     }
     await Promise.all([
       turn?.settled ?? Promise.resolve(),
@@ -878,10 +893,4 @@ function isExpectedCancellation(
   return turn.controller.signal.aborted
     || activeTurn !== turn
     || turn.generation !== generation;
-}
-
-function assertSignalActive(signal: AbortSignal): void {
-  if (!signal.aborted) return;
-  if (signal.reason instanceof Error) throw signal.reason;
-  throw new DOMException('Chat operation was cancelled.', 'AbortError');
 }

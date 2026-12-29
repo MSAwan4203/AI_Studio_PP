@@ -290,6 +290,10 @@ import {
   streamLocalBackendChat,
 } from '../core/local-backend/client';
 import {
+  localizeLocalBackendHealth,
+  localizeLocalBackendStatus,
+} from '../core/local-backend/error-i18n';
+import {
   getLocalBackendConfig,
   LOCAL_BACKEND_CONFIG_STORAGE_KEY,
 } from '../core/local-backend/config';
@@ -322,8 +326,6 @@ import type { ConversationExportProgress } from '../core/export/types';
 const DEEPSEEK_HOME_URL = AI_STUDIO_HOME_URL;
 const DEEPSEEK_TAB_URL_PATTERN = AI_STUDIO_TAB_URL_PATTERN;
 const REFRESH_AUTH_MESSAGE = { type: 'REFRESH_DEEPSEEK_AUTH' } as const;
-const AUTOMATION_AUTH_TOKEN_MISSING_MESSAGE =
-  'Local backend is offline or not paired. Start the local backend server and pair it in Settings.';
 const deepSeekAutomationClient = createDeepSeekAutomationClient();
 const externalPayloadAuthorizationCache = new ExternalPayloadAuthorizationCache();
 const {
@@ -376,6 +378,7 @@ const chatRuntimeService = createChatRuntimeService({
   maxToolStepsMessage: () => backgroundT('background.chat.maxToolSteps'),
   missingAuthMessage: () => backgroundT('background.auth.missingDeepSeek'),
   interruptedMessage: () => backgroundT('background.chat.interrupted'),
+  translate: (key, params) => backgroundT(key, params),
   reportError: reportBackgroundStartupError,
 });
 const syncLocalRecoveryBarrier = createSyncRecoveryBarrier({
@@ -724,6 +727,7 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
         chatRuntimeService.approvePendingTools(payload, excludeTabId)
       ),
       abortActiveChatTurn: () => chatRuntimeService.abortActiveTurn(),
+      translate: (key, params) => backgroundT(key, params),
     }),
   ],
 });
@@ -1286,19 +1290,19 @@ async function broadcastAutomationRunsUpdate(excludeTabId?: number) {
 
 async function broadcastLocalBackendStatusUpdate(excludeTabId?: number) {
   const config = await getLocalBackendConfig();
-  const status = await fetchLocalBackendStatus(config);
+  const status = localizeLocalBackendStatus(await fetchLocalBackendStatus(config), backgroundT);
   await broadcastToTabs({ type: 'LOCAL_BACKEND_STATUS_UPDATED', status }, excludeTabId);
 }
 
 async function getChatAuthStatus(_preferredTabId?: number) {
   const config = await getLocalBackendConfig();
-  const health = await checkLocalBackendHealth(config);
+  const health = localizeLocalBackendHealth(await checkLocalBackendHealth(config), backgroundT);
   const available = health.ok && health.authorized && health.geminiApiKeyConfigured;
   let error = health.error;
   if (!error && health.reachable && !health.authorized) {
-    error = 'Pairing token mismatch. Copy the token printed by the local backend into Settings -> Local Backend.';
+    error = backgroundT('background.localBackend.pairingTokenMismatchSettings');
   } else if (!error && health.reachable && !health.geminiApiKeyConfigured) {
-    error = 'GEMINI_API_KEY is not set in the local backend .env file.';
+    error = backgroundT('background.localBackend.missingGeminiApiKey');
   }
   return {
     ok: true as const,
@@ -1548,7 +1552,7 @@ async function executeAutomationWithContext(
     return createAutomationRunnerFailure(
       { ...request },
       'deepseek_auth_token_missing',
-      AUTOMATION_AUTH_TOKEN_MISSING_MESSAGE,
+      backgroundT('background.localBackend.offlineOrUnpaired'),
       'auth',
       true,
       Date.now(),
@@ -1634,6 +1638,12 @@ async function buildSidepanelPrompt(request: ChatPromptBuildRequest): Promise<{
   return { augmented, enabledDescriptors };
 }
 
+function formatForcedResponseLanguage(language: string): string {
+  if (language === 'zh-CN') return backgroundT('prompt.responseLanguageChinese');
+  if (language === 'en') return backgroundT('prompt.responseLanguageEnglish');
+  return language;
+}
+
 async function composeAiStudioContext(): Promise<string> {
   const [memories, activePreset, skills, toolDescriptors, promptSettings] = await Promise.all([
     getAllMemories(),
@@ -1646,13 +1656,15 @@ async function composeAiStudioContext(): Promise<string> {
   const sections: string[] = [];
 
   if (promptSettings.systemPromptEnabled && activePreset?.content?.trim()) {
-    sections.push(`# Active Preset: ${activePreset.name}\n${activePreset.content.trim()}`);
+    sections.push(
+      `${backgroundT('prompt.aiStudioContext.activePresetTitle', { name: activePreset.name })}\n${activePreset.content.trim()}`,
+    );
   }
 
   const globalMemories = memories.filter((memory) => memory.scope !== 'project' && memory.content.trim());
   if (promptSettings.memoryEnabled && globalMemories.length > 0) {
     const lines = globalMemories.slice(0, 40).map((memory) => `- [${memory.type}] ${memory.content.trim()}`);
-    sections.push(`# User Memories\n${lines.join('\n')}`);
+    sections.push(`${backgroundT('prompt.aiStudioContext.userMemoriesTitle')}\n${lines.join('\n')}`);
   }
 
   const enabledSkills = skills.filter((skill) => skill.enabled !== false && skill.instructions?.trim());
@@ -1661,7 +1673,7 @@ async function composeAiStudioContext(): Promise<string> {
       const desc = skill.description ? ` — ${skill.description}` : '';
       return `## /${skill.name}${desc}\n${skill.instructions.trim()}`;
     });
-    sections.push(`# Active Skills\n${skillBlocks.join('\n\n')}`);
+    sections.push(`${backgroundT('prompt.aiStudioContext.activeSkillsTitle')}\n${skillBlocks.join('\n\n')}`);
   }
 
   const enabledTools = filterRetiredModelFacingTools(
@@ -1672,29 +1684,21 @@ async function composeAiStudioContext(): Promise<string> {
       const props = tool.inputSchema?.properties && typeof tool.inputSchema.properties === 'object'
         ? Object.keys(tool.inputSchema.properties as Record<string, unknown>)
         : [];
-      const argHint = props.length > 0 ? ` (args: ${props.join(', ')})` : '';
+      const argHint = props.length > 0
+        ? backgroundT('prompt.aiStudioContext.argsHint', { args: props.join(', ') })
+        : '';
       const modeTag = tool.execution.risk === 'low' ? '[auto]' : '[approval]';
       return `- ${tool.invocationName} ${modeTag}${argHint}: ${tool.description}`;
     });
-    sections.push(
-      `# Local, MCP & Agent Tools Available\n`
-      + `To execute a tool from Google AI Studio, emit an XML block on its own line:\n`
-      + `<tool_call name="tool_name">{"arg":"value"}</tool_call>\n`
-      + `Tools marked [auto] (read-only workspace/MCP tools, memory_save, skill_draft_create) run automatically and return a <tool_result> reply.\n\n`
-      + `Available tools:\n${toolLines.join('\n')}`,
-    );
+    sections.push(backgroundT('prompt.aiStudioContext.toolsSection', { tools: toolLines.join('\n') }));
   }
 
-  sections.push(
-    `# Autonomous Memory & Reusable Skills\n`
-    + `- Auto-Save Memories: When you learn durable facts over time (user preferences, tech stack, GitHub repos, Sentry projects, Cloudflare setup, coding conventions, or recurring constraints), proactively save them with:\n`
-    + `  <tool_call name="memory_save">{"type":"user|topic|feedback|reference","name":"Short title","content":"Concise fact","tags":["tag"]}</tool_call>\n`
-    + `- Custom & Auto-Reusable Skills: When the user asks you to create a custom skill, OR when you notice a repeatable multi-step workflow (e.g., Sentry error triage, PR review checklist, Cloudflare audit) worth reusing across future chats, create and save it directly with:\n`
-    + `  <tool_call name="skill_draft_create">{"name":"kebab-case-name","description":"When to use this skill","instructions":"Detailed step-by-step reusable workflow (>=40 chars)","memoryEnabled":true}</tool_call>`,
-  );
+  sections.push(backgroundT('prompt.aiStudioContext.autonomousMemoryAndSkills'));
 
   if (promptSettings.forceResponseLanguage && promptSettings.forceResponseLanguage !== 'auto') {
-    sections.push(`# Response Language\nAlways respond in ${promptSettings.forceResponseLanguage}.`);
+    sections.push(backgroundT('prompt.aiStudioContext.responseLanguage', {
+      language: formatForcedResponseLanguage(promptSettings.forceResponseLanguage),
+    }));
   }
 
   return sections.join('\n\n');
@@ -1718,13 +1722,15 @@ async function buildLocalBackendSystemInstruction(request: ChatPromptBuildReques
   const sections: string[] = [];
 
   if (promptSettings.systemPromptEnabled && shouldInjectPreset && activePreset?.content?.trim()) {
-    sections.push(`# Active Preset: ${activePreset.name}\n${activePreset.content.trim()}`);
+    sections.push(
+      `${backgroundT('prompt.aiStudioContext.activePresetTitle', { name: activePreset.name })}\n${activePreset.content.trim()}`,
+    );
   }
 
   const globalMemories = memories.filter((memory) => memory.scope !== 'project' && memory.content.trim());
   if (promptSettings.memoryEnabled && globalMemories.length > 0) {
     const lines = globalMemories.slice(0, 40).map((memory) => `- [${memory.type}] ${memory.content.trim()}`);
-    sections.push(`# User Memories\n${lines.join('\n')}`);
+    sections.push(`${backgroundT('prompt.aiStudioContext.userMemoriesTitle')}\n${lines.join('\n')}`);
   }
 
   const enabledSkills = skills.filter((skill) => skill.enabled !== false && skill.instructions?.trim());
@@ -1733,11 +1739,13 @@ async function buildLocalBackendSystemInstruction(request: ChatPromptBuildReques
   ));
   if (matchedSlashSkills.length > 0) {
     const blocks = matchedSlashSkills.map((skill) => `## /${skill.name}\n${skill.instructions.trim()}`);
-    sections.push(`# Invoked Skills\n${blocks.join('\n\n')}`);
+    sections.push(`${backgroundT('prompt.aiStudioContext.invokedSkillsTitle')}\n${blocks.join('\n\n')}`);
   }
 
   if (promptSettings.forceResponseLanguage && promptSettings.forceResponseLanguage !== 'auto') {
-    sections.push(`# Response Language\nAlways respond in ${promptSettings.forceResponseLanguage}.`);
+    sections.push(backgroundT('prompt.aiStudioContext.responseLanguage', {
+      language: formatForcedResponseLanguage(promptSettings.forceResponseLanguage),
+    }));
   }
 
   return sections.join('\n\n');

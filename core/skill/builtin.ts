@@ -26,14 +26,14 @@ export const BUILTIN_SKILLS: Skill[] = [
   {
     name: 'shell',
     description: '本地命令行助手：通过 Native Messaging 在用户本机执行 shell 命令。适用于文件操作、脚本运行、系统管理等任何需要命令行的场景。',
-    instructions: `你正在通过 DeepSeek++ Shell MCP 执行本地命令。可用工具：${SHELL_TOOL_NAMES.join('、')}。
+    instructions: `你正在通过 AI Studio++ Shell MCP 执行本地命令。可用工具：${SHELL_TOOL_NAMES.join('、')}。
 
 ## 执行边界
 
 - Shell 工具通过 Chrome Native Messaging 与本机 host (${SHELL_MCP_NATIVE_HOST}) 通信。
 - 只有在工具列表中出现对应 Shell MCP 工具时才调用；不要编造执行结果。
 - 如果 shell 工具已出现在 Available Tools / MCP 工具列表中，直接输出对应 XML 工具标签调用。
-- 不要输出伪 JSON 调用；DeepSeek++ 只执行 <shell_exec>{"command":"..."}</shell_exec> 这种 XML 标签格式。
+- 不要输出伪 JSON 调用；AI Studio++ 只执行 <shell_exec>{"command":"..."}</shell_exec> 这种 XML 标签格式。
 - 不要猜测文件路径，先用 shell_status 判断平台和 shell，再用对应 shell 的目录命令确认实际路径。
 - Windows 默认 shell 是 PowerShell：列目录用 Get-ChildItem -LiteralPath "D:\\Documents\\Downloads\\CN" -File | Select-Object -ExpandProperty FullName，不要把 CMD 的 dir /b 直接当 PowerShell 命令；确实需要 CMD 语法时显式运行 cmd.exe /c "..."。
 - Windows 路径在 JSON 中使用双反斜杠或正斜杠，并在命令字符串里只包一层引号，例如 <shell_exec>{"command":"officecli view \\\"D:\\\\Documents\\\\Downloads\\\\123.docx\\\" text"}</shell_exec>。
@@ -59,11 +59,11 @@ export const BUILTIN_SKILLS: Skill[] = [
     description: '记忆管理：/memory save <内容> | /memory list | /memory update | /memory delete',
     instructions: `用户请求管理记忆。每条记忆的格式为 "#ID [type] 标题: 内容"，ID 是唯一标识。
 
-### Additional Tool Schemas
+### 附加工具 Schema
 
 ${renderMemoryToolSchemas('zh-CN')}
 
-You MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.
+你**必须**严格遵循上述定义的工具名称和参数 Schema 进行工具调用。
 
 ## 操作类型
 
@@ -92,7 +92,7 @@ You MUST strictly follow the above defined tool name and parameter schemas to in
     name: 'ultra-think',
     description: '极致深度思考模式。强制 AI 以最大推理力度分析问题，全面分解根因，严格压力测试所有路径、边界情况和对抗场景。',
     instructions:
-      'Reasoning Effort: Absolute maximum with no shortcuts permitted.\nYou MUST be very thorough in your thinking and comprehensively decompose the problem to resolve the root cause, rigorously stress-testing your logic against all potential paths, edge cases, and adversarial scenarios.\nExplicitly write out your entire deliberation process, documenting every intermediate step, considered alternative, and rejected hypothesis to ensure absolutely no assumption is left unchecked.',
+      '推理力度：绝对最高，禁止走捷径。\n你必须进行极其深入、全面的思考，彻底分解问题以定位根本原因，并针对所有潜在路径、边界情况和对抗场景严格压力测试你的逻辑。\n请完整写出你的全部推演过程，记录每一个中间步骤、考虑过的备选方案以及被排除的假设，确保没有任何前提假设未经检验。',
     source: 'builtin',
     memoryEnabled: false,
   },
@@ -264,14 +264,14 @@ instructions: Markdown 格式的指令正文，结构清晰，有层次
 const ENGLISH_BUILTIN_SKILL_TEXT: Record<string, BuiltinSkillText> = {
   shell: {
     description: 'Local command-line assistant: run shell commands on the user machine through Native Messaging. Use for file operations, script execution, system inspection, and any task that requires a terminal.',
-    instructions: `You are executing local shell commands through the DeepSeek++ Shell MCP. Available tools: ${SHELL_TOOL_NAMES.join(', ')}.
+    instructions: `You are executing local shell commands through the AI Studio++ Shell MCP. Available tools: ${SHELL_TOOL_NAMES.join(', ')}.
 
 ## Execution Boundaries
 
 - Shell tools communicate with the local host (${SHELL_MCP_NATIVE_HOST}) through Chrome Native Messaging.
 - Only call a Shell MCP tool when it appears in the tool list; never invent command results.
 - If shell tools appear in Available Tools / MCP tools, emit the matching XML tool tag directly.
-- Do not output pseudo JSON calls. DeepSeek++ only executes XML tags such as <shell_exec>{"command":"..."}</shell_exec>.
+- Do not output pseudo JSON calls. AI Studio++ only executes XML tags such as <shell_exec>{"command":"..."}</shell_exec>.
 - Do not guess file paths. First call shell_status to identify the platform and shell, then use the matching shell command to confirm real paths.
 - The default Windows shell is PowerShell: list files with Get-ChildItem -LiteralPath "D:\\Documents\\Downloads\\CN" -File | Select-Object -ExpandProperty FullName. Do not treat CMD dir /b as a PowerShell command; explicitly run cmd.exe /c "..." when CMD syntax is needed.
 - Use double backslashes or forward slashes for Windows paths in JSON, and wrap the command path in only one layer of quotes, for example <shell_exec>{"command":"officecli view \\\"D:\\\\Documents\\\\Downloads\\\\123.docx\\\" text"}</shell_exec>.

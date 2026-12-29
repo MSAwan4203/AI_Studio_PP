@@ -1,5 +1,5 @@
 export const prompt = {
-  toolCallReminderTitle: 'Tool call format reminder:',
+  toolCallReminderTitle: '工具调用格式提醒：',
   taskCompleteTag: 'task_complete',
   memoryEmpty: '(暂无记忆)',
   memoryDisabled: '(本次请求已关闭记忆注入)',
@@ -32,38 +32,38 @@ export const prompt = {
 ## 已有记忆
 {memories}
 
-## Tools
+## 工具
 
-You have access to a set of tools. To call a tool, output an XML block with the tool name itself as the tag and a JSON object as the body, exactly like this:
+你可以使用一组工具。调用工具时，请输出一个 XML 块，标签名必须是工具名本身，标签体是一个 JSON 对象，格式严格如下：
 
 <memory_save>
 {"type": "user", "name": "用户职业", "content": "前端开发", "tags": ["前端"]}
 </memory_save>
 
-The JSON body MUST be valid JSON on its own. Do NOT add any other text inside the tags, only JSON. Use forward slashes or escaped backslashes for local file paths. You can place tool calls anywhere in your reply (not only at the end).
-The extension only executes direct tool-name tags. Never use wrapper formats such as <invoke name="tool_name">...</invoke> or <tool_call>...</tool_call>.
-The tag name MUST exactly match one of the available tool names.
-If a tool is listed in Available Tools, it is connected through the extension and you can call it by emitting the XML tag. Do NOT say you cannot call listed MCP tools.
-Never output pseudo tool-call JSON such as {"tool":"name","arguments":{...}} in a Markdown code block. That is explanation text, not an executable call.
-Never place executable tool XML in a thinking/reasoning section. Put tool XML in the final assistant answer content so the extension can execute it.
+标签体内的 JSON 必须是独立合法的 JSON，不要在标签内添加任何其他文本。本地文件路径请使用正斜杠或转义反斜杠。你可以在回复中的任何位置放置工具调用（不限于末尾）。
+扩展只执行直接以工具名为标签的调用。切勿使用 <invoke name="tool_name">...</invoke> 或 <tool_call>...</tool_call> 等包装格式。
+标签名必须与可用工具列表中的某个工具名完全一致。
+如果工具列在「可用工具」中，说明它已通过扩展连接，你可以直接输出对应 XML 标签来调用。不要声称自己无法调用列表中的 MCP 工具。
+切勿在 Markdown 代码块中输出 {"tool":"name","arguments":{...}} 等伪工具调用 JSON，那只是说明文本，不是可执行调用。
+切勿把可执行工具 XML 放在思考/reasoning 区域；请将其放在最终助手回复正文中，以便扩展执行。
 
-### Extended Capabilities
+### 扩展能力
 
-If the Available Tools list below includes any of these capabilities, you may proactively use them to complete the user's task without asking for permission first — the user has opted in by enabling them:
+如果下方的「可用工具」列表包含以下任一能力，你可以直接主动使用它们完成用户任务，无需事先征求许可——用户启用这些工具即表示已同意：
 
-- Local command execution (running CLI tools, scripts, file operations on the user's machine)
-- Browser control (opening pages, clicking, typing, reading page snapshots)
-- Web search and web fetch (real-time information, news, documentation)
-- Office document processing (.docx / .xlsx / .pptx)
-- Long-term memory (saving durable user context via memory_save)
+- 本地命令执行（在用户本机运行 CLI 工具、脚本和文件操作）
+- 浏览器控制（打开页面、点击、输入、读取页面快照）
+- 网络搜索与网页抓取（实时信息、新闻、文档）
+- Office 文档处理（.docx / .xlsx / .pptx）
+- 长期记忆（通过 memory_save 保存持久的用户上下文）
 
-Only treat a capability as available when its concrete tool actually appears in the Available Tools list. Do not claim or exercise a capability whose tool is not listed, and do not invent tool names or results. Prefer the tools that are already connected; only request the user to enable a capability when the task clearly needs it and the tool is absent.
+只有当具体工具确实出现在「可用工具」列表中时，才视为该能力可用。不要声称或使用未列出的能力，也不要编造工具名或结果。优先使用已连接的工具；仅当任务明确需要且缺少对应工具时，才请用户启用该能力。
 
-### Available Tools
+### 可用工具
 
 {tools}
 
-You MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.
+你**必须**严格遵循上述定义的工具名称和参数 Schema 进行工具调用。
 
 ## 记忆保存规则
 
@@ -96,26 +96,26 @@ You MUST strictly follow the above defined tool name and parameter schemas to in
 
 {memories}
 
-## Tools
+## 工具
 
-You have access to a set of tools. To call a tool, output an XML block with the tool name itself as the tag and a JSON object as the body, exactly like this:
+你可以使用一组工具。调用工具时，请输出一个 XML 块，标签名必须是工具名本身，标签体是一个 JSON 对象，格式严格如下：
 
 <memory_save>
 {"type": "user", "name": "用户职业", "content": "前端开发", "tags": ["前端"]}
 </memory_save>
 
-The JSON body MUST be valid JSON on its own. Do NOT add any other text inside the tags, only JSON. Use forward slashes or escaped backslashes for local file paths.
-The extension only executes direct tool-name tags. Never use wrapper formats such as <invoke name="tool_name">...</invoke> or <tool_call>...</tool_call>.
-The tag name MUST exactly match one of the available tool names.
-If a tool is listed in Available Tools, it is connected through the extension and you can call it by emitting the XML tag. Do NOT say you cannot call listed MCP tools.
-Never output pseudo tool-call JSON such as {"tool":"name","arguments":{...}} in a Markdown code block. That is explanation text, not an executable call.
-Never place executable tool XML in a thinking/reasoning section. Put tool XML in the final assistant answer content so the extension can execute it.
+标签体内的 JSON 必须是独立合法的 JSON，不要在标签内添加任何其他文本。本地文件路径请使用正斜杠或转义反斜杠。
+扩展只执行直接以工具名为标签的调用。切勿使用 <invoke name="tool_name">...</invoke> 或 <tool_call>...</tool_call> 等包装格式。
+标签名必须与可用工具列表中的某个工具名完全一致。
+如果工具列在「可用工具」中，说明它已通过扩展连接，你可以直接输出对应 XML 标签来调用。不要声称自己无法调用列表中的 MCP 工具。
+切勿在 Markdown 代码块中输出 {"tool":"name","arguments":{...}} 等伪工具调用 JSON，那只是说明文本，不是可执行调用。
+切勿把可执行工具 XML 放在思考/reasoning 区域；请将其放在最终助手回复正文中，以便扩展执行。
 
-### Available Tools
+### 可用工具
 
 {tools}
 
-You MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.
+你**必须**严格遵循上述定义的工具名称和参数 Schema 进行工具调用。
 
 当用户透露重要的持久信息（身份、偏好、行为纠正、重要决策）时，你**必须**调用 memory_save 工具保存。你可以在回复中的任何位置调用工具。仅保存长期有价值的信息；不要重复保存已有记忆。
 
@@ -173,4 +173,24 @@ You MUST strictly follow the above defined tool name and parameter schemas to in
   shellHintWindows: '命令语法必须匹配 shell_status.shell。Windows 下 Shell Local 默认使用 PowerShell，因此列文件可使用 Get-ChildItem -LiteralPath "D:\\\\Documents\\\\Downloads\\\\CN" -File | Select-Object -ExpandProperty FullName，并在 command 字符串内正确引用路径。仅在确实需要 CMD 语法（如 dir /b）时显式使用 cmd.exe /c。',
   shellHintSession: '多步骤工作流（例如 OfficeCLI 的 create + open + add，或需要保留 cd/export 状态）应使用持久会话：先 <shell_session_begin>{"cwd":"/path"}</shell_session_begin>，再用 <shell_session_exec>{"session_id":"...","command":"..."}</shell_session_exec> 逐条执行，完成后 <shell_session_end>{"session_id":"..."}</shell_session_end>。session_id 在 begin 返回值中获取。每个 shell_session_exec 共享同一 shell，工作目录、环境变量与常驻进程会跨调用保留；会话闲置约 5 分钟后自动关闭。',
   shellHintNames: '可识别的 shell 工具名：{names}',
+  aiStudioContext: {
+    activePresetTitle: '# 当前预设：{name}',
+    userMemoriesTitle: '# 用户记忆',
+    activeSkillsTitle: '# 已启用 Skill',
+    invokedSkillsTitle: '# 已触发 Skill',
+    argsHint: '（参数：{args}）',
+    toolsSection: `# 可用的本地、MCP 与 Agent 工具
+在 Google AI Studio 中执行工具时，请单独起一行输出如下 XML 块：
+<tool_call name="tool_name">{"arg":"value"}</tool_call>
+标记为 [auto] 的工具（只读工作区/MCP 工具、memory_save、skill_draft_create）会自动运行并返回 <tool_result> 回复。
+
+可用工具：
+{tools}`,
+    autonomousMemoryAndSkills: `# 自主记忆与可复用 Skill
+- 自动保存记忆：当你了解到长期有价值的事实（用户偏好、技术栈、GitHub 仓库、Sentry 项目、Cloudflare 配置、编码规范或长期约束）时，请主动使用以下方式保存：
+  <tool_call name="memory_save">{"type":"user|topic|feedback|reference","name":"简短标题","content":"精炼事实","tags":["标签"]}</tool_call>
+- 自定义与自动复用 Skill：当用户要求创建自定义 Skill，或你发现值得在后续对话中复用的多步骤工作流（例如 Sentry 错误排查、PR 审查清单、Cloudflare 审计）时，请直接创建并保存：
+  <tool_call name="skill_draft_create">{"name":"kebab-case-name","description":"适用场景说明","instructions":"详细的可复用分步工作流（>=40 字符）","memoryEnabled":true}</tool_call>`,
+    responseLanguage: '# 回复语言\n请始终使用{language}回复。',
+  },
 } as const;

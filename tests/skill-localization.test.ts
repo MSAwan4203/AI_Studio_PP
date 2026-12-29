@@ -74,7 +74,7 @@ describe('builtin skill localization', () => {
     const memory = findSkill(skills, 'memory');
 
     expect(shell.description).toContain('本地命令行助手');
-    expect(shell.instructions).toContain('你正在通过 DeepSeek++ Shell MCP 执行本地命令');
+    expect(shell.instructions).toContain('你正在通过 AI Studio++ Shell MCP 执行本地命令');
     expect(memory.instructions).toContain('"description":"更新已有记忆"');
   });
 

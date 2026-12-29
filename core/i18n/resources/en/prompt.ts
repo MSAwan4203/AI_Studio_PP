@@ -173,4 +173,24 @@ Do not put executable tool XML in a thinking/reasoning section; put it in the fi
   shellHintWindows: 'Match command syntax to shell_status.shell. On Windows the Shell Local host uses PowerShell by default, so list files with commands such as Get-ChildItem -LiteralPath "D:\\\\Documents\\\\Downloads\\\\CN" -File | Select-Object -ExpandProperty FullName, and quote paths once inside the command string. Use cmd.exe /c explicitly only when you need CMD syntax such as dir /b.',
   shellHintSession: 'For multi-step workflows (e.g. OfficeCLI create + open + add, or anything that needs to keep cd/export state) use a persistent session: open it with <shell_session_begin>{"cwd":"/path"}</shell_session_begin>, run each command with <shell_session_exec>{"session_id":"...","command":"..."}</shell_session_exec>, then close with <shell_session_end>{"session_id":"..."}</shell_session_end>. Take the session_id from the begin result. Every shell_session_exec reuses the same shell, so the working directory, exported variables, and resident processes persist across calls; the session auto-closes after roughly 5 minutes idle.',
   shellHintNames: 'Recognized shell tool names: {names}',
+  aiStudioContext: {
+    activePresetTitle: '# Active Preset: {name}',
+    userMemoriesTitle: '# User Memories',
+    activeSkillsTitle: '# Active Skills',
+    invokedSkillsTitle: '# Invoked Skills',
+    argsHint: ' (args: {args})',
+    toolsSection: `# Local, MCP & Agent Tools Available
+To execute a tool from Google AI Studio, emit an XML block on its own line:
+<tool_call name="tool_name">{"arg":"value"}</tool_call>
+Tools marked [auto] (read-only workspace/MCP tools, memory_save, skill_draft_create) run automatically and return a <tool_result> reply.
+
+Available tools:
+{tools}`,
+    autonomousMemoryAndSkills: `# Autonomous Memory & Reusable Skills
+- Auto-Save Memories: When you learn durable facts over time (user preferences, tech stack, GitHub repos, Sentry projects, Cloudflare setup, coding conventions, or recurring constraints), proactively save them with:
+  <tool_call name="memory_save">{"type":"user|topic|feedback|reference","name":"Short title","content":"Concise fact","tags":["tag"]}</tool_call>
+- Custom & Auto-Reusable Skills: When the user asks you to create a custom skill, OR when you notice a repeatable multi-step workflow (e.g., Sentry error triage, PR review checklist, Cloudflare audit) worth reusing across future chats, create and save it directly with:
+  <tool_call name="skill_draft_create">{"name":"kebab-case-name","description":"When to use this skill","instructions":"Detailed step-by-step reusable workflow (>=40 chars)","memoryEnabled":true}</tool_call>`,
+    responseLanguage: '# Response Language\nAlways respond in {language}.',
+  },
 } as const;

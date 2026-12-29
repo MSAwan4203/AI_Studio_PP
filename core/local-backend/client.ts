@@ -1,5 +1,35 @@
 import type { LocalBackendClientConfig } from './config';
 
+export type LocalBackendClientErrorCode =
+  | 'http_error'
+  | 'unreachable'
+  | 'pairing_token_mismatch'
+  | 'offline'
+  | 'tool_request_failed'
+  | 'mcp_add_failed'
+  | 'mcp_remove_failed'
+  | 'mcp_refresh_failed'
+  | 'chat_failed'
+  | 'stream_failed';
+
+export class LocalBackendClientError extends Error {
+  readonly code: LocalBackendClientErrorCode;
+  readonly status?: number;
+  readonly fromServer: boolean;
+
+  constructor(
+    code: LocalBackendClientErrorCode,
+    message: string,
+    options?: { status?: number; fromServer?: boolean },
+  ) {
+    super(message);
+    this.name = 'LocalBackendClientError';
+    this.code = code;
+    this.status = options?.status;
+    this.fromServer = options?.fromServer === true;
+  }
+}
+
 export interface LocalBackendHealthResponse {
   ok: boolean;
   reachable: boolean;
@@ -8,6 +38,8 @@ export interface LocalBackendHealthResponse {
   service?: string;
   version?: string;
   error?: string;
+  errorCode?: LocalBackendClientErrorCode;
+  errorStatus?: number;
 }
 
 export interface LocalBackendMcpServerStatus {
@@ -52,6 +84,8 @@ export interface LocalBackendStatusResponse {
   mcpServers: LocalBackendMcpServerStatus[];
   toolCount: number;
   error?: string;
+  errorCode?: LocalBackendClientErrorCode;
+  errorStatus?: number;
 }
 
 export interface LocalBackendPendingApproval {
@@ -120,6 +154,8 @@ export async function checkLocalBackendHealth(
         authorized: false,
         geminiApiKeyConfigured: false,
         error: `Local backend returned HTTP ${response.status}.`,
+        errorCode: 'http_error',
+        errorStatus: response.status,
       };
     }
     const data = await response.json() as Record<string, unknown>;
@@ -138,6 +174,7 @@ export async function checkLocalBackendHealth(
       authorized: false,
       geminiApiKeyConfigured: false,
       error: error instanceof Error ? error.message : 'Unable to reach local backend.',
+      errorCode: 'unreachable',
     };
   }
 }
@@ -161,6 +198,8 @@ export async function fetchLocalBackendStatus(
         mcpServers: [],
         toolCount: 0,
         error: 'Pairing token mismatch. Copy the token printed by the local backend.',
+        errorCode: 'pairing_token_mismatch',
+        errorStatus: 401,
       };
     }
     if (!response.ok) {
@@ -172,6 +211,8 @@ export async function fetchLocalBackendStatus(
         mcpServers: [],
         toolCount: 0,
         error: `Local backend returned HTTP ${response.status}.`,
+        errorCode: 'http_error',
+        errorStatus: response.status,
       };
     }
     const data = await response.json() as Record<string, unknown>;
@@ -195,6 +236,7 @@ export async function fetchLocalBackendStatus(
       mcpServers: [],
       toolCount: 0,
       error: error instanceof Error ? error.message : 'Local backend is offline.',
+      errorCode: 'offline',
     };
   }
 }
@@ -231,7 +273,12 @@ export async function executeLocalBackendTool(
   });
   const data = await response.json() as { ok?: boolean; result?: LocalBackendToolResultEvent; error?: string };
   if (!response.ok || !data.result) {
-    throw new Error(data.error || `Local backend tool request failed (HTTP ${response.status}).`);
+    const fromServer = typeof data.error === 'string' && data.error.length > 0;
+    throw new LocalBackendClientError(
+      'tool_request_failed',
+      fromServer ? data.error! : `Local backend tool request failed (HTTP ${response.status}).`,
+      { status: response.status, fromServer },
+    );
   }
   return data.result;
 }
@@ -247,7 +294,12 @@ export async function addLocalBackendMcpServer(
   });
   const data = await response.json() as { ok?: boolean; server?: LocalBackendMcpServerStatus; error?: string };
   if (!response.ok || !data.server) {
-    throw new Error(data.error || `Failed to add MCP server (HTTP ${response.status}).`);
+    const fromServer = typeof data.error === 'string' && data.error.length > 0;
+    throw new LocalBackendClientError(
+      'mcp_add_failed',
+      fromServer ? data.error! : `Failed to add MCP server (HTTP ${response.status}).`,
+      { status: response.status, fromServer },
+    );
   }
   return data.server;
 }
@@ -262,7 +314,12 @@ export async function removeLocalBackendMcpServer(
   });
   if (!response.ok) {
     const data = await response.json().catch(() => ({})) as { error?: string };
-    throw new Error(data.error || `Failed to remove MCP server (HTTP ${response.status}).`);
+    const fromServer = typeof data.error === 'string' && data.error.length > 0;
+    throw new LocalBackendClientError(
+      'mcp_remove_failed',
+      fromServer ? data.error! : `Failed to remove MCP server (HTTP ${response.status}).`,
+      { status: response.status, fromServer },
+    );
   }
 }
 
@@ -276,7 +333,12 @@ export async function refreshLocalBackendMcpServer(
   });
   const data = await response.json() as { ok?: boolean; server?: LocalBackendMcpServerStatus; error?: string };
   if (!response.ok || !data.server) {
-    throw new Error(data.error || `Failed to refresh MCP server (HTTP ${response.status}).`);
+    const fromServer = typeof data.error === 'string' && data.error.length > 0;
+    throw new LocalBackendClientError(
+      'mcp_refresh_failed',
+      fromServer ? data.error! : `Failed to refresh MCP server (HTTP ${response.status}).`,
+      { status: response.status, fromServer },
+    );
   }
   return data.server;
 }
@@ -304,9 +366,13 @@ export async function streamLocalBackendChat(
 
   if (!response.ok || !response.body) {
     const errPayload = await response.json().catch(() => ({})) as { error?: string };
-    throw new Error(
-      errPayload.error
-      || `Local backend chat failed with HTTP ${response.status}. Check that the local server is running and paired.`,
+    const fromServer = typeof errPayload.error === 'string' && errPayload.error.length > 0;
+    throw new LocalBackendClientError(
+      'chat_failed',
+      fromServer
+        ? errPayload.error!
+        : `Local backend chat failed with HTTP ${response.status}. Check that the local server is running and paired.`,
+      { status: response.status, fromServer },
     );
   }
 
@@ -359,7 +425,12 @@ export async function streamLocalBackendChat(
         } else if (event === 'tool_result') {
           callbacks.onToolResult?.(data as unknown as LocalBackendToolResultEvent);
         } else if (event === 'error') {
-          throw new Error(typeof data.error === 'string' ? data.error : 'Local backend stream failed.');
+          const fromServer = typeof data.error === 'string' && data.error.length > 0;
+          throw new LocalBackendClientError(
+            'stream_failed',
+            fromServer ? (data.error as string) : 'Local backend stream failed.',
+            { fromServer },
+          );
         } else if (event === 'done') {
           if (typeof data.model === 'string') model = data.model;
           if (Array.isArray(data.pendingApprovals)) {

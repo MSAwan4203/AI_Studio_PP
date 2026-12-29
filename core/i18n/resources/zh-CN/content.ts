@@ -83,8 +83,8 @@ export const content = {
   agent: {
     stop: '停止',
     stopped: '已停止',
-    step: 'Step {index}',
-    streaming: 'streaming...',
+    step: '第 {index} 步',
+    streaming: '流式输出中...',
     complete: '完成',
     completeWithTools: '完成（{count} 个工具）',
     executingTools: '执行工具中',

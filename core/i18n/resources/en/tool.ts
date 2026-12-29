@@ -212,4 +212,9 @@ export const tool = {
     evaluateScriptTitle: 'Evaluate script',
     evaluateScriptDescription: 'Run JavaScript in the controlled page and return a serializable result.',
   },
+  localBackend: {
+    mcpProviderName: 'Local Backend MCP',
+    shellProviderName: 'Local Backend Shell',
+    toolFailed: 'Local backend tool failed',
+  },
 } as const;

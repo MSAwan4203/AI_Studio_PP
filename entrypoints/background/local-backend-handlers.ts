@@ -1,4 +1,9 @@
 import {
+  translate as translateBackground,
+  type LocaleMessageKey,
+  type MessageParams,
+} from '../../core/i18n/background';
+import {
   addLocalBackendMcpServer,
   executeLocalBackendTool,
   fetchLocalBackendStatus,
@@ -6,6 +11,10 @@ import {
   removeLocalBackendMcpServer,
   type LocalBackendToolResultEvent,
 } from '../../core/local-backend/client';
+import {
+  localizeLocalBackendError,
+  localizeLocalBackendStatus,
+} from '../../core/local-backend/error-i18n';
 import {
   getLocalBackendConfig,
   saveLocalBackendConfig,
@@ -35,6 +44,7 @@ export interface LocalBackendRuntimeHandlerDependencies {
     excludeTabId?: number,
   ): Promise<{ ok: true } | { ok: false; error: string }>;
   abortActiveChatTurn(): Promise<void>;
+  translate?: (key: LocaleMessageKey, params?: MessageParams) => string;
 }
 
 function asPlainRecord(value: unknown): Record<string, unknown> {
@@ -45,6 +55,9 @@ function asPlainRecord(value: unknown): Record<string, unknown> {
 export function createLocalBackendRuntimeHandlers(
   dependencies: LocalBackendRuntimeHandlerDependencies,
 ): readonly RuntimeCommandHandler[] {
+  const t = (key: LocaleMessageKey, params?: MessageParams): string => (
+    dependencies.translate ? dependencies.translate(key, params) : translateBackground('en', key, params)
+  );
   return Object.freeze([
     definePayloadlessRuntimeCommandHandler('GET_LOCAL_BACKEND_CONFIG', () => (
       getLocalBackendConfig()
@@ -67,7 +80,7 @@ export function createLocalBackendRuntimeHandlers(
 
     definePayloadlessRuntimeCommandHandler('GET_LOCAL_BACKEND_STATUS', async () => {
       const config = await getLocalBackendConfig();
-      return fetchLocalBackendStatus(config);
+      return localizeLocalBackendStatus(await fetchLocalBackendStatus(config), t);
     }),
 
     defineRuntimeCommandHandler({
@@ -84,7 +97,7 @@ export function createLocalBackendRuntimeHandlers(
       },
       async handle(payload) {
         if (!payload.name) {
-          return { ok: false as const, error: 'Tool name is required.' };
+          return { ok: false as const, error: t('background.localBackend.toolNameRequired') };
         }
         try {
           const isLocalBackendTool = payload.name.startsWith('local_') || payload.name.startsWith('mcp_');
@@ -126,7 +139,7 @@ export function createLocalBackendRuntimeHandlers(
         } catch (error) {
           return {
             ok: false as const,
-            error: error instanceof Error ? error.message : String(error),
+            error: localizeLocalBackendError(error, t),
           };
         }
       },
@@ -148,7 +161,7 @@ export function createLocalBackendRuntimeHandlers(
         } catch (error) {
           return {
             ok: false as const,
-            error: error instanceof Error ? error.message : String(error),
+            error: localizeLocalBackendError(error, t),
           };
         }
       },
@@ -161,7 +174,7 @@ export function createLocalBackendRuntimeHandlers(
         return { id: typeof payload.id === 'string' ? payload.id.trim() : '' };
       },
       async handle(payload, context) {
-        if (!payload.id) return { ok: false as const, error: 'Server id is required.' };
+        if (!payload.id) return { ok: false as const, error: t('background.localBackend.serverIdRequired') };
         try {
           const config = await getLocalBackendConfig();
           await removeLocalBackendMcpServer(config, payload.id);
@@ -174,7 +187,7 @@ export function createLocalBackendRuntimeHandlers(
         } catch (error) {
           return {
             ok: false as const,
-            error: error instanceof Error ? error.message : String(error),
+            error: localizeLocalBackendError(error, t),
           };
         }
       },
@@ -187,7 +200,7 @@ export function createLocalBackendRuntimeHandlers(
         return { id: typeof payload.id === 'string' ? payload.id.trim() : '' };
       },
       async handle(payload, context) {
-        if (!payload.id) return { ok: false as const, error: 'Server id is required.' };
+        if (!payload.id) return { ok: false as const, error: t('background.localBackend.serverIdRequired') };
         try {
           const config = await getLocalBackendConfig();
           const server = await refreshLocalBackendMcpServer(config, payload.id);
@@ -200,7 +213,7 @@ export function createLocalBackendRuntimeHandlers(
         } catch (error) {
           return {
             ok: false as const,
-            error: error instanceof Error ? error.message : String(error),
+            error: localizeLocalBackendError(error, t),
           };
         }
       },
