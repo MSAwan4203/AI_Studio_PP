@@ -107,6 +107,93 @@ describe('browser accessibility snapshot formatter', () => {
     expect(snapshot.result.truncated).toBe(true);
     expect(snapshot.result.text).toContain('...[snapshot truncated]');
   });
+
+  it('masks password and sensitive form field values while keeping ordinary text fields readable', () => {
+    const snapshot = formatAccessibilitySnapshot({
+      url: 'https://example.com/login',
+      title: 'Sign in',
+      maxNodes: 20,
+      maxTextBytes: 4000,
+      axNodes: [
+        {
+          nodeId: '1',
+          role: { value: 'RootWebArea' },
+          name: { value: 'Sign in' },
+          childIds: ['2', '3', '4', '5', '6', '7', '8'],
+        },
+        {
+          nodeId: '2',
+          role: { value: 'textbox' },
+          name: { value: 'Username' },
+          value: { value: 'octocat' },
+          backendDOMNodeId: 101,
+        },
+        {
+          nodeId: '3',
+          role: { value: 'textbox' },
+          name: { value: 'Secret Field' },
+          value: { value: 'super-secret-protected' },
+          properties: [{ name: 'protected', value: { value: true } }],
+          backendDOMNodeId: 102,
+        },
+        {
+          nodeId: '4',
+          role: { value: 'textbox' },
+          name: { value: 'Account Entry' },
+          value: { value: 'hunter2-input-type' },
+          properties: [{ name: 'inputType', value: { value: 'password' } }],
+          backendDOMNodeId: 103,
+        },
+        {
+          nodeId: '5',
+          role: { value: 'textbox' },
+          name: { value: 'Verification' },
+          value: { value: '482910' },
+          properties: [{ name: 'autocomplete', value: { value: 'one-time-code' } }],
+          backendDOMNodeId: 104,
+        },
+        {
+          nodeId: '6',
+          role: { value: 'textbox' },
+          name: { value: 'API Key' },
+          value: { value: 'sk-live-1234567890' },
+          backendDOMNodeId: 105,
+        },
+        {
+          nodeId: '7',
+          role: { value: 'textbox' },
+          name: { value: 'Card CVV' },
+          value: { value: '739' },
+          backendDOMNodeId: 106,
+        },
+        {
+          nodeId: '8',
+          role: { value: 'textbox' },
+          name: { value: 'Passcode' },
+          value: { value: '998877' },
+          backendDOMNodeId: 107,
+        },
+      ],
+    });
+
+    expect(snapshot.result.text).toContain('value="octocat"');
+    expect(snapshot.result.text).not.toContain('super-secret-protected');
+    expect(snapshot.result.text).not.toContain('hunter2-input-type');
+    expect(snapshot.result.text).not.toContain('482910');
+    expect(snapshot.result.text).not.toContain('sk-live-1234567890');
+    expect(snapshot.result.text).not.toContain('739');
+    expect(snapshot.result.text).not.toContain('998877');
+
+    const byName = new Map(snapshot.result.nodes.map((node) => [node.name, node]));
+    expect(byName.get('Username')?.value).toBe('octocat');
+    expect(byName.get('Secret Field')?.value).toBe('[REDACTED]');
+    expect(byName.get('Account Entry')?.value).toBe('[REDACTED]');
+    expect(byName.get('Verification')?.value).toBe('[REDACTED]');
+    expect(byName.get('API Key')?.value).toBe('[REDACTED]');
+    expect(byName.get('Card CVV')?.value).toBe('[REDACTED]');
+    expect(byName.get('Passcode')?.value).toBe('[REDACTED]');
+    expect(snapshot.result.text).toContain('value="[REDACTED]"');
+  });
 });
 
 describe('browser element point calculation', () => {

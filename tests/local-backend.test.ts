@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
@@ -568,6 +568,114 @@ describe('shared local backend api-routes helpers and router', () => {
       expect(unknownMock.getResult().statusCode).toBe(0);
     } finally {
       mcpManager.shutdownAll();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('LocalMcpManager secret redaction and file permissions', () => {
+  it('strips URL userinfo, redacts sensitive query params and CLI args in exportRedactedConfigs without mutating live config', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-mcp-redact-'));
+    const configPath = join(tempDir, '.aistudio-mcp-servers.json');
+    const manager = new LocalMcpManager(tempDir);
+
+    try {
+      await manager.loadFromFile(configPath);
+      await manager.addServer({
+        name: 'remote-http',
+        transport: 'http',
+        enabled: false,
+        readOnly: true,
+        url: 'https://alice:superpass@mcp.example.com/v1?api_key=secret_query_key&mode=readonly',
+        headers: { Authorization: 'Bearer ghp_1234567890abcdef1234567890abcdef' },
+      });
+      await manager.addServer({
+        name: 'local-stdio',
+        transport: 'stdio',
+        enabled: false,
+        readOnly: true,
+        command: 'npx',
+        args: [
+          '-y',
+          '@modelcontextprotocol/server-demo',
+          '--read-only',
+          '--token',
+          'ghp_live_cli_secret_token_123456',
+          '--api-key=sk-live-cli-key-1234567890',
+          '--header',
+          'Authorization: Bearer sntrys_live_header_secret_123456',
+          '-H',
+          'Accept: application/json',
+        ],
+        env: { SECRET_KEY: 'env_secret_value' },
+      });
+
+      const exported = manager.exportRedactedConfigs();
+      expect(exported).toHaveLength(2);
+
+      const exportedHttp = exported.find((s) => s.name === 'remote-http')!;
+      expect(exportedHttp.url).toBeDefined();
+      const parsedExportUrl = new URL(exportedHttp.url!);
+      expect(parsedExportUrl.username).toBe('');
+      expect(parsedExportUrl.password).toBe('');
+      expect(parsedExportUrl.searchParams.get('mode')).toBe('readonly');
+      expect(parsedExportUrl.searchParams.get('api_key')).toBe('[REDACTED_SECRET]');
+      expect(JSON.stringify(exportedHttp)).not.toContain('superpass');
+      expect(JSON.stringify(exportedHttp)).not.toContain('secret_query_key');
+      expect(JSON.stringify(exportedHttp)).not.toContain('ghp_1234567890abcdef1234567890abcdef');
+
+      const exportedStdio = exported.find((s) => s.name === 'local-stdio')!;
+      expect(exportedStdio.args).toEqual([
+        '-y',
+        '@modelcontextprotocol/server-demo',
+        '--read-only',
+        '--token',
+        '[REDACTED_SECRET]',
+        '--api-key=[REDACTED_SECRET]',
+        '--header',
+        'Authorization: Bearer [REDACTED_SECRET]',
+        '-H',
+        'Accept: application/json',
+      ]);
+      expect(JSON.stringify(exportedStdio)).not.toContain('ghp_live_cli_secret_token_123456');
+      expect(JSON.stringify(exportedStdio)).not.toContain('sk-live-cli-key-1234567890');
+      expect(JSON.stringify(exportedStdio)).not.toContain('sntrys_live_header_secret_123456');
+      expect(JSON.stringify(exportedStdio)).not.toContain('env_secret_value');
+
+      // Live persisted config retains original values needed for active execution
+      const persisted = readFileSync(configPath, 'utf8');
+      expect(persisted).toContain('secret_query_key');
+      expect(persisted).toContain('ghp_live_cli_secret_token_123456');
+    } finally {
+      manager.shutdownAll();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('writes .aistudio-mcp-servers.json with 0o600 permissions and tightens existing looser files on POSIX', async () => {
+    if (process.platform === 'win32') return;
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-mcp-perms-'));
+    const configPath = join(tempDir, '.aistudio-mcp-servers.json');
+    const manager = new LocalMcpManager(tempDir);
+
+    try {
+      // Pre-create with overly permissive 0o644 mode
+      writeFileSync(configPath, '{"servers":[]}\n', { encoding: 'utf8', mode: 0o644 });
+      chmodSync(configPath, 0o644);
+      expect(statSync(configPath).mode & 0o777).toBe(0o644);
+
+      await manager.loadFromFile(configPath);
+      await manager.addServer({
+        name: 'perm-test',
+        transport: 'http',
+        enabled: false,
+        readOnly: true,
+        url: 'https://mcp.example.com/mcp',
+      });
+
+      expect(statSync(configPath).mode & 0o777).toBe(0o600);
+    } finally {
+      manager.shutdownAll();
       rmSync(tempDir, { recursive: true, force: true });
     }
   });

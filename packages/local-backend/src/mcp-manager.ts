@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import { redactCliArgs, redactText, redactUrl } from '../../../core/privacy/redactor';
 import { resolveConfinedPath, sanitizeChildEnv, validateHttpMcpUrl } from './security';
 import type { LocalToolDefinition, LocalToolExecutionResult } from './shell-service';
 
@@ -233,9 +234,10 @@ export class LocalMcpManager {
     } catch (error) {
       const code = (error as NodeJS.ErrnoException | null)?.code;
       if (code !== 'ENOENT') {
+        const message = error instanceof Error ? error.message : String(error);
         console.warn(
           `[AI Studio++ Backend] Could not load MCP config file (${filePath}):`,
-          error instanceof Error ? error.message : String(error),
+          redactText(message),
         );
       }
     }
@@ -248,12 +250,16 @@ export class LocalMcpManager {
       await fs.writeFile(
         this.persistencePath,
         `${JSON.stringify({ servers: configs }, null, 2)}\n`,
-        'utf8',
+        { encoding: 'utf8', mode: 0o600 },
       );
+      if (process.platform !== 'win32') {
+        await fs.chmod(this.persistencePath, 0o600);
+      }
     } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
       console.warn(
         `[AI Studio++ Backend] Could not persist MCP config file (${this.persistencePath}):`,
-        error instanceof Error ? error.message : String(error),
+        redactText(message),
       );
     }
   }
@@ -262,13 +268,14 @@ export class LocalMcpManager {
     return [...this.servers.values()].map((entry) => this.toServerStatus(entry));
   }
 
-  /** Export non-secret MCP server definitions suitable for cloud backup (strips headers & env). */
+  /** Export non-secret MCP server definitions suitable for cloud backup (strips headers & env and redacts url/args). */
   exportRedactedConfigs(): Array<Omit<LocalMcpServerConfig, 'headers' | 'env'>> {
     return [...this.servers.values()].map((entry) => {
       const { headers: _h, env: _e, ...safe } = entry.config;
       return {
         ...safe,
-        args: Array.isArray(safe.args) ? [...safe.args] : undefined,
+        url: typeof safe.url === 'string' ? redactUrl(safe.url) : undefined,
+        args: Array.isArray(safe.args) ? redactCliArgs(safe.args) : undefined,
       };
     });
   }

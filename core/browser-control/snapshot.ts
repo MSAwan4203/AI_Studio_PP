@@ -1,7 +1,21 @@
+import { REDACTED_VALUE } from '../privacy/redactor';
 import type {
   BrowserSnapshotNode,
   BrowserSnapshotResult,
 } from './types';
+
+const SENSITIVE_AUTOCOMPLETE_TOKENS = new Set([
+  'current-password',
+  'new-password',
+  'one-time-code',
+  'cc-number',
+  'cc-csc',
+  'cc-exp',
+  'cc-exp-month',
+  'cc-exp-year',
+]);
+
+const SENSITIVE_LABEL_RE = /\b(?:password|passcode|otp|cvv|cvc|secret|token|api[\s_-]*key|apikey)\b/i;
 
 interface AxNode {
   nodeId?: string;
@@ -103,12 +117,19 @@ function toSnapshotNode(node: AxNode, index: number, level: number): BrowserSnap
       .map((item) => [item.name!, item.value?.value]),
   );
 
+  const name = readAxValue(node.name?.value);
+  const description = readOptionalAxValue(node.description?.value);
+  const rawValue = readOptionalAxValue(node.value?.value);
+  const value = rawValue !== undefined && isSensitiveAccessibilityNode(properties, name, description)
+    ? REDACTED_VALUE
+    : rawValue;
+
   return {
     uid: `e${index}`,
     role: readAxValue(node.role?.value) || 'node',
-    name: readAxValue(node.name?.value),
-    value: readOptionalAxValue(node.value?.value),
-    description: readOptionalAxValue(node.description?.value),
+    name,
+    value,
+    description,
     disabled: properties.get('disabled') === true,
     focused: properties.get('focused') === true,
     selected: properties.get('selected') === true,
@@ -116,6 +137,35 @@ function toSnapshotNode(node: AxNode, index: number, level: number): BrowserSnap
     level,
     backendDOMNodeId: node.backendDOMNodeId,
   };
+}
+
+function isSensitiveAccessibilityNode(
+  properties: Map<string, unknown>,
+  name: string,
+  description: string | undefined,
+): boolean {
+  if (properties.get('protected') === true) return true;
+
+  const inputType = properties.get('inputType');
+  if (typeof inputType === 'string' && inputType.trim().toLowerCase() === 'password') {
+    return true;
+  }
+
+  const autocomplete = properties.get('autocomplete');
+  if (typeof autocomplete === 'string') {
+    const tokens = autocomplete.toLowerCase().split(/\s+/).filter(Boolean);
+    if (tokens.some((token) => SENSITIVE_AUTOCOMPLETE_TOKENS.has(token))) {
+      return true;
+    }
+  }
+
+  return isSensitiveFieldLabel(name, description);
+}
+
+function isSensitiveFieldLabel(name: string, description?: string): boolean {
+  if (name && SENSITIVE_LABEL_RE.test(name)) return true;
+  if (description && SENSITIVE_LABEL_RE.test(description)) return true;
+  return false;
 }
 
 function enqueueChildren(
@@ -139,7 +189,12 @@ function shouldIncludeNode(node: BrowserSnapshotNode): boolean {
 function formatSnapshotLine(node: BrowserSnapshotNode): string {
   const parts = [`${'  '.repeat(Math.min(node.level, 8))}[${node.uid}]`, node.role];
   if (node.name) parts.push(JSON.stringify(node.name));
-  if (node.value) parts.push(`value=${JSON.stringify(node.value)}`);
+  if (node.value) {
+    const formattedValue = isSensitiveFieldLabel(node.name, node.description)
+      ? REDACTED_VALUE
+      : node.value;
+    parts.push(`value=${JSON.stringify(formattedValue)}`);
+  }
   if (node.checked !== undefined) parts.push(`checked=${node.checked}`);
   if (node.selected) parts.push('selected');
   if (node.focused) parts.push('focused');

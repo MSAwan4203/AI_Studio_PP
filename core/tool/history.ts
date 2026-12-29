@@ -1,6 +1,7 @@
 import type { ToolCall, ToolCallHistoryRecord, ToolExecutionTrigger, ToolResult } from './types';
 import { decodeToolCallHistory, encodeToolCallHistory } from './history-codec';
 import { createCoalescingMutationQueue } from '../persistence/coalescing-mutation-queue';
+import { redactRecord, redactText, redactValue } from '../privacy/redactor';
 
 export const TOOL_HISTORY_STORAGE_KEY = 'deepseek_pp_tool_history';
 // Lowered from 200 → 100. Each record carries detail/output snapshots, and each
@@ -80,23 +81,31 @@ function orderToolCallHistory(
 }
 
 function sanitizeCall(call: ToolCall): ToolCall {
+  const redactedPayload = redactRecord(call.payload);
+  const redactedRaw = redactText(call.raw);
   return {
     ...call,
-    payload: truncateRecord(call.payload, 4_000),
-    raw: call.raw.length > 4_000 ? `${call.raw.slice(0, 4_000)}\n...[truncated]` : call.raw,
+    payload: truncateRecord(redactedPayload, 4_000),
+    raw: redactedRaw.length > 4_000 ? `${redactedRaw.slice(0, 4_000)}\n...[truncated]` : redactedRaw,
   };
 }
 
 function sanitizeResult(result: ToolResult): ToolResult {
+  const redactedSummary = redactText(result.summary);
+  const redactedDetail = result.detail === undefined ? undefined : redactText(result.detail);
+  const redactedOutput = result.output === undefined
+    ? undefined
+    : JSON.stringify(redactValue(result.output));
   return {
     ...result,
-    detail: truncateString(result.detail, 4_000),
-    output: result.output === undefined ? undefined : truncateString(JSON.stringify(result.output), 8_000),
+    summary: redactedSummary,
+    detail: truncateString(redactedDetail, 4_000),
+    output: truncateString(redactedOutput, 8_000),
     error: result.error
       ? {
         ...result.error,
-        message: truncateString(result.error.message, 2_000) ?? '',
-        details: result.error.details ? truncateRecord(result.error.details, 2_000) : undefined,
+        message: truncateString(redactText(result.error.message), 2_000) ?? '',
+        details: result.error.details ? truncateRecord(redactRecord(result.error.details), 2_000) : undefined,
       }
       : undefined,
   };
