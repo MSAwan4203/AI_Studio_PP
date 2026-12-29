@@ -7,7 +7,7 @@ export const ERASURE_CATEGORIES = [
   'local_backend',
 ] as const;
 
-export type ErasureCategory = typeof ERASURE_CATEGORIES[number];
+export type ErasureCategory = (typeof ERASURE_CATEGORIES)[number];
 
 export type LocalErasureMode = 'categories' | 'factory_reset';
 
@@ -57,9 +57,8 @@ export function decodeLocalErasureRequest(value: unknown): LocalErasureRequest {
     throw new Error('ERASE_ALL_LOCAL_DATA mode must be "categories" or "factory_reset".');
   }
 
-  const includeLocalBackend = typeof obj.includeLocalBackend === 'boolean'
-    ? obj.includeLocalBackend
-    : undefined;
+  const includeLocalBackend =
+    typeof obj.includeLocalBackend === 'boolean' ? obj.includeLocalBackend : undefined;
 
   if (mode === 'categories') {
     if (!Array.isArray(obj.categories) || obj.categories.length === 0) {

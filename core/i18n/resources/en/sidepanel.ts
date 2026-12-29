@@ -54,11 +54,14 @@ export const sidepanel = {
     },
     autoActivation: {
       title: 'Auto-activation',
-      description: 'When on, AI Studio++ matches and activates local Skills automatically from the conversation. When off, a Skill activates only when you explicitly call /skill-name.',
+      description:
+        'When on, AI Studio++ matches and activates local Skills automatically from the conversation. When off, a Skill activates only when you explicitly call /skill-name.',
       firstMessage: 'Auto-activate on first message of new chat',
-      firstMessageDescription: 'Only match and activate a local Skill on the first message of a new chat.',
+      firstMessageDescription:
+        'Only match and activate a local Skill on the first message of a new chat.',
       everyMessage: 'Auto-activate on every message of current chat',
-      everyMessageDescription: 'Match and activate on every message of the current chat; enabling this also enables “first message”.',
+      everyMessageDescription:
+        'Match and activate on every message of the current chat; enabling this also enables “first message”.',
     },
     form: {
       namePlaceholder: 'Name, e.g. my-skill',
@@ -86,11 +89,13 @@ export const sidepanel = {
     operationFailed: 'Scenario action failed: {error}',
     backgroundUnavailable: 'Background context menu refresh failed.',
     savedButReloadFailed: 'Scenario saved, but the list could not refresh: {error}',
-    savedButMenuFailed: 'Scenario saved, but the background context menu could not refresh: {error}',
+    savedButMenuFailed:
+      'Scenario saved, but the background context menu could not refresh: {error}',
   },
   githubSkillImport: {
     title: 'Import Skill from GitHub',
-    description: 'Supports repositories, directories, and single SKILL.md links. AI Studio++ previews content before import and never overwrites local custom Skills.',
+    description:
+      'Supports repositories, directories, and single SKILL.md links. AI Studio++ previews content before import and never overwrites local custom Skills.',
     urlPlaceholder: 'https://github.com/owner/repo or .../SKILL.md',
     permissionError: 'GitHub API access permission is required to read repository Skills',
     previewFailed: 'Preview failed',
@@ -117,7 +122,8 @@ export const sidepanel = {
   },
   localSkillImport: {
     title: 'Import Local Skill',
-    description: 'Reads a local Skill folder through Shell MCP. AI Studio++ keeps the folder reference and never executes scripts during import.',
+    description:
+      'Reads a local Skill folder through Shell MCP. AI Studio++ keeps the folder reference and never executes scripts during import.',
     pathPlaceholder: '/Users/me/.codex/skills/my-skill',
     pickFolder: 'Choose',
     pickFailed: 'Folder selection failed',
@@ -135,13 +141,17 @@ export const sidepanel = {
     scriptCount: '{count} scripts',
     omittedCount: '{count} on demand',
     notBundledCount: '{count} not bundled',
-    omittedExplanation: '{count} supporting files were not bundled into context because a count or size limit was reached. They were not deleted and remain available in the local Skill folder for on-demand reads through Shell MCP.',
-    omittedUnavailableExplanation: '{count} supporting files were not bundled into context. They were not deleted and remain in the local Skill folder, but on-demand reads are currently unavailable. Fix the affected Shell MCP reader before importing those Skills.',
+    omittedExplanation:
+      '{count} supporting files were not bundled into context because a count or size limit was reached. They were not deleted and remain available in the local Skill folder for on-demand reads through Shell MCP.',
+    omittedUnavailableExplanation:
+      '{count} supporting files were not bundled into context. They were not deleted and remain in the local Skill folder, but on-demand reads are currently unavailable. Fix the affected Shell MCP reader before importing those Skills.',
     readerUnavailable: 'On-demand reader unavailable',
     readerTechnicalDetail: 'Details: {detail}',
     readerActions: {
-      updateHost: 'Reinstall Shell Native Host from MCP > Shell Local, restart the browser, then preview again.',
-      enableReader: 'Set Shell Local execution mode to Auto and allow local_file_read, then preview again.',
+      updateHost:
+        'Reinstall Shell Native Host from MCP > Shell Local, restart the browser, then preview again.',
+      enableReader:
+        'Set Shell Local execution mode to Auto and allow local_file_read, then preview again.',
       checkConnection: 'Check the Shell Local connection and preview again.',
     },
     renamedNotice: '{count} Skills were renamed automatically because of naming conflicts.',
@@ -152,7 +162,8 @@ export const sidepanel = {
   },
   projectsPage: {
     title: 'Projects',
-    description: 'Add Google AI Studio conversations to projects. Project instructions and project memories are injected for those conversations.',
+    description:
+      'Add Google AI Studio conversations to projects. Project instructions and project memories are injected for those conversations.',
     summary: '{projects} projects, {conversations} project conversations',
     createTitle: 'Create project',
     namePlaceholder: 'Project name',
@@ -161,7 +172,8 @@ export const sidepanel = {
     createProject: 'Create project',
     projectCreated: 'Project “{name}” created',
     empty: 'No projects',
-    emptyHelp: 'Create a project, then add the current Google AI Studio conversation or assign the next new conversation to it.',
+    emptyHelp:
+      'Create a project, then add the current Google AI Studio conversation or assign the next new conversation to it.',
     deleteProject: 'Delete',
     deleteConfirm: 'Delete project "{name}"?',
     conversationCount: '{count} conversations',
@@ -179,11 +191,13 @@ export const sidepanel = {
     emptyMemories: 'No project memories yet.',
     backendUnavailable: 'Project backend is unavailable. Reload the extension and try again.',
     operationFailed: 'Project action failed: {error}',
-    backendStarting: 'The extension background is still starting. Your data is safe — try again in a moment.',
+    backendStarting:
+      'The extension background is still starting. Your data is safe — try again in a moment.',
   },
   savedPage: {
     title: 'Saved items',
-    description: 'Save reusable prompts, answer snippets, and reference links. Search them, insert them into chat, or export a backup.',
+    description:
+      'Save reusable prompts, answer snippets, and reference links. Search them, insert them into chat, or export a backup.',
     count: '{count} saved',
     snippet: 'Snippet',
     bookmark: 'Bookmark',
@@ -193,7 +207,8 @@ export const sidepanel = {
     save: 'Save item',
     searchPlaceholder: 'Search saved items',
     empty: 'No saved items',
-    emptyHelp: 'Save your first snippet to reuse fixed instructions, workflows, or reference material.',
+    emptyHelp:
+      'Save your first snippet to reuse fixed instructions, workflows, or reference material.',
     insertPrompt: 'Insert into chat',
     exportMarkdown: 'Export Markdown',
     exportJson: 'Export JSON',
@@ -206,22 +221,29 @@ export const sidepanel = {
   },
   whatsNew: {
     title: "What's new",
-    subtitle: 'This release adds Browser Control and tightens side-panel feedback, third-party Skill management, and permission copy.',
+    subtitle:
+      'This release adds Browser Control and tightens side-panel feedback, third-party Skill management, and permission copy.',
     versionBadge: 'v{version}',
     dismiss: 'Got it',
     items: {
-      browserControl: 'Browser Control can select a target tab from the side panel and perform visible web actions for AI Studio++.',
-      browserControlBoundary: 'Browser Control stays off by default and only adds text snapshots and browser action tools to new conversations after it is enabled.',
-      sidepanelFeedback: 'Saved items, projects, and prompt controls now show clearer success, failure, and unavailable-state feedback.',
-      thirdPartySkills: 'Third-party Skills are grouped by source and can be enabled, disabled, checked for updates, or synced independently.',
+      browserControl:
+        'Browser Control can select a target tab from the side panel and perform visible web actions for AI Studio++.',
+      browserControlBoundary:
+        'Browser Control stays off by default and only adds text snapshots and browser action tools to new conversations after it is enabled.',
+      sidepanelFeedback:
+        'Saved items, projects, and prompt controls now show clearer success, failure, and unavailable-state feedback.',
+      thirdPartySkills:
+        'Third-party Skills are grouped by source and can be enabled, disabled, checked for updates, or synced independently.',
     },
   },
   memoryPage: {
     title: 'Memory',
-    description: 'Manage the preferences, feedback, topic context, and references that influence future AI Studio++ replies.',
+    description:
+      'Manage the preferences, feedback, topic context, and references that influence future AI Studio++ replies.',
     emptyAll: 'No memories yet. They will accumulate automatically during conversations.',
     emptyFiltered: 'No memories in this category',
-    emptyHelp: 'AI Studio++ saves durable preferences and project context from conversation, and you can add entries manually.',
+    emptyHelp:
+      'AI Studio++ saves durable preferences and project context from conversation, and you can add entries manually.',
     count: '{count} memories total',
     deleteConfirm: 'Delete this memory?',
     backendUnavailable: 'Memory storage is unavailable. Reload the extension and try again.',
@@ -229,21 +251,25 @@ export const sidepanel = {
   },
   presetPage: {
     title: 'System prompt presets',
-    description: 'Prepare fixed system roles or behavior boundaries for new chats. The active preset is injected before the first message.',
+    description:
+      'Prepare fixed system roles or behavior boundaries for new chats. The active preset is injected before the first message.',
     import: 'Import',
     create: 'New',
     activeMeta: 'Preset active',
     inactiveMeta: 'No active preset',
     empty: 'No presets',
-    emptyHelp: 'Create a system prompt preset, then select it to inject automatically before the first message of each new conversation.',
-    activeHelp: 'When a preset is enabled, its prompt is injected before the first message of each new conversation. Only one preset can be active at a time.',
+    emptyHelp:
+      'Create a system prompt preset, then select it to inject automatically before the first message of each new conversation.',
+    activeHelp:
+      'When a preset is enabled, its prompt is injected before the first message of each new conversation. Only one preset can be active at a time.',
     deleteConfirm: 'Delete this preset?',
     backendUnavailable: 'Preset storage is unavailable. Reload the extension and try again.',
     operationFailed: 'Preset operation failed: {error}',
   },
   skillPage: {
     title: 'Available Skills',
-    description: 'Skills are reusable expert workflows. Type a /skill command to bring task-specific rules into the current chat.',
+    description:
+      'Skills are reusable expert workflows. Type a /skill command to bring task-specific rules into the current chat.',
     createCustom: 'Custom',
     importLocal: 'Local',
     summary: '{total} Skills, {enabled} enabled',
@@ -288,11 +314,13 @@ export const sidepanel = {
     updatesFound: 'Upstream updates found',
     backendUnavailable: 'Skill storage is unavailable. Reload the extension and try again.',
     operationFailed: 'Skill operation failed: {error}',
-    relocatePrompt: 'The original folder was moved or no longer exists. Please reselect the local Skill folder.',
+    relocatePrompt:
+      'The original folder was moved or no longer exists. Please reselect the local Skill folder.',
   },
   settings: {
     title: 'Settings',
-    description: 'Adjust model mode, sidepanel chat, prompt injection, appearance, sync, and local data management.',
+    description:
+      'Adjust model mode, sidepanel chat, prompt injection, appearance, sync, and local data management.',
     tabs: {
       general: 'General',
       api: 'Local Backend',
@@ -314,11 +342,13 @@ export const sidepanel = {
     dataDescription: 'Cloud sync plus local memory import, export and clear.',
     projectFilesDescription: 'Authorize a local project folder for @ file references in chat.',
     projectFilesSection: 'Trusted folder',
-    projectFilesSectionDescription: 'The folder is scanned locally only. Local paths are never uploaded; file content is read on demand when sent.',
+    projectFilesSectionDescription:
+      'The folder is scanned locally only. Local paths are never uploaded; file content is read on demand when sent.',
     projectFilesChoose: 'Choose folder',
     projectFilesChooseAgain: 'Choose again',
     projectFilesRemove: 'Remove authorization',
-    projectFilesRemoveConfirm: 'The files will no longer be referenceable with @ in chat. Remove authorization?',
+    projectFilesRemoveConfirm:
+      'The files will no longer be referenceable with @ in chat. Remove authorization?',
     projectFilesAuthorized: 'Authorized',
     projectFilesSessionExpired: 'Authorization expired, choose the folder again',
     projectFilesFiles: '{count} files',
@@ -330,7 +360,8 @@ export const sidepanel = {
     projectFilesPickFailed: 'Failed to read the folder, please retry.',
     interfaceSection: 'Interface',
     interfaceLanguage: 'Interface language',
-    interfaceLanguageDescription: 'Follow Chrome or browser language by default, or pin the UI manually.',
+    interfaceLanguageDescription:
+      'Follow Chrome or browser language by default, or pin the UI manually.',
     languageAuto: 'Follow',
     languageChinese: 'Simplified Chinese',
     languageEnglish: 'English',
@@ -343,14 +374,18 @@ export const sidepanel = {
     webDavPermissionDenied: 'Permission is required to connect to the WebDAV server',
     operationFailed: 'Operation failed',
     syncConfigChanged: 'Sync settings changed. Review the current target and try again.',
-    syncRemoteCommittedWarning: 'The remote operation completed, but local sync bookkeeping could not be confirmed. Do not retry immediately; the authoritative sync config has been reloaded.',
-    syncCounts: '{memories} memories, {skills} Skills, {presets} presets, {projects} projects, {projectConversations} project conversations, {savedItems} saved items',
+    syncRemoteCommittedWarning:
+      'The remote operation completed, but local sync bookkeeping could not be confirmed. Do not retry immediately; the authoritative sync config has been reloaded.',
+    syncCounts:
+      '{memories} memories, {skills} Skills, {presets} presets, {projects} projects, {projectConversations} project conversations, {savedItems} saved items',
     connectionSuccess: 'Connection succeeded',
     connectionFailed: 'Connection failed',
-    uploadConfirm: 'Overwrite remote data with local memories, Skills, presets, projects, and saved items?',
+    uploadConfirm:
+      'Overwrite remote data with local memories, Skills, presets, projects, and saved items?',
     uploadSuccess: 'Upload complete. Remote data was overwritten. {counts}',
     uploadFailed: 'Upload failed',
-    downloadConfirm: 'Overwrite local memories, Skills, presets, projects, and saved items with remote data? This cannot be undone.',
+    downloadConfirm:
+      'Overwrite local memories, Skills, presets, projects, and saved items with remote data? This cannot be undone.',
     downloadSuccess: 'Download complete. Local data was overwritten. {counts}',
     downloadFailed: 'Download failed',
     importMemoryArrayError: 'Import file must be a memory array',
@@ -360,21 +395,25 @@ export const sidepanel = {
     neverSynced: 'Never synced',
     modelSection: 'Chat settings',
     modelMode: 'Web model mode',
-    modelModeDescription: 'Choose the mode used by aistudio.google.com conversations. Sidepanel chat chooses its model on the Chat page.',
+    modelModeDescription:
+      'Choose the mode used by aistudio.google.com conversations. Sidepanel chat chooses its model on the Chat page.',
     modelDefault: 'Default',
     modelExpert: 'Expert',
     modelVision: 'Vision',
     sidepanelChat: 'Sidepanel chat',
-    sidepanelChatDescription: 'Show the chat tab in the sidepanel with webpage login or official API Key support',
+    sidepanelChatDescription:
+      'Show the chat tab in the sidepanel with webpage login or official API Key support',
     mcpSection: 'MCP clients',
-    mcpSectionDescription: 'Default request timeout applied to MCP servers that do not configure their own timeout.',
+    mcpSectionDescription:
+      'Default request timeout applied to MCP servers that do not configure their own timeout.',
     mcpRequestTimeout: 'MCP request timeout',
     apiKeyDescription: 'After configuration, context menu scenarios can run on regular webpages',
     configured: 'Configured',
     notConfigured: 'Not configured',
     apiKeyReplacePlaceholder: 'Enter a new key to replace it',
     multimodalApi: 'Multimodal API',
-    multimodalApiDescription: 'Configure OpenAI image analysis, Gemini video analysis, and custom request URLs for the built-in Multimodal MCP.',
+    multimodalApiDescription:
+      'Configure OpenAI image analysis, Gemini video analysis, and custom request URLs for the built-in Multimodal MCP.',
     openaiKeyReplacePlaceholder: 'Enter a new OpenAI key to replace it',
     geminiKeyReplacePlaceholder: 'Enter a new Gemini key to replace it',
     openaiImageModel: 'OpenAI image model',
@@ -409,9 +448,12 @@ export const sidepanel = {
     petMotionDescription: 'Turn off to reduce movement',
     floatingChatSection: 'Global floating chat',
     floatingChat: 'Floating chat ball',
-    floatingChatDescription: 'Show a draggable chat ball on every website. Click it to open the chat window; long-press to move it.',
-    floatingChatPermissionMissing: 'Website access was not granted, so floating chat remains disabled. Enable it again to retry authorization.',
-    floatingChatContextInvalidated: 'The extension context is invalid. Reload the extension before changing floating chat.',
+    floatingChatDescription:
+      'Show a draggable chat ball on every website. Click it to open the chat window; long-press to move it.',
+    floatingChatPermissionMissing:
+      'Website access was not granted, so floating chat remains disabled. Enable it again to retry authorization.',
+    floatingChatContextInvalidated:
+      'The extension context is invalid. Reload the extension before changing floating chat.',
     cloudSyncSection: 'Cloud sync',
     syncProvider: 'Sync method',
     providerWebdav: 'WebDAV',
@@ -425,7 +467,7 @@ export const sidepanel = {
     clientSecret: 'Client secret',
     redirectUri: 'Redirect URI',
     redirectUriUnavailable: 'OAuth redirect URI is not available in this browser context',
-    redirectUriHint: 'Add this exact URI to your OAuth app\'s authorized redirect URIs.',
+    redirectUriHint: "Add this exact URI to your OAuth app's authorized redirect URIs.",
     authorize: 'Authorize',
     authorized: 'Authorized',
     reauthorize: 'Re-authorize',
@@ -441,36 +483,46 @@ export const sidepanel = {
     memoryTotal: 'Total memories',
     exportMemories: 'Export memories',
     exportLogs: 'Export diagnostic logs',
-    exportLogsHint: 'Exports recent background tool execution and error diagnostics for troubleshooting shell_exec / MCP / authorization issues.',
+    exportLogsHint:
+      'Exports recent background tool execution and error diagnostics for troubleshooting shell_exec / MCP / authorization issues.',
     importMemories: 'Import memories',
     clearAllMemories: 'Clear all memories',
     erasure: {
       title: 'Local data erasure',
-      description: 'Erase selected local browser stores or perform a full factory reset. Remote cloud backups are never deleted.',
+      description:
+        'Erase selected local browser stores or perform a full factory reset. Remote cloud backups are never deleted.',
       categoriesHeading: 'Select categories to erase',
       categoryMemories: 'Memories',
       categoryMemoriesDesc: 'Saved memories and memory embeddings in IndexedDB.',
       categoryArtifacts: 'Artifacts',
       categoryArtifactsDesc: 'Generated HTML, React, SVG, and document artifacts.',
       categoryToolHistory: 'Tool history & traces',
-      categoryToolHistoryDesc: 'Tool call history, execution blocks, inline traces, and usage stats.',
+      categoryToolHistoryDesc:
+        'Tool call history, execution blocks, inline traces, and usage stats.',
       categoryLibrary: 'Library & workspace items',
       categoryLibraryDesc: 'Skills, presets, projects, saved items, scenarios, and automations.',
       categoryCredentialsSync: 'Credentials & sync config',
-      categoryCredentialsSyncDesc: 'API keys, OAuth/WebDAV sync credentials, auto-sync settings, and MCP config.',
+      categoryCredentialsSyncDesc:
+        'API keys, OAuth/WebDAV sync credentials, auto-sync settings, and MCP config.',
       categoryLocalBackend: 'Local companion backend config',
-      categoryLocalBackendDesc: 'Stop active MCP servers and delete .aistudio-mcp-servers.json on the companion backend.',
+      categoryLocalBackendDesc:
+        'Stop active MCP servers and delete .aistudio-mcp-servers.json on the companion backend.',
       eraseSelected: 'Erase selected ({count})',
       erasing: 'Erasing...',
       eraseSelectedConfirmTitle: 'Erase selected local data?',
-      eraseSelectedConfirmMessage: 'This permanently removes the selected local categories on this device. Remote cloud backups are untouched.',
-      eraseSelectedCredentialsWarning: 'Selected categories include API keys or cloud sync credentials. You will need to re-enter them to reconnect.',
+      eraseSelectedConfirmMessage:
+        'This permanently removes the selected local categories on this device. Remote cloud backups are untouched.',
+      eraseSelectedCredentialsWarning:
+        'Selected categories include API keys or cloud sync credentials. You will need to re-enter them to reconnect.',
       factoryResetHeading: 'Factory reset',
-      factoryResetDesc: 'Delete all local IndexedDB databases, clear extension storage, and pause cloud auto-sync without uploading empty state.',
-      factoryResetIncludeBackend: 'Also wipe local companion backend MCP config (.aistudio-mcp-servers.json)',
+      factoryResetDesc:
+        'Delete all local IndexedDB databases, clear extension storage, and pause cloud auto-sync without uploading empty state.',
+      factoryResetIncludeBackend:
+        'Also wipe local companion backend MCP config (.aistudio-mcp-servers.json)',
       factoryResetButton: 'Factory reset this device',
       factoryResetConfirmTitle: 'Factory reset all local data?',
-      factoryResetConfirmMessage: 'This permanently deletes all local memories, artifacts, library items, tool history, API keys, and sync credentials on this device. Remote cloud backups will not be deleted.',
+      factoryResetConfirmMessage:
+        'This permanently deletes all local memories, artifacts, library items, tool history, API keys, and sync credentials on this device. Remote cloud backups will not be deleted.',
       factoryResetConfirmButton: 'Reset everything',
       reportTitle: 'Erasure report',
       reportFactoryResetDone: 'Factory reset completed on this device.',
@@ -479,13 +531,17 @@ export const sidepanel = {
       reportClearedCategories: 'Cleared categories: {categories}',
       reportClearedDatabases: 'Deleted databases: {databases}',
       reportClearedStorage: 'Cleared storage areas: {areas}',
-      reportSyncPaused: 'Auto-sync paused and pending sync timers cancelled; remote cloud backups were not modified.',
+      reportSyncPaused:
+        'Auto-sync paused and pending sync timers cancelled; remote cloud backups were not modified.',
       reportBackendWiped: 'Local companion backend wiped ({count} MCP server(s) stopped).',
-      reportBackendUnreachable: 'Local companion backend was unreachable. Browser data was still erased; delete .aistudio-mcp-servers.json manually if needed.',
-      reportBackendUnauthorized: 'Local companion backend rejected the wipe request (unauthorized). Browser data was still erased; delete .aistudio-mcp-servers.json manually if needed.',
+      reportBackendUnreachable:
+        'Local companion backend was unreachable. Browser data was still erased; delete .aistudio-mcp-servers.json manually if needed.',
+      reportBackendUnauthorized:
+        'Local companion backend rejected the wipe request (unauthorized). Browser data was still erased; delete .aistudio-mcp-servers.json manually if needed.',
       reportBackendNotConfigured: 'Local companion backend is not paired on this device.',
       reportBackendError: 'Local companion backend wipe failed: {error}',
-      reportNativeLogNotice: 'If native shell-host logging (DPP_LOG_FILE) is enabled, delete that log file manually on disk.',
+      reportNativeLogNotice:
+        'If native shell-host logging (DPP_LOG_FILE) is enabled, delete that log file manually on disk.',
       reportManualPaths: 'Manual cleanup paths: {paths}',
       reportDismiss: 'Dismiss',
       eraseFailed: 'Failed to erase local data: {error}',
@@ -496,11 +552,13 @@ export const sidepanel = {
       last30Days: 'Last 30 days',
       loadFailed: 'Failed to load usage statistics',
       clearStats: 'Clear stats',
-      clearConfirm: 'Clear local usage statistics? Memories, conversations, and cloud sync data are not affected.',
+      clearConfirm:
+        'Clear local usage statistics? Memories, conversations, and cloud sync data are not affected.',
       clearSuccess: 'Usage statistics cleared',
       clearFailed: 'Failed to clear usage statistics',
       emptyTitle: 'No usage statistics yet',
-      emptyDescription: 'After the next completed Google AI Studio response, this page will start tracking tokens, TPS, active days, and model distribution.',
+      emptyDescription:
+        'After the next completed Google AI Studio response, this page will start tracking tokens, TPS, active days, and model distribution.',
       totalTokens: 'Tokens used',
       serverSamples: 'Server samples {server}/{total}',
       sessions: 'Sessions',
@@ -536,7 +594,8 @@ export const sidepanel = {
     languageAuto: 'Auto',
     languageZh: 'Simplified Chinese',
     languageEn: 'English',
-    backendUnavailable: 'Prompt settings backend is unavailable. Reload the extension and try again.',
+    backendUnavailable:
+      'Prompt settings backend is unavailable. Reload the extension and try again.',
     loadFailed: 'Failed to load prompt settings: {error}',
     saveFailed: 'Failed to save prompt settings: {error}',
   },
@@ -564,10 +623,13 @@ export const sidepanel = {
   },
   browserControlPage: {
     title: 'Browser Control',
-    description: 'Let AI Studio++ control a selected Chrome or Edge tab through the browser debugger and Accessibility Tree.',
+    description:
+      'Let AI Studio++ control a selected Chrome or Edge tab through the browser debugger and Accessibility Tree.',
     enableTitle: 'Enable browser tools',
-    enableDescription: 'When enabled, browser_* tools are injected into new conversations. The model receives text snapshots, not screenshots.',
-    unsupported: 'Browser Control requires Chromium debugger and tabs APIs. It is not available on this platform.',
+    enableDescription:
+      'When enabled, browser_* tools are injected into new conversations. The model receives text snapshots, not screenshots.',
+    unsupported:
+      'Browser Control requires Chromium debugger and tabs APIs. It is not available on this platform.',
     detach: 'Detach',
     detaching: 'Detaching...',
     targetsTitle: 'Target tab',
@@ -578,7 +640,8 @@ export const sidepanel = {
     selected: 'Selected',
     snapshotTitle: 'Snapshot budget',
     includeSnapshot: 'Return snapshot after actions',
-    includeSnapshotDescription: 'After click, fill, navigation, and keyboard actions, return a fresh Accessibility Tree snapshot.',
+    includeSnapshotDescription:
+      'After click, fill, navigation, and keyboard actions, return a fresh Accessibility Tree snapshot.',
     maxNodes: 'Max AX nodes',
     maxBytes: 'Max snapshot text bytes',
     status: {
@@ -588,7 +651,8 @@ export const sidepanel = {
     },
     messages: {
       enabled: 'Browser tools enabled. New conversations can receive browser_* tool schemas.',
-      disabled: 'Browser tools disabled. Browser tool schemas will not be injected into new conversations.',
+      disabled:
+        'Browser tools disabled. Browser tool schemas will not be injected into new conversations.',
       detached: 'Detached from the current target.',
       targetFailed: 'Failed to select target tab.',
       targetSelected: 'Selected tab {id}.',
@@ -596,11 +660,13 @@ export const sidepanel = {
   },
   mcpPage: {
     title: 'MCP',
-    description: 'Connect local or remote MCP services so AI Studio++ can discover tools, control auto execution, and return results.',
+    description:
+      'Connect local or remote MCP services so AI Studio++ can discover tools, control auto execution, and return results.',
     summary: '{servers} servers, {enabled} enabled, {tools} auto tools',
     loading: 'Loading MCP config',
     empty: 'No MCP servers',
-    emptyHint: 'Connect a remote MCP service, or one-click install the Shell / multimodal native host preset.',
+    emptyHint:
+      'Connect a remote MCP service, or one-click install the Shell / multimodal native host preset.',
     emptyCreateAction: 'Add MCP server',
     emptyInstallShell: 'Install Shell preset',
     shell: 'Shell',
@@ -617,10 +683,12 @@ export const sidepanel = {
       loadFailed: 'Failed to load MCP config',
       shellExistsSelected: 'Shell MCP already exists. Existing config selected.',
       shellCreateFailed: 'Failed to create Shell MCP preset',
-      shellCreated: 'Shell MCP preset created. Run the install command below, then restart the browser.',
+      shellCreated:
+        'Shell MCP preset created. Run the install command below, then restart the browser.',
       multimodalExistsSelected: 'Multimodal MCP already exists. Existing config selected.',
       multimodalCreateFailed: 'Failed to create Multimodal MCP preset',
-      multimodalCreated: 'Multimodal MCP preset created. Run the install command below, then configure Multimodal API on Settings.',
+      multimodalCreated:
+        'Multimodal MCP preset created. Run the install command below, then configure Multimodal API on Settings.',
       saveFailed: 'Failed to save MCP server',
       deleteConfirm: 'Delete MCP server "{name}"?',
       permissionGranted: 'Granted {origin}',
@@ -634,7 +702,8 @@ export const sidepanel = {
       streamableHttp: 'Recommended. Compatible with newer MCP HTTP services.',
       http: 'JSON-RPC over HTTP POST.',
       sse: 'Legacy MCP SSE transport.',
-      stdioBridge: 'Connect to a local stdio bridge already exposed as MCP HTTP; process launch stays inside the bridge service.',
+      stdioBridge:
+        'Connect to a local stdio bridge already exposed as MCP HTTP; process launch stays inside the bridge service.',
       nativeMessaging: 'Access local capabilities through the browser Native Messaging Host.',
     },
     form: {
@@ -648,7 +717,8 @@ export const sidepanel = {
       transport: 'Transport',
       serviceUrl: 'Service URL',
       bridgeEndpointUrl: 'Bridge endpoint URL',
-      bridgeEndpointHint: 'Use the HTTP MCP endpoint exposed by a stdio bridge service, not a local executable path. For local shell/stdio capabilities, prefer the Shell Native Host preset.',
+      bridgeEndpointHint:
+        'Use the HTTP MCP endpoint exposed by a stdio bridge service, not a local executable path. For local shell/stdio capabilities, prefer the Shell Native Host preset.',
       command: 'Command',
       args: 'Arguments',
       cwd: 'Working directory',
@@ -675,7 +745,8 @@ export const sidepanel = {
       nameRequired: 'Name is required',
       positiveInteger: '{label} must be a positive integer',
       nativeHostRequired: 'Native Host is required',
-      nativeHostInvalid: 'Native Host can only contain letters, numbers, dots, underscores, and hyphens',
+      nativeHostInvalid:
+        'Native Host can only contain letters, numbers, dots, underscores, and hyphens',
       serviceUrlRequired: 'Service URL is required',
       bridgeEndpointRequired: 'Stdio Bridge requires a bridge endpoint URL',
       serviceUrlUnsupported: 'Service URL only supports http/https',
@@ -699,18 +770,22 @@ export const sidepanel = {
       lastConnected: 'Last connected',
       transport: 'Transport',
       executionPolicy: 'Auto execution policy',
-      injectionSummary: '{count} tools are currently injected. Disabled or manual strategy will not enter the Google AI Studio prompt.',
+      injectionSummary:
+        '{count} tools are currently injected. Disabled or manual strategy will not enter the Google AI Studio prompt.',
       promptExposure: 'Prompt exposure',
-      promptExposureDescription: 'Controls how this server\'s tool schemas enter new prompts. It never changes server permissions or execution policy.',
+      promptExposureDescription:
+        "Controls how this server's tool schemas enter new prompts. It never changes server permissions or execution policy.",
       exposureDirect: 'Direct: show all tools',
       exposureAdaptive: 'Adaptive: show relevant tools',
       exposureOnDemand: 'On demand: catalog only',
       exposureAdaptiveHint: '{count} pinned tools are preferred when selecting direct schemas.',
-      exposureOnDemandHint: 'Tool schemas stay out of the prompt until the model discovers and describes a capability.',
+      exposureOnDemandHint:
+        'Tool schemas stay out of the prompt until the model discovers and describes a capability.',
       pin: 'Pin',
       unpin: 'Unpin',
       adaptiveBudget: 'Adaptive prompt budget',
-      adaptiveBudgetDescription: 'Shared limit for directly shown schemas from all adaptive MCP servers.',
+      adaptiveBudgetDescription:
+        'Shared limit for directly shown schemas from all adaptive MCP servers.',
       adaptiveMaxTools: 'Direct schemas',
       adaptiveMaxPromptBytes: 'Schema bytes',
       adaptiveBudgetApply: 'Apply',
@@ -741,39 +816,60 @@ export const sidepanel = {
     shellSetup: {
       localIntro: 'Open a terminal in the project root and run:',
       publishedIntro: 'Open a terminal and run this command once:',
-      fallbackIntro: 'If you are using the published extension instead of a local source build, run:',
-      detectedExtensionId: 'Detected the {browser} extension ID automatically. Node.js/npm must be installed locally.',
-      firefoxFixedId: 'Firefox uses a fixed extension ID, so no extra extension id is required. Node.js/npm must be installed locally.',
-      installNote: 'The command installs or updates Shell Native Host. OfficeCLI is skipped by default; remove --skip-officecli if you need OfficeCLI.',
-      enableAndTest: 'After installation, enable this service with the switch above, then click "Test" to verify the connection.',
-      restartAndTest: 'After installation, restart the browser and click "Test" here to verify the connection.',
-      forbidden: 'Native Host is installed, but the current extension ID is not authorized. Run the install command again, then restart the browser.',
-      notFound: 'Native Host was not found. Run the install command below and make sure Node.js/npm is installed.',
-      unavailable: 'The current browser does not support Native Messaging. Use Chrome, Edge, or Firefox.',
-      cannotConnect: 'Cannot connect to Native Host. Confirm that the install script ran and the browser was restarted.',
+      fallbackIntro:
+        'If you are using the published extension instead of a local source build, run:',
+      detectedExtensionId:
+        'Detected the {browser} extension ID automatically. Node.js/npm must be installed locally.',
+      firefoxFixedId:
+        'Firefox uses a fixed extension ID, so no extra extension id is required. Node.js/npm must be installed locally.',
+      installNote:
+        'The command installs or updates Shell Native Host. OfficeCLI is skipped by default; remove --skip-officecli if you need OfficeCLI.',
+      enableAndTest:
+        'After installation, enable this service with the switch above, then click "Test" to verify the connection.',
+      restartAndTest:
+        'After installation, restart the browser and click "Test" here to verify the connection.',
+      forbidden:
+        'Native Host is installed, but the current extension ID is not authorized. Run the install command again, then restart the browser.',
+      notFound:
+        'Native Host was not found. Run the install command below and make sure Node.js/npm is installed.',
+      unavailable:
+        'The current browser does not support Native Messaging. Use Chrome, Edge, or Firefox.',
+      cannotConnect:
+        'Cannot connect to Native Host. Confirm that the install script ran and the browser was restarted.',
       ready: 'Connected, {count} tools discovered.',
-      disabled: 'The service has been created but is not enabled. Install Native Host, then enable and test it.',
+      disabled:
+        'The service has been created but is not enabled. Install Native Host, then enable and test it.',
       installFirst: 'Install Native Host first, then click "Test" to verify the connection.',
     },
     multimodalSetup: {
       localIntro: 'Open a terminal in the aistudio-plus-plus project root and run:',
       publishedIntro: 'Open a terminal and run this command once:',
-      fallbackIntro: 'If you are using the published extension instead of a local source build, run:',
-      settingsNote: 'Configure API keys, models, and request URLs under Settings > Multimodal API. Images use OpenAI; videos use Gemini.',
-      enableAndTest: 'After installation, configure Multimodal API on Settings, enable this service with the switch above, then click "Test".',
-      forbidden: 'Multimodal Native Host is installed, but the current extension ID is not authorized. Run the install command again, then restart the browser.',
-      notFound: 'Multimodal Native Host was not found. Run the install command below and make sure Node.js/npm is installed.',
-      cannotConnect: 'Cannot connect to Multimodal Native Host. Confirm that the install script ran and the browser was restarted.',
+      fallbackIntro:
+        'If you are using the published extension instead of a local source build, run:',
+      settingsNote:
+        'Configure API keys, models, and request URLs under Settings > Multimodal API. Images use OpenAI; videos use Gemini.',
+      enableAndTest:
+        'After installation, configure Multimodal API on Settings, enable this service with the switch above, then click "Test".',
+      forbidden:
+        'Multimodal Native Host is installed, but the current extension ID is not authorized. Run the install command again, then restart the browser.',
+      notFound:
+        'Multimodal Native Host was not found. Run the install command below and make sure Node.js/npm is installed.',
+      cannotConnect:
+        'Cannot connect to Multimodal Native Host. Confirm that the install script ran and the browser was restarted.',
       ready: 'Connected, {count} multimodal tools discovered.',
-      disabled: 'The service has been created but is not enabled. Install Native Host, configure Multimodal API, then enable and test it.',
-      installFirst: 'Install Multimodal Native Host first, configure Multimodal API on Settings, then click "Test".',
+      disabled:
+        'The service has been created but is not enabled. Install Native Host, configure Multimodal API, then enable and test it.',
+      installFirst:
+        'Install Multimodal Native Host first, configure Multimodal API on Settings, then click "Test".',
     },
   },
   chatPage: {
-    authRequired: 'Start the local Node.js backend (`npm run backend`) and pair it in Settings → Local Backend.',
+    authRequired:
+      'Start the local Node.js backend (`npm run backend`) and pair it in Settings → Local Backend.',
     authHint: 'Your GEMINI_API_KEY stays strictly in the local server .env file.',
     title: 'Local Chat',
-    description: 'Chat with Gemini through your local Node backend with memory, presets, Skills, and local Shell/MCP tools.',
+    description:
+      'Chat with Gemini through your local Node backend with memory, presets, Skills, and local Shell/MCP tools.',
     apiDescription: 'Local Node.js Gemini backend with model, thinking, and local tool controls.',
     webDescription: 'Local Node.js Gemini backend with memory, presets, Skills, and tools.',
     apiProvider: 'Local',
@@ -782,7 +878,8 @@ export const sidepanel = {
     newSession: 'New',
     newSessionConfirm: 'The current conversation will be cleared. Start a new session?',
     empty: 'Type a message to start chatting',
-    emptyHelp: 'You can also send selected webpage text from the context menu or insert a saved prompt.',
+    emptyHelp:
+      'You can also send selected webpage text from the context menu or insert a saved prompt.',
     inputPlaceholder: 'Message AI Studio++',
     send: 'Send',
     sendFailed: 'Send failed',
@@ -833,7 +930,8 @@ export const sidepanel = {
     bytes: '{count} bytes',
     errorPrefix: 'Error: {error}',
     toolTitle: 'Tool switches',
-    toolDescription: 'When disabled, the tool is not injected into conversations and AI cannot call it',
+    toolDescription:
+      'When disabled, the tool is not injected into conversations and AI cannot call it',
     webSearchName: 'Web search (web_search)',
     webSearchDescription: 'Search Bing keywords and return titles, URLs, and snippets',
     webFetchName: 'Fetch web page (web_fetch)',
@@ -845,25 +943,32 @@ export const sidepanel = {
     pythonStatusEnabled: 'Enabled',
     pythonStatusDiscovered: 'Discovered, not enabled',
     pythonStatusMissing: 'python_exec not found',
-    pythonDescription: 'Run short code with local Python for quick checks, complex calculations, and small data tasks.',
+    pythonDescription:
+      'Run short code with local Python for quick checks, complex calculations, and small data tasks.',
     pythonCreate: 'Create Shell',
     pythonCreating: 'Creating',
     pythonRefresh: 'Refresh tools',
     pythonRefreshing: 'Refreshing',
     pythonStatusAvailable: 'python_status available',
-    pythonMissingDetail: 'The current Shell Native Host did not return python_exec. Reinstall Shell Native Host, restart the browser, then refresh again.',
+    pythonMissingDetail:
+      'The current Shell Native Host did not return python_exec. Reinstall Shell Native Host, restart the browser, then refresh again.',
     shellExists: 'Shell MCP already exists. Refresh tools or reinstall Native Host.',
-    shellCreated: 'Shell MCP was created. Install or reinstall Shell Native Host, then refresh tools.',
+    shellCreated:
+      'Shell MCP was created. Install or reinstall Shell Native Host, then refresh tools.',
     pythonFound: 'Python interpreter tool found.',
-    pythonMissingAfterRefresh: 'python_exec was not found. Reinstall Shell Native Host, restart the browser, then refresh tools.',
-    pythonMissingBeforeToggle: 'python_exec was not found. Refresh tools first, and reinstall Shell Native Host if needed.',
+    pythonMissingAfterRefresh:
+      'python_exec was not found. Reinstall Shell Native Host, restart the browser, then refresh tools.',
+    pythonMissingBeforeToggle:
+      'python_exec was not found. Refresh tools first, and reinstall Shell Native Host if needed.',
     pythonEnabled: 'Python interpreter enabled.',
     pythonDisabled: 'Python interpreter disabled.',
-    disabledNotice: 'After a tool is disabled, new conversations no longer include its call format. Existing conversations are not affected.',
+    disabledNotice:
+      'After a tool is disabled, new conversations no longer include its call format. Existing conversations are not affected.',
     diagnosticTitle: 'Search diagnostics',
     diagnosticDescription: 'Test whether search works directly, without the AI chat path',
     permissionTitle: 'web_fetch permission',
-    permissionDescription: 'Fetching pages requires permission for the target site. Enter a URL here and grant access.',
+    permissionDescription:
+      'Fetching pages requires permission for the target site. Enter a URL here and grant access.',
     grantPermission: 'Grant',
     permissionGranted: 'Permission granted. This site can be accessed.',
     permissionDenied: 'Permission denied. Try again or add access manually in chrome://extensions.',
@@ -871,17 +976,20 @@ export const sidepanel = {
     allSitesRequesting: 'Requesting...',
     allSitesGranted: 'All sites granted',
     allSitesGrant: 'Grant all sites',
-    allSitesHelp: 'Grant the extension access to all sites, so web_fetch can fetch pages without another prompt',
+    allSitesHelp:
+      'Grant the extension access to all sites, so web_fetch can fetch pages without another prompt',
   },
   automationPage: {
     title: 'Automation',
-    description: 'Run fixed tasks in dedicated Google AI Studio conversations, either manually or on a Cron / RRULE schedule.',
+    description:
+      'Run fixed tasks in dedicated Google AI Studio conversations, either manually or on a Cron / RRULE schedule.',
     summary: '{total} tasks, {active} active',
     create: 'New',
     created: 'Automation created',
     loadFailed: 'Failed to load automation data',
     empty: 'No automations',
-    emptyHelp: 'Create a task to track information, review content, or repeat a fixed prompt on schedule.',
+    emptyHelp:
+      'Create a task to track information, review content, or repeat a fixed prompt on schedule.',
     namePromptRequired: 'Name and prompt are required',
     expressionRequired: 'Enter a schedule expression',
     runFailed: 'Run failed',

@@ -7,27 +7,18 @@ import {
   isStreamFinishedFromParsed,
   type SSEEvent,
 } from './stream-codec';
-import {
-  createResponseTokenSpeedTracker,
-  type ResponseTokenSpeedPayload,
-} from './stream-metrics';
+import { createResponseTokenSpeedTracker, type ResponseTokenSpeedPayload } from './stream-metrics';
 import {
   NetworkPolicyError,
   cancelResponseBody,
   fetchWithNetworkPolicy,
   readNetworkResponseText,
 } from '../network/request-policy';
-import {
-  solvePowChallengeLocally,
-  type PowAnswer,
-  type PowChallenge,
-} from './pow';
+import { solvePowChallengeLocally, type PowAnswer, type PowChallenge } from './pow';
 import { DEEPSEEK_IMAGE_UPLOAD_MAX_BYTES } from './upload-limits';
 import {
   DEEPSEEK_BYPASS_HOOK_HEADER,
   DEEPSEEK_BODY_BUDGETS,
-  DEEPSEEK_FILE_FETCH_PATH,
-  DEEPSEEK_FILE_UPLOAD_PATH,
   DEEPSEEK_WEB_ROUTES,
   type DeepSeekUploadedFile,
 } from './contracts';
@@ -80,7 +71,17 @@ const FILE_READY_POLL_INTERVAL_MS = 500;
 const FILE_READY_TIMEOUT_MS = 15_000;
 // DeepSeek can return audit_result=unknown together with status=SUCCESS for usable image uploads.
 const ACCEPTED_FILE_AUDIT_RESULTS = new Set(['PASS', 'PASSED', 'SUCCESS', 'OK', 'UNKNOWN']);
-const REJECTED_FILE_AUDIT_RESULTS = new Set(['REJECT', 'REJECTED', 'FAIL', 'FAILED', 'ERROR', 'BLOCK', 'BLOCKED', 'DENY', 'DENIED']);
+const REJECTED_FILE_AUDIT_RESULTS = new Set([
+  'REJECT',
+  'REJECTED',
+  'FAIL',
+  'FAILED',
+  'ERROR',
+  'BLOCK',
+  'BLOCKED',
+  'DENY',
+  'DENIED',
+]);
 export const BYPASS_HOOK_HEADER = DEEPSEEK_BYPASS_HOOK_HEADER;
 
 let rememberedClientHeaders: Record<string, string> | null = null;
@@ -164,11 +165,15 @@ async function createChatSessionWithContext(
   const chatSessionId = firstString(data?.biz_data?.chat_session?.id);
 
   if (isAuthBizError(data, json)) {
-    throw new DeepSeekAuthError(`DeepSeek auth token was rejected while creating chat session: ${JSON.stringify(data ?? json)}`);
+    throw new DeepSeekAuthError(
+      `DeepSeek auth token was rejected while creating chat session: ${JSON.stringify(data ?? json)}`,
+    );
   }
 
   if (!response.ok || data?.biz_code !== 0 || !chatSessionId) {
-    throw new DeepSeekSessionError(`Failed to create DeepSeek chat session: ${JSON.stringify(data ?? json)}`);
+    throw new DeepSeekSessionError(
+      `Failed to create DeepSeek chat session: ${JSON.stringify(data ?? json)}`,
+    );
   }
 
   return chatSessionId;
@@ -203,14 +208,16 @@ async function createPowHeadersForPathWithContext(
     const answer = await solvePowChallenge(challenge, wasmUrl, context.signal);
     assertSignalActive(context.signal);
     return {
-      'X-DS-PoW-Response': base64EncodeUtf8(JSON.stringify({
-        algorithm: answer.algorithm,
-        challenge: answer.challenge,
-        salt: answer.salt,
-        answer: answer.answer,
-        signature: answer.signature,
-        target_path: targetPath,
-      })),
+      'X-DS-PoW-Response': base64EncodeUtf8(
+        JSON.stringify({
+          algorithm: answer.algorithm,
+          challenge: answer.challenge,
+          salt: answer.salt,
+          answer: answer.answer,
+          signature: answer.signature,
+          target_path: targetPath,
+        }),
+      ),
     };
   } catch (err) {
     if (context.signal?.aborted) assertSignalActive(context.signal);
@@ -227,13 +234,16 @@ function assertSignalActive(signal?: AbortSignal): void {
   throw new DOMException('DeepSeek request was aborted.', 'AbortError');
 }
 
-export function createClientHeaders(options?: { missingTokenMessage?: string }): Record<string, string> {
+export function createClientHeaders(options?: {
+  missingTokenMessage?: string;
+}): Record<string, string> {
   if (rememberedClientHeaders) return { ...rememberedClientHeaders };
 
   const token = readDeepSeekUserToken();
   if (!token) {
     throw new DeepSeekAuthError(
-      options?.missingTokenMessage ?? 'DeepSeek login token is missing. Refresh chat.deepseek.com or sign in again.',
+      options?.missingTokenMessage ??
+        'DeepSeek login token is missing. Refresh chat.deepseek.com or sign in again.',
     );
   }
 
@@ -260,7 +270,8 @@ export function rememberDeepSeekClientHeaders(headersInit: HeadersInit | undefin
     'x-client-platform': headers.get('x-client-platform') || DEEPSEEK_CLIENT_PLATFORM,
     'x-client-version': headers.get('x-client-version') || getDeepSeekAppVersion(),
     'x-client-locale': headers.get('x-client-locale') || getDeepSeekLocale(),
-    'x-client-timezone-offset': headers.get('x-client-timezone-offset') || String(-new Date().getTimezoneOffset() * 60),
+    'x-client-timezone-offset':
+      headers.get('x-client-timezone-offset') || String(-new Date().getTimezoneOffset() * 60),
   };
 }
 
@@ -298,12 +309,17 @@ export async function clearCachedClientHeaders(): Promise<void> {
   }
 }
 
-export async function uploadDeepSeekFile(input: DeepSeekFileUploadInput, signal?: AbortSignal): Promise<DeepSeekUploadedFile> {
+export async function uploadDeepSeekFile(
+  input: DeepSeekFileUploadInput,
+  signal?: AbortSignal,
+): Promise<DeepSeekUploadedFile> {
   if (!input.file.type.startsWith('image/')) {
     throw new DeepSeekPayloadError(`${input.filename} is not an image file.`);
   }
   if (input.file.size > DEEPSEEK_IMAGE_UPLOAD_MAX_BYTES) {
-    throw new DeepSeekPayloadError(`${input.filename} exceeds the ${formatBytes(DEEPSEEK_IMAGE_UPLOAD_MAX_BYTES)} image upload limit.`);
+    throw new DeepSeekPayloadError(
+      `${input.filename} exceeds the ${formatBytes(DEEPSEEK_IMAGE_UPLOAD_MAX_BYTES)} image upload limit.`,
+    );
   }
 
   const form = new FormData();
@@ -333,11 +349,16 @@ export async function uploadDeepSeekFile(input: DeepSeekFileUploadInput, signal?
   const uploaded = normalizeUploadedFile(bizData);
 
   if (isAuthBizError(data, json)) {
-    throw new DeepSeekAuthError(`DeepSeek auth token was rejected while uploading file: ${JSON.stringify(data ?? json)}`);
+    throw new DeepSeekAuthError(
+      `DeepSeek auth token was rejected while uploading file: ${JSON.stringify(data ?? json)}`,
+    );
   }
 
   if (!response.ok || data?.biz_code !== 0 || !uploaded) {
-    throw new DeepSeekPayloadError(`Failed to upload DeepSeek file: ${JSON.stringify(data ?? json)}`, { retryable: true });
+    throw new DeepSeekPayloadError(
+      `Failed to upload DeepSeek file: ${JSON.stringify(data ?? json)}`,
+      { retryable: true },
+    );
   }
 
   return waitForUploadedFileReady(uploaded, input.clientHeaders, signal);
@@ -349,14 +370,18 @@ async function fetchUploadedFileMetadata(
   signal?: AbortSignal,
 ): Promise<DeepSeekUploadedFile | null> {
   const response = await requestDeepSeek(
-    encodeDeepSeekRouteRequest('fetchFiles', {
-      credentials: 'include',
-      headers: {
-        accept: 'application/json',
-        [BYPASS_HOOK_HEADER]: '1',
-        ...clientHeaders,
+    encodeDeepSeekRouteRequest(
+      'fetchFiles',
+      {
+        credentials: 'include',
+        headers: {
+          accept: 'application/json',
+          [BYPASS_HOOK_HEADER]: '1',
+          ...clientHeaders,
+        },
       },
-    }, { searchParams: { file_ids: fileId } }),
+      { searchParams: { file_ids: fileId } },
+    ),
     'DeepSeek file metadata',
     'upload',
     { signal },
@@ -370,11 +395,16 @@ async function fetchUploadedFileMetadata(
     .find((item: DeepSeekUploadedFile | null): item is DeepSeekUploadedFile => item?.id === fileId);
 
   if (isAuthBizError(data, json)) {
-    throw new DeepSeekAuthError(`DeepSeek auth token was rejected while fetching file metadata: ${JSON.stringify(data ?? json)}`);
+    throw new DeepSeekAuthError(
+      `DeepSeek auth token was rejected while fetching file metadata: ${JSON.stringify(data ?? json)}`,
+    );
   }
 
   if (!response.ok || data?.biz_code !== 0) {
-    throw new DeepSeekPayloadError(`Failed to fetch DeepSeek file metadata: ${JSON.stringify(data ?? json)}`, { retryable: true });
+    throw new DeepSeekPayloadError(
+      `Failed to fetch DeepSeek file metadata: ${JSON.stringify(data ?? json)}`,
+      { retryable: true },
+    );
   }
 
   return file ?? null;
@@ -406,7 +436,10 @@ async function waitForUploadedFileReady(
   );
 }
 
-export async function submitPrompt(input: SubmitPromptInput, signal?: AbortSignal): Promise<ModelTurn> {
+export async function submitPrompt(
+  input: SubmitPromptInput,
+  signal?: AbortSignal,
+): Promise<ModelTurn> {
   return submitPromptWithContext(input, { signal });
 }
 
@@ -421,7 +454,9 @@ async function submitPromptWithContext(
   }
 
   if (!response.body) {
-    throw new DeepSeekPayloadError('DeepSeek completion response did not include a stream body.', { retryable: true });
+    throw new DeepSeekPayloadError('DeepSeek completion response did not include a stream body.', {
+      retryable: true,
+    });
   }
 
   return readCompletionStream(response);
@@ -439,20 +474,22 @@ export async function submitPromptStreaming(
   }
 
   if (!response.body) {
-    throw new DeepSeekPayloadError('DeepSeek completion response did not include a stream body.', { retryable: true });
+    throw new DeepSeekPayloadError('DeepSeek completion response did not include a stream body.', {
+      retryable: true,
+    });
   }
 
   const decoratedCallbacks = callbacks.onTokenSpeed
     ? {
-      ...callbacks,
-      onTokenSpeed(progress: ResponseTokenSpeedPayload) {
-        callbacks.onTokenSpeed?.({
-          ...progress,
-          chatSessionId: input.chatSessionId,
-          modelType: progress.modelType ?? input.modelType,
-        });
-      },
-    }
+        ...callbacks,
+        onTokenSpeed(progress: ResponseTokenSpeedPayload) {
+          callbacks.onTokenSpeed?.({
+            ...progress,
+            chatSessionId: input.chatSessionId,
+            modelType: progress.modelType ?? input.modelType,
+          });
+        },
+      }
     : callbacks;
 
   return readCompletionStreamWithCallbacks(response, decoratedCallbacks);
@@ -509,7 +546,9 @@ async function readHistorySnapshotWithContext(
 
   const messages = rawMessages
     .map((message: unknown) => normalizeHistoryMessage(message))
-    .filter((message: DeepSeekHistoryMessage): message is DeepSeekHistoryMessage => message.id !== null);
+    .filter(
+      (message: DeepSeekHistoryMessage): message is DeepSeekHistoryMessage => message.id !== null,
+    );
   if (messages.length === 0) return null;
 
   const expected = messages.find((message) => message.id === expectedAssistantMessageId);
@@ -530,7 +569,9 @@ async function readHistorySnapshotWithContext(
 export function normalizeMessageId(value: unknown, fieldName = 'message_id'): number | null {
   const id = normalizeDeepSeekMessageId(value);
   if (id !== null || value === null || value === undefined || value === '') return id;
-  throw new DeepSeekPayloadError(`DeepSeek ${fieldName} must be a u32 number, received ${JSON.stringify(value)}.`);
+  throw new DeepSeekPayloadError(
+    `DeepSeek ${fieldName} must be a u32 number, received ${JSON.stringify(value)}.`,
+  );
 }
 
 export function buildDeepSeekSessionUrl(chatSessionId: string): string {
@@ -550,18 +591,22 @@ async function readCompletionStreamWithCallbacks(
   const summary = createDeepSeekStreamSummary();
   const retainAssistantText = callbacks.retainAssistantText !== false;
   const speedTracker = callbacks.onTokenSpeed
-    ? createResponseTokenSpeedTracker((progress) => callbacks.onTokenSpeed?.({
-      ...progress,
-      assistantMessageId: summary.responseMessageId,
-    }), TOKEN_SPEED_EMIT_INTERVAL_MS)
+    ? createResponseTokenSpeedTracker(
+        (progress) =>
+          callbacks.onTokenSpeed?.({
+            ...progress,
+            assistantMessageId: summary.responseMessageId,
+          }),
+        TOKEN_SPEED_EMIT_INTERVAL_MS,
+      )
     : null;
   const onParsed = speedTracker
     ? (parsed: unknown, event: SSEEvent) => {
-      speedTracker.updateServerStats(extractResponseUsageStatsFromParsed(parsed, event.type));
-      const tokenText = extractResponseTextForTokenSpeed(parsed);
-      if (tokenText) speedTracker.append(tokenText);
-      if (isStreamFinishedFromParsed(parsed)) speedTracker.finish();
-    }
+        speedTracker.updateServerStats(extractResponseUsageStatsFromParsed(parsed, event.type));
+        const tokenText = extractResponseTextForTokenSpeed(parsed);
+        if (tokenText) speedTracker.append(tokenText);
+        if (isStreamFinishedFromParsed(parsed)) speedTracker.finish();
+      }
     : undefined;
 
   try {
@@ -596,7 +641,7 @@ async function readCompletionStreamWithCallbacks(
 }
 
 function normalizeHistoryMessage(raw: unknown): DeepSeekHistoryMessage {
-  const value = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   return {
     id: firstMessageId(value.message_id, value.id, value.uuid),
     parentId: firstMessageId(value.parent_id, value.parent_message_id, value.parentMessageId),
@@ -667,11 +712,15 @@ async function createPowChallenge(
   const challenge = data?.biz_data?.challenge;
 
   if (isAuthBizError(data, json)) {
-    throw new DeepSeekAuthError(`DeepSeek auth token was rejected while creating PoW challenge: ${JSON.stringify(data ?? json)}`);
+    throw new DeepSeekAuthError(
+      `DeepSeek auth token was rejected while creating PoW challenge: ${JSON.stringify(data ?? json)}`,
+    );
   }
 
   if (!response.ok || data?.biz_code !== 0 || !challenge) {
-    throw new DeepSeekPowError(`Failed to create DeepSeek PoW challenge: ${JSON.stringify(data ?? json)}`);
+    throw new DeepSeekPowError(
+      `Failed to create DeepSeek PoW challenge: ${JSON.stringify(data ?? json)}`,
+    );
   }
 
   return {
@@ -686,7 +735,7 @@ async function createPowChallenge(
 }
 
 function normalizeUploadedFile(raw: unknown): DeepSeekUploadedFile | null {
-  const value = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
+  const value = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
   const id = firstString(value.id, value.file_id, value.fileId);
   if (!id) return null;
 
@@ -712,12 +761,17 @@ function isUploadedFileReady(file: DeepSeekUploadedFile): boolean {
 function assertUploadedFileNotRejected(file: DeepSeekUploadedFile): void {
   const status = file.status?.toUpperCase();
   if (isUploadedFileAuditRejected(file)) {
-    throw new DeepSeekPayloadError(`DeepSeek rejected ${file.fileName ?? file.id}: audit_result=${file.auditResult}.`);
+    throw new DeepSeekPayloadError(
+      `DeepSeek rejected ${file.fileName ?? file.id}: audit_result=${file.auditResult}.`,
+    );
   }
   if (status === 'FAILED' || status === 'FAIL' || status === 'ERROR') {
-    throw new DeepSeekPayloadError(`DeepSeek failed to process ${file.fileName ?? file.id}: status=${file.status}.`, {
-      retryable: file.retryable ?? false,
-    });
+    throw new DeepSeekPayloadError(
+      `DeepSeek failed to process ${file.fileName ?? file.id}: status=${file.status}.`,
+      {
+        retryable: file.retryable ?? false,
+      },
+    );
   }
 }
 
@@ -750,7 +804,12 @@ async function solvePowChallenge(
 }
 
 function isAuthBizError(data: any, json: any): boolean {
-  return data?.biz_code === 40002 || data?.biz_code === 40003 || json?.code === 40002 || json?.code === 40003;
+  return (
+    data?.biz_code === 40002 ||
+    data?.biz_code === 40003 ||
+    json?.code === 40002 ||
+    json?.code === 40003
+  );
 }
 
 async function readFailureMessage(response: Response): Promise<string> {
@@ -783,20 +842,25 @@ async function requestDeepSeek(
   phase: 'session' | 'pow' | 'completion' | 'history' | 'upload',
   context: DeepSeekRequestContext,
 ): Promise<Response> {
-  return fetchWithNetworkPolicy(request.url, {
-    ...request.init,
-    signal: context.signal,
-  }, {
-    operation,
-    phase,
-    deadlineAt: context.deadlineAt,
-    maxRequestBytes: DEEPSEEK_BODY_BUDGETS.activeRequest,
-    maxResponseBytes: phase === 'completion'
-      ? DEEPSEEK_BODY_BUDGETS.activeCompletion
-      : DEEPSEEK_BODY_BUDGETS.activeJson,
-    fetchImpl: context.fetchImpl,
-    onDispatch: context.onDispatch,
-  });
+  return fetchWithNetworkPolicy(
+    request.url,
+    {
+      ...request.init,
+      signal: context.signal,
+    },
+    {
+      operation,
+      phase,
+      deadlineAt: context.deadlineAt,
+      maxRequestBytes: DEEPSEEK_BODY_BUDGETS.activeRequest,
+      maxResponseBytes:
+        phase === 'completion'
+          ? DEEPSEEK_BODY_BUDGETS.activeCompletion
+          : DEEPSEEK_BODY_BUDGETS.activeJson,
+      fetchImpl: context.fetchImpl,
+      onDispatch: context.onDispatch,
+    },
+  );
 }
 
 function firstString(...values: unknown[]): string | null {
@@ -827,7 +891,11 @@ function firstMessageId(...values: unknown[]): number | null {
 }
 
 function tryParseJson(value: string): unknown {
-  try { return JSON.parse(value); } catch { return null; }
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
 }
 
 function formatBytes(bytes: number): string {
@@ -837,7 +905,8 @@ function formatBytes(bytes: number): string {
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  if (signal?.aborted) return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+  if (signal?.aborted)
+    return Promise.reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
   return new Promise((resolve, reject) => {
     let timeout: ReturnType<typeof setTimeout>;
     let abort: () => void;

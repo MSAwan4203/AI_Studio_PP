@@ -1,6 +1,4 @@
-import type {
-  RuntimeCapabilityInvocationResolver,
-} from '../tool/runtime';
+import type { RuntimeCapabilityInvocationResolver } from '../tool/runtime';
 import type { ToolCall, ToolResult } from '../tool/types';
 import { resolveMcpCapabilityLease, McpCapabilityLeaseError } from './capability-lease';
 import {

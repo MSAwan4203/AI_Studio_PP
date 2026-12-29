@@ -156,11 +156,7 @@ async function renderPage(state: SettingsState) {
   await act(async () => {
     root = createRoot(container);
     root.render(
-      React.createElement(
-        I18nProvider,
-        null,
-        React.createElement(DataSubPage, { state }),
-      ),
+      React.createElement(I18nProvider, null, React.createElement(DataSubPage, { state })),
     );
   });
   await act(async () => {
@@ -170,19 +166,21 @@ async function renderPage(state: SettingsState) {
 
 describe('DataSubPage Local Data Erasure UI', () => {
   it('renders all 6 erasure category checkboxes and runs selective erasure after confirmation', async () => {
-    const handleEraseLocalData = vi.fn(async (req: LocalErasureRequest): Promise<LocalErasureReport> => ({
-      ok: true,
-      mode: req.mode,
-      clearedCategories: req.categories ?? ['memories'],
-      deletedDatabases: [],
-      clearedStorageAreas: [],
-      localBackend: { attempted: false, status: 'skipped' },
-      manualCleanupPaths: [MANUAL_CLEANUP_NATIVE_LOG_HINT],
-      syncPaused: true,
-      autoSyncAlarmCleared: true,
-      errors: [],
-      completedAt: Date.now(),
-    }));
+    const handleEraseLocalData = vi.fn(
+      async (req: LocalErasureRequest): Promise<LocalErasureReport> => ({
+        ok: true,
+        mode: req.mode,
+        clearedCategories: req.categories ?? ['memories'],
+        deletedDatabases: [],
+        clearedStorageAreas: [],
+        localBackend: { attempted: false, status: 'skipped' },
+        manualCleanupPaths: [MANUAL_CLEANUP_NATIVE_LOG_HINT],
+        syncPaused: true,
+        autoSyncAlarmCleared: true,
+        errors: [],
+        completedAt: Date.now(),
+      }),
+    );
     const state = createMockSettingsState({ handleEraseLocalData });
     await renderPage(state);
 
@@ -190,13 +188,17 @@ describe('DataSubPage Local Data Erasure UI', () => {
     expect(checkboxes.length).toBe(6);
 
     // Check 'artifacts' in addition to default 'memories'
-    const artifactsCheckbox = container.querySelector('input[data-erasure-category="artifacts"]') as HTMLInputElement;
+    const artifactsCheckbox = container.querySelector(
+      'input[data-erasure-category="artifacts"]',
+    ) as HTMLInputElement;
     expect(artifactsCheckbox).not.toBeNull();
     await act(async () => {
       artifactsCheckbox.click();
     });
 
-    const eraseBtn = container.querySelector('[data-testid="erase-selected-btn"]') as HTMLButtonElement;
+    const eraseBtn = container.querySelector(
+      '[data-testid="erase-selected-btn"]',
+    ) as HTMLButtonElement;
     expect(eraseBtn.textContent).toContain('Erase selected (2)');
 
     // Click triggers confirmation dialog first; handleEraseLocalData not yet called.
@@ -206,8 +208,9 @@ describe('DataSubPage Local Data Erasure UI', () => {
     expect(handleEraseLocalData).not.toHaveBeenCalled();
 
     // Confirm in modal
-    const confirmBtn = Array.from(container.querySelectorAll('button'))
-      .find((b) => b !== eraseBtn && b.textContent === 'Erase selected (2)');
+    const confirmBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b !== eraseBtn && b.textContent === 'Erase selected (2)',
+    );
     expect(confirmBtn).toBeDefined();
     await act(async () => {
       confirmBtn!.click();
@@ -222,35 +225,42 @@ describe('DataSubPage Local Data Erasure UI', () => {
   });
 
   it('runs factory reset with optional local backend wipe after explicit confirmation', async () => {
-    const handleEraseLocalData = vi.fn(async (): Promise<LocalErasureReport> => ({
-      ok: true,
-      mode: 'factory_reset',
-      clearedCategories: ['memories', 'artifacts', 'tool_history', 'library', 'credentials_sync'],
-      deletedDatabases: ['DeepSeekPP', 'DeepSeekPPArtifacts', 'DeepSeekPPSyncRecovery'],
-      clearedStorageAreas: ['local', 'session'],
-      localBackend: { attempted: true, status: 'unreachable', error: 'ECONNREFUSED' },
-      manualCleanupPaths: [MANUAL_CLEANUP_MCP_FILE_HINT, MANUAL_CLEANUP_NATIVE_LOG_HINT],
-      syncPaused: true,
-      autoSyncAlarmCleared: true,
-      errors: [],
-      completedAt: Date.now(),
-    }));
+    const handleEraseLocalData = vi.fn(
+      async (): Promise<LocalErasureReport> => ({
+        ok: true,
+        mode: 'factory_reset',
+        clearedCategories: ['memories', 'artifacts', 'tool_history', 'library', 'credentials_sync'],
+        deletedDatabases: ['DeepSeekPP', 'DeepSeekPPArtifacts', 'DeepSeekPPSyncRecovery'],
+        clearedStorageAreas: ['local', 'session'],
+        localBackend: { attempted: true, status: 'unreachable', error: 'ECONNREFUSED' },
+        manualCleanupPaths: [MANUAL_CLEANUP_MCP_FILE_HINT, MANUAL_CLEANUP_NATIVE_LOG_HINT],
+        syncPaused: true,
+        autoSyncAlarmCleared: true,
+        errors: [],
+        completedAt: Date.now(),
+      }),
+    );
     const state = createMockSettingsState({ handleEraseLocalData });
     await renderPage(state);
 
-    const includeBackend = container.querySelector('[data-testid="factory-reset-include-backend"]') as HTMLInputElement;
+    const includeBackend = container.querySelector(
+      '[data-testid="factory-reset-include-backend"]',
+    ) as HTMLInputElement;
     await act(async () => {
       includeBackend.click();
     });
 
-    const resetBtn = container.querySelector('[data-testid="factory-reset-btn"]') as HTMLButtonElement;
+    const resetBtn = container.querySelector(
+      '[data-testid="factory-reset-btn"]',
+    ) as HTMLButtonElement;
     await act(async () => {
       resetBtn.click();
     });
     expect(handleEraseLocalData).not.toHaveBeenCalled();
 
-    const confirmBtn = Array.from(container.querySelectorAll('button'))
-      .find((b) => b.textContent === 'Reset everything');
+    const confirmBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Reset everything',
+    );
     expect(confirmBtn).toBeDefined();
     await act(async () => {
       confirmBtn!.click();

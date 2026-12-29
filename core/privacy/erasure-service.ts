@@ -1,9 +1,5 @@
 import { ARTIFACT_PERSISTENCE_CONTRACT } from '../artifact/schema';
-import {
-  clearArtifacts,
-  db as artifactDb,
-  resetArtifactStoreSession,
-} from '../artifact/store';
+import { clearArtifacts, db as artifactDb, resetArtifactStoreSession } from '../artifact/store';
 import { AUTOMATION_STORAGE_KEY } from '../automation/storage-codec';
 import { DEEPSEEK_API_KEY_STORAGE_KEY } from '../chat/api-key';
 import { clearCachedClientHeaders } from '../deepseek/active-client';
@@ -25,10 +21,7 @@ import { PROJECT_CONTEXT_STORAGE_KEY } from '../project/store';
 import { SAVED_ITEMS_STORAGE_KEY } from '../saved-items/store';
 import { SCENARIO_STORAGE_KEY } from '../scenario/store';
 import { SKILL_SOURCES_STORAGE_KEY, SKILLS_STORAGE_KEY } from '../skill/registry';
-import {
-  SYNC_RECOVERY_DATABASE_NAME,
-  syncRecoveryDb,
-} from '../sync/apply-journal';
+import { SYNC_RECOVERY_DATABASE_NAME, syncRecoveryDb } from '../sync/apply-journal';
 import {
   AUTO_SYNC_ALARM_NAME,
   AUTO_SYNC_SETTINGS_STORAGE_KEY,
@@ -88,8 +81,10 @@ export const FACTORY_RESET_INDEXEDDB_NAMES: readonly string[] = [
   SYNC_RECOVERY_DATABASE_NAME,
 ];
 
-export const MANUAL_CLEANUP_NATIVE_LOG_HINT = 'DPP_LOG_FILE (native shell-host log file on disk, if enabled)';
-export const MANUAL_CLEANUP_MCP_FILE_HINT = '.aistudio-mcp-servers.json (local companion backend MCP config)';
+export const MANUAL_CLEANUP_NATIVE_LOG_HINT =
+  'DPP_LOG_FILE (native shell-host log file on disk, if enabled)';
+export const MANUAL_CLEANUP_MCP_FILE_HINT =
+  '.aistudio-mcp-servers.json (local companion backend MCP config)';
 
 export interface LocalErasureDependencies {
   autoSyncScheduler?: Pick<AutoSyncScheduler, 'pause' | 'resume' | 'cancelPending'>;
@@ -122,12 +117,15 @@ export async function deleteIndexedDatabaseByName(name: string): Promise<void> {
       callback();
     };
     request.onsuccess = () => finish(resolve);
-    request.onerror = () => finish(() => reject(request.error ?? new Error(`Failed to delete IndexedDB "${name}"`)));
+    request.onerror = () =>
+      finish(() => reject(request.error ?? new Error(`Failed to delete IndexedDB "${name}"`)));
     request.onblocked = () => {
       // Wait briefly for handles to finish closing; if still blocked, resolve
       // only if onsuccess fires, otherwise fail visibly after timeout.
       setTimeout(() => {
-        finish(() => reject(new Error(`Deleting IndexedDB "${name}" was blocked by an open connection.`)));
+        finish(() =>
+          reject(new Error(`Deleting IndexedDB "${name}" was blocked by an open connection.`)),
+        );
       }, 2_000);
     };
   });
@@ -152,7 +150,8 @@ async function defaultRemoveLocalStorageKeys(keys: readonly string[]): Promise<v
 }
 
 async function defaultRemoveSessionStorageKeys(keys: readonly string[]): Promise<void> {
-  if (typeof chrome === 'undefined' || !chrome.storage?.session?.remove || keys.length === 0) return;
+  if (typeof chrome === 'undefined' || !chrome.storage?.session?.remove || keys.length === 0)
+    return;
   await chrome.storage.session.remove([...keys]);
 }
 
@@ -185,11 +184,13 @@ export async function executeLocalErasure(
   const clearToolHistoryFn = dependencies.clearToolCallHistory ?? clearToolCallHistory;
   const clearUsageStatsFn = dependencies.clearUsageStats ?? clearUsageRecords;
   const clearHeadersFn = dependencies.clearCachedClientHeaders ?? clearCachedClientHeaders;
-  const clearDiagnosticsFn = dependencies.clearDiagnosticLogs ?? (() => diagnosticLogBuffer.clear());
+  const clearDiagnosticsFn =
+    dependencies.clearDiagnosticLogs ?? (() => diagnosticLogBuffer.clear());
   const closeHandlesFn = dependencies.closeIndexedDbHandles ?? defaultCloseIndexedDbHandles;
   const deleteDbFn = dependencies.deleteIndexedDatabase ?? deleteIndexedDatabaseByName;
   const removeLocalKeysFn = dependencies.removeLocalStorageKeys ?? defaultRemoveLocalStorageKeys;
-  const removeSessionKeysFn = dependencies.removeSessionStorageKeys ?? defaultRemoveSessionStorageKeys;
+  const removeSessionKeysFn =
+    dependencies.removeSessionStorageKeys ?? defaultRemoveSessionStorageKeys;
   const clearLocalStorageFn = dependencies.clearLocalStorage ?? defaultClearLocalStorage;
   const clearSessionStorageFn = dependencies.clearSessionStorage ?? defaultClearSessionStorage;
   const getLocalBackendConfigFn = dependencies.getLocalBackendConfig ?? getLocalBackendConfig;
@@ -213,9 +214,10 @@ export async function executeLocalErasure(
       errors.push(`Failed to clear auto-sync alarm: ${errorMessage(error)}`);
     }
 
-    const shouldWipeLocalBackend = request.mode === 'factory_reset'
-      ? request.includeLocalBackend === true
-      : Boolean(request.categories?.includes('local_backend'));
+    const shouldWipeLocalBackend =
+      request.mode === 'factory_reset'
+        ? request.includeLocalBackend === true
+        : Boolean(request.categories?.includes('local_backend'));
 
     // Capture local backend pairing info BEFORE clearing chrome.storage.local
     // (never log pairingToken).
@@ -375,8 +377,9 @@ export async function executeLocalErasure(
       // scheduler (with no pending timers) so future normal edits keep syncing.
       // For factory reset or credential wipes, keep the scheduler paused until
       // the user explicitly re-configures sync.
-      const keepSyncPaused = request.mode === 'factory_reset'
-        || Boolean(request.categories?.includes('credentials_sync'));
+      const keepSyncPaused =
+        request.mode === 'factory_reset' ||
+        Boolean(request.categories?.includes('credentials_sync'));
       if (!keepSyncPaused) {
         dependencies.autoSyncScheduler?.resume();
       }

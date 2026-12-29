@@ -1,8 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-  AutoSyncScheduler,
-  AUTO_SYNC_ALARM_NAME,
-} from '../core/sync/auto-sync';
+import { AutoSyncScheduler, AUTO_SYNC_ALARM_NAME } from '../core/sync/auto-sync';
 import {
   CREDENTIALS_AND_SYNC_LOCAL_STORAGE_KEYS,
   CREDENTIALS_AND_SYNC_SESSION_STORAGE_KEYS,
@@ -19,42 +16,52 @@ import { createPrivacyRuntimeHandlers } from '../entrypoints/background/privacy-
 
 describe('decodeLocalErasureRequest', () => {
   it('rejects requests without explicit confirmation', () => {
-    expect(() => decodeLocalErasureRequest({
-      mode: 'factory_reset',
-      confirmed: false,
-    })).toThrow(/confirmed: true/i);
+    expect(() =>
+      decodeLocalErasureRequest({
+        mode: 'factory_reset',
+        confirmed: false,
+      }),
+    ).toThrow(/confirmed: true/i);
   });
 
   it('rejects categories mode with empty or unknown categories', () => {
-    expect(() => decodeLocalErasureRequest({
-      mode: 'categories',
-      categories: [],
-      confirmed: true,
-    })).toThrow(/at least one category/i);
+    expect(() =>
+      decodeLocalErasureRequest({
+        mode: 'categories',
+        categories: [],
+        confirmed: true,
+      }),
+    ).toThrow(/at least one category/i);
 
-    expect(() => decodeLocalErasureRequest({
-      mode: 'categories',
-      categories: ['not_a_real_category'],
-      confirmed: true,
-    })).toThrow(/Unsupported erasure category/i);
+    expect(() =>
+      decodeLocalErasureRequest({
+        mode: 'categories',
+        categories: ['not_a_real_category'],
+        confirmed: true,
+      }),
+    ).toThrow(/Unsupported erasure category/i);
   });
 
   it('deduplicates valid categories and accepts factory_reset', () => {
-    expect(decodeLocalErasureRequest({
-      mode: 'categories',
-      categories: ['memories', 'artifacts', 'memories'],
-      confirmed: true,
-    })).toEqual({
+    expect(
+      decodeLocalErasureRequest({
+        mode: 'categories',
+        categories: ['memories', 'artifacts', 'memories'],
+        confirmed: true,
+      }),
+    ).toEqual({
       mode: 'categories',
       categories: ['memories', 'artifacts'],
       confirmed: true,
     });
 
-    expect(decodeLocalErasureRequest({
-      mode: 'factory_reset',
-      includeLocalBackend: true,
-      confirmed: true,
-    })).toEqual({
+    expect(
+      decodeLocalErasureRequest({
+        mode: 'factory_reset',
+        includeLocalBackend: true,
+        confirmed: true,
+      }),
+    ).toEqual({
       mode: 'factory_reset',
       includeLocalBackend: true,
       confirmed: true,
@@ -130,7 +137,9 @@ describe('executeLocalErasure', () => {
     expect(events).toContain('clearMemories');
     expect(events).toContain('clearArtifacts');
     expect(events).toContain('clearToolCallHistory');
-    expect(events).toContain(`removeLocal:${LEGACY_TOOL_EXECUTION_BLOCKS_KEY},${LEGACY_INLINE_AGENT_TRACES_KEY}`);
+    expect(events).toContain(
+      `removeLocal:${LEGACY_TOOL_EXECUTION_BLOCKS_KEY},${LEGACY_INLINE_AGENT_TRACES_KEY}`,
+    );
     // Selective erasure without credentials_sync resumes scheduler at the end.
     expect(events[events.length - 1]).toBe('resume');
 
@@ -216,7 +225,9 @@ describe('executeLocalErasure', () => {
     expect(resume).not.toHaveBeenCalled();
     expect(clearCachedClientHeaders).toHaveBeenCalledTimes(1);
     expect(removeLocalStorageKeys).toHaveBeenCalledWith(CREDENTIALS_AND_SYNC_LOCAL_STORAGE_KEYS);
-    expect(removeSessionStorageKeys).toHaveBeenCalledWith(CREDENTIALS_AND_SYNC_SESSION_STORAGE_KEYS);
+    expect(removeSessionStorageKeys).toHaveBeenCalledWith(
+      CREDENTIALS_AND_SYNC_SESSION_STORAGE_KEYS,
+    );
     expect(report.clearedCategories).toEqual(['credentials_sync']);
   });
 
@@ -362,6 +373,10 @@ describe('executeLocalErasure', () => {
       { mode: 'categories', categories: ['memories'], confirmed: true },
       42,
     );
-    expect(response).toMatchObject({ ok: true, mode: 'categories', clearedCategories: ['memories'] });
+    expect(response).toMatchObject({
+      ok: true,
+      mode: 'categories',
+      clearedCategories: ['memories'],
+    });
   });
 });

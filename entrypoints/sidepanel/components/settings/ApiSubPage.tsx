@@ -27,7 +27,9 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
   const [status, setStatus] = useState<LocalBackendStatusResponse | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(
+    null,
+  );
 
   // Inline local MCP server form state
   const [mcpName, setMcpName] = useState('');
@@ -39,7 +41,10 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
   const [mcpEnvText, setMcpEnvText] = useState('');
   const [mcpReadOnly, setMcpReadOnly] = useState(true);
   const [mcpBusy, setMcpBusy] = useState(false);
-  const [mcpFeedback, setMcpFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [mcpFeedback, setMcpFeedback] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const applyReadOnlyPreset = (preset: 'github' | 'sentry' | 'cloudflare' | 'custom') => {
     setMcpReadOnly(true);
@@ -114,8 +119,9 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
       } else {
         setFeedback({
           tone: 'error',
-          text: nextStatus.error
-            || (!nextStatus.reachable
+          text:
+            nextStatus.error ||
+            (!nextStatus.reachable
               ? 'Local backend is unreachable. Run `npm run backend` in your terminal.'
               : !nextStatus.authorized
                 ? 'Pairing token did not match the running local server.'
@@ -167,26 +173,27 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
           parsedHeaders.Authorization = raw.startsWith('Bearer ') ? raw : `Bearer ${raw}`;
         }
       }
-      const payload = mcpTransport === 'stdio'
-        ? {
-          name: mcpName.trim(),
-          transport: 'stdio',
-          command: mcpCommand.trim(),
-          args: mcpArgs.trim() ? mcpArgs.trim().split(/\s+/) : [],
-          env: Object.keys(parsedEnv).length > 0 ? parsedEnv : undefined,
-          readOnly: mcpReadOnly,
-          requireApproval: !mcpReadOnly,
-          enabled: true,
-        }
-        : {
-          name: mcpName.trim(),
-          transport: 'http',
-          url: mcpUrl.trim(),
-          headers: Object.keys(parsedHeaders).length > 0 ? parsedHeaders : undefined,
-          readOnly: mcpReadOnly,
-          requireApproval: !mcpReadOnly,
-          enabled: true,
-        };
+      const payload =
+        mcpTransport === 'stdio'
+          ? {
+              name: mcpName.trim(),
+              transport: 'stdio',
+              command: mcpCommand.trim(),
+              args: mcpArgs.trim() ? mcpArgs.trim().split(/\s+/) : [],
+              env: Object.keys(parsedEnv).length > 0 ? parsedEnv : undefined,
+              readOnly: mcpReadOnly,
+              requireApproval: !mcpReadOnly,
+              enabled: true,
+            }
+          : {
+              name: mcpName.trim(),
+              transport: 'http',
+              url: mcpUrl.trim(),
+              headers: Object.keys(parsedHeaders).length > 0 ? parsedHeaders : undefined,
+              readOnly: mcpReadOnly,
+              requireApproval: !mcpReadOnly,
+              enabled: true,
+            };
       const response = await sidepanelRuntimeClient.request({
         type: 'LOCAL_BACKEND_MCP_ADD',
         payload,
@@ -257,7 +264,10 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
         description="Pair the extension with your local AI Studio++ Node server. GEMINI_API_KEY stays strictly in your local .env file and is never stored in Chrome."
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="text-[11px] font-mono space-y-0.5" style={{ color: 'var(--ds-text-tertiary)' }}>
+          <div
+            className="text-[11px] font-mono space-y-0.5"
+            style={{ color: 'var(--ds-text-tertiary)' }}
+          >
             <div>Server: {config.baseUrl}</div>
             {status?.shellRoot && (
               <div className="truncate max-w-[230px]" title={status.shellRoot}>
@@ -279,7 +289,10 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 pt-2 border-t" style={{ borderColor: 'var(--ds-border)' }}>
+        <div
+          className="grid grid-cols-1 gap-2.5 pt-2 border-t"
+          style={{ borderColor: 'var(--ds-border)' }}
+        >
           <TextField
             label="Backend URL (loopback only)"
             type="url"
@@ -303,7 +316,9 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             </span>
             <select
               value={config.model}
-              onChange={(e) => setConfig((prev) => ({ ...prev, model: e.target.value as GeminiBackendModel }))}
+              onChange={(e) =>
+                setConfig((prev) => ({ ...prev, model: e.target.value as GeminiBackendModel }))
+              }
               className="w-full px-2.5 py-2 text-xs rounded-lg border bg-transparent"
               style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
             >
@@ -321,10 +336,12 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             </span>
             <select
               value={config.thinkingLevel}
-              onChange={(e) => setConfig((prev) => ({
-                ...prev,
-                thinkingLevel: e.target.value as GeminiThinkingLevel,
-              }))}
+              onChange={(e) =>
+                setConfig((prev) => ({
+                  ...prev,
+                  thinkingLevel: e.target.value as GeminiThinkingLevel,
+                }))
+              }
               className="w-full px-2.5 py-2 text-xs rounded-lg border bg-transparent"
               style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
             >
@@ -372,11 +389,15 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
           >
             <div>
               <div style={{ color: 'var(--ds-text-tertiary)' }}>Tools</div>
-              <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>{status.toolCount}</div>
+              <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>
+                {status.toolCount}
+              </div>
             </div>
             <div>
               <div style={{ color: 'var(--ds-text-tertiary)' }}>MCP Servers</div>
-              <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>{status.mcpServers.length}</div>
+              <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>
+                {status.mcpServers.length}
+              </div>
             </div>
             <div>
               <div style={{ color: 'var(--ds-text-tertiary)' }}>Auth</div>
@@ -387,9 +408,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
           </div>
         )}
 
-        {feedback && (
-          <StatusMessage tone={feedback.tone}>{feedback.text}</StatusMessage>
-        )}
+        {feedback && <StatusMessage tone={feedback.tone}>{feedback.text}</StatusMessage>}
       </SettingsSection>
 
       <SettingsSection
@@ -405,18 +424,25 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
                 style={{ borderColor: 'var(--ds-border)', backgroundColor: 'var(--ds-bg)' }}
               >
                 <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--ds-text)' }}>
+                  <div
+                    className="flex items-center gap-1.5 text-xs font-medium"
+                    style={{ color: 'var(--ds-text)' }}
+                  >
                     <Server className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{server.name}</span>
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums" style={{ color: 'var(--ds-text-tertiary)' }}>
-                    {server.transport} · {server.readOnly ? 'read-only · ' : ''}{server.connected ? 'connected' : 'disconnected'} · {server.toolCount} tools
-                    {server.readOnly && server.filteredWriteToolCount ? ` (${server.filteredWriteToolCount} write blocked)` : ''}
+                  <div
+                    className="text-[11px] font-mono tabular-nums"
+                    style={{ color: 'var(--ds-text-tertiary)' }}
+                  >
+                    {server.transport} · {server.readOnly ? 'read-only · ' : ''}
+                    {server.connected ? 'connected' : 'disconnected'} · {server.toolCount} tools
+                    {server.readOnly && server.filteredWriteToolCount
+                      ? ` (${server.filteredWriteToolCount} write blocked)`
+                      : ''}
                   </div>
                   {server.lastError && (
-                    <div className="text-[11px] text-red-500 break-words">
-                      {server.lastError}
-                    </div>
+                    <div className="text-[11px] text-red-500 break-words">{server.lastError}</div>
                   )}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -497,7 +523,10 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
               onChange={setMcpName}
             />
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium" style={{ color: 'var(--ds-text-secondary)' }}>
+              <span
+                className="text-[11px] font-medium"
+                style={{ color: 'var(--ds-text-secondary)' }}
+              >
                 Transport
               </span>
               <select
@@ -571,9 +600,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             Add Local MCP Server
           </button>
 
-          {mcpFeedback && (
-            <StatusMessage tone={mcpFeedback.tone}>{mcpFeedback.text}</StatusMessage>
-          )}
+          {mcpFeedback && <StatusMessage tone={mcpFeedback.tone}>{mcpFeedback.text}</StatusMessage>}
         </div>
       </SettingsSection>
     </div>

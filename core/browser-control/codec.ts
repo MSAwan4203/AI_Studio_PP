@@ -1,8 +1,4 @@
-import type {
-  BrowserControlSettings,
-  BrowserControlState,
-  BrowserControlTarget,
-} from './types';
+import type { BrowserControlSettings, BrowserControlState, BrowserControlTarget } from './types';
 import {
   arrayValue,
   booleanValue,
@@ -24,10 +20,7 @@ export function decodeBrowserControlSettings(
       `${path}.includeSnapshotAfterActions`,
     ),
     maxSnapshotNodes: integerValue(record.maxSnapshotNodes, `${path}.maxSnapshotNodes`),
-    maxSnapshotTextBytes: integerValue(
-      record.maxSnapshotTextBytes,
-      `${path}.maxSnapshotTextBytes`,
-    ),
+    maxSnapshotTextBytes: integerValue(record.maxSnapshotTextBytes, `${path}.maxSnapshotTextBytes`),
   } as BrowserControlSettings;
 }
 
@@ -42,12 +35,11 @@ export function decodeBrowserControlState(
     enabled: booleanValue(record.enabled, `${path}.enabled`),
     attached: booleanValue(record.attached, `${path}.attached`),
     targetTabId: nullableInteger(record.targetTabId, `${path}.targetTabId`),
-    target: record.target === null
-      ? null
-      : decodeBrowserControlTarget(record.target, `${path}.target`),
-    targets: arrayValue(record.targets, `${path}.targets`).map((target, index) => (
-      decodeBrowserControlTarget(target, `${path}.targets[${index}]`)
-    )),
+    target:
+      record.target === null ? null : decodeBrowserControlTarget(record.target, `${path}.target`),
+    targets: arrayValue(record.targets, `${path}.targets`).map((target, index) =>
+      decodeBrowserControlTarget(target, `${path}.targets[${index}]`),
+    ),
     error: nullableString(record.error, `${path}.error`),
   } as BrowserControlState;
 }

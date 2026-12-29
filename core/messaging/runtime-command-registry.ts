@@ -1,12 +1,5 @@
-import type {
-  RuntimeMessageContext,
-  RuntimeMessageEnvelope,
-} from './runtime-boundary';
-import {
-  CLIENT_ONLY_RUNTIME_COMMAND_TYPES,
-  TYPED_RUNTIME_COMMAND_TYPES,
-  getRuntimeCommandOwner,
-} from './runtime-command-contracts';
+import type { RuntimeMessageContext, RuntimeMessageEnvelope } from './runtime-boundary';
+import { TYPED_RUNTIME_COMMAND_TYPES, getRuntimeCommandOwner } from './runtime-command-contracts';
 import type { PersistenceRuntimeCommandContracts } from './persistence-runtime-contracts';
 import type { ToolRuntimeCommandContracts } from './tool-runtime-contracts';
 import type { DeepSeekRuntimeCommandContracts } from './deepseek-runtime-contracts';
@@ -30,10 +23,10 @@ export const RUNTIME_COMMAND_ERROR_CODES = {
 
 export interface TypedRuntimeCommandContracts
   extends PersistenceRuntimeCommandContracts,
-  ToolRuntimeCommandContracts,
-  DeepSeekRuntimeCommandContracts,
-  BackgroundRuntimeCommandContracts,
-  LocalBackendRuntimeCommandContracts {
+    ToolRuntimeCommandContracts,
+    DeepSeekRuntimeCommandContracts,
+    BackgroundRuntimeCommandContracts,
+    LocalBackendRuntimeCommandContracts {
   GET_CONFIG: {
     request: { type: 'GET_CONFIG' };
     response: { version: string };
@@ -66,10 +59,7 @@ export interface RuntimeCommandHandler<
 
 export interface RuntimeCommandRegistry {
   readonly types: readonly string[];
-  dispatch(
-    message: RuntimeMessageEnvelope,
-    context: RuntimeMessageContext,
-  ): Promise<unknown>;
+  dispatch(message: RuntimeMessageEnvelope, context: RuntimeMessageContext): Promise<unknown>;
 }
 
 export function defineRuntimeCommandHandler<
@@ -87,9 +77,7 @@ export function defineRuntimeCommandHandler<
     type: definition.type,
     async handle(message, context) {
       if (message.type !== definition.type) {
-        throw new Error(
-          `Runtime command handler ${definition.type} received ${message.type}.`,
-        );
+        throw new Error(`Runtime command handler ${definition.type} received ${message.type}.`);
       }
       const request = definition.decode(message);
       return definition.handle(request, context);
@@ -97,13 +85,9 @@ export function defineRuntimeCommandHandler<
   };
 }
 
-export function definePayloadlessRuntimeCommandHandler<
-  TType extends TypedRuntimeCommandType,
->(
+export function definePayloadlessRuntimeCommandHandler<TType extends TypedRuntimeCommandType>(
   type: TType,
-  handle: (
-    context: RuntimeMessageContext,
-  ) => MaybePromise<TypedRuntimeCommandResponse<TType>>,
+  handle: (context: RuntimeMessageContext) => MaybePromise<TypedRuntimeCommandResponse<TType>>,
 ): RuntimeCommandHandler<TType> {
   return defineRuntimeCommandHandler({
     type,

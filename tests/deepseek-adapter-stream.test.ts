@@ -26,11 +26,18 @@ describe('DeepSeek web adapter streaming', () => {
   });
 
   it('can stream chunks without retaining the full assistant text', async () => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => createSseResponse([
-      'data: {"v":"Hello "}',
-      'data: {"v":"world"}',
-      'data: {"p":"response/status","v":"FINISHED"}',
-    ].join('\n\n'))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () =>
+        createSseResponse(
+          [
+            'data: {"v":"Hello "}',
+            'data: {"v":"world"}',
+            'data: {"p":"response/status","v":"FINISHED"}',
+          ].join('\n\n'),
+        ),
+      ),
+    );
 
     const chunks: string[] = [];
     const fullTexts: string[] = [];
@@ -51,10 +58,12 @@ describe('DeepSeek web adapter streaming', () => {
   });
 
   it('retains full assistant text by default', async () => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => createSseResponse([
-      'data: {"v":"Hello "}',
-      'data: {"v":"world"}',
-    ].join('\n\n'))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () =>
+        createSseResponse(['data: {"v":"Hello "}', 'data: {"v":"world"}'].join('\n\n')),
+      ),
+    );
 
     const fullTexts: string[] = [];
     const turn = await submitPromptStreaming(createSubmitInput(), {
@@ -73,12 +82,17 @@ describe('DeepSeek web adapter streaming', () => {
     const onTextChunk = vi.fn();
     const onFinished = vi.fn();
     const cancel = vi.fn();
-    const fetchMock = vi.fn<typeof fetch>(async () => new Response(new ReadableStream({
-      pull() {
-        return new Promise<void>(() => undefined);
-      },
-      cancel,
-    })));
+    const fetchMock = vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          new ReadableStream({
+            pull() {
+              return new Promise<void>(() => undefined);
+            },
+            cancel,
+          }),
+        ),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     const completion = submitPromptStreaming(
@@ -98,14 +112,21 @@ describe('DeepSeek web adapter streaming', () => {
   it('emits token speed progress for bypass streaming requests', async () => {
     let now = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => now);
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => createSseResponse([
-      'event: ready\ndata: {"request_message_id":1,"response_message_id":2,"model_type":"vision"}',
-      'data: {"v":{"response":{"message_id":2,"inserted_at":1000,"accumulated_token_usage":0}}}',
-      'data: {"p":"response/fragments/-1/content","v":"Hello "}',
-      'data: {"p":"response/fragments/-1/content","v":"world"}',
-      'data: {"p":"response","o":"BATCH","v":[{"p":"accumulated_token_usage","v":3302},{"p":"quasi_status","v":"FINISHED"}]}',
-      'event: update_session\ndata: {"updated_at":1003.11}',
-    ].join('\n\n'))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () =>
+        createSseResponse(
+          [
+            'event: ready\ndata: {"request_message_id":1,"response_message_id":2,"model_type":"vision"}',
+            'data: {"v":{"response":{"message_id":2,"inserted_at":1000,"accumulated_token_usage":0}}}',
+            'data: {"p":"response/fragments/-1/content","v":"Hello "}',
+            'data: {"p":"response/fragments/-1/content","v":"world"}',
+            'data: {"p":"response","o":"BATCH","v":[{"p":"accumulated_token_usage","v":3302},{"p":"quasi_status","v":"FINISHED"}]}',
+            'event: update_session\ndata: {"updated_at":1003.11}',
+          ].join('\n\n'),
+        ),
+      ),
+    );
 
     const progress: ResponseTokenSpeedPayload[] = [];
     const turn = await submitPromptStreaming(createSubmitInput(), {
@@ -132,13 +153,20 @@ describe('DeepSeek web adapter streaming', () => {
   });
 
   it('emits reasoning chunks for THINK fragments separately from text', async () => {
-    vi.stubGlobal('fetch', vi.fn<typeof fetch>(async () => createSseResponse([
-      'data: {"v":{"response":{"message_id":6,"thinking_enabled":true,"fragments":[{"id":2,"type":"THINK","content":"我"}]}}}',
-      'data: {"v":"们"}',
-      'data: {"p":"response/fragments","o":"APPEND","v":[{"id":3,"type":"RESPONSE","content":"答"}]}',
-      'data: {"v":"案"}',
-      'data: {"p":"response/status","v":"FINISHED"}',
-    ].join('\n\n'))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async () =>
+        createSseResponse(
+          [
+            'data: {"v":{"response":{"message_id":6,"thinking_enabled":true,"fragments":[{"id":2,"type":"THINK","content":"我"}]}}}',
+            'data: {"v":"们"}',
+            'data: {"p":"response/fragments","o":"APPEND","v":[{"id":3,"type":"RESPONSE","content":"答"}]}',
+            'data: {"v":"案"}',
+            'data: {"p":"response/status","v":"FINISHED"}',
+          ].join('\n\n'),
+        ),
+      ),
+    );
 
     const chunks: string[] = [];
     const fullTexts: string[] = [];
@@ -163,28 +191,36 @@ describe('DeepSeek web adapter streaming', () => {
   });
 
   it('creates PoW headers for the requested DeepSeek target path', async () => {
-    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({
-      data: {
-        biz_code: 0,
-        biz_data: {
-          challenge: {
-            algorithm: 'sha256',
-            challenge: 'challenge',
-            salt: 'salt',
-            difficulty: 1,
-            signature: 'signature',
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      jsonResponse({
+        data: {
+          biz_code: 0,
+          biz_data: {
+            challenge: {
+              algorithm: 'sha256',
+              challenge: 'challenge',
+              salt: 'salt',
+              difficulty: 1,
+              signature: 'signature',
+            },
           },
         },
-      },
-    }));
+      }),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
-    const headers = await createPowHeadersForPath({ Authorization: 'Bearer token' }, DEEPSEEK_FILE_UPLOAD_PATH);
+    const headers = await createPowHeadersForPath(
+      { Authorization: 'Bearer token' },
+      DEEPSEEK_FILE_UPLOAD_PATH,
+    );
 
-    expect(fetchMock).toHaveBeenCalledWith('https://chat.deepseek.com/api/v0/chat/create_pow_challenge', expect.objectContaining({
-      method: 'POST',
-      body: JSON.stringify({ target_path: DEEPSEEK_FILE_UPLOAD_PATH }),
-    }));
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://chat.deepseek.com/api/v0/chat/create_pow_challenge',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ target_path: DEEPSEEK_FILE_UPLOAD_PATH }),
+      }),
+    );
     const payload = JSON.parse(atob(headers['X-DS-PoW-Response']));
     expect(payload).toMatchObject({
       target_path: DEEPSEEK_FILE_UPLOAD_PATH,
@@ -194,19 +230,21 @@ describe('DeepSeek web adapter streaming', () => {
   });
 
   it('uploads images through the official DeepSeek file endpoint', async () => {
-    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({
-      data: {
-        biz_code: 0,
-        biz_data: {
-          id: 'file-image-1',
-          file_name: 'shot.png',
-          file_size: 3,
-          mime_type: 'image/png',
-          status: 'SUCCESS',
-          signed_path: '/signed/image',
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      jsonResponse({
+        data: {
+          biz_code: 0,
+          biz_data: {
+            id: 'file-image-1',
+            file_name: 'shot.png',
+            file_size: 3,
+            mime_type: 'image/png',
+            status: 'SUCCESS',
+            signed_path: '/signed/image',
+          },
         },
-      },
-    }));
+      }),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     const file = new Blob(['abc'], { type: 'image/png' });
@@ -241,19 +279,21 @@ describe('DeepSeek web adapter streaming', () => {
   });
 
   it('accepts successful image uploads while DeepSeek reports audit_result unknown', async () => {
-    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({
-      data: {
-        biz_code: 0,
-        biz_data: {
-          id: 'file-image-1',
-          file_name: 'shot.png',
-          file_size: 3,
-          mime_type: 'image/png',
-          status: 'SUCCESS',
-          audit_result: 'unknown',
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      jsonResponse({
+        data: {
+          biz_code: 0,
+          biz_data: {
+            id: 'file-image-1',
+            file_name: 'shot.png',
+            file_size: 3,
+            mime_type: 'image/png',
+            status: 'SUCCESS',
+            audit_result: 'unknown',
+          },
         },
-      },
-    }));
+      }),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
     const uploaded = await uploadDeepSeekFile({
@@ -273,28 +313,32 @@ describe('DeepSeek web adapter streaming', () => {
   });
 
   it('rejects image uploads when DeepSeek reports explicit audit rejection', async () => {
-    const fetchMock = vi.fn<typeof fetch>(async () => jsonResponse({
-      data: {
-        biz_code: 0,
-        biz_data: {
-          id: 'file-image-1',
-          file_name: 'shot.png',
-          file_size: 3,
-          mime_type: 'image/png',
-          status: 'SUCCESS',
-          audit_result: 'REJECTED',
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      jsonResponse({
+        data: {
+          biz_code: 0,
+          biz_data: {
+            id: 'file-image-1',
+            file_name: 'shot.png',
+            file_size: 3,
+            mime_type: 'image/png',
+            status: 'SUCCESS',
+            audit_result: 'REJECTED',
+          },
         },
-      },
-    }));
+      }),
+    );
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(uploadDeepSeekFile({
-      file: new Blob(['abc'], { type: 'image/png' }),
-      filename: 'shot.png',
-      modelType: 'vision',
-      clientHeaders: { Authorization: 'Bearer token' },
-      powHeaders: { 'X-DS-PoW-Response': 'pow' },
-    })).rejects.toThrow('DeepSeek rejected shot.png: audit_result=REJECTED.');
+    await expect(
+      uploadDeepSeekFile({
+        file: new Blob(['abc'], { type: 'image/png' }),
+        filename: 'shot.png',
+        modelType: 'vision',
+        clientHeaders: { Authorization: 'Bearer token' },
+        powHeaders: { 'X-DS-PoW-Response': 'pow' },
+      }),
+    ).rejects.toThrow('DeepSeek rejected shot.png: audit_result=REJECTED.');
   });
 
   it('waits for uploaded images to finish processing before returning', async () => {
@@ -320,14 +364,16 @@ describe('DeepSeek web adapter streaming', () => {
           data: {
             biz_code: 0,
             biz_data: {
-              files: [{
-                id: 'file-image-1',
-                file_name: 'shot.png',
-                file_size: 3,
-                mime_type: 'image/png',
-                status: 'SUCCESS',
-                audit_result: 'PASS',
-              }],
+              files: [
+                {
+                  id: 'file-image-1',
+                  file_name: 'shot.png',
+                  file_size: 3,
+                  mime_type: 'image/png',
+                  status: 'SUCCESS',
+                  audit_result: 'PASS',
+                },
+              ],
             },
           },
         });
@@ -350,7 +396,9 @@ describe('DeepSeek web adapter streaming', () => {
     expect(uploaded.status).toBe('SUCCESS');
     expect(uploaded.auditResult).toBe('PASS');
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(String(fetchMock.mock.calls[1][0])).toBe('https://chat.deepseek.com/api/v0/file/fetch_files?file_ids=file-image-1');
+    expect(String(fetchMock.mock.calls[1][0])).toBe(
+      'https://chat.deepseek.com/api/v0/file/fetch_files?file_ids=file-image-1',
+    );
   });
 });
 
@@ -370,14 +418,17 @@ function createSubmitInput() {
 
 function createSseResponse(text: string): Response {
   const encoder = new TextEncoder();
-  return new Response(new ReadableStream({
-    start(controller) {
-      controller.enqueue(encoder.encode(text));
-      controller.close();
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(text));
+        controller.close();
+      },
+    }),
+    {
+      headers: { 'content-type': 'text/event-stream' },
     },
-  }), {
-    headers: { 'content-type': 'text/event-stream' },
-  });
+  );
 }
 
 function jsonResponse(value: unknown): Response {

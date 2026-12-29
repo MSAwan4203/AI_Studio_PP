@@ -47,9 +47,13 @@ function getPortState(nativeHost: string): NativePortState {
   if (existing) return existing;
 
   if (!chrome.runtime?.connectNative) {
-    throw new McpTransportError('mcp_native_messaging_unavailable', 'Browser native messaging is unavailable.', {
-      retryable: false,
-    });
+    throw new McpTransportError(
+      'mcp_native_messaging_unavailable',
+      'Browser native messaging is unavailable.',
+      {
+        retryable: false,
+      },
+    );
   }
 
   const port = chrome.runtime.connectNative(nativeHost);
@@ -113,12 +117,16 @@ async function sendNativeMessage<TParams extends Record<string, unknown> | undef
   throwIfNativeSignalAborted(signal);
   const nativeHost = server.transport.nativeHost;
   if (!nativeHost) {
-    throw new McpTransportError('mcp_native_host_missing', 'Native messaging host is not configured.', {
-      retryable: false,
-    });
+    throw new McpTransportError(
+      'mcp_native_host_missing',
+      'Native messaging host is not configured.',
+      {
+        retryable: false,
+      },
+    );
   }
 
-  const expectedRequest = 'id' in message ? message as McpJsonRpcRequest<TParams> : undefined;
+  const expectedRequest = 'id' in message ? (message as McpJsonRpcRequest<TParams>) : undefined;
   const envelope = await createNativeEnvelope(server, message);
   if (expectedRequest) {
     assertNativePayloadSize(nativeHost, envelope);
@@ -164,23 +172,29 @@ function sendAndWait(
     const timer = setTimeout(() => {
       signal?.removeEventListener('abort', onAbort);
       state.pendingRequests.delete(requestId);
-      reject(new McpTransportError('mcp_native_timeout', `Native MCP request exceeded ${timeoutMs} ms.`));
+      reject(
+        new McpTransportError('mcp_native_timeout', `Native MCP request exceeded ${timeoutMs} ms.`),
+      );
     }, timeoutMs);
 
     const onAbort = () => {
       clearTimeout(timer);
       state.pendingRequests.delete(requestId);
       const reason = signal?.reason;
-      reject(reason instanceof Error
-        ? reason
-        : new DOMException('Native MCP request was aborted.', 'AbortError'));
+      reject(
+        reason instanceof Error
+          ? reason
+          : new DOMException('Native MCP request was aborted.', 'AbortError'),
+      );
     };
     if (signal) {
       if (signal.aborted) {
         clearTimeout(timer);
-        reject(signal.reason instanceof Error
-          ? signal.reason
-          : new DOMException('Native MCP request was aborted.', 'AbortError'));
+        reject(
+          signal.reason instanceof Error
+            ? signal.reason
+            : new DOMException('Native MCP request was aborted.', 'AbortError'),
+        );
         return;
       }
       signal.addEventListener('abort', onAbort, { once: true });
@@ -256,15 +270,21 @@ function formatBytes(bytes: number): string {
   return `${bytes} bytes`;
 }
 
-function getLocalFileWriteContent(message: McpJsonRpcRequest<any> | McpJsonRpcNotification): string | null {
+function getLocalFileWriteContent(
+  message: McpJsonRpcRequest<any> | McpJsonRpcNotification,
+): string | null {
   if (message.method !== 'tools/call') return null;
-  const params = message.params as { name?: unknown; arguments?: { content?: unknown } } | undefined;
+  const params = message.params as
+    | { name?: unknown; arguments?: { content?: unknown } }
+    | undefined;
   if (params?.name !== 'local_file_write') return null;
   const content = params.arguments?.content;
   return typeof content === 'string' ? content : null;
 }
 
-async function createNativeEnv(server: McpServerConfig): Promise<Record<string, string> | undefined> {
+async function createNativeEnv(
+  server: McpServerConfig,
+): Promise<Record<string, string> | undefined> {
   if (server.transport.nativeHost === MULTIMODAL_MCP_NATIVE_HOST) {
     const env = await getMultimodalNativeEnv();
     return Object.keys(env).length > 0 ? env : undefined;
