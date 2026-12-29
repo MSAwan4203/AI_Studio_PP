@@ -1,8 +1,9 @@
 import { homedir, platform } from 'node:os';
 import { posix, resolve, win32 } from 'node:path';
+import { FIREFOX_EXTENSION_ID } from './browser-identity.mjs';
 
 export const HOST_NAME = 'com.deepseek_pp.shell';
-export const FIREFOX_EXTENSION_ID = 'deepseek-pp@zhu1090093659.github';
+export { FIREFOX_EXTENSION_ID };
 export const SUPPORTED_BROWSER_NAMES = ['chrome', 'chromium', 'edge', 'firefox'];
 
 const SUPPORTED_BROWSERS = new Set(SUPPORTED_BROWSER_NAMES);

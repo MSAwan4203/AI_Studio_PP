@@ -1,6 +1,11 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import {
+  FIREFOX_DATA_COLLECTION_REQUIRED,
+  FIREFOX_EXTENSION_ID,
+  FIREFOX_STRICT_MIN_VERSION,
+} from '../packages/shell-host/lib/browser-identity.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const failures = [];
@@ -57,8 +62,9 @@ const expectedSandboxCsp = [
   "font-src 'self' blob: data:",
   "object-src 'none'",
 ].join('; ');
-const expectedFirefoxId = 'aistudio-pp@local.extension';
-const expectedFirefoxDataCategories = ['websiteContent', 'personalCommunications'];
+const expectedFirefoxId = FIREFOX_EXTENSION_ID;
+const expectedFirefoxMinVersion = FIREFOX_STRICT_MIN_VERSION;
+const expectedFirefoxDataCategories = [...FIREFOX_DATA_COLLECTION_REQUIRED];
 
 for (const target of targets) {
   const manifest = readJson(target.manifestPath, `Run npm run build:all before npm run verify:manifest-policy.`);
@@ -81,6 +87,8 @@ for (const target of targets) {
     assertEqual(manifest.side_panel?.default_path, 'sidepanel.html', `${target.browser}: side_panel.default_path`);
     assertEqual(manifest.action?.default_title, expectedLocalizedManifest.actionTitle, `${target.browser}: action.default_title`);
     assert(!manifest.browser_specific_settings, `${target.browser}: browser_specific_settings must be omitted`);
+    assertSetEqual(manifest.sandbox?.pages, ['sandbox-runner.html'], `${target.browser}: sandbox pages`);
+    assertEqual(manifest.content_security_policy?.sandbox, expectedSandboxCsp, `${target.browser}: sandbox CSP`);
   } else {
     assert(!manifest.side_panel, `${target.browser}: side_panel must be omitted`);
     // Firefox: the toolbar action is the explicit sidebar entry point
@@ -95,11 +103,18 @@ for (const target of targets) {
       expectedFirefoxId,
       `${target.browser}: stable Firefox extension id`,
     );
+    assertEqual(
+      manifest.browser_specific_settings?.gecko?.strict_min_version,
+      expectedFirefoxMinVersion,
+      `${target.browser}: Firefox strict_min_version`,
+    );
     assertSetEqual(
       manifest.browser_specific_settings?.gecko?.data_collection_permissions?.required,
       expectedFirefoxDataCategories,
       `${target.browser}: Firefox data collection categories`,
     );
+    assert(!manifest.sandbox, `${target.browser}: sandbox must be omitted`);
+    assert(!manifest.content_security_policy?.sandbox, `${target.browser}: content_security_policy.sandbox must be omitted`);
   }
 
   const webResources = manifest.web_accessible_resources ?? [];
@@ -116,9 +131,7 @@ for (const target of targets) {
     ['<all_urls>'],
     `${target.browser}: global floating-chat resource matches`,
   );
-  assertSetEqual(manifest.sandbox?.pages, ['sandbox-runner.html'], `${target.browser}: sandbox pages`);
   assertEqual(manifest.content_security_policy?.extension_pages, expectedExtensionCsp, `${target.browser}: extension CSP`);
-  assertEqual(manifest.content_security_policy?.sandbox, expectedSandboxCsp, `${target.browser}: sandbox CSP`);
   assertFileExists(target.manifestPath.replace('manifest.json', 'pyodide/pyodide.mjs'), `${target.browser}: Pyodide module asset must be bundled`);
   assertFileExists(target.manifestPath.replace('manifest.json', 'pyodide/pyodide.asm.wasm'), `${target.browser}: Pyodide wasm asset must be bundled`);
   assertFileExists(target.manifestPath.replace('manifest.json', 'pyodide/python_stdlib.zip'), `${target.browser}: Pyodide stdlib asset must be bundled`);

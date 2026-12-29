@@ -8,6 +8,11 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import {
+  FIREFOX_DATA_COLLECTION_REQUIRED,
+  FIREFOX_EXTENSION_ID,
+  FIREFOX_STRICT_MIN_VERSION,
+} from './packages/shell-host/lib/browser-identity.mjs';
 
 const CHROMIUM_BROWSERS = new Set(['chrome', 'edge']);
 
@@ -140,9 +145,10 @@ export function createManifest({ browser }: { browser?: string } = {}) {
         },
         browser_specific_settings: {
           gecko: {
-            id: 'aistudio-pp@local.extension',
+            id: FIREFOX_EXTENSION_ID,
+            strict_min_version: FIREFOX_STRICT_MIN_VERSION,
             data_collection_permissions: {
-              required: ['websiteContent', 'personalCommunications'],
+              required: [...FIREFOX_DATA_COLLECTION_REQUIRED],
             },
           },
         },
@@ -158,12 +164,16 @@ export function createManifest({ browser }: { browser?: string } = {}) {
         matches: ['<all_urls>'],
       },
     ],
-    sandbox: {
-      pages: ['sandbox-runner.html'],
-    },
+    ...(isFirefox
+      ? {}
+      : {
+        sandbox: {
+          pages: ['sandbox-runner.html'],
+        },
+      }),
     content_security_policy: {
       extension_pages: EXTENSION_CSP,
-      sandbox: SANDBOX_CSP,
+      ...(isFirefox ? {} : { sandbox: SANDBOX_CSP }),
     },
   };
 }
