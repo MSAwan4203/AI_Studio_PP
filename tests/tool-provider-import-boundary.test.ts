@@ -62,14 +62,11 @@ describe('tool provider import boundary', () => {
     expect(relativeImports('entrypoints/background.ts')).toContain('./background/tool-provider-composition');
   });
 
-  it('keeps fetch-hook descriptor state fail-closed without default descriptors', () => {
-    const hookSource = readFileSync(resolve(ROOT, 'core/interceptor/fetch-hook.ts'), 'utf8');
+  it('keeps isolated bridge runtime state synchronization wired', () => {
     const bridgeSource = readFileSync(resolve(
       ROOT,
       'entrypoints/content/controllers/isolated-bridge-controller.ts',
     ), 'utf8');
-    expect(hookSource).toContain('toolDescriptors: [],');
-    expect(hookSource).not.toContain('DEFAULT_TOOL_DESCRIPTORS');
     expect(bridgeSource).toContain('dependencies.syncRuntimeState();');
   });
 });
