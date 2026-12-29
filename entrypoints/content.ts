@@ -287,7 +287,10 @@ function startThemeSync(): void {
   const syncTheme = () => {
     const theme = detectAiStudioTheme(document);
     activeBar?.update({ theme });
-    if ((theme === lastSyncedTheme && pendingSyncedTheme === null) || theme === pendingSyncedTheme) {
+    if (
+      (theme === lastSyncedTheme && pendingSyncedTheme === null) ||
+      theme === pendingSyncedTheme
+    ) {
       return;
     }
 
