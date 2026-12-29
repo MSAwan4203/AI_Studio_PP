@@ -60,7 +60,7 @@ export function buildPromptAugmentation(
   const promptTokens = estimateTokens(originalPrompt);
   const budget = getMemoryBudget(promptTokens);
   const selected = memoryEnabled
-    ? selectMemories(originalPrompt, [...memories], { budget, identityOnly })
+    ? selectMemories(originalPrompt, [...memories], { budget, identityOnly, locale })
     : [];
   const memBlock = memoryEnabled
     ? formatMemoriesBlock(selected, locale)

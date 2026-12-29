@@ -1,9 +1,12 @@
 import type { Memory } from '../types';
 import { MEMORY_TOKEN_BUDGET, STOP_WORDS } from '../constants';
 import { DEFAULT_LOCALE, translate, type SupportedLocale } from '../i18n/background';
-import { estimateTokens } from '../token/estimator';
+import { estimateTokens, estimateTokenUnits } from '../token/estimator';
 
 export { estimateTokens } from '../token/estimator';
+
+export const USER_MEMORIES_OPEN_TAG = '<user_memories>';
+export const USER_MEMORIES_CLOSE_TAG = '</user_memories>';
 
 const segmenter =
   typeof Intl !== 'undefined' && Intl.Segmenter
@@ -71,6 +74,7 @@ function decayScore(memory: Memory): number {
 export interface SelectOptions {
   budget?: number;
   identityOnly?: boolean;
+  locale?: SupportedLocale;
 }
 
 export function getMemoryBudget(promptTokens: number): number {
@@ -80,6 +84,14 @@ export function getMemoryBudget(promptTokens: number): number {
   return MEMORY_TOKEN_BUDGET;
 }
 
+function getMemoriesWrapperPrefix(locale: SupportedLocale): string {
+  return `${translate(locale, 'prompt.memoryUntrustedNotice')}\n${USER_MEMORIES_OPEN_TAG}\n`;
+}
+
+function getMemoriesWrapperSuffix(): string {
+  return `\n${USER_MEMORIES_CLOSE_TAG}`;
+}
+
 export function selectMemories(
   prompt: string,
   allMemories: Memory[],
@@ -87,7 +99,11 @@ export function selectMemories(
 ): Memory[] {
   if (allMemories.length === 0) return [];
 
-  const { budget = MEMORY_TOKEN_BUDGET, identityOnly = false } = options ?? {};
+  const {
+    budget = MEMORY_TOKEN_BUDGET,
+    identityOnly = false,
+    locale = DEFAULT_LOCALE,
+  } = options ?? {};
 
   const candidates = identityOnly
     ? allMemories.filter((m) => m.type === 'user' || m.type === 'feedback' || m.pinned)
@@ -108,21 +124,32 @@ export function selectMemories(
 
   scored.sort((a, b) => b.score - a.score);
 
+  const wrapperUnits = estimateTokenUnits(getMemoriesWrapperPrefix(locale) + getMemoriesWrapperSuffix());
+  const newlineUnits = estimateTokenUnits('\n');
   const selected: Memory[] = [];
-  let remaining = budget;
+  let usedUnits = wrapperUnits;
 
   for (const { memory } of scored) {
-    const cost = estimateTokens(formatMemoryLine(memory));
-    if (remaining - cost < 0 && selected.length > 0) break;
+    const lineUnits = estimateTokenUnits(formatMemoryLine(memory));
+    const nextUnits = usedUnits + (selected.length > 0 ? newlineUnits : 0) + lineUnits;
+    if (Math.ceil(nextUnits) > budget && selected.length > 0) break;
     selected.push(memory);
-    remaining -= cost;
+    usedUnits = nextUnits;
   }
 
   return selected;
 }
 
-function sanitizeContent(text: string): string {
-  return text.replace(/｜DSML｜/g, '|DSML|');
+export function sanitizeContent(text: string): string {
+  return text
+    .replace(/｜DSML｜/g, '|DSML|')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/^(\s*)(#+)(?=\s|$)/gm, '$1\\$2')
+    .replace(/`{3,}/g, (match) => match.split('').map((ch) => `\\${ch}`).join(''))
+    .replace(/~{3,}/g, (match) => match.split('').map((ch) => `\\${ch}`).join(''))
+    .replace(/[\r\n\u2028\u2029]+/g, ' ')
+    .trim();
 }
 
 export function formatMemoryLine(m: Memory): string {
@@ -136,5 +163,6 @@ export function formatMemoriesBlock(
   locale: SupportedLocale = DEFAULT_LOCALE,
 ): string {
   if (memories.length === 0) return translate(locale, 'prompt.memoryEmpty');
-  return memories.map(formatMemoryLine).join('\n');
+  const lines = memories.map(formatMemoryLine).join('\n');
+  return `${getMemoriesWrapperPrefix(locale)}${lines}${getMemoriesWrapperSuffix()}`;
 }
