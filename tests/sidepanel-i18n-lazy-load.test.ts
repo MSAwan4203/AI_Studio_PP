@@ -12,12 +12,12 @@ import {
 let container: HTMLDivElement;
 let root: Root | null;
 let storageState: Record<string, unknown>;
-let storageListeners: Array<(changes: Record<string, chrome.storage.StorageChange>, areaName: string) => void>;
+let storageListeners: Array<
+  (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => void
+>;
 
 function stubChromeStorage(initialPreference?: string) {
-  storageState = initialPreference
-    ? { [LOCALE_PREFERENCE_STORAGE_KEY]: initialPreference }
-    : {};
+  storageState = initialPreference ? { [LOCALE_PREFERENCE_STORAGE_KEY]: initialPreference } : {};
   storageListeners = [];
   vi.stubGlobal('chrome', {
     storage: {
@@ -29,16 +29,32 @@ function stubChromeStorage(initialPreference?: string) {
             changes[k] = { oldValue: storageState[k], newValue: v };
             storageState[k] = v;
           }
-          storageListeners.forEach((listener) => listener(changes, 'local'));
+          for (const listener of storageListeners) {
+            listener(changes, 'local');
+          }
         }),
       },
       onChanged: {
-        addListener: vi.fn((listener: (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => void) => {
-          storageListeners.push(listener);
-        }),
-        removeListener: vi.fn((listener: (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => void) => {
-          storageListeners = storageListeners.filter((item) => item !== listener);
-        }),
+        addListener: vi.fn(
+          (
+            listener: (
+              changes: Record<string, chrome.storage.StorageChange>,
+              areaName: string,
+            ) => void,
+          ) => {
+            storageListeners.push(listener);
+          },
+        ),
+        removeListener: vi.fn(
+          (
+            listener: (
+              changes: Record<string, chrome.storage.StorageChange>,
+              areaName: string,
+            ) => void,
+          ) => {
+            storageListeners = storageListeners.filter((item) => item !== listener);
+          },
+        ),
       },
     },
   });
@@ -54,7 +70,10 @@ function Probe({ onReady }: { onReady?: (ctx: ReturnType<typeof useI18n>) => voi
     React.createElement('span', { 'data-testid': 'chat' }, ctx.t('app.tabs.chat')),
     React.createElement(
       'button',
-      { type: 'button', onClick: () => void ctx.setPreference(ctx.locale === 'en' ? 'zh-CN' : 'en') },
+      {
+        type: 'button',
+        onClick: () => void ctx.setPreference(ctx.locale === 'en' ? 'zh-CN' : 'en'),
+      },
       'switch',
     ),
   );
@@ -80,7 +99,9 @@ describe('sidepanel i18n lazy loading', () => {
   it('does not statically import both locale catalogs or core/i18n/index.ts', () => {
     const source = readFileSync('entrypoints/sidepanel/i18n.tsx', 'utf8');
     expect(source).not.toMatch(/import\s+\{[^}]*\}\s+from\s+['"]\.\.\/\.\.\/core\/i18n['"]/);
-    expect(source).not.toMatch(/import\s+(?!type\b).*from\s+['"]\.\.\/\.\.\/core\/i18n\/resources\//);
+    expect(source).not.toMatch(
+      /import\s+(?!type\b).*from\s+['"]\.\.\/\.\.\/core\/i18n\/resources\//,
+    );
     expect(source).toContain("import('../../core/i18n/resources/en')");
     expect(source).toContain("import('../../core/i18n/resources/zh-CN')");
   });

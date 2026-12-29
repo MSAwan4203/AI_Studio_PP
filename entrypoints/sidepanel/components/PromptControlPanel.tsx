@@ -13,29 +13,32 @@ import { sidepanelRuntimeClient } from '../runtime-client';
 
 export default function PromptControlPanel() {
   const { t } = useI18n();
-  const [settings, setSettings] = useState<PromptInjectionSettings>(DEFAULT_PROMPT_INJECTION_SETTINGS);
+  const [settings, setSettings] = useState<PromptInjectionSettings>(
+    DEFAULT_PROMPT_INJECTION_SETTINGS,
+  );
   const [statusMessage, setStatusMessage] = useState('');
   const requestFence = useRef(createRequestGenerationFence());
 
   useEffect(() => {
     const generation = requestFence.current.begin();
-    sidepanelRuntimeClient.request(
-      { type: 'GET_PROMPT_INJECTION_SETTINGS' },
-      {
-        unavailableMessage: t('sidepanel.promptControls.backendUnavailable'),
-        decode: (value) => decodePromptSettings(
-          value,
-          t('sidepanel.promptControls.backendUnavailable'),
-        ),
-      },
-    )
+    sidepanelRuntimeClient
+      .request(
+        { type: 'GET_PROMPT_INJECTION_SETTINGS' },
+        {
+          unavailableMessage: t('sidepanel.promptControls.backendUnavailable'),
+          decode: (value) =>
+            decodePromptSettings(value, t('sidepanel.promptControls.backendUnavailable')),
+        },
+      )
       .then((loaded) => {
         if (requestFence.current.isCurrent(generation)) setSettings(loaded);
       })
       .catch((error) => {
         if (!requestFence.current.isCurrent(generation)) return;
         setSettings(DEFAULT_PROMPT_INJECTION_SETTINGS);
-        setStatusMessage(t('sidepanel.promptControls.loadFailed', { error: getRuntimeErrorMessage(error) }));
+        setStatusMessage(
+          t('sidepanel.promptControls.loadFailed', { error: getRuntimeErrorMessage(error) }),
+        );
       });
     return () => requestFence.current.invalidate();
   }, [t]);
@@ -54,17 +57,17 @@ export default function PromptControlPanel() {
         },
         {
           unavailableMessage: t('sidepanel.promptControls.backendUnavailable'),
-          decode: (value) => decodePromptSettings(
-            value,
-            t('sidepanel.promptControls.backendUnavailable'),
-          ),
+          decode: (value) =>
+            decodePromptSettings(value, t('sidepanel.promptControls.backendUnavailable')),
         },
       );
       if (requestFence.current.isCurrent(generation)) setSettings(saved);
     } catch (error) {
       if (!requestFence.current.isCurrent(generation)) return;
       setSettings(previous);
-      setStatusMessage(t('sidepanel.promptControls.saveFailed', { error: getRuntimeErrorMessage(error) }));
+      setStatusMessage(
+        t('sidepanel.promptControls.saveFailed', { error: getRuntimeErrorMessage(error) }),
+      );
     }
   };
 
@@ -95,7 +98,11 @@ export default function PromptControlPanel() {
             value={settings.presetCadence}
             onChange={(event) => save({ presetCadence: event.target.value as PromptPresetCadence })}
             className="w-full px-3 py-2 text-xs rounded-lg border outline-none"
-            style={{ background: 'var(--ds-bg)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
+            style={{
+              background: 'var(--ds-bg)',
+              borderColor: 'var(--ds-border)',
+              color: 'var(--ds-text)',
+            }}
           >
             <option value="default">{t('sidepanel.promptControls.cadenceDefault')}</option>
             <option value="first_message">{t('sidepanel.promptControls.cadenceFirst')}</option>
@@ -110,9 +117,15 @@ export default function PromptControlPanel() {
           </span>
           <select
             value={settings.forceResponseLanguage}
-            onChange={(event) => save({ forceResponseLanguage: event.target.value as ForcedResponseLanguage })}
+            onChange={(event) =>
+              save({ forceResponseLanguage: event.target.value as ForcedResponseLanguage })
+            }
             className="w-full px-3 py-2 text-xs rounded-lg border outline-none"
-            style={{ background: 'var(--ds-bg)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
+            style={{
+              background: 'var(--ds-bg)',
+              borderColor: 'var(--ds-border)',
+              color: 'var(--ds-text)',
+            }}
           >
             <option value="auto">{t('sidepanel.promptControls.languageAuto')}</option>
             <option value="zh-CN">{t('sidepanel.promptControls.languageZh')}</option>
@@ -121,7 +134,10 @@ export default function PromptControlPanel() {
         </label>
 
         {statusMessage && (
-          <div className="text-[11px] rounded-lg px-2 py-1.5" style={{ color: 'var(--ds-text-secondary)', background: 'var(--ds-surface)' }}>
+          <div
+            className="text-[11px] rounded-lg px-2 py-1.5"
+            style={{ color: 'var(--ds-text-secondary)', background: 'var(--ds-surface)' }}
+          >
             {statusMessage}
           </div>
         )}
@@ -149,7 +165,9 @@ function ToggleRow({
   return (
     <div className="flex justify-between items-center gap-3">
       <div>
-        <div className="text-xs font-medium" style={{ color: 'var(--ds-text)' }}>{title}</div>
+        <div className="text-xs font-medium" style={{ color: 'var(--ds-text)' }}>
+          {title}
+        </div>
         <div className="text-[11px] mt-0.5" style={{ color: 'var(--ds-text-tertiary)' }}>
           {description}
         </div>

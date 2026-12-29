@@ -7,7 +7,9 @@ import type {
   ExportedSession,
 } from './types';
 
-export function createConversationExportHtmlArtifact(exportData: ConversationExport): ConversationExportArtifact {
+export function createConversationExportHtmlArtifact(
+  exportData: ConversationExport,
+): ConversationExportArtifact {
   return {
     format: 'html',
     filename: createExportFilename(exportData, 'html'),
@@ -17,10 +19,13 @@ export function createConversationExportHtmlArtifact(exportData: ConversationExp
 }
 
 export function renderConversationExportHtml(exportData: ConversationExport): string {
-  const sessions = exportData.sessions.map((session) => renderSession(session, exportData.attachments)).join('\n');
-  const attachments = exportData.attachments.length === 0
-    ? ''
-    : `<section class="section page-break"><h2>Attachment Manifest</h2>${exportData.attachments.map(renderAttachment).join('\n')}</section>`;
+  const sessions = exportData.sessions
+    .map((session) => renderSession(session, exportData.attachments))
+    .join('\n');
+  const attachments =
+    exportData.attachments.length === 0
+      ? ''
+      : `<section class="section page-break"><h2>Attachment Manifest</h2>${exportData.attachments.map(renderAttachment).join('\n')}</section>`;
 
   return `<!doctype html>
 <html lang="zh-CN">
@@ -79,14 +84,20 @@ function renderSession(session: ExportedSession, attachments: ExportedAttachment
 }
 
 function renderMessage(message: ExportedMessage, attachments: ExportedAttachment[]): string {
-  const attachmentList = message.attachmentRefs.length === 0
-    ? ''
-    : `<ul class="attachments">${message.attachmentRefs.map((ref) => {
-      const attachment = attachments.find((item) => item.id === ref.id);
-      const label = attachment?.fileName ?? ref.id;
-      const size = attachment?.sizeBytes === null || attachment?.sizeBytes === undefined ? '' : `, ${formatBytes(attachment.sizeBytes)}`;
-      return `<li>${escapeHtml(label)} <span class="meta">(${escapeHtml(ref.id)}${escapeHtml(size)})</span></li>`;
-    }).join('')}</ul>`;
+  const attachmentList =
+    message.attachmentRefs.length === 0
+      ? ''
+      : `<ul class="attachments">${message.attachmentRefs
+          .map((ref) => {
+            const attachment = attachments.find((item) => item.id === ref.id);
+            const label = attachment?.fileName ?? ref.id;
+            const size =
+              attachment?.sizeBytes === null || attachment?.sizeBytes === undefined
+                ? ''
+                : `, ${formatBytes(attachment.sizeBytes)}`;
+            return `<li>${escapeHtml(label)} <span class="meta">(${escapeHtml(ref.id)}${escapeHtml(size)})</span></li>`;
+          })
+          .join('')}</ul>`;
 
   return `<article class="message">
   <h3>${escapeHtml(message.role)} · ${escapeHtml(message.createdAt ?? message.id)}</h3>

@@ -3,10 +3,12 @@ import type { SandboxExecutionResult, SandboxLanguage } from './types';
 const WORKER_OUTPUT_LIMIT = 12_000;
 
 export function canRunWorkerSandbox(language: SandboxLanguage): boolean {
-  return (language === 'javascript' || language === 'typescript' || language === 'python') &&
+  return (
+    (language === 'javascript' || language === 'typescript' || language === 'python') &&
     typeof Worker !== 'undefined' &&
     typeof Blob !== 'undefined' &&
-    typeof URL !== 'undefined';
+    typeof URL !== 'undefined'
+  );
 }
 
 export async function runWorkerSandbox(input: {
@@ -28,13 +30,14 @@ export async function runWorkerSandbox(input: {
   }
   if (input.language === 'python') return runPythonWorkerSandbox(input);
 
-  const executableCode = input.language === 'typescript'
-    ? await transpileTypeScript(input.code)
-    : input.code;
+  const executableCode =
+    input.language === 'typescript' ? await transpileTypeScript(input.code) : input.code;
 
   return new Promise((resolve) => {
     const startedAt = Date.now();
-    const workerUrl = URL.createObjectURL(new Blob([createWorkerSource()], { type: 'text/javascript' }));
+    const workerUrl = URL.createObjectURL(
+      new Blob([createWorkerSource()], { type: 'text/javascript' }),
+    );
     const worker = new Worker(workerUrl);
     let settled = false;
 
@@ -163,8 +166,14 @@ function normalizeWorkerResult(value: unknown): Omit<SandboxExecutionResult, 'du
   // Hard caps on every string field regardless of envelope provenance: user
   // code inside the worker can self.postMessage a fabricated envelope, so the
   // receiver must not trust the worker-side truncation (H2).
-  const stdout = limitText(typeof result.stdout === 'string' ? result.stdout : '', WORKER_RESULT_MAX_CHARS);
-  const stderr = limitText(typeof result.stderr === 'string' ? result.stderr : '', WORKER_STDERR_MAX_CHARS);
+  const stdout = limitText(
+    typeof result.stdout === 'string' ? result.stdout : '',
+    WORKER_RESULT_MAX_CHARS,
+  );
+  const stderr = limitText(
+    typeof result.stderr === 'string' ? result.stderr : '',
+    WORKER_STDERR_MAX_CHARS,
+  );
   const rawResult = typeof result.result === 'string' ? result.result : undefined;
   const resultText = limitText(rawResult ?? '', WORKER_RESULT_MAX_CHARS);
   return {
@@ -172,7 +181,8 @@ function normalizeWorkerResult(value: unknown): Omit<SandboxExecutionResult, 'du
     stdout: stdout.text,
     stderr: stderr.text,
     result: rawResult === undefined ? undefined : resultText.text,
-    truncated: result.truncated === true || stdout.truncated || stderr.truncated || resultText.truncated,
+    truncated:
+      result.truncated === true || stdout.truncated || stderr.truncated || resultText.truncated,
     error: typeof result.error === 'string' ? result.error : undefined,
   };
 }

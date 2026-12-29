@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SYNC_APPLY_STEP_ORDER, type SyncLocalApplyPlan, type SyncUndoPreimageV1 } from '../core/sync/local-apply';
+import {
+  SYNC_APPLY_STEP_ORDER,
+  type SyncLocalApplyPlan,
+  type SyncUndoPreimageV1,
+} from '../core/sync/local-apply';
 
 const mocks = vi.hoisted(() => ({
   captureRawMemories: vi.fn(),
@@ -63,10 +67,13 @@ beforeEach(() => {
   vi.stubGlobal('chrome', {
     storage: {
       local: {
-        get: vi.fn(async (keys: string[]) => Object.fromEntries(
-          keys.filter((key) => Object.prototype.hasOwnProperty.call(storage, key))
-            .map((key) => [key, structuredClone(storage[key])]),
-        )),
+        get: vi.fn(async (keys: string[]) =>
+          Object.fromEntries(
+            keys
+              .filter((key) => Object.prototype.hasOwnProperty.call(storage, key))
+              .map((key) => [key, structuredClone(storage[key])]),
+          ),
+        ),
         set: storageSet,
         remove: storageRemove,
       },

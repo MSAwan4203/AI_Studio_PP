@@ -33,15 +33,17 @@ vi.mock('../core/sandbox/python-worker?worker&inline', () => ({
     postMessage(payload: unknown) {
       this.posted.push(payload);
       queueMicrotask(() => {
-        this.onmessage?.(new MessageEvent('message', {
-          data: {
-            ok: true,
-            stdout: '[log] py-ok',
-            stderr: '',
-            result: '42',
-            truncated: false,
-          },
-        }));
+        this.onmessage?.(
+          new MessageEvent('message', {
+            data: {
+              ok: true,
+              stdout: '[log] py-ok',
+              stderr: '',
+              result: '42',
+              truncated: false,
+            },
+          }),
+        );
       });
     }
 
@@ -67,15 +69,17 @@ class FakeJsWorker {
   postMessage(payload: { code: string; input: string; outputLimit: number }) {
     this.posted.push(payload);
     queueMicrotask(() => {
-      this.onmessage?.(new MessageEvent('message', {
-        data: {
-          ok: true,
-          stdout: '',
-          stderr: '',
-          result: payload.code,
-          truncated: false,
-        },
-      }));
+      this.onmessage?.(
+        new MessageEvent('message', {
+          data: {
+            ok: true,
+            stdout: '',
+            stderr: '',
+            result: payload.code,
+            truncated: false,
+          },
+        }),
+      );
     });
   }
 

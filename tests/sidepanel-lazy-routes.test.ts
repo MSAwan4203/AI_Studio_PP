@@ -66,7 +66,10 @@ describe('sidepanel lazy route boundaries', () => {
 
   it('keeps the rich chat renderer out of the empty Chat route graph', () => {
     const messageSource = readFileSync('entrypoints/sidepanel/components/ChatMessage.tsx', 'utf8');
-    const richRendererSource = readFileSync('entrypoints/sidepanel/components/RichMessageContent.tsx', 'utf8');
+    const richRendererSource = readFileSync(
+      'entrypoints/sidepanel/components/RichMessageContent.tsx',
+      'utf8',
+    );
 
     expect(messageSource).toContain("lazy(() => import('./RichMessageContent'))");
     expect(messageSource).not.toContain("from 'react-markdown'");

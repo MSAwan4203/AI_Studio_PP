@@ -185,7 +185,11 @@ export async function authorizeToolExecution(
     pruneState(state, now);
     assertSubjectMatches(grant, context.subject);
     assertCallSourceMatchesGrant(call, grant);
-    const { snapshot, descriptor } = await resolveGrantedDescriptor(call, grant, currentDescriptors);
+    const { snapshot, descriptor } = await resolveGrantedDescriptor(
+      call,
+      grant,
+      currentDescriptors,
+    );
     const callId = requireIdentity(call.id, 'call.id');
     const fingerprint = await createToolCallFingerprint(call, snapshot.id);
     const existing = grant.calls[callId];
@@ -218,7 +222,7 @@ export async function authorizeToolExecution(
       descriptorId: snapshot.id,
       state: 'executing',
       fingerprint,
-      retryUsed: existing?.state === 'retryable' ? true : existing?.retryUsed ?? false,
+      retryUsed: existing?.state === 'retryable' ? true : (existing?.retryUsed ?? false),
     };
     return {
       result: {
@@ -302,10 +306,10 @@ export async function completeToolExecutionAuthorization(
     const grant = state.grants[reservation.grantId];
     const call = grant?.calls[reservation.callId];
     if (!call) return { result: undefined, changed: false };
-    call.state = isRetryableWebFetchPermissionPrecondition(call.descriptorId, result) &&
-      !call.retryUsed
-      ? 'retryable'
-      : 'consumed';
+    call.state =
+      isRetryableWebFetchPermissionPrecondition(call.descriptorId, result) && !call.retryUsed
+        ? 'retryable'
+        : 'consumed';
     return { result: undefined, changed: true };
   });
 }
@@ -448,7 +452,7 @@ async function requireCurrentDescriptor(
   if (
     !descriptor ||
     !isExecutableDescriptor(descriptor) ||
-    !await toolDescriptorMatchesAuthorizationSnapshot(descriptor, snapshot)
+    !(await toolDescriptorMatchesAuthorizationSnapshot(descriptor, snapshot))
   ) {
     throw new ToolAuthorizationError(
       'tool_authorization_stale',
@@ -490,7 +494,10 @@ function assertCallSnapshotClaims(
 function assertCallSourceMatchesGrant(call: ToolCall, grant: StoredToolAuthorizationGrant): void {
   const source = call.source;
   if (!source) {
-    throw new ToolAuthorizationError('tool_source_missing', 'Authorized tool call source is missing.');
+    throw new ToolAuthorizationError(
+      'tool_source_missing',
+      'Authorized tool call source is missing.',
+    );
   }
   if (
     source.trigger !== grant.trigger ||
@@ -511,7 +518,16 @@ function assertCallSourceMatchesGrant(call: ToolCall, grant: StoredToolAuthoriza
 function canonicalizeCall(
   call: ToolCall,
   descriptor: ToolDescriptor,
-  source: Pick<StoredToolAuthorizationGrant, 'trigger' | 'requestId' | 'chatSessionId' | 'taskId' | 'runId' | 'automationId' | 'automationRunId'>,
+  source: Pick<
+    StoredToolAuthorizationGrant,
+    | 'trigger'
+    | 'requestId'
+    | 'chatSessionId'
+    | 'taskId'
+    | 'runId'
+    | 'automationId'
+    | 'automationRunId'
+  >,
 ): ToolCall {
   return {
     ...call,
@@ -554,12 +570,14 @@ export async function toolDescriptorMatchesAuthorizationSnapshot(
   descriptor: ToolDescriptor,
   snapshot: ToolAuthorizationDescriptorSnapshot,
 ): Promise<boolean> {
-  return descriptor.id === snapshot.id &&
+  return (
+    descriptor.id === snapshot.id &&
     descriptor.name === snapshot.name &&
     descriptor.invocationName === snapshot.invocationName &&
     providerMatches(descriptor.provider, snapshot.provider) &&
     stableJsonStringify(descriptor.execution) === stableJsonStringify(snapshot.execution) &&
-    await createInputSchemaSecurityDigest(descriptor.inputSchema) === snapshot.inputSchemaDigest;
+    (await createInputSchemaSecurityDigest(descriptor.inputSchema)) === snapshot.inputSchemaDigest
+  );
 }
 
 export async function haveEquivalentToolDescriptorSecurity(
@@ -662,7 +680,10 @@ function cloneSubject(subject: ToolAuthorizationSubject): ToolAuthorizationSubje
   };
 }
 
-function optionalIdentityMismatch(claimed: string | undefined, expected: string | undefined): boolean {
+function optionalIdentityMismatch(
+  claimed: string | undefined,
+  expected: string | undefined,
+): boolean {
   return claimed !== expected;
 }
 
@@ -672,7 +693,10 @@ function normalizeChatSessionId(value: string | null | undefined): string | null
 
 function requireIdentity(value: string | undefined, label: string): string {
   if (typeof value !== 'string' || !value.trim()) {
-    throw new ToolAuthorizationError('tool_identity_missing', `${label} must be a non-empty string.`);
+    throw new ToolAuthorizationError(
+      'tool_identity_missing',
+      `${label} must be a non-empty string.`,
+    );
   }
   return value.trim();
 }
@@ -684,7 +708,10 @@ function requireGrant(
 ): StoredToolAuthorizationGrant {
   const grant = state.grants[grantId];
   if (!grant) {
-    throw new ToolAuthorizationError('tool_authorization_missing', 'Tool authorization is missing or closed.');
+    throw new ToolAuthorizationError(
+      'tool_authorization_missing',
+      'Tool authorization is missing or closed.',
+    );
   }
   if (grant.expiresAt <= now) {
     delete state.grants[grantId];
@@ -721,12 +748,18 @@ async function mutateState<T>(
     }
     return mutation.result;
   });
-  authorizationMutation = run.then(() => undefined, () => undefined);
+  authorizationMutation = run.then(
+    () => undefined,
+    () => undefined,
+  );
   return run;
 }
 
 async function readState(): Promise<ToolAuthorizationState> {
-  const stored = await chrome.storage.session.get(TOOL_AUTHORIZATION_STORAGE_KEY) as Record<string, unknown>;
+  const stored = (await chrome.storage.session.get(TOOL_AUTHORIZATION_STORAGE_KEY)) as Record<
+    string,
+    unknown
+  >;
   const value = stored[TOOL_AUTHORIZATION_STORAGE_KEY];
   if (value === undefined) {
     return { version: TOOL_AUTHORIZATION_STATE_VERSION, grants: {} };
@@ -743,32 +776,35 @@ async function readState(): Promise<ToolAuthorizationState> {
 function isStoredAuthorizationState(value: unknown): value is ToolAuthorizationState {
   if (!isPlainRecord(value)) return false;
   const state = value as Partial<ToolAuthorizationState>;
-  return hasOnlyKeys(value, ['version', 'grants']) &&
+  return (
+    hasOnlyKeys(value, ['version', 'grants']) &&
     state.version === TOOL_AUTHORIZATION_STATE_VERSION &&
     isPlainRecord(state.grants) &&
     Object.keys(state.grants).length <= MAX_ACTIVE_GRANTS &&
-    Object.entries(state.grants).every(([id, grant]) => isStoredGrant(id, grant));
+    Object.entries(state.grants).every(([id, grant]) => isStoredGrant(id, grant))
+  );
 }
 
 function isStoredGrant(id: string, value: unknown): value is StoredToolAuthorizationGrant {
   if (!isPlainRecord(value)) return false;
   const grant = value as Partial<StoredToolAuthorizationGrant>;
-  return hasOnlyKeys(value, [
-    'id',
-    'requestId',
-    'trigger',
-    'chatSessionId',
-    'taskId',
-    'runId',
-    'automationId',
-    'automationRunId',
-    'subject',
-    'descriptors',
-    'calls',
-    'issuedAt',
-    'expiresAt',
-    'localSkillDir',
-  ]) &&
+  return (
+    hasOnlyKeys(value, [
+      'id',
+      'requestId',
+      'trigger',
+      'chatSessionId',
+      'taskId',
+      'runId',
+      'automationId',
+      'automationRunId',
+      'subject',
+      'descriptors',
+      'calls',
+      'issuedAt',
+      'expiresAt',
+      'localSkillDir',
+    ]) &&
     grant.id === id &&
     isIdentity(grant.id) &&
     isIdentity(grant.requestId) &&
@@ -788,22 +824,23 @@ function isStoredGrant(id: string, value: unknown): value is StoredToolAuthoriza
     hasValidStoredCalls(grant.calls, grant.descriptors) &&
     isFiniteNumber(grant.issuedAt) &&
     isFiniteNumber(grant.expiresAt) &&
-    grant.expiresAt > grant.issuedAt;
+    grant.expiresAt > grant.issuedAt
+  );
 }
 
 function isStoredSubject(value: unknown): value is ToolAuthorizationSubject {
   if (!isPlainRecord(value)) return false;
   const subject = value as Partial<ToolAuthorizationSubject>;
-  return hasOnlyKeys(value, ['surface', 'documentSessionId', 'tabId', 'frameId', 'chatSessionId']) &&
-    (
-    subject.surface === 'deepseek_content' ||
-    subject.surface === 'extension_context' ||
-    subject.surface === 'background_workflow'
-  ) &&
+  return (
+    hasOnlyKeys(value, ['surface', 'documentSessionId', 'tabId', 'frameId', 'chatSessionId']) &&
+    (subject.surface === 'deepseek_content' ||
+      subject.surface === 'extension_context' ||
+      subject.surface === 'background_workflow') &&
     isIdentity(subject.documentSessionId) &&
     (subject.tabId === undefined || isNonNegativeInteger(subject.tabId)) &&
     (subject.frameId === undefined || isNonNegativeInteger(subject.frameId)) &&
-    (subject.chatSessionId === null || isIdentity(subject.chatSessionId));
+    (subject.chatSessionId === null || isIdentity(subject.chatSessionId))
+  );
 }
 
 function hasValidStoredGrantSessionBinding(
@@ -812,9 +849,11 @@ function hasValidStoredGrantSessionBinding(
 ): boolean {
   const subjectChatSessionId = normalizeChatSessionId(subject.chatSessionId);
   const normalizedGrantChatSessionId = normalizeChatSessionId(grantChatSessionId);
-  return subjectChatSessionId === null ||
+  return (
+    subjectChatSessionId === null ||
     normalizedGrantChatSessionId === null ||
-    subjectChatSessionId === normalizedGrantChatSessionId;
+    subjectChatSessionId === normalizedGrantChatSessionId
+  );
 }
 
 function hasUniqueStoredDescriptorIds(
@@ -828,16 +867,24 @@ function hasValidStoredCalls(
   descriptors: readonly ToolAuthorizationDescriptorSnapshot[],
 ): boolean {
   const descriptorIds = new Set(descriptors.map((descriptor) => descriptor.id));
-  return Object.entries(calls).every(([callId, call]) =>
-    isStoredCall(callId, call, descriptorIds));
+  return Object.entries(calls).every(([callId, call]) => isStoredCall(callId, call, descriptorIds));
 }
 
 export function isToolAuthorizationDescriptorSnapshotRecord(
   value: unknown,
 ): value is ToolAuthorizationDescriptorSnapshot {
-  if (!isPlainRecord(value) || !isPlainRecord(value.provider) || !isPlainRecord(value.execution)) return false;
+  if (!isPlainRecord(value) || !isPlainRecord(value.provider) || !isPlainRecord(value.execution))
+    return false;
   const snapshot = value as unknown as ToolAuthorizationDescriptorSnapshot;
-  return hasOnlyKeys(value, ['id', 'provider', 'name', 'invocationName', 'execution', 'inputSchemaDigest']) &&
+  return (
+    hasOnlyKeys(value, [
+      'id',
+      'provider',
+      'name',
+      'invocationName',
+      'execution',
+      'inputSchemaDigest',
+    ]) &&
     hasOnlyKeys(value.provider, ['kind', 'id', 'transport']) &&
     hasOnlyKeys(value.execution, ['mode', 'enabled', 'risk', 'timeoutMs', 'maxResultBytes']) &&
     isIdentity(snapshot.id) &&
@@ -851,14 +898,17 @@ export function isToolAuthorizationDescriptorSnapshotRecord(
     // so stored state keeps loading; equivalence checks still compare mode
     // strictly, so a legacy snapshot fails closed to a re-grant and the next
     // write normalizes the stored value.
-    ((TOOL_EXECUTION_MODES as readonly string[]).includes(snapshot.execution.mode)
-      || (snapshot.execution.mode as string) === 'manual') &&
+    ((TOOL_EXECUTION_MODES as readonly string[]).includes(snapshot.execution.mode) ||
+      (snapshot.execution.mode as string) === 'manual') &&
     typeof snapshot.execution.enabled === 'boolean' &&
     (TOOL_RISK_LEVELS as readonly string[]).includes(snapshot.execution.risk) &&
-    (snapshot.execution.timeoutMs === undefined || isPositiveNumber(snapshot.execution.timeoutMs)) &&
-    (snapshot.execution.maxResultBytes === undefined || isPositiveNumber(snapshot.execution.maxResultBytes)) &&
+    (snapshot.execution.timeoutMs === undefined ||
+      isPositiveNumber(snapshot.execution.timeoutMs)) &&
+    (snapshot.execution.maxResultBytes === undefined ||
+      isPositiveNumber(snapshot.execution.maxResultBytes)) &&
     typeof snapshot.inputSchemaDigest === 'string' &&
-    /^[a-f0-9]{64}$/.test(snapshot.inputSchemaDigest);
+    /^[a-f0-9]{64}$/.test(snapshot.inputSchemaDigest)
+  );
 }
 
 function isStoredCall(
@@ -874,28 +924,27 @@ function isStoredCall(
     !isIdentity(call.descriptorId) ||
     !descriptorIds.has(call.descriptorId) ||
     typeof call.retryUsed !== 'boolean'
-  ) return false;
+  )
+    return false;
 
-  const hasFingerprint = typeof call.fingerprint === 'string' && /^[a-f0-9]{64}$/.test(call.fingerprint);
+  const hasFingerprint =
+    typeof call.fingerprint === 'string' && /^[a-f0-9]{64}$/.test(call.fingerprint);
   return (
-    call.state === 'collecting' && call.fingerprint === undefined && !call.retryUsed
-  ) || (
-    (call.state === 'executing' || call.state === 'consumed') && hasFingerprint
-  ) || (
-    call.state === 'retryable' && hasFingerprint && !call.retryUsed
+    (call.state === 'collecting' && call.fingerprint === undefined && !call.retryUsed) ||
+    ((call.state === 'executing' || call.state === 'consumed') && hasFingerprint) ||
+    (call.state === 'retryable' && hasFingerprint && !call.retryUsed)
   );
 }
 
-async function createToolCallFingerprint(
-  call: ToolCall,
-  descriptorId: string,
-): Promise<string> {
-  return sha256(stableJsonStringify({
-    descriptorId,
-    name: call.name,
-    invocationName: call.invocationName ?? null,
-    payload: call.payload,
-  }));
+async function createToolCallFingerprint(call: ToolCall, descriptorId: string): Promise<string> {
+  return sha256(
+    stableJsonStringify({
+      descriptorId,
+      name: call.name,
+      invocationName: call.invocationName ?? null,
+      payload: call.payload,
+    }),
+  );
 }
 
 async function createInputSchemaSecurityDigest(value: unknown): Promise<string> {
@@ -940,9 +989,7 @@ function stripSchemaNodeDescriptions(value: unknown): unknown {
       normalized[key] = Object.fromEntries(
         Object.entries(item).map(([name, dependency]) => [
           name,
-          Array.isArray(dependency)
-            ? dependency
-            : stripSchemaNodeDescriptions(dependency),
+          Array.isArray(dependency) ? dependency : stripSchemaNodeDescriptions(dependency),
         ]),
       );
       continue;
@@ -981,9 +1028,7 @@ function sortJsonValue(value: unknown): unknown {
 
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)]
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('');
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 function assertStateWithinByteBudget(state: ToolAuthorizationState): void {

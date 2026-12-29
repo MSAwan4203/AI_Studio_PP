@@ -30,9 +30,9 @@ export function findTypeAliasDeclaration(
   for (const statement of program.body) {
     if (t.isTSTypeAliasDeclaration(statement) && statement.id.name === name) return statement;
     if (
-      t.isExportNamedDeclaration(statement)
-      && t.isTSTypeAliasDeclaration(statement.declaration)
-      && statement.declaration.id.name === name
+      t.isExportNamedDeclaration(statement) &&
+      t.isTSTypeAliasDeclaration(statement.declaration) &&
+      statement.declaration.id.name === name
     ) {
       return statement.declaration;
     }

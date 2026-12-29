@@ -33,9 +33,13 @@ export function createCoalescingMutationQueue<Input, Output>(
       if (outputs.length !== batch.pending.length) {
         throw new Error('Coalesced mutation output count does not match input count');
       }
-      batch.pending.forEach((pending, index) => pending.resolve(outputs[index]));
+      batch.pending.forEach((pending, index) => {
+        pending.resolve(outputs[index]);
+      });
     } catch (error) {
-      batch.pending.forEach((pending) => pending.reject(error));
+      batch.pending.forEach((pending) => {
+        pending.reject(error);
+      });
     }
   };
 

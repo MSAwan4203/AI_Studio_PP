@@ -9,10 +9,9 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join, posix, resolve } from 'node:path';
 
 const rootDir = resolve(import.meta.dirname, '..');
-const policy = JSON.parse(readFileSync(
-  resolve(rootDir, 'scripts/bundled-skill-package-policy.json'),
-  'utf8',
-));
+const policy = JSON.parse(
+  readFileSync(resolve(rootDir, 'scripts/bundled-skill-package-policy.json'), 'utf8'),
+);
 
 const RED_LINE_RAW = policy.budget.backgroundRawBytesMax;
 const RED_LINE_GZIP = policy.budget.backgroundGzipBytesMax;
@@ -37,9 +36,8 @@ const SANDBOX_BUDGETS = Object.freeze({
 });
 
 const browserArgIndex = process.argv.indexOf('--browser');
-const requestedBrowsers = browserArgIndex >= 0
-  ? [process.argv[browserArgIndex + 1]]
-  : ['chrome', 'edge', 'firefox'];
+const requestedBrowsers =
+  browserArgIndex >= 0 ? [process.argv[browserArgIndex + 1]] : ['chrome', 'edge', 'firefox'];
 
 if (requestedBrowsers.some((browser) => !browser)) {
   throw new Error('Usage: pi-bundle-budget.mjs [--browser chrome|edge|firefox]');
@@ -52,14 +50,23 @@ for (const browser of requestedBrowsers) {
   reports.push(verifyBrowserBuild(browser));
 }
 
-console.log(JSON.stringify({
-  redLine: { raw: RED_LINE_RAW, gzip: RED_LINE_GZIP },
-  contentScriptBudgets: CONTENT_SCRIPT_BUDGETS,
-  sandboxBudgets: Object.fromEntries(
-    Object.entries(SANDBOX_BUDGETS).map(([name, spec]) => [name, { raw: spec.raw, gzip: spec.gzip }]),
+console.log(
+  JSON.stringify(
+    {
+      redLine: { raw: RED_LINE_RAW, gzip: RED_LINE_GZIP },
+      contentScriptBudgets: CONTENT_SCRIPT_BUDGETS,
+      sandboxBudgets: Object.fromEntries(
+        Object.entries(SANDBOX_BUDGETS).map(([name, spec]) => [
+          name,
+          { raw: spec.raw, gzip: spec.gzip },
+        ]),
+      ),
+      browsers: reports,
+    },
+    null,
+    2,
   ),
-  browsers: reports,
-}, null, 2));
+);
 
 if (failures.length > 0) {
   console.error('Bundle budget check failed:');
@@ -77,7 +84,9 @@ function verifyBrowserBuild(browser) {
   };
 
   if (!existsSync(buildDir)) {
-    failures.push(`${browser}-mv3 build output is missing at ${buildDir}; run the browser build first`);
+    failures.push(
+      `${browser}-mv3 build output is missing at ${buildDir}; run the browser build first`,
+    );
     return report;
   }
 
@@ -95,9 +104,9 @@ function verifyBrowserBuild(browser) {
   const contentDir = join(buildDir, 'content-scripts');
   const contentScripts = existsSync(contentDir)
     ? readdirSync(contentDir)
-      .filter((file) => file.endsWith('.js'))
-      .sort()
-      .map((file) => `content-scripts/${file}`)
+        .filter((file) => file.endsWith('.js'))
+        .sort()
+        .map((file) => `content-scripts/${file}`)
     : [];
   if (contentScripts.length === 0) {
     failures.push(`${browser}-mv3 build has no content-scripts/*.js bundles to measure`);
@@ -123,7 +132,9 @@ function verifyBrowserBuild(browser) {
       report.bundles[name] = metric;
       assertBudget(browser, name, metric, { raw: spec.raw, gzip: spec.gzip });
     } catch (error) {
-      failures.push(`${browser} ${name}: ${error instanceof Error ? error.message : String(error)}`);
+      failures.push(
+        `${browser} ${name}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -177,8 +188,8 @@ function measureFiles(buildDir, files) {
 function assertBudget(browser, label, actual, budget) {
   if (actual.raw > budget.raw || actual.gzip > budget.gzip) {
     failures.push(
-      `${browser} ${label} exceeds budget: raw ${actual.raw}/${budget.raw}, `
-      + `gzip ${actual.gzip}/${budget.gzip}`,
+      `${browser} ${label} exceeds budget: raw ${actual.raw}/${budget.raw}, ` +
+        `gzip ${actual.gzip}/${budget.gzip}`,
     );
   }
 }

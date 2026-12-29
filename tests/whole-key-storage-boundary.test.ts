@@ -45,6 +45,8 @@ describe('whole-key persistence boundaries', () => {
     expect(usageController).toContain('isUsageSummary(value)');
     expect(mcp).toContain('useMcpPageController');
     expect(mcpController).toContain('sidepanelRuntimeClient');
-    expect(mcpController).toContain("decodeToolCallHistory(value, 'GET_TOOL_CALL_HISTORY response')");
+    expect(mcpController).toContain(
+      "decodeToolCallHistory(value, 'GET_TOOL_CALL_HISTORY response')",
+    );
   });
 });

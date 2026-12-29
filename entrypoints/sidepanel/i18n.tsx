@@ -52,9 +52,10 @@ async function loadLocaleCatalog(locale: SupportedLocale): Promise<LocaleMessage
   const cached = localeCatalogCache.get(locale);
   if (cached) return cached;
 
-  const messages = locale === 'en'
-    ? (await import('../../core/i18n/resources/en')).en
-    : (await import('../../core/i18n/resources/zh-CN')).zhCN;
+  const messages =
+    locale === 'en'
+      ? (await import('../../core/i18n/resources/en')).en
+      : (await import('../../core/i18n/resources/zh-CN')).zhCN;
   localeCatalogCache.set(locale, messages);
   return messages;
 }
@@ -99,16 +100,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [catalogState, setCatalogState] = useState<ActiveCatalogState | null>(() => {
     const initial = resolveLocalePreference(DEFAULT_LOCALE_PREFERENCE);
     const cached = localeCatalogCache.get(initial.locale);
-    return cached
-      ? { locale: initial.locale, fallback: initial.fallback, messages: cached }
-      : null;
+    return cached ? { locale: initial.locale, fallback: initial.fallback, messages: cached } : null;
   });
   const loadGenerationRef = useRef(0);
 
-  const resolved = useMemo(
-    () => resolveLocalePreference(preference),
-    [preference],
-  );
+  const resolved = useMemo(() => resolveLocalePreference(preference), [preference]);
 
   useEffect(() => {
     let cancelled = false;
@@ -139,11 +135,14 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     const targetFallback = resolved.fallback;
     const cached = localeCatalogCache.get(targetLocale);
     if (cached) {
-      setCatalogState((prev) => (
-        prev && prev.locale === targetLocale && prev.fallback === targetFallback && prev.messages === cached
+      setCatalogState((prev) =>
+        prev &&
+        prev.locale === targetLocale &&
+        prev.fallback === targetFallback &&
+        prev.messages === cached
           ? prev
-          : { locale: targetLocale, fallback: targetFallback, messages: cached }
-      ));
+          : { locale: targetLocale, fallback: targetFallback, messages: cached },
+      );
       return;
     }
 
@@ -164,26 +163,30 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     return buildTranslator(catalogState.locale, catalogState.messages, catalogState.fallback);
   }, [catalogState]);
 
-  const ready = preferenceLoaded && catalogState !== null && catalogState.locale === resolved.locale;
+  const ready =
+    preferenceLoaded && catalogState !== null && catalogState.locale === resolved.locale;
 
-  const value = useMemo<I18nContextValue>(() => ({
-    locale: catalogState?.locale ?? resolved.locale,
-    preference,
-    fallback: catalogState?.fallback ?? resolved.fallback,
-    ready,
-    t: translator?.t ?? defaultContextValue.t,
-    ta: translator?.ta ?? defaultContextValue.ta,
-    setPreference,
-  }), [
-    catalogState?.fallback,
-    catalogState?.locale,
-    preference,
-    ready,
-    resolved.fallback,
-    resolved.locale,
-    setPreference,
-    translator,
-  ]);
+  const value = useMemo<I18nContextValue>(
+    () => ({
+      locale: catalogState?.locale ?? resolved.locale,
+      preference,
+      fallback: catalogState?.fallback ?? resolved.fallback,
+      ready,
+      t: translator?.t ?? defaultContextValue.t,
+      ta: translator?.ta ?? defaultContextValue.ta,
+      setPreference,
+    }),
+    [
+      catalogState?.fallback,
+      catalogState?.locale,
+      preference,
+      ready,
+      resolved.fallback,
+      resolved.locale,
+      setPreference,
+      translator,
+    ],
+  );
 
   if (!catalogState) return null;
 
