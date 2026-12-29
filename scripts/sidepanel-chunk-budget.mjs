@@ -101,8 +101,11 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // Refreshed after PR #9 (07847cc, shared codec-primitives.ts refactor):
 // rolldown's shared-module wrapper added +44 raw / +10 gzip to initialShell
 // across chrome/edge/firefox (409132 raw / 124822 gzip under Node 22).
+// Refreshed for centralized retention policy & Data Retention UI:
+// new sidepanel.settings.retention.* i18n keys (en + zh-CN) added +3129 raw /
+// +948 gzip to initialShell (412261 raw / 125770 gzip under Node 22).
 const BASELINE = Object.freeze({
-  initialShell: { raw: 409_132, gzip: 124_822 },
+  initialShell: { raw: 412_261, gzip: 125_770 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },
@@ -166,7 +169,7 @@ const BUDGET = Object.freeze({
     raw: BASELINE.initialShell.raw,
     gzip: BASELINE.initialShell.gzip + GZIP_ENCODER_VARIANCE_BYTES,
   },
-  firstChatScreen: { raw: 440_000, gzip: 136_000 },
+  firstChatScreen: { raw: 443_200, gzip: 137_000 },
   richRendererIncrement: { raw: 120_000, gzip: 36_000 },
   routeChunks: {
     ChatPage: { raw: 25_000, gzip: 8_000 },
@@ -187,7 +190,7 @@ const BUDGET = Object.freeze({
     VoiceSubPage: { raw: 5_000, gzip: 2_500 },
     AppearanceSubPage: { raw: 8_000, gzip: 3_500 },
     UsageSubPage: { raw: 12_000, gzip: 5_000 },
-    DataSubPage: { raw: 16_000, gzip: 5_500 },
+    DataSubPage: { raw: 24_000, gzip: 5_500 },
     AboutSubPage: { raw: 3_000, gzip: 1_500 },
   },
 });

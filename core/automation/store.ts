@@ -20,6 +20,7 @@ import {
   type AutomationStorageState,
 } from './storage-codec';
 import { createSerialOperationQueue } from '../persistence/serial-operation-queue';
+import { getCategoryRetentionTtlMs } from '../privacy/retention-policy';
 
 const DEFAULT_RUN_HISTORY_LIMIT = 100;
 
@@ -134,6 +135,7 @@ export async function deleteAutomation(id: AutomationId): Promise<void> {
 export async function claimAutomationRun(
   input: ClaimAutomationRunInput,
 ): Promise<AutomationRunClaimResult> {
+  const ttlMs = await getCategoryRetentionTtlMs('automationRuns');
   return mutateState<AutomationRunClaimResult>((state) => {
     const automation = state.automations.find((item) => item.id === input.automationId);
     if (!automation) {
@@ -185,7 +187,7 @@ export async function claimAutomationRun(
     return {
       nextState: {
         ...state,
-        runs: pruneRunHistory([run, ...state.runs]),
+        runs: pruneRunHistory([run, ...state.runs], Date.now(), ttlMs),
       },
       result: { kind: 'claimed', automation, run },
       changed: true,
@@ -267,9 +269,10 @@ export async function getAutomationRuns(
   options: AutomationRunListOptions,
 ): Promise<AutomationRun[]> {
   return automationOperations.run(async () => {
+    const ttlMs = await getCategoryRetentionTtlMs('automationRuns');
     const state = await readStateAlreadyOwned();
     const limit = options.limit ?? DEFAULT_RUN_HISTORY_LIMIT;
-    return state.runs
+    return filterUnexpiredRuns(state.runs, Date.now(), ttlMs)
       .filter((run) => run.automationId === options.automationId)
       .sort((a, b) => b.createdAt - a.createdAt)
       .slice(0, limit);
@@ -278,8 +281,39 @@ export async function getAutomationRuns(
 
 export async function getAutomationRunById(id: AutomationRunId): Promise<AutomationRun | null> {
   return automationOperations.run(async () => {
+    const ttlMs = await getCategoryRetentionTtlMs('automationRuns');
     const state = await readStateAlreadyOwned();
-    return state.runs.find((run) => run.id === id) ?? null;
+    return filterUnexpiredRuns(state.runs, Date.now(), ttlMs).find((run) => run.id === id) ?? null;
+  });
+}
+
+export async function pruneAutomationRuns(
+  now: number = Date.now(),
+  ttlMs?: number | null,
+): Promise<number> {
+  const effectiveTtlMs = ttlMs !== undefined ? ttlMs : await getCategoryRetentionTtlMs('automationRuns');
+  if (effectiveTtlMs === null) return 0;
+  return mutateState((state) => {
+    const retained = filterUnexpiredRuns(state.runs, now, effectiveTtlMs);
+    const removed = state.runs.length - retained.length;
+    return {
+      nextState: { ...state, runs: retained },
+      result: removed,
+      changed: removed > 0,
+    };
+  });
+}
+
+export async function clearAutomationRuns(): Promise<number> {
+  return mutateState((state) => {
+    // Preserve active queued/running leases so in-flight automation runs are never orphaned.
+    const retained = state.runs.filter(isActiveAutomationRun);
+    const removed = state.runs.length - retained.length;
+    return {
+      nextState: { ...state, runs: retained },
+      result: removed,
+      changed: removed > 0,
+    };
   });
 }
 
@@ -427,9 +461,32 @@ async function mutateState<TResult>(
   });
 }
 
-function pruneRunHistory(runs: AutomationRun[]): AutomationRun[] {
+function isActiveAutomationRun(run: AutomationRun): boolean {
+  return run.status === 'queued' || run.status === 'running';
+}
+
+function filterUnexpiredRuns(
+  runs: readonly AutomationRun[],
+  now: number,
+  ttlMs: number | null,
+): AutomationRun[] {
+  if (ttlMs === null) return [...runs];
+  const cutoff = now - ttlMs;
+  return runs.filter((run) => {
+    if (isActiveAutomationRun(run)) return true;
+    const referenceTs = run.completedAt ?? run.updatedAt ?? run.createdAt;
+    return referenceTs >= cutoff;
+  });
+}
+
+function pruneRunHistory(
+  runs: AutomationRun[],
+  now: number = Date.now(),
+  ttlMs: number | null = null,
+): AutomationRun[] {
+  const unexpired = filterUnexpiredRuns(runs, now, ttlMs);
   const grouped = new Map<AutomationId, AutomationRun[]>();
-  for (const run of runs) {
+  for (const run of unexpired) {
     const group = grouped.get(run.automationId) ?? [];
     group.push(run);
     grouped.set(run.automationId, group);

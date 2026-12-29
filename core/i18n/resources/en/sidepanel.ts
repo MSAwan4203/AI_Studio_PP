@@ -444,6 +444,45 @@ export const sidepanel = {
     exportLogsHint: 'Exports recent background tool execution and error diagnostics for troubleshooting shell_exec / MCP / authorization issues.',
     importMemories: 'Import memories',
     clearAllMemories: 'Clear all memories',
+    retention: {
+      sectionTitle: 'Data retention',
+      sectionDescription: 'Configure how long local data is kept before automatic daily cleanup, or purge a store immediately.',
+      preset7d: '7 days',
+      preset30d: '30 days',
+      preset90d: '90 days',
+      presetNever: 'Never',
+      purgeNow: 'Purge now',
+      purging: 'Purging...',
+      policySaved: 'Retention policy updated',
+      policySaveFailed: 'Failed to update retention policy',
+      purgeConfirmTitle: 'Purge {category}',
+      purgeConfirmMessage: 'Clear all local records in {category}? This cannot be undone.',
+      purgeStaleMemoriesConfirmMessage: 'Archive expired, unpinned, low-access memories now? Pinned and frequently used memories are kept.',
+      purgeSuccess: '{category} cleared',
+      purgeFailed: 'Failed to clear {category}',
+      categories: {
+        toolHistory: {
+          label: 'Tool history',
+          description: 'Recent tool call inputs and outputs.',
+        },
+        artifacts: {
+          label: 'Artifacts',
+          description: 'Locally saved generated files and bundles.',
+        },
+        automationRuns: {
+          label: 'Automation runs',
+          description: 'Completed scheduled and manual run history.',
+        },
+        usageMetrics: {
+          label: 'Usage metrics',
+          description: 'Local token, TPS, and activity statistics.',
+        },
+        staleMemories: {
+          label: 'Stale memories',
+          description: 'Auto-archive unpinned, rarely accessed memories.',
+        },
+      },
+    },
     usage: {
       rangeLabel: 'Time range',
       last7Days: 'Last 7 days',

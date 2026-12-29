@@ -63,6 +63,12 @@ import {
   updateAutoSyncSettings,
 } from '../core/sync/auto-sync';
 import {
+  RETENTION_POLICY_STORAGE_KEY,
+  RETENTION_SWEEP_ALARM_NAME,
+  RETENTION_SWEEP_INTERVAL_MINUTES,
+} from '../core/privacy/retention-policy';
+import { runRetentionSweep } from '../core/privacy/retention-sweep';
+import {
   createSyncOperationCoordinator,
   type SyncDownloadResult,
 } from '../core/sync/operation-coordinator';
@@ -783,6 +789,7 @@ export default defineBackground(() => {
   refreshWhatsNewBadge().catch((error) => reportBackgroundStartupError('whats_new_badge_failed', error));
   ensureAutomationWakeAlarm().catch((error) => reportBackgroundStartupError('automation_alarm_create_failed', error));
   ensureAutoSyncAlarm().catch((error) => reportBackgroundStartupError('auto_sync_alarm_create_failed', error));
+  ensureRetentionSweepAlarm().catch((error) => reportBackgroundStartupError('retention_alarm_create_failed', error));
   chatRuntimeService.reconcileInterruptedOnWake()
     .catch((error) => reportBackgroundStartupError('chat_loop_reconcile_failed', error));
   syncLocalRecoveryBarrier.ensureReady()
@@ -838,6 +845,12 @@ export default defineBackground(() => {
       broadcastChatAuthStatus()
         .catch((error) => reportBackgroundStartupError('chat_auth_broadcast_failed', error));
     }
+    if (RETENTION_POLICY_STORAGE_KEY in changes) {
+      syncLocalRecoveryBarrier.ensureReady()
+        .then(() => runRetentionSweep()
+          .catch((error) => reportBackgroundStartupError('retention_policy_sweep_failed', error)))
+        .catch(acknowledgeReportedSyncRecoveryFailure);
+    }
   });
 });
 
@@ -846,6 +859,13 @@ function registerAutomationAlarmListener() {
     if (alarm.name === AUTO_SYNC_ALARM_NAME) {
       syncLocalRecoveryBarrier.ensureReady()
         .then(() => autoSyncScheduler.flush('periodic_alarm'))
+        .catch(acknowledgeReportedSyncRecoveryFailure);
+      return;
+    }
+    if (alarm.name === RETENTION_SWEEP_ALARM_NAME) {
+      syncLocalRecoveryBarrier.ensureReady()
+        .then(() => runRetentionSweep()
+          .catch((error) => reportBackgroundStartupError('retention_alarm_sweep_failed', error)))
         .catch(acknowledgeReportedSyncRecoveryFailure);
       return;
     }
@@ -867,6 +887,12 @@ async function ensureAutoSyncAlarm() {
   const settings = await getAutoSyncSettings();
   await chrome.alarms.create(AUTO_SYNC_ALARM_NAME, {
     periodInMinutes: settings.intervalMinutes,
+  });
+}
+
+async function ensureRetentionSweepAlarm() {
+  await chrome.alarms.create(RETENTION_SWEEP_ALARM_NAME, {
+    periodInMinutes: RETENTION_SWEEP_INTERVAL_MINUTES,
   });
 }
 

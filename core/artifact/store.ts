@@ -8,6 +8,7 @@ import {
   IndexedDb,
   type IndexedDbTransaction,
 } from '../persistence/indexeddb';
+import { getCategoryRetentionTtlMs } from '../privacy/retention-policy';
 
 // The IndexedDB version is the logical schema version x10 (the convention
 // dexie established internally); released artifact databases live at 10 and
@@ -39,12 +40,14 @@ export async function saveArtifact(input: {
 }): Promise<ArtifactRecord> {
   const record = decodeArtifactRecord(buildArtifactRecord(input), 'artifactInput');
   await ensureLegacyArtifactsMigrated();
+  const ttlMs = await getCategoryRetentionTtlMs('artifacts');
+  const now = Date.now();
 
   await db.transaction('rw', artifacts, async (tx) => {
     const table = tx.table(ARTIFACT_PERSISTENCE_CONTRACT.tableName);
     await readValidatedArtifactRecords(tx);
     await table.put(record);
-    await pruneArtifactDb(tx, record.id);
+    await pruneArtifactDb(tx, record.id, now, ttlMs);
     if (!await table.get(record.id)) {
       throw new Error(`Artifact save did not retain record: ${record.id}`);
     }
@@ -54,15 +57,55 @@ export async function saveArtifact(input: {
 
 export async function getArtifact(id: string): Promise<ArtifactRecord | null> {
   await ensureLegacyArtifactsMigrated();
-  return (await readValidatedArtifactRecords()).find((record) => record.id === id) ?? null;
+  const ttlMs = await getCategoryRetentionTtlMs('artifacts');
+  const records = filterUnexpiredArtifacts(await readValidatedArtifactRecords(), Date.now(), ttlMs);
+  return records.find((record) => record.id === id) ?? null;
 }
 
 export async function getArtifacts(): Promise<ArtifactRecord[]> {
   await ensureLegacyArtifactsMigrated();
-  const records = await readValidatedArtifactRecords();
+  const ttlMs = await getCategoryRetentionTtlMs('artifacts');
+  const records = filterUnexpiredArtifacts(await readValidatedArtifactRecords(), Date.now(), ttlMs);
   return [...records]
     .sort((left, right) => right.createdAt - left.createdAt)
     .slice(0, ARTIFACT_PERSISTENCE_CONTRACT.maxRecords);
+}
+
+export async function pruneArtifacts(
+  now: number = Date.now(),
+  ttlMs?: number | null,
+): Promise<number> {
+  await ensureLegacyArtifactsMigrated();
+  const effectiveTtlMs = ttlMs !== undefined ? ttlMs : await getCategoryRetentionTtlMs('artifacts');
+  if (effectiveTtlMs === null) return 0;
+  const cutoff = now - effectiveTtlMs;
+  return db.transaction('rw', artifacts, async (tx) => {
+    const table = tx.table(ARTIFACT_PERSISTENCE_CONTRACT.tableName);
+    const current = await readValidatedArtifactRecords(tx);
+    const expiredIds = current
+      .filter((record) => record.createdAt < cutoff)
+      .map((record) => record.id);
+    if (expiredIds.length > 0) await table.bulkDelete(expiredIds);
+    return expiredIds.length;
+  });
+}
+
+export async function clearArtifacts(): Promise<void> {
+  await ensureLegacyArtifactsMigrated();
+  await db.transaction('rw', artifacts, async (tx) => {
+    await readValidatedArtifactRecords(tx);
+    await tx.table(ARTIFACT_PERSISTENCE_CONTRACT.tableName).clear();
+  });
+}
+
+function filterUnexpiredArtifacts(
+  records: readonly ArtifactRecord[],
+  now: number,
+  ttlMs: number | null,
+): ArtifactRecord[] {
+  if (ttlMs === null) return [...records];
+  const cutoff = now - ttlMs;
+  return records.filter((record) => record.createdAt >= cutoff);
 }
 
 function buildArtifactRecord(input: {
@@ -135,18 +178,25 @@ async function readValidatedArtifactRecords(tx?: IndexedDbTransaction): Promise<
   );
 }
 
-async function pruneArtifactDb(tx: IndexedDbTransaction, preserveId: string): Promise<void> {
+async function pruneArtifactDb(
+  tx: IndexedDbTransaction,
+  preserveId: string,
+  now: number,
+  ttlMs: number | null,
+): Promise<void> {
   const table = tx.table(ARTIFACT_PERSISTENCE_CONTRACT.tableName);
-  const orderedIds = await table
-    .orderBy('createdAt')
-    .reverse()
-    .primaryKeys() as string[];
+  const current = await readValidatedArtifactRecords(tx);
+  const cutoff = ttlMs === null ? null : now - ttlMs;
+  const ordered = [...current].sort((left, right) => right.createdAt - left.createdAt);
   const retainedIds = new Set<string>([preserveId]);
-  for (const id of orderedIds) {
+  for (const record of ordered) {
     if (retainedIds.size >= ARTIFACT_PERSISTENCE_CONTRACT.maxRecords) break;
-    retainedIds.add(id);
+    if (cutoff !== null && record.id !== preserveId && record.createdAt < cutoff) continue;
+    retainedIds.add(record.id);
   }
-  const staleIds = orderedIds.filter((id) => !retainedIds.has(id));
+  const staleIds = ordered
+    .map((record) => record.id)
+    .filter((id) => !retainedIds.has(id));
   if (staleIds.length > 0) await table.bulkDelete(staleIds);
 }
 

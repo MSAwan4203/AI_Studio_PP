@@ -13,6 +13,18 @@ import {
   updateAutoSyncSettings,
   type AutoSyncSettings,
 } from '../../../../core/sync/auto-sync';
+import {
+  DEFAULT_RETENTION_POLICY,
+  RETENTION_CATEGORIES,
+  RETENTION_PRESETS,
+  getRetentionPolicy,
+  subscribeRetentionPolicy,
+  updateRetentionPolicy,
+  type RetentionCategory,
+  type RetentionPolicy,
+  type RetentionPreset,
+} from '../../../../core/privacy/retention-policy';
+import { sidepanelRuntimeClient } from '../../runtime-client';
 
 /** A config has enough fields to attempt a sync (per-provider required set). */
 function isSyncReady(config: SyncConfig): boolean {
@@ -110,11 +122,22 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
   const { confirm, node: confirmNode } = useConfirm();
   const banner = useBanner();
   const [autoSync, setAutoSync] = useState<AutoSyncSettings>(DEFAULT_AUTO_SYNC_SETTINGS);
+  const [retentionPolicy, setRetentionPolicy] = useState<RetentionPolicy>({
+    version: 1,
+    categories: { ...DEFAULT_RETENTION_POLICY.categories },
+  });
+  const [purgingCategory, setPurgingCategory] = useState<RetentionCategory | null>(null);
 
   useEffect(() => {
     let active = true;
     void getAutoSyncSettings().then((loaded) => {
       if (active) setAutoSync(loaded);
+    });
+    void getRetentionPolicy().then((loaded) => {
+      if (active) setRetentionPolicy(loaded);
+    });
+    const unsubscribeRetention = subscribeRetentionPolicy((updated) => {
+      if (active) setRetentionPolicy(updated);
     });
     const listener = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
       if (areaName !== 'local' || !(AUTO_SYNC_SETTINGS_STORAGE_KEY in changes)) return;
@@ -125,11 +148,114 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
     }
     return () => {
       active = false;
+      unsubscribeRetention();
       if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
         chrome.storage.onChanged.removeListener(listener);
       }
     };
   }, []);
+
+  const handleRetentionPresetChange = async (
+    category: RetentionCategory,
+    preset: RetentionPreset,
+  ) => {
+    try {
+      const updated = await updateRetentionPolicy({ [category]: preset });
+      setRetentionPolicy(updated);
+      banner.show('success', t('sidepanel.settings.retention.policySaved'));
+    } catch {
+      banner.show('error', t('sidepanel.settings.retention.policySaveFailed'));
+    }
+  };
+
+  const getRetentionCategoryLabel = (category: RetentionCategory): string => {
+    switch (category) {
+      case 'toolHistory':
+        return t('sidepanel.settings.retention.categories.toolHistory.label');
+      case 'artifacts':
+        return t('sidepanel.settings.retention.categories.artifacts.label');
+      case 'automationRuns':
+        return t('sidepanel.settings.retention.categories.automationRuns.label');
+      case 'usageMetrics':
+        return t('sidepanel.settings.retention.categories.usageMetrics.label');
+      case 'staleMemories':
+        return t('sidepanel.settings.retention.categories.staleMemories.label');
+    }
+  };
+
+  const getRetentionCategoryDescription = (category: RetentionCategory): string => {
+    switch (category) {
+      case 'toolHistory':
+        return t('sidepanel.settings.retention.categories.toolHistory.description');
+      case 'artifacts':
+        return t('sidepanel.settings.retention.categories.artifacts.description');
+      case 'automationRuns':
+        return t('sidepanel.settings.retention.categories.automationRuns.description');
+      case 'usageMetrics':
+        return t('sidepanel.settings.retention.categories.usageMetrics.description');
+      case 'staleMemories':
+        return t('sidepanel.settings.retention.categories.staleMemories.description');
+    }
+  };
+
+  const getRetentionPresetLabel = (preset: RetentionPreset): string => {
+    switch (preset) {
+      case '7d':
+        return t('sidepanel.settings.retention.preset7d');
+      case '30d':
+        return t('sidepanel.settings.retention.preset30d');
+      case '90d':
+        return t('sidepanel.settings.retention.preset90d');
+      case 'never':
+        return t('sidepanel.settings.retention.presetNever');
+    }
+  };
+
+  const onPurgeCategory = async (category: RetentionCategory) => {
+    const label = getRetentionCategoryLabel(category);
+    const ok = await confirm({
+      title: t('sidepanel.settings.retention.purgeConfirmTitle', { category: label }),
+      message:
+        category === 'staleMemories'
+          ? t('sidepanel.settings.retention.purgeStaleMemoriesConfirmMessage')
+          : t('sidepanel.settings.retention.purgeConfirmMessage', { category: label }),
+      confirmLabel: t('sidepanel.settings.retention.purgeNow'),
+      cancelLabel: t('common.cancel'),
+    });
+    if (!ok) return;
+
+    setPurgingCategory(category);
+    try {
+      switch (category) {
+        case 'toolHistory':
+          await sidepanelRuntimeClient.request({ type: 'CLEAR_TOOL_CALL_HISTORY' });
+          break;
+        case 'artifacts': {
+          const { clearArtifacts } = await import('../../../../core/artifact/store');
+          await clearArtifacts();
+          break;
+        }
+        case 'automationRuns': {
+          const { clearAutomationRuns } = await import('../../../../core/automation/store');
+          await clearAutomationRuns();
+          break;
+        }
+        case 'usageMetrics':
+          await sidepanelRuntimeClient.request({ type: 'CLEAR_USAGE_STATS' });
+          break;
+        case 'staleMemories': {
+          const { archiveStaleMemories } = await import('../../../../core/memory/store');
+          await archiveStaleMemories();
+          break;
+        }
+      }
+      banner.show('success', t('sidepanel.settings.retention.purgeSuccess', { category: label }));
+    } catch {
+      banner.show('error', t('sidepanel.settings.retention.purgeFailed', { category: label }));
+    } finally {
+      setPurgingCategory(null);
+    }
+  };
 
   const handleToggleAutoSync = async (enabled: boolean) => {
     const updated = await updateAutoSyncSettings({ enabled, lastAutoSyncError: null });
@@ -450,6 +576,66 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
         >
           {t('sidepanel.settings.clearAllMemories')}
         </button>
+      </SettingsSection>
+
+      <SettingsSection
+        title={t('sidepanel.settings.retention.sectionTitle')}
+        description={t('sidepanel.settings.retention.sectionDescription')}
+      >
+        <div className="space-y-2.5">
+          {RETENTION_CATEGORIES.map((category) => {
+            const label = getRetentionCategoryLabel(category);
+            const description = getRetentionCategoryDescription(category);
+            const busy = purgingCategory === category;
+            return (
+              <div
+                key={category}
+                className="rounded-lg p-2.5 space-y-2"
+                style={{
+                  background: 'var(--ds-bg-tertiary)',
+                  border: '1px solid var(--ds-border)',
+                }}
+              >
+                <div className="space-y-0.5">
+                  <div className="text-xs font-medium" style={{ color: 'var(--ds-text)' }}>
+                    {label}
+                  </div>
+                  <div className="text-[10px] leading-snug" style={{ color: 'var(--ds-text-tertiary)' }}>
+                    {description}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label={label}
+                    value={retentionPolicy.categories[category]}
+                    disabled={purgingCategory !== null}
+                    onChange={(e) => void handleRetentionPresetChange(category, e.target.value as RetentionPreset)}
+                    className="flex-1 px-2.5 py-1.5 text-xs border rounded-lg outline-none transition-colors focus:border-[var(--ds-blue)] disabled:opacity-40"
+                    style={{
+                      background: 'var(--ds-bg)',
+                      borderColor: 'var(--ds-border)',
+                      color: 'var(--ds-text)',
+                    }}
+                  >
+                    {RETENTION_PRESETS.map((preset) => (
+                      <option key={preset} value={preset}>
+                        {getRetentionPresetLabel(preset)}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={purgingCategory !== null}
+                    onClick={() => void onPurgeCategory(category)}
+                    className="ds-btn-danger px-2.5 py-1.5 text-[11px] font-medium rounded-lg shrink-0 transition-all duration-150 disabled:opacity-40"
+                  >
+                    {busy ? t('sidepanel.settings.retention.purging') : t('sidepanel.settings.retention.purgeNow')}
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </SettingsSection>
     </div>
   );

@@ -444,6 +444,45 @@ export const sidepanel = {
     exportLogsHint: '导出最近一次会话内后台工具执行与错误诊断信息，用于排查 shell_exec / MCP / 授权问题。',
     importMemories: '导入记忆',
     clearAllMemories: '清除所有记忆',
+    retention: {
+      sectionTitle: '数据保留策略',
+      sectionDescription: '设置各类本地数据的自动清理周期（每日后台清理），或立即手动清理单个存储。',
+      preset7d: '7 天',
+      preset30d: '30 天',
+      preset90d: '90 天',
+      presetNever: '永不清理',
+      purgeNow: '立即清理',
+      purging: '清理中...',
+      policySaved: '保留策略已更新',
+      policySaveFailed: '保留策略更新失败',
+      purgeConfirmTitle: '清理{category}',
+      purgeConfirmMessage: '确定要清除“{category}”中的所有本地记录吗？此操作无法撤销。',
+      purgeStaleMemoriesConfirmMessage: '立即归档已过期且未置顶、低访问频次的记忆吗？置顶和常用记忆将被保留。',
+      purgeSuccess: '已清理{category}',
+      purgeFailed: '清理{category}失败',
+      categories: {
+        toolHistory: {
+          label: '工具调用历史',
+          description: '最近的工具输入与输出记录。',
+        },
+        artifacts: {
+          label: '产物文件',
+          description: '本地保存的生成文件与压缩包。',
+        },
+        automationRuns: {
+          label: '自动化运行记录',
+          description: '已完成的定时与手动任务历史。',
+        },
+        usageMetrics: {
+          label: '使用统计',
+          description: '本地 Token、TPS 与活跃度统计数据。',
+        },
+        staleMemories: {
+          label: '陈旧记忆',
+          description: '自动归档未置顶且长期未访问的记忆。',
+        },
+      },
+    },
     usage: {
       rangeLabel: '时间范围',
       last7Days: '最近 7 天',

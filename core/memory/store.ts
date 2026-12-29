@@ -16,6 +16,7 @@ import {
   decodeImportedMemory,
   decodePersistedMemoryRecord,
 } from './codec';
+import { getCategoryRetentionTtlMs } from '../privacy/retention-policy';
 
 // The IndexedDB version is the logical schema version x10 (the convention
 // dexie established internally): released databases live at 10/20/30 and
@@ -49,7 +50,9 @@ const db = new IndexedDb(MEMORY_DATABASE_NAME, [
 const memories = db.table(MEMORY_TABLE_NAME);
 
 export async function getAllMemories(): Promise<Memory[]> {
-  return getAllMemoriesAlreadyLocked();
+  const ttlMs = await getCategoryRetentionTtlMs('staleMemories');
+  const records = await getAllMemoriesAlreadyLocked();
+  return filterUnexpiredMemories(records, Date.now(), ttlMs);
 }
 
 export async function getAllMemoriesAlreadyLocked(): Promise<Memory[]> {
@@ -57,7 +60,9 @@ export async function getAllMemoriesAlreadyLocked(): Promise<Memory[]> {
 }
 
 export async function getMemoryById(id: number): Promise<Memory | undefined> {
-  return (await readValidatedMemoryRecords()).find((memory) => memory.id === id);
+  const ttlMs = await getCategoryRetentionTtlMs('staleMemories');
+  const records = filterUnexpiredMemories(await readValidatedMemoryRecords(), Date.now(), ttlMs);
+  return records.find((memory) => memory.id === id);
 }
 
 export async function saveMemory(
@@ -231,26 +236,54 @@ export async function restoreRawMemoryRecordsForSyncRecovery(
   });
 }
 
-const STALE_THRESHOLD_DAYS = 90;
 const MIN_ACCESS_FOR_RETENTION = 3;
 
-export async function archiveStaleMemories(): Promise<number> {
+export function isMemoryStale(memory: Memory, now: number, ttlMs: number | null): boolean {
+  if (ttlMs === null) return false;
+  return (
+    memory.lastAccessedAt < now - ttlMs
+    && !memory.pinned
+    && memory.accessCount < MIN_ACCESS_FOR_RETENTION
+  );
+}
+
+function filterUnexpiredMemories(
+  records: readonly Memory[],
+  now: number,
+  ttlMs: number | null,
+): Memory[] {
+  if (ttlMs === null) return [...records];
+  return records.filter((memory) => !isMemoryStale(memory, now, ttlMs));
+}
+
+export async function archiveStaleMemories(
+  now: number = Date.now(),
+  ttlMs?: number | null,
+): Promise<number> {
   await assertCurrentMemoryDatabaseVersion();
+  const effectiveTtlMs = ttlMs !== undefined ? ttlMs : await getCategoryRetentionTtlMs('staleMemories');
+  if (effectiveTtlMs === null) return 0;
   return withSyncLocalStateLock(async () => {
     return db.transaction('rw', memories, async (tx) => {
-      const threshold = Date.now() - STALE_THRESHOLD_DAYS * 86_400_000;
       const current = await readValidatedMemoryRecords(tx);
       const ids = current
-        .filter((memory) => (
-          memory.lastAccessedAt < threshold
-          && !memory.pinned
-          && memory.accessCount < MIN_ACCESS_FOR_RETENTION
-        ))
+        .filter((memory) => isMemoryStale(memory, now, effectiveTtlMs))
         .map((memory) => memory.id)
         .filter((id): id is number => id !== undefined);
 
       if (ids.length > 0) await tx.table(MEMORY_TABLE_NAME).bulkDelete(ids);
       return ids.length;
+    });
+  });
+}
+
+export async function clearMemories(): Promise<number> {
+  await assertCurrentMemoryDatabaseVersion();
+  return withSyncLocalStateLock(async () => {
+    return db.transaction('rw', memories, async (tx) => {
+      const current = await readValidatedMemoryRecords(tx);
+      if (current.length > 0) await tx.table(MEMORY_TABLE_NAME).clear();
+      return current.length;
     });
   });
 }

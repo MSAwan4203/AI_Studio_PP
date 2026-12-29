@@ -1,6 +1,7 @@
 import type { ToolCall, ToolCallHistoryRecord, ToolExecutionTrigger, ToolResult } from './types';
 import { decodeToolCallHistory, encodeToolCallHistory } from './history-codec';
 import { createCoalescingMutationQueue } from '../persistence/coalescing-mutation-queue';
+import { getCategoryRetentionTtlMs } from '../privacy/retention-policy';
 
 export const TOOL_HISTORY_STORAGE_KEY = 'deepseek_pp_tool_history';
 // Lowered from 200 → 100. Each record carries detail/output snapshots, and each
@@ -33,7 +34,13 @@ export async function appendToolCallHistory(
 async function persistToolHistoryBurst(
   mutations: readonly ToolHistoryMutation[],
 ): Promise<ToolCallHistoryRecord[]> {
-  let history = orderToolCallHistory(await readToolCallHistoryAlreadyOwned());
+  const ttlMs = await getCategoryRetentionTtlMs('toolHistory');
+  const now = Date.now();
+  let history = filterUnexpiredToolHistory(
+    orderToolCallHistory(await readToolCallHistoryAlreadyOwned()),
+    now,
+    ttlMs,
+  );
   const results: ToolCallHistoryRecord[] = [];
   const budgetBytes = getHistoryBudgetBytes();
   for (const { call, result, source } of mutations) {
@@ -56,8 +63,36 @@ async function persistToolHistoryBurst(
 
 export async function getToolCallHistory(limit: number = MAX_HISTORY): Promise<ToolCallHistoryRecord[]> {
   return toolHistoryOperations.barrier(async () => {
-    const history = orderToolCallHistory(await readToolCallHistoryAlreadyOwned());
+    const ttlMs = await getCategoryRetentionTtlMs('toolHistory');
+    const history = filterUnexpiredToolHistory(
+      orderToolCallHistory(await readToolCallHistoryAlreadyOwned()),
+      Date.now(),
+      ttlMs,
+    );
     return history.slice(0, limit);
+  });
+}
+
+export async function pruneToolCallHistory(
+  now: number = Date.now(),
+  ttlMs?: number | null,
+): Promise<number> {
+  const effectiveTtlMs = ttlMs !== undefined ? ttlMs : await getCategoryRetentionTtlMs('toolHistory');
+  if (effectiveTtlMs === null) return 0;
+  return toolHistoryOperations.barrier(async () => {
+    const current = orderToolCallHistory(await readToolCallHistoryAlreadyOwned());
+    const retained = filterUnexpiredToolHistory(current, now, effectiveTtlMs);
+    const removed = current.length - retained.length;
+    if (removed > 0) {
+      if (retained.length === 0) {
+        await chrome.storage.local.remove(TOOL_HISTORY_STORAGE_KEY);
+      } else {
+        await chrome.storage.local.set({
+          [TOOL_HISTORY_STORAGE_KEY]: encodeToolCallHistory(retained),
+        });
+      }
+    }
+    return removed;
   });
 }
 
@@ -66,6 +101,16 @@ export async function clearToolCallHistory(): Promise<void> {
     await readToolCallHistoryAlreadyOwned();
     await chrome.storage.local.remove(TOOL_HISTORY_STORAGE_KEY);
   });
+}
+
+function filterUnexpiredToolHistory(
+  history: readonly ToolCallHistoryRecord[],
+  now: number,
+  ttlMs: number | null,
+): ToolCallHistoryRecord[] {
+  if (ttlMs === null) return [...history];
+  const cutoff = now - ttlMs;
+  return history.filter((record) => record.createdAt >= cutoff);
 }
 
 async function readToolCallHistoryAlreadyOwned(): Promise<ToolCallHistoryRecord[]> {

@@ -13,11 +13,10 @@ import { decodeUsageRecords, encodeUsageRecords } from './codec';
 import { createCoalescingMutationQueue } from '../persistence/coalescing-mutation-queue';
 import { normalizeUsageTurnInput } from './input-codec';
 import type { TokenMetricSource } from '../deepseek/stream-metrics';
+import { getCategoryRetentionTtlMs } from '../privacy/retention-policy';
 
 export const USAGE_STORAGE_KEY = 'deepseek_pp_usage_turns_v1';
 const MAX_RECORDS = 5_000;
-const RETENTION_DAYS = 180;
-const DAY_MS = 24 * 60 * 60 * 1000;
 const usageOperations = createCoalescingMutationQueue<UsageTurnRecord, UsageTurnRecord>(
   persistUsageBurst,
 );
@@ -30,6 +29,8 @@ export async function recordUsageTurn(input: UsageTurnInput): Promise<UsageTurnR
 async function persistUsageBurst(
   incomingRecords: readonly UsageTurnRecord[],
 ): Promise<UsageTurnRecord[]> {
+  const ttlMs = await getCategoryRetentionTtlMs('usageMetrics');
+  const now = Date.now();
   let records = await readUsageRecordsAlreadyOwned();
   const results: UsageTurnRecord[] = [];
   for (const incoming of incomingRecords) {
@@ -38,9 +39,13 @@ async function persistUsageBurst(
       ? mergeUsageRecord(records[existingIndex], incoming)
       : incoming;
 
-    records = pruneUsageRecords(existingIndex >= 0
-      ? [...records.slice(0, existingIndex), nextRecord, ...records.slice(existingIndex + 1)]
-      : [...records, nextRecord]);
+    records = pruneUsageRecords(
+      existingIndex >= 0
+        ? [...records.slice(0, existingIndex), nextRecord, ...records.slice(existingIndex + 1)]
+        : [...records, nextRecord],
+      now,
+      ttlMs,
+    );
     results.push(nextRecord);
   }
 
@@ -54,6 +59,27 @@ export async function getUsageSummary(rangeDaysInput: unknown): Promise<UsageSum
   return summarizeUsage(records, { rangeDays });
 }
 
+export async function pruneUsageTurns(
+  now: number = Date.now(),
+  ttlMs?: number | null,
+): Promise<number> {
+  const effectiveTtlMs = ttlMs !== undefined ? ttlMs : await getCategoryRetentionTtlMs('usageMetrics');
+  if (effectiveTtlMs === null) return 0;
+  return usageOperations.barrier(async () => {
+    const current = await readUsageRecordsAlreadyOwned();
+    const retained = pruneUsageRecords(current, now, effectiveTtlMs);
+    const removed = current.length - retained.length;
+    if (removed > 0) {
+      if (retained.length === 0) {
+        await chrome.storage.local.remove(USAGE_STORAGE_KEY);
+      } else {
+        await saveUsageRecordsAlreadyOwned(retained);
+      }
+    }
+    return removed;
+  });
+}
+
 export async function clearUsageRecords(): Promise<void> {
   await usageOperations.barrier(async () => {
     await readUsageRecordsAlreadyOwned();
@@ -63,7 +89,12 @@ export async function clearUsageRecords(): Promise<void> {
 
 export async function getUsageRecords(): Promise<UsageTurnRecord[]> {
   return usageOperations.barrier(async () => {
-    const records = await readUsageRecordsAlreadyOwned();
+    const ttlMs = await getCategoryRetentionTtlMs('usageMetrics');
+    const records = filterUnexpiredUsageRecords(
+      await readUsageRecordsAlreadyOwned(),
+      Date.now(),
+      ttlMs,
+    );
     return [...records].sort((a, b) => a.recordedAt - b.recordedAt);
   });
 }
@@ -109,10 +140,22 @@ function shouldPreferIncomingMetric(
   return incomingAt >= existingAt;
 }
 
-function pruneUsageRecords(records: readonly UsageTurnRecord[]): UsageTurnRecord[] {
-  const cutoff = Date.now() - RETENTION_DAYS * DAY_MS;
-  return records
-    .filter((record) => record.recordedAt >= cutoff)
+function filterUnexpiredUsageRecords(
+  records: readonly UsageTurnRecord[],
+  now: number,
+  ttlMs: number | null,
+): UsageTurnRecord[] {
+  if (ttlMs === null) return [...records];
+  const cutoff = now - ttlMs;
+  return records.filter((record) => record.recordedAt >= cutoff);
+}
+
+function pruneUsageRecords(
+  records: readonly UsageTurnRecord[],
+  now: number,
+  ttlMs: number | null,
+): UsageTurnRecord[] {
+  return filterUnexpiredUsageRecords(records, now, ttlMs)
     .sort((a, b) => b.recordedAt - a.recordedAt)
     .slice(0, MAX_RECORDS)
     .sort((a, b) => a.recordedAt - b.recordedAt);
