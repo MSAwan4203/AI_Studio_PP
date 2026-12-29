@@ -350,6 +350,14 @@ async function readJsonBody(req: IncomingMessage): Promise<Record<string, unknow
 
 export function isMainModuleUrl(importMetaUrl: string, argv1: string | undefined): boolean {
   if (!argv1) return false;
+  if (/^[A-Za-z]:[\\/]/.test(argv1)) {
+    const normalized = path.win32.resolve(argv1).replace(/\\/g, '/');
+    const encoded = normalized
+      .split('/')
+      .map((segment, index) => (index === 0 ? segment : encodeURIComponent(segment)))
+      .join('/');
+    return importMetaUrl === `file:///${encoded}`;
+  }
   return importMetaUrl === pathToFileURL(path.resolve(argv1)).href;
 }
 

@@ -154,7 +154,7 @@ async function readLegacyArtifactSlot(): Promise<LegacyArtifactSlot> {
   const storage = getChromeLocalStorage();
   const key = ARTIFACT_PERSISTENCE_CONTRACT.legacyStorageKey;
   const data = await storage.get(key) as Record<string, unknown>;
-  return Object.prototype.hasOwnProperty.call(data, key)
+  return Object.hasOwn(data, key)
     ? { present: true, value: data[key] }
     : { present: false };
 }

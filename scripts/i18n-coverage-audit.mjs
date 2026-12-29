@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const root = resolve(import.meta.dirname, '..');
 const failures = [];
 const hanText = /\p{Script=Han}/u;
 const scannableExtensions = new Set(['.js', '.jsx', '.json', '.mjs', '.ts', '.tsx']);
@@ -35,7 +34,6 @@ const pathAllowlist = new Map([
   ['core/shell/contracts.ts', 'Shell MCP tool metadata mirrors the native-host contract; sidepanel Shell UI is locale-backed'],
   ['core/sync/schema.ts', 'WebDAV sync schema errors protect persisted user data and are not translated during sync validation'],
   ['core/sync/webdav-client.ts', 'WebDAV transport errors are low-level connection diagnostics; sidepanel sync actions have locale-backed status copy'],
-  ['core/ui/tool-card.ts', 'legacy unused DSML card renderer retained for compatibility; current visible tool blocks use content.toolBlock resources'],
   ['scripts/i18n-coverage-audit.mjs', 'audit allowlist contains Chinese fragments that it is designed to detect elsewhere'],
   ['scripts/mcp-live-mock.mjs', 'mock explicitly validates zh-CN continuation prompt behavior'],
   ['scripts/render-product-assets.mjs', 'offline README and Chrome Web Store image generator intentionally contains fixed zh-CN marketing fixture copy; runtime UI remains locale-backed'],
@@ -88,11 +86,6 @@ const lineAllowlist = [
     path: 'core/interceptor/tool-parser.ts',
     includes: '已调用工具',
     reason: 'unused legacy DSML summary renderer retained for compatibility',
-  },
-  {
-    path: 'entrypoints/content.ts',
-    includes: '已(?:深度)?思考|深度思考|思考过程|思考中|正在思考',
-    reason: 'DeepSeek host reasoning-label detection across locales',
   },
   {
     path: 'core/inline-agent/renderer.ts',

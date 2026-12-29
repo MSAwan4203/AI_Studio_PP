@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const root = resolve(import.meta.dirname, '..');
 const failures = [];
 const packageJson = readJson('package.json');
 
@@ -26,8 +25,9 @@ const targets = [
 ];
 
 const expectedHostPermissions = [
-  '*://chat.deepseek.com/*',
-  'https://api.deepseek.com/*',
+  '*://aistudio.google.com/*',
+  'http://127.0.0.1/*',
+  'http://localhost/*',
   '*://cn.bing.com/*',
   '*://www.bing.com/*',
   'https://accounts.google.com/*',
@@ -57,7 +57,7 @@ const expectedSandboxCsp = [
   "font-src 'self' blob: data:",
   "object-src 'none'",
 ].join('; ');
-const expectedFirefoxId = 'deepseek-pp@zhu1090093659.github';
+const expectedFirefoxId = 'aistudio-pp@local.extension';
 const expectedFirefoxDataCategories = ['websiteContent', 'personalCommunications'];
 
 for (const target of targets) {
@@ -103,24 +103,12 @@ for (const target of targets) {
   }
 
   const webResources = manifest.web_accessible_resources ?? [];
-  assertEqual(webResources.length, 2, `${target.browser}: web-accessible resource group count`);
-  const deepSeekResources = webResources.find((entry) =>
-    Array.isArray(entry.resources) && entry.resources.includes('deepseek/*.wasm'));
+  assertEqual(webResources.length, 1, `${target.browser}: web-accessible resource group count`);
   const globalResources = webResources.find((entry) =>
     Array.isArray(entry.resources) && entry.resources.includes('sidepanel.html'));
   assertSetEqual(
-    deepSeekResources?.resources,
-    ['pet/*.png', 'deepseek/*.wasm'],
-    `${target.browser}: DeepSeek-scoped web resources`,
-  );
-  assertSetEqual(
-    deepSeekResources?.matches,
-    ['*://chat.deepseek.com/*'],
-    `${target.browser}: DeepSeek-scoped resource matches`,
-  );
-  assertSetEqual(
     globalResources?.resources,
-    ['sidepanel.html', 'pet/deepseek-whale-pet-states.png'],
+    ['sidepanel.html', 'icon/128.png'],
     `${target.browser}: global floating-chat resources`,
   );
   assertSetEqual(
