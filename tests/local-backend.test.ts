@@ -1,5 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
@@ -18,6 +19,7 @@ import {
   startLocalBackendServer,
   type RunningLocalBackend,
 } from '../packages/local-backend/src/server';
+import { renderDashboardHtml } from '../packages/local-backend/src/preview-server';
 
 describe('main module detection', () => {
   it('matches a Windows path containing spaces after URL encoding', () => {
@@ -569,6 +571,294 @@ describe('shared local backend api-routes helpers and router', () => {
     } finally {
       mcpManager.shutdownAll();
       rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('Workspace Console Google Drive client', () => {
+  interface ConsoleDomWindow {
+    fetch: typeof fetch;
+    document: Document;
+    eval: (code: string) => unknown;
+    close: () => void;
+  }
+  interface ConsoleDomInstance {
+    window: ConsoleDomWindow;
+  }
+  const { JSDOM } = createRequire(import.meta.url)('jsdom') as {
+    JSDOM: new (
+      html: string,
+      options: {
+        url: string;
+        runScripts: 'dangerously';
+        beforeParse: (window: ConsoleDomWindow) => void;
+      },
+    ) => ConsoleDomInstance;
+  };
+
+  function jsonRes(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }
+
+  async function mountConsoleDom(mockFetch: typeof fetch): Promise<ConsoleDomInstance> {
+    const html = renderDashboardHtml('preview-test-token');
+    const dom = new JSDOM(html, {
+      url: 'http://127.0.0.1:3000/',
+      runScripts: 'dangerously',
+      beforeParse(window: ConsoleDomWindow) {
+        window.fetch = mockFetch;
+      },
+    });
+    // Allow initial loadAll() promises to settle.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    dom.window.eval(`
+      cachedDriveAccessToken = 'test-drive-token';
+      gdriveUser = { displayName: 'Test User', email: 'test@example.com' };
+      updateGdriveUiState();
+    `);
+    return dom;
+  }
+
+  function handleLocalApiFallback(url: string): Response | null {
+    if (url.endsWith('/api/status')) {
+      return jsonRes({ ok: true, defaultModel: 'gemini-helium', toolCount: 0, mcpCount: 0, geminiApiKeyConfigured: false });
+    }
+    if (url.endsWith('/api/tools')) return jsonRes({ ok: true, tools: [] });
+    if (url.endsWith('/api/mcp/servers')) return jsonRes({ ok: true, servers: [] });
+    if (url.endsWith('/api/mcp/presets')) return jsonRes({ ok: true, presets: [] });
+    if (url.endsWith('/api/manifest')) return jsonRes({ ok: true, manifest: null });
+    if (url.endsWith('/api/sync/workspace-snapshot')) {
+      return jsonRes({ ok: true, snapshot: { version: 1, mcpServers: [] } });
+    }
+    return null;
+  }
+
+  it('paginates Drive listing, sorts deterministically across pages, and stops on repeated nextPageToken', async () => {
+    const driveListUrls: string[] = [];
+    const mockFetch = vi.fn<typeof fetch>(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const local = handleLocalApiFallback(url);
+      if (local) return local;
+      if (url.startsWith('https://www.googleapis.com/drive/v3/files?')) {
+        driveListUrls.push(url);
+        const pageToken = new URL(url).searchParams.get('pageToken');
+        if (!pageToken) {
+          return jsonRes({
+            nextPageToken: 'page-2',
+            files: [
+              {
+                id: 'old-file',
+                name: 'aistudio-pp-workspace-sync.json',
+                createdTime: '2026-07-13T09:00:00.000Z',
+                modifiedTime: '2026-07-13T09:00:00.000Z',
+                size: '100',
+              },
+              {
+                id: 'tie-b',
+                name: 'aistudio-pp-workspace-sync.json',
+                createdTime: '2026-07-13T10:00:00.000Z',
+                modifiedTime: '2026-07-13T11:00:00.000Z',
+                size: '200',
+              },
+            ],
+          });
+        }
+        return jsonRes({
+          nextPageToken: 'page-2',
+          files: [
+            {
+              id: 'unrelated',
+              name: 'something-else.json',
+              createdTime: '2026-07-14T00:00:00.000Z',
+              modifiedTime: '2026-07-14T00:00:00.000Z',
+              size: '999',
+            },
+            {
+              id: 'tie-a',
+              name: 'aistudio-pp-workspace-sync.json',
+              createdTime: '2026-07-13T10:00:00.000Z',
+              modifiedTime: '2026-07-13T11:00:00.000Z',
+              size: '250',
+            },
+          ],
+        });
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+
+    const dom = await mountConsoleDom(mockFetch);
+    try {
+      await dom.window.eval('refreshGdriveBackupMeta()');
+      expect(driveListUrls).toHaveLength(2);
+      const firstParams = new URL(driveListUrls[0]).searchParams;
+      expect(firstParams.get('fields')).toBe('nextPageToken,files(id,name,createdTime,modifiedTime,size)');
+      expect(firstParams.get('orderBy')).toBe('modifiedTime desc,createdTime desc');
+      expect(firstParams.get('pageSize')).toBe('100');
+      expect(new URL(driveListUrls[1]).searchParams.get('pageToken')).toBe('page-2');
+
+      const state = dom.window.eval('({ canonicalId: gdriveRemoteFile && gdriveRemoteFile.id, dupIds: gdriveDuplicateFiles.map((f) => f.id) })') as {
+        canonicalId: string | null;
+        dupIds: string[];
+      };
+      expect(state.canonicalId).toBe('tie-a');
+      expect(state.dupIds).toEqual(['tie-b', 'old-file']);
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  it('uploadWorkspaceSnapshotToDrive patches the canonical file and best-effort deletes stale duplicates', async () => {
+    const actions: string[] = [];
+    let listPhase = 0;
+    const mockFetch = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const local = handleLocalApiFallback(url);
+      if (local) return local;
+      if (url.startsWith('https://www.googleapis.com/drive/v3/files?') && init?.method === 'GET') {
+        listPhase += 1;
+        if (listPhase === 1) {
+          return jsonRes({
+            files: [
+              {
+                id: 'dup-404',
+                name: 'aistudio-pp-workspace-sync.json',
+                createdTime: '2026-07-13T08:00:00.000Z',
+                modifiedTime: '2026-07-13T08:00:00.000Z',
+                size: '50',
+              },
+              {
+                id: 'canonical-backup',
+                name: 'aistudio-pp-workspace-sync.json',
+                createdTime: '2026-07-13T10:00:00.000Z',
+                modifiedTime: '2026-07-13T10:00:00.000Z',
+                size: '150',
+              },
+              {
+                id: 'dup-500',
+                name: 'aistudio-pp-workspace-sync.json',
+                createdTime: '2026-07-13T09:00:00.000Z',
+                modifiedTime: '2026-07-13T09:00:00.000Z',
+                size: '75',
+              },
+            ],
+          });
+        }
+        return jsonRes({
+          files: [
+            {
+              id: 'canonical-backup',
+              name: 'aistudio-pp-workspace-sync.json',
+              createdTime: '2026-07-13T10:00:00.000Z',
+              modifiedTime: '2026-07-13T12:00:00.000Z',
+              size: '160',
+            },
+          ],
+        });
+      }
+      if (url.includes('/upload/drive/v3/files/canonical-backup?uploadType=media') && init?.method === 'PATCH') {
+        actions.push('PATCH:canonical-backup');
+        return jsonRes({ id: 'canonical-backup' });
+      }
+      if (url.endsWith('/drive/v3/files/dup-500') && init?.method === 'DELETE') {
+        actions.push('DELETE:dup-500');
+        return new Response('transient failure', { status: 500 });
+      }
+      if (url.endsWith('/drive/v3/files/dup-404') && init?.method === 'DELETE') {
+        actions.push('DELETE:dup-404');
+        return new Response('not found', { status: 404 });
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+
+    const dom = await mountConsoleDom(mockFetch);
+    try {
+      await dom.window.eval('uploadWorkspaceSnapshotToDrive(false)');
+      expect(actions).toEqual([
+        'PATCH:canonical-backup',
+        'DELETE:dup-500',
+        'DELETE:dup-404',
+      ]);
+      const state = dom.window.eval('({ canonicalId: gdriveRemoteFile && gdriveRemoteFile.id, dupCount: gdriveDuplicateFiles.length })') as {
+        canonicalId: string | null;
+        dupCount: number;
+      };
+      expect(state.canonicalId).toBe('canonical-backup');
+      expect(state.dupCount).toBe(0);
+    } finally {
+      dom.window.close();
+    }
+  });
+
+  it('delete button removes both the canonical backup and every duplicate copy across pages', async () => {
+    const deletedIds: string[] = [];
+    const mockFetch = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      const local = handleLocalApiFallback(url);
+      if (local) return local;
+      if (url.startsWith('https://www.googleapis.com/drive/v3/files?') && init?.method === 'GET') {
+        const pageToken = new URL(url).searchParams.get('pageToken');
+        if (!pageToken) {
+          return jsonRes({
+            nextPageToken: 'p2',
+            files: [
+              {
+                id: 'canonical-backup',
+                name: 'aistudio-pp-workspace-sync.json',
+                createdTime: '2026-07-13T10:00:00.000Z',
+                modifiedTime: '2026-07-13T10:00:00.000Z',
+                size: '150',
+              },
+            ],
+          });
+        }
+        return jsonRes({
+          files: [
+            {
+              id: 'dup-backup-1',
+              name: 'aistudio-pp-workspace-sync.json',
+              createdTime: '2026-07-13T09:00:00.000Z',
+              modifiedTime: '2026-07-13T09:00:00.000Z',
+              size: '100',
+            },
+            {
+              id: 'dup-backup-2',
+              name: 'aistudio-pp-workspace-sync.json',
+              createdTime: '2026-07-13T08:00:00.000Z',
+              modifiedTime: '2026-07-13T08:00:00.000Z',
+              size: '90',
+            },
+          ],
+        });
+      }
+      if (url.startsWith('https://www.googleapis.com/drive/v3/files/') && init?.method === 'DELETE') {
+        const id = decodeURIComponent(url.split('/').pop() ?? '');
+        deletedIds.push(id);
+        return new Response(null, { status: id === 'dup-backup-2' ? 404 : 204 });
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+
+    const dom = await mountConsoleDom(mockFetch);
+    try {
+      await dom.window.eval('refreshGdriveBackupMeta()');
+      const deleteBtn = dom.window.document.getElementById('gdrive-delete-btn') as HTMLButtonElement;
+      const confirmOkBtn = dom.window.document.getElementById('confirm-modal-ok') as HTMLButtonElement;
+      deleteBtn.click();
+      confirmOkBtn.click();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
+      expect(deletedIds).toEqual(['canonical-backup', 'dup-backup-1', 'dup-backup-2']);
+      const state = dom.window.eval('({ remote: gdriveRemoteFile, dups: gdriveDuplicateFiles.length })') as {
+        remote: unknown;
+        dups: number;
+      };
+      expect(state.remote).toBeNull();
+      expect(state.dups).toBe(0);
+    } finally {
+      dom.window.close();
     }
   });
 });

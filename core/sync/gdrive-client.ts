@@ -21,6 +21,7 @@ const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const API_BASE = 'https://www.googleapis.com/drive/v3';
+const MAX_DRIVE_LIST_PAGES = 100;
 
 /** Minimal credentials needed to run the authorization flow (no timestamp). */
 type GDriveAuthInput = Pick<GDriveSyncConfig, 'clientId' | 'clientSecret'>;
@@ -82,32 +83,53 @@ function escapeDriveQueryLiteral(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
-async function findFileId(
+async function listMatchingFiles(
   config: GDriveSyncConfig,
   name: string,
   t: SyncErrorTranslator,
-): Promise<string | null> {
-  const params = new URLSearchParams({
-    spaces: 'appDataFolder',
-    fields: 'files(id,name,createdTime,modifiedTime)',
-    q: `name = '${escapeDriveQueryLiteral(name)}' and trashed = false`,
-    pageSize: '1000',
-  });
-  const res = await authedFetch(
-    cacheKey(config),
-    requireRefreshToken(config, t),
-    TOKEN_URL,
-    refreshParams(config),
-    `${API_BASE}/files?${params.toString()}`,
-    { method: 'GET' },
-    t,
-  );
-  if (!res.ok) throw new Error(t('background.sync.gdriveQueryFailed', { name, status: res.status }));
-  const data = await res.json() as { files?: DriveFileMeta[] };
-  const matches = (data.files ?? [])
-    .filter((file) => file.name === name)
-    .sort(compareDriveFilesNewestFirst);
-  return matches[0]?.id ?? null;
+): Promise<DriveFileMeta[]> {
+  const seenPageTokens = new Set<string>();
+  const matchesById = new Map<string, DriveFileMeta>();
+  let pageToken = '';
+
+  for (let page = 0; page < MAX_DRIVE_LIST_PAGES; page += 1) {
+    const params = new URLSearchParams({
+      spaces: 'appDataFolder',
+      fields: 'nextPageToken,files(id,name,createdTime,modifiedTime)',
+      q: `name = '${escapeDriveQueryLiteral(name)}' and trashed = false`,
+      orderBy: 'modifiedTime desc,createdTime desc',
+      pageSize: '1000',
+    });
+    if (pageToken) {
+      params.set('pageToken', pageToken);
+    }
+    const res = await authedFetch(
+      cacheKey(config),
+      requireRefreshToken(config, t),
+      TOKEN_URL,
+      refreshParams(config),
+      `${API_BASE}/files?${params.toString()}`,
+      { method: 'GET' },
+      t,
+    );
+    if (!res.ok) throw new Error(t('background.sync.gdriveQueryFailed', { name, status: res.status }));
+    const data = await res.json() as { files?: DriveFileMeta[]; nextPageToken?: string };
+    for (const file of data.files ?? []) {
+      if (!file?.id || file.name !== name) continue;
+      const existing = matchesById.get(file.id);
+      if (!existing || compareDriveFilesNewestFirst(file, existing) < 0) {
+        matchesById.set(file.id, file);
+      }
+    }
+    const nextToken = typeof data.nextPageToken === 'string' ? data.nextPageToken : '';
+    if (!nextToken || seenPageTokens.has(nextToken)) {
+      break;
+    }
+    seenPageTokens.add(nextToken);
+    pageToken = nextToken;
+  }
+
+  return Array.from(matchesById.values()).sort(compareDriveFilesNewestFirst);
 }
 
 function compareDriveFilesNewestFirst(left: DriveFileMeta, right: DriveFileMeta): number {
@@ -178,6 +200,38 @@ async function updateFile(
   if (!res.ok) throw new Error(t('background.sync.gdriveUploadFailed', { name, status: res.status }));
 }
 
+async function deleteFile(
+  config: GDriveSyncConfig,
+  fileId: string,
+  t: SyncErrorTranslator,
+): Promise<void> {
+  const res = await authedFetch(
+    cacheKey(config),
+    requireRefreshToken(config, t),
+    TOKEN_URL,
+    refreshParams(config),
+    `${API_BASE}/files/${encodeURIComponent(fileId)}`,
+    { method: 'DELETE' },
+    t,
+  );
+  if (res.ok || res.status === 204 || res.status === 404) return;
+  throw new Error(`Google Drive duplicate delete failed (HTTP ${res.status})`);
+}
+
+async function cleanupDuplicateFiles(
+  config: GDriveSyncConfig,
+  duplicates: readonly DriveFileMeta[],
+  t: SyncErrorTranslator,
+): Promise<void> {
+  for (const duplicate of duplicates) {
+    try {
+      await deleteFile(config, duplicate.id, t);
+    } catch {
+      // Best-effort cleanup after canonical write succeeds: ignore transient delete errors.
+    }
+  }
+}
+
 function requireRefreshToken(config: GDriveSyncConfig, t: SyncErrorTranslator): string {
   if (!config.refreshToken) {
     throw new Error(t('background.sync.gdriveMissingAuthorization'));
@@ -212,14 +266,14 @@ export function createGDriveBackend(
     },
 
     async get(key: string): Promise<string | null> {
-      const fileId = await findFileId(config, key, t);
-      if (!fileId) return null;
+      const [canonical] = await listMatchingFiles(config, key, t);
+      if (!canonical) return null;
       const res = await authedFetch(
         cacheKey(config),
         requireRefreshToken(config, t),
         TOKEN_URL,
         refreshParams(config),
-        `${API_BASE}/files/${fileId}?alt=media`,
+        `${API_BASE}/files/${encodeURIComponent(canonical.id)}?alt=media`,
         { method: 'GET' },
         t,
       );
@@ -229,9 +283,12 @@ export function createGDriveBackend(
     },
 
     async put(key: string, content: string): Promise<void> {
-      const fileId = await findFileId(config, key, t);
-      if (fileId) {
-        await updateFile(config, fileId, key, content, t);
+      const [canonical, ...duplicates] = await listMatchingFiles(config, key, t);
+      if (canonical) {
+        await updateFile(config, canonical.id, key, content, t);
+        if (duplicates.length > 0) {
+          await cleanupDuplicateFiles(config, duplicates, t);
+        }
       } else {
         await createFile(config, key, content, t);
       }

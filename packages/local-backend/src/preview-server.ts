@@ -10,6 +10,7 @@ import {
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
+import { isMainModuleUrl } from './server';
 
 const PREVIEW_JSON_HEADERS: Record<string, string> = {
   'Cache-Control': 'no-store',
@@ -106,7 +107,7 @@ function readFirebaseAppletConfig(cwd: string): Record<string, string> | null {
   }
 }
 
-function renderDashboardHtml(previewSessionToken: string): string {
+export function renderDashboardHtml(previewSessionToken: string): string {
   const escapedToken = JSON.stringify(previewSessionToken);
   return `<!doctype html>
 <html lang="en">
@@ -2198,8 +2199,10 @@ npm run build:chrome</pre>
     let cachedDriveAccessToken = null;
     let gdriveUser = null;
     let gdriveRemoteFile = null;
+    let gdriveDuplicateFiles = [];
     let gdriveAutoSyncTimer = null;
     let gdrivePeriodicTimer = null;
+    const GDRIVE_MAX_LIST_PAGES = 100;
 
     function isGdriveAutoSyncEnabled() {
       const toggle = document.getElementById('gdrive-autosync-toggle');
@@ -2304,20 +2307,80 @@ npm run build:chrome</pre>
       return res;
     }
 
+    function parseDriveTimestamp(value) {
+      const ts = value ? Date.parse(value) : Number.NaN;
+      return Number.isFinite(ts) ? ts : 0;
+    }
+
+    function compareDriveBackupFilesNewestFirst(left, right) {
+      const modifiedDelta = parseDriveTimestamp(right && right.modifiedTime) - parseDriveTimestamp(left && left.modifiedTime);
+      if (modifiedDelta !== 0) return modifiedDelta;
+      const createdDelta = parseDriveTimestamp(right && right.createdTime) - parseDriveTimestamp(left && left.createdTime);
+      if (createdDelta !== 0) return createdDelta;
+      const leftId = String((left && left.id) || '');
+      const rightId = String((right && right.id) || '');
+      return leftId < rightId ? -1 : leftId > rightId ? 1 : 0;
+    }
+
+    async function listGdriveBackupFiles() {
+      const seenPageTokens = new Set();
+      const matchesById = new Map();
+      let pageToken = '';
+      const escapedName = GDRIVE_BACKUP_FILENAME.replace(/\\\\/g, '\\\\\\\\').replace(/'/g, "\\\\'");
+      for (let page = 0; page < GDRIVE_MAX_LIST_PAGES; page += 1) {
+        const params = new URLSearchParams({
+          spaces: 'appDataFolder',
+          fields: 'nextPageToken,files(id,name,createdTime,modifiedTime,size)',
+          q: "name = '" + escapedName + "' and trashed = false",
+          orderBy: 'modifiedTime desc,createdTime desc',
+          pageSize: '100',
+        });
+        if (pageToken) {
+          params.set('pageToken', pageToken);
+        }
+        const res = await driveFetch('https://www.googleapis.com/drive/v3/files?' + params.toString(), { method: 'GET' });
+        if (!res.ok) throw new Error('Drive query failed (HTTP ' + res.status + ')');
+        const data = await res.json();
+        const files = Array.isArray(data && data.files) ? data.files : [];
+        for (const file of files) {
+          if (!file || !file.id || file.name !== GDRIVE_BACKUP_FILENAME) continue;
+          const existing = matchesById.get(file.id);
+          if (!existing || compareDriveBackupFilesNewestFirst(file, existing) < 0) {
+            matchesById.set(file.id, file);
+          }
+        }
+        const nextToken = data && typeof data.nextPageToken === 'string' ? data.nextPageToken : '';
+        if (!nextToken || seenPageTokens.has(nextToken)) {
+          break;
+        }
+        seenPageTokens.add(nextToken);
+        pageToken = nextToken;
+      }
+      return Array.from(matchesById.values()).sort(compareDriveBackupFilesNewestFirst);
+    }
+
+    async function deleteGdriveFileById(fileId, ignoreErrors) {
+      try {
+        const res = await driveFetch(
+          'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(fileId),
+          { method: 'DELETE' },
+        );
+        if (res.ok || res.status === 204 || res.status === 404) return;
+        if (!ignoreErrors) {
+          throw new Error('Delete failed (HTTP ' + res.status + ')');
+        }
+      } catch (err) {
+        if (!ignoreErrors) throw err;
+      }
+    }
+
     async function refreshGdriveBackupMeta() {
       if (!cachedDriveAccessToken) return;
       renderGdriveRemoteState(true);
       try {
-        const params = new URLSearchParams({
-          spaces: 'appDataFolder',
-          fields: 'files(id,name,modifiedTime,size)',
-          q: "name = '" + GDRIVE_BACKUP_FILENAME + "' and trashed = false",
-          pageSize: '10',
-        });
-        const res = await driveFetch('https://www.googleapis.com/drive/v3/files?' + params.toString(), { method: 'GET' });
-        if (!res.ok) throw new Error('Drive query failed (HTTP ' + res.status + ')');
-        const data = await res.json();
-        gdriveRemoteFile = Array.isArray(data.files) && data.files.length > 0 ? data.files[0] : null;
+        const files = await listGdriveBackupFiles();
+        gdriveRemoteFile = files.length > 0 ? files[0] : null;
+        gdriveDuplicateFiles = files.length > 1 ? files.slice(1) : [];
         renderGdriveRemoteState(false);
       } catch (err) {
         document.getElementById('gdrive-remote-state').textContent = 'Unable to read Google Drive status: ' + (err && err.message ? err.message : String(err));
@@ -2331,10 +2394,17 @@ npm run build:chrome</pre>
       if (!snapData.ok || !snapData.snapshot) {
         throw new Error(snapData.error || 'Could not capture local workspace snapshot.');
       }
+      const existingFiles = await listGdriveBackupFiles();
+      const canonicalFile = existingFiles.length > 0 ? existingFiles[0] : null;
+      const staleDuplicates = existingFiles.length > 1 ? existingFiles.slice(1) : [];
+      gdriveRemoteFile = canonicalFile;
+      gdriveDuplicateFiles = staleDuplicates;
+
       const content = JSON.stringify(snapData.snapshot, null, 2);
-      if (gdriveRemoteFile && gdriveRemoteFile.id) {
+      let canonicalId = canonicalFile && canonicalFile.id ? canonicalFile.id : null;
+      if (canonicalId) {
         const res = await driveFetch(
-          'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent(gdriveRemoteFile.id) + '?uploadType=media',
+          'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent(canonicalId) + '?uploadType=media',
           {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json; charset=utf-8' },
@@ -2360,6 +2430,15 @@ npm run build:chrome</pre>
           },
         );
         if (!res.ok) throw new Error('Drive create failed (HTTP ' + res.status + ')');
+        try {
+          const created = await res.json();
+          if (created && created.id) canonicalId = created.id;
+        } catch {}
+      }
+      for (const dup of staleDuplicates) {
+        if (dup && dup.id && dup.id !== canonicalId) {
+          await deleteGdriveFileById(dup.id, true);
+        }
       }
       await refreshGdriveBackupMeta();
       const label = isAutomatic ? 'Auto-synced to Google Drive' : 'Synced backup to Google Drive';
@@ -2400,6 +2479,7 @@ npm run build:chrome</pre>
           cachedDriveAccessToken = null;
           gdriveUser = null;
           gdriveRemoteFile = null;
+          gdriveDuplicateFiles = [];
           updateGdriveUiState();
         } else if (!cachedDriveAccessToken && !gdriveIsSigningIn) {
           cachedDriveAccessToken = null;
@@ -2452,6 +2532,7 @@ npm run build:chrome</pre>
       cachedDriveAccessToken = null;
       gdriveUser = null;
       gdriveRemoteFile = null;
+      gdriveDuplicateFiles = [];
       if (gdriveAuthInstance) {
         await gdriveAuthInstance.signOut().catch(() => undefined);
       }
@@ -2529,12 +2610,22 @@ npm run build:chrome</pre>
       );
       if (!confirmed) return;
       try {
-        const res = await driveFetch(
-          'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(gdriveRemoteFile.id),
-          { method: 'DELETE' },
-        );
-        if (!res.ok && res.status !== 204) throw new Error('Delete failed (HTTP ' + res.status + ')');
+        const allFiles = await listGdriveBackupFiles();
+        const idsToDelete = new Set();
+        for (const file of allFiles) {
+          if (file && file.id) idsToDelete.add(file.id);
+        }
+        if (gdriveRemoteFile && gdriveRemoteFile.id) {
+          idsToDelete.add(gdriveRemoteFile.id);
+        }
+        for (const dup of gdriveDuplicateFiles) {
+          if (dup && dup.id) idsToDelete.add(dup.id);
+        }
+        for (const fileId of idsToDelete) {
+          await deleteGdriveFileById(fileId, false);
+        }
         gdriveRemoteFile = null;
+        gdriveDuplicateFiles = [];
         renderGdriveRemoteState(false);
         setGdriveStatusNotice('Deleted backup from Google Drive.');
         showToast('Deleted Google Drive backup');
@@ -2710,7 +2801,9 @@ async function handleRequest(
   sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` }, PREVIEW_JSON_HEADERS);
 }
 
-void startPreviewServer().catch((error) => {
-  console.error('[AI Studio++ Dev Server] Failed to start:', error);
-  process.exit(1);
-});
+if (isMainModuleUrl(import.meta.url, process.argv[1])) {
+  void startPreviewServer().catch((error) => {
+    console.error('[AI Studio++ Dev Server] Failed to start:', error);
+    process.exit(1);
+  });
+}

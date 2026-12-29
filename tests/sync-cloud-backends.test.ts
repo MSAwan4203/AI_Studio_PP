@@ -282,6 +282,232 @@ describe('Google Drive backend', () => {
     await backend.put('memories.json', '{"a":2}');
     expect(fetchImpl.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true);
   });
+
+  it('paginates across nextPageToken pages and keeps get read-only', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/oauth2.googleapis.com/token')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
+        const parsed = new URL(url);
+        const pageToken = parsed.searchParams.get('pageToken');
+        if (!pageToken) {
+          return jsonResponse({
+            nextPageToken: 'page-2',
+            files: [
+              {
+                id: 'old-page-1',
+                name: 'sync-current.json',
+                createdTime: '2026-07-13T10:00:00.000Z',
+                modifiedTime: '2026-07-13T10:00:00.000Z',
+              },
+            ],
+          });
+        }
+        if (pageToken === 'page-2') {
+          return jsonResponse({
+            files: [
+              {
+                id: 'other-file',
+                name: 'other.json',
+                createdTime: '2026-07-13T12:00:00.000Z',
+                modifiedTime: '2026-07-13T12:00:00.000Z',
+              },
+              {
+                id: 'new-page-2',
+                name: 'sync-current.json',
+                createdTime: '2026-07-13T10:05:00.000Z',
+                modifiedTime: '2026-07-13T10:10:00.000Z',
+              },
+            ],
+          });
+        }
+      }
+      if (url.includes('/drive/v3/files/new-page-2?alt=media') && init?.method === 'GET') {
+        return textResponse('{"from":"page-2"}');
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createGDriveBackend(config);
+    expect(await backend.get('sync-current.json')).toBe('{"from":"page-2"}');
+
+    const listCalls = fetchImpl.mock.calls
+      .map(([input, init]) => ({ url: typeof input === 'string' ? input : input.toString(), method: init?.method }))
+      .filter((call) => call.url.includes('/drive/v3/files?') && call.method === 'GET');
+    expect(listCalls).toHaveLength(2);
+    const firstParams = new URL(listCalls[0].url).searchParams;
+    expect(firstParams.get('fields')).toContain('nextPageToken');
+    expect(firstParams.get('orderBy')).toBe('modifiedTime desc,createdTime desc');
+    expect(new URL(listCalls[1].url).searchParams.get('pageToken')).toBe('page-2');
+    expect(fetchImpl.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+  });
+
+  it('breaks ties deterministically across pages and stops on repeated nextPageToken', async () => {
+    let listRequests = 0;
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/oauth2.googleapis.com/token')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
+        listRequests += 1;
+        const pageToken = new URL(url).searchParams.get('pageToken');
+        if (!pageToken) {
+          return jsonResponse({
+            nextPageToken: 'stuck-token',
+            files: [
+              {
+                id: 'file-c',
+                name: 'sync-current.json',
+                createdTime: '2026-07-13T10:05:00.000Z',
+                modifiedTime: '2026-07-13T10:10:00.000Z',
+              },
+              {
+                id: 'file-b',
+                name: 'sync-current.json',
+                createdTime: '2026-07-13T10:01:00.000Z',
+                modifiedTime: '2026-07-13T10:10:00.000Z',
+              },
+            ],
+          });
+        }
+        return jsonResponse({
+          nextPageToken: 'stuck-token',
+          files: [
+            {
+              id: 'file-a',
+              name: 'sync-current.json',
+              createdTime: '2026-07-13T10:05:00.000Z',
+              modifiedTime: '2026-07-13T10:10:00.000Z',
+            },
+          ],
+        });
+      }
+      if (url.includes('/drive/v3/files/file-a?alt=media') && init?.method === 'GET') {
+        return textResponse('{"winner":"file-a"}');
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createGDriveBackend(config);
+    expect(await backend.get('sync-current.json')).toBe('{"winner":"file-a"}');
+    expect(listRequests).toBe(2);
+  });
+
+  it('put updates the canonical file first and deletes stale duplicates on a best-effort basis', async () => {
+    const actions: string[] = [];
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/oauth2.googleapis.com/token')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
+        const pageToken = new URL(url).searchParams.get('pageToken');
+        if (!pageToken) {
+          return jsonResponse({
+            nextPageToken: 'p2',
+            files: [
+              {
+                id: 'dup-404',
+                name: 'sync-current.json',
+                createdTime: '2026-07-13T09:00:00.000Z',
+                modifiedTime: '2026-07-13T09:00:00.000Z',
+              },
+              {
+                id: 'canonical-file',
+                name: 'sync-current.json',
+                createdTime: '2026-07-13T11:00:00.000Z',
+                modifiedTime: '2026-07-13T11:00:00.000Z',
+              },
+            ],
+          });
+        }
+        return jsonResponse({
+          files: [
+            {
+              id: 'dup-500',
+              name: 'sync-current.json',
+              createdTime: '2026-07-13T10:00:00.000Z',
+              modifiedTime: '2026-07-13T10:00:00.000Z',
+            },
+            {
+              id: 'dup-204',
+              name: 'sync-current.json',
+              createdTime: '2026-07-13T08:00:00.000Z',
+              modifiedTime: '2026-07-13T08:00:00.000Z',
+            },
+          ],
+        });
+      }
+      if (url.includes('upload/drive/v3/files/canonical-file') && init?.method === 'PATCH') {
+        actions.push('PATCH:canonical-file');
+        return new Response('{}', { status: 200 });
+      }
+      if (url.endsWith('/drive/v3/files/dup-500') && init?.method === 'DELETE') {
+        actions.push('DELETE:dup-500');
+        return new Response('server error', { status: 500 });
+      }
+      if (url.endsWith('/drive/v3/files/dup-404') && init?.method === 'DELETE') {
+        actions.push('DELETE:dup-404');
+        return new Response('not found', { status: 404 });
+      }
+      if (url.endsWith('/drive/v3/files/dup-204') && init?.method === 'DELETE') {
+        actions.push('DELETE:dup-204');
+        return new Response(null, { status: 204 });
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createGDriveBackend(config);
+    await expect(backend.put('sync-current.json', '{"updated":true}')).resolves.toBeUndefined();
+    expect(actions).toEqual([
+      'PATCH:canonical-file',
+      'DELETE:dup-500',
+      'DELETE:dup-404',
+      'DELETE:dup-204',
+    ]);
+  });
+
+  it('put does not delete duplicates when updating the canonical file fails', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/oauth2.googleapis.com/token')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
+        return jsonResponse({
+          files: [
+            {
+              id: 'canonical-file',
+              name: 'sync-current.json',
+              createdTime: '2026-07-13T11:00:00.000Z',
+              modifiedTime: '2026-07-13T11:00:00.000Z',
+            },
+            {
+              id: 'stale-dup',
+              name: 'sync-current.json',
+              createdTime: '2026-07-13T09:00:00.000Z',
+              modifiedTime: '2026-07-13T09:00:00.000Z',
+            },
+          ],
+        });
+      }
+      if (url.includes('upload/drive/v3/files/canonical-file') && init?.method === 'PATCH') {
+        return new Response('upload failed', { status: 503 });
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createGDriveBackend(config);
+    await expect(backend.put('sync-current.json', '{"updated":true}')).rejects.toThrow();
+    expect(fetchImpl.mock.calls.some(([, init]) => init?.method === 'DELETE')).toBe(false);
+  });
 });
 
 describe('OneDrive backend', () => {
