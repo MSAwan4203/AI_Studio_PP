@@ -171,6 +171,154 @@ describe('Shell Host modular runtime ownership', () => {
     });
   });
 
+  it.skipIf(process.platform === 'win32')(
+    'terminates POSIX grandchild processes on shell_exec timeout',
+    async () => {
+      const tempDir = mkdtempSync(join(tmpdir(), 'deepseek-pp-shell-pgid-'));
+      tempRoots.push(tempDir);
+      const pidFile = join(tempDir, 'grandchild.pid');
+      let grandchildPid: number | null = null;
+      try {
+        const command = `sleep 30 & echo $! > ${JSON.stringify(pidFile)}; wait`;
+        const responsePromise = callHost(
+          resolve('packages/shell-host/native/shell-mcp-host.mjs'),
+          {
+            protocol: 'deepseek-pp-mcp-native',
+            version: 1,
+            server: { id: 'timeout-pgid-runtime' },
+            message: {
+              jsonrpc: '2.0',
+              id: 'timeout-pgid',
+              method: 'tools/call',
+              params: { name: 'shell_exec', arguments: { command, cwd: tempDir, timeout_ms: 1_000 } },
+            },
+          },
+          8_000,
+        );
+
+        grandchildPid = await waitForPidFile(pidFile);
+        expect(isProcessAlive(grandchildPid)).toBe(true);
+
+        const response = await responsePromise;
+        expect(response).toMatchObject({
+          jsonrpc: '2.0',
+          id: 'timeout-pgid',
+          result: {
+            isError: true,
+            structuredContent: { ok: false, data: { exitCode: -1, timedOut: true } },
+          },
+        });
+        expect(await waitForProcessExit(grandchildPid, 3_000)).toBe(true);
+      } finally {
+        if (grandchildPid && isProcessAlive(grandchildPid)) {
+          try { process.kill(grandchildPid, 'SIGKILL'); } catch { /* ignore */ }
+        }
+      }
+    },
+    12_000,
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'escalates to SIGKILL for SIGTERM-trapping shell_exec commands',
+    async () => {
+      const tempDir = mkdtempSync(join(tmpdir(), 'deepseek-pp-shell-sigkill-'));
+      tempRoots.push(tempDir);
+      const pidFile = join(tempDir, 'stubborn.pid');
+      let stubbornPid: number | null = null;
+      try {
+        const nodeScript = `const fs = require('node:fs'); process.on('SIGTERM', () => {}); fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => {}, 1000);`;
+        const command = `${JSON.stringify(process.execPath)} -e ${JSON.stringify(nodeScript)}`;
+        const responsePromise = callHost(
+          resolve('packages/shell-host/native/shell-mcp-host.mjs'),
+          {
+            protocol: 'deepseek-pp-mcp-native',
+            version: 1,
+            server: { id: 'timeout-sigkill-runtime' },
+            message: {
+              jsonrpc: '2.0',
+              id: 'timeout-sigkill',
+              method: 'tools/call',
+              params: { name: 'shell_exec', arguments: { command, cwd: tempDir, timeout_ms: 1_000 } },
+            },
+          },
+          10_000,
+        );
+
+        stubbornPid = await waitForPidFile(pidFile);
+        expect(isProcessAlive(stubbornPid)).toBe(true);
+
+        const response = await responsePromise;
+        expect(response).toMatchObject({
+          jsonrpc: '2.0',
+          id: 'timeout-sigkill',
+          result: {
+            isError: true,
+            structuredContent: { ok: false, data: { exitCode: -1, timedOut: true } },
+          },
+        });
+        expect(await waitForProcessExit(stubbornPid, 3_000)).toBe(true);
+      } finally {
+        if (stubbornPid && isProcessAlive(stubbornPid)) {
+          try { process.kill(stubbornPid, 'SIGKILL'); } catch { /* ignore */ }
+        }
+      }
+    },
+    15_000,
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'terminates POSIX grandchild processes on python_exec timeout',
+    async () => {
+      const tempDir = mkdtempSync(join(tmpdir(), 'deepseek-pp-python-pgid-'));
+      tempRoots.push(tempDir);
+      const pidFile = join(tempDir, 'py-grandchild.pid');
+      let grandchildPid: number | null = null;
+      try {
+        const code = [
+          'import subprocess, sys, time',
+          "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])",
+          `open(${JSON.stringify(pidFile)}, 'w').write(str(child.pid))`,
+          'time.sleep(30)',
+        ].join('\n');
+
+        const responsePromise = callHost(
+          resolve('packages/shell-host/native/shell-mcp-host.mjs'),
+          {
+            protocol: 'deepseek-pp-mcp-native',
+            version: 1,
+            server: { id: 'python-pgid-runtime' },
+            message: {
+              jsonrpc: '2.0',
+              id: 'python-timeout-pgid',
+              method: 'tools/call',
+              params: { name: 'python_exec', arguments: { code, timeout_ms: 1_000 } },
+            },
+          },
+          10_000,
+        );
+
+        grandchildPid = await waitForPidFile(pidFile, 6_000);
+        expect(isProcessAlive(grandchildPid)).toBe(true);
+
+        const response = await responsePromise;
+        expect(response).toMatchObject({
+          jsonrpc: '2.0',
+          id: 'python-timeout-pgid',
+          result: {
+            isError: true,
+            structuredContent: { ok: false, data: { exitCode: -1, timedOut: true } },
+          },
+        });
+        expect(await waitForProcessExit(grandchildPid, 3_000)).toBe(true);
+      } finally {
+        if (grandchildPid && isProcessAlive(grandchildPid)) {
+          try { process.kill(grandchildPid, 'SIGKILL'); } catch { /* ignore */ }
+        }
+      }
+    },
+    15_000,
+  );
+
   it('serves control requests while a long tool call remains in the tool FIFO', async () => {
     const command = process.platform === 'win32' ? 'Start-Sleep -Milliseconds 1200' : 'sleep 1.2';
     const responses = await callHostResponses(resolve('packages/shell-host/native/shell-mcp-host.mjs'), [
@@ -261,7 +409,7 @@ function createNativeFrame(message: unknown): Buffer {
   return Buffer.concat([header, body]);
 }
 
-function callHost(hostPath: string, envelope: unknown): Promise<any> {
+function callHost(hostPath: string, envelope: unknown, timeoutMs = 5_000): Promise<any> {
   const child = spawn(process.execPath, [hostPath], { stdio: ['pipe', 'pipe', 'pipe'] });
   return new Promise((resolveResponse, reject) => {
     let stdout = Buffer.alloc(0);
@@ -269,7 +417,7 @@ function callHost(hostPath: string, envelope: unknown): Promise<any> {
     const timer = setTimeout(() => {
       child.kill();
       reject(new Error(`Installed Shell Host timed out. stderr: ${stderr}`));
-    }, 5_000);
+    }, timeoutMs);
 
     const finish = (callback: () => void) => {
       clearTimeout(timer);
@@ -330,4 +478,39 @@ function callHostResponses(hostPath: string, envelopes: unknown[]): Promise<any[
 
 function readJson(path: string): any {
   return JSON.parse(readFileSync(path, 'utf8'));
+}
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+async function waitForPidFile(filePath: string, timeoutMs = 4_000): Promise<number> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (existsSync(filePath)) {
+      const raw = readFileSync(filePath, 'utf8').trim();
+      const pid = Number.parseInt(raw, 10);
+      if (Number.isInteger(pid) && pid > 0) {
+        return pid;
+      }
+    }
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 25));
+  }
+  throw new Error(`Timed out waiting for PID file: ${filePath}`);
+}
+
+async function waitForProcessExit(pid: number, timeoutMs = 6_000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!isProcessAlive(pid)) {
+      return true;
+    }
+    await new Promise((resolvePromise) => setTimeout(resolvePromise, 50));
+  }
+  return !isProcessAlive(pid);
 }

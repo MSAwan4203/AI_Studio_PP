@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
@@ -13,6 +13,7 @@ import {
   sendJson,
 } from '../packages/local-backend/src/api-routes';
 import { isMcpToolReadOnly, LocalMcpManager } from '../packages/local-backend/src/mcp-manager';
+import { executeLocalShellTool } from '../packages/local-backend/src/shell-service';
 import {
   isMainModuleUrl,
   startLocalBackendServer,
@@ -571,5 +572,241 @@ describe('shared local backend api-routes helpers and router', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+});
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+
+async function waitForPidFile(filePath: string, timeoutMs = 4_000): Promise<number> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (existsSync(filePath)) {
+      const raw = readFileSync(filePath, 'utf8').trim();
+      const pid = Number.parseInt(raw, 10);
+      if (Number.isInteger(pid) && pid > 0) {
+        return pid;
+      }
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`Timed out waiting for PID file: ${filePath}`);
+}
+
+async function waitForProcessExit(pid: number, timeoutMs = 6_000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!isProcessAlive(pid)) {
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return !isProcessAlive(pid);
+}
+
+describe('shell-service process-group termination and bounded workspace reads', () => {
+  it('returns cancelled immediately when AbortSignal is already aborted without spawning', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-preabort-test-'));
+    try {
+      const markerPath = join(tempDir, 'should-not-exist.txt');
+      const controller = new AbortController();
+      controller.abort();
+
+      const result = await executeLocalShellTool(
+        tempDir,
+        'local_shell_exec',
+        {
+          command: process.execPath,
+          args: ['-e', `require('node:fs').writeFileSync(${JSON.stringify(markerPath)}, 'ran')`],
+        },
+        { approved: true, signal: controller.signal },
+      );
+
+      expect(result.ok).toBe(false);
+      expect(result.summary).toBe('Command cancelled');
+      expect((result.output as { exitCode: number | null }).exitCode).toBeNull();
+      expect(existsSync(markerPath)).toBe(false);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('caps local_workspace_read to 64 KiB on large files and closes handles cleanly on directories', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-bounded-read-test-'));
+    try {
+      const maxBytes = 64 * 1024;
+      const largeContent = 'A'.repeat(maxBytes) + 'B'.repeat(maxBytes * 3);
+      writeFileSync(join(tempDir, 'large.txt'), largeContent, 'utf8');
+      writeFileSync(join(tempDir, 'exact.txt'), 'X'.repeat(maxBytes), 'utf8');
+      mkdirSync(join(tempDir, 'subdir'));
+
+      const largeResult = await executeLocalShellTool(
+        tempDir,
+        'local_workspace_read',
+        { path: 'large.txt' },
+        { approved: false },
+      );
+      expect(largeResult.ok).toBe(true);
+      expect(largeResult.truncated).toBe(true);
+      expect(Buffer.byteLength(largeResult.detail, 'utf8')).toBe(maxBytes);
+      expect(largeResult.detail).toBe('A'.repeat(maxBytes));
+      expect(largeResult.summary).toContain(`(${maxBytes * 4} bytes)`);
+      expect(largeResult.output).toMatchObject({
+        path: 'large.txt',
+        bytes: maxBytes * 4,
+        truncated: true,
+      });
+
+      const exactResult = await executeLocalShellTool(
+        tempDir,
+        'local_workspace_read',
+        { path: 'exact.txt' },
+        { approved: false },
+      );
+      expect(exactResult.ok).toBe(true);
+      expect(exactResult.truncated).toBe(false);
+      expect(Buffer.byteLength(exactResult.detail, 'utf8')).toBe(maxBytes);
+      expect(exactResult.output).toMatchObject({
+        path: 'exact.txt',
+        bytes: maxBytes,
+        truncated: false,
+      });
+
+      const dirResult = await executeLocalShellTool(
+        tempDir,
+        'local_workspace_read',
+        { path: 'subdir' },
+        { approved: false },
+      );
+      expect(dirResult.ok).toBe(false);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it.skipIf(process.platform === 'win32')(
+    'terminates POSIX grandchild processes on timeout',
+    async () => {
+      const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-timeout-pgid-test-'));
+      let grandchildPid: number | null = null;
+      try {
+        const pidFile = join(tempDir, 'grandchild.pid');
+        const script = [
+          "const { spawn } = require('node:child_process');",
+          "const fs = require('node:fs');",
+          "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+          `fs.writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));`,
+          'setInterval(() => {}, 1000);',
+        ].join(' ');
+
+        const execPromise = executeLocalShellTool(
+          tempDir,
+          'local_shell_exec',
+          { command: process.execPath, args: ['-e', script], timeoutMs: 1_000 },
+          { approved: true },
+        );
+
+        grandchildPid = await waitForPidFile(pidFile);
+        expect(isProcessAlive(grandchildPid)).toBe(true);
+
+        const result = await execPromise;
+        expect(result.ok).toBe(false);
+        expect(result.summary).toContain('timed out');
+        expect(await waitForProcessExit(grandchildPid, 3_000)).toBe(true);
+      } finally {
+        if (grandchildPid && isProcessAlive(grandchildPid)) {
+          try { process.kill(grandchildPid, 'SIGKILL'); } catch { /* ignore */ }
+        }
+        rmSync(tempDir, { recursive: true, force: true });
+      }
+    },
+    10_000,
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'terminates POSIX grandchild processes on abort',
+    async () => {
+      const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-abort-pgid-test-'));
+      let grandchildPid: number | null = null;
+      try {
+        const pidFile = join(tempDir, 'grandchild.pid');
+        const controller = new AbortController();
+        const script = [
+          "const { spawn } = require('node:child_process');",
+          "const fs = require('node:fs');",
+          "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+          `fs.writeFileSync(${JSON.stringify(pidFile)}, String(child.pid));`,
+          'setInterval(() => {}, 1000);',
+        ].join(' ');
+
+        const execPromise = executeLocalShellTool(
+          tempDir,
+          'local_shell_exec',
+          { command: process.execPath, args: ['-e', script], timeoutMs: 10_000 },
+          { approved: true, signal: controller.signal },
+        );
+
+        grandchildPid = await waitForPidFile(pidFile);
+        expect(isProcessAlive(grandchildPid)).toBe(true);
+
+        controller.abort();
+        const result = await execPromise;
+        expect(result.ok).toBe(false);
+        expect(result.summary).toBe('Command cancelled');
+        expect(await waitForProcessExit(grandchildPid, 3_000)).toBe(true);
+      } finally {
+        if (grandchildPid && isProcessAlive(grandchildPid)) {
+          try { process.kill(grandchildPid, 'SIGKILL'); } catch { /* ignore */ }
+        }
+        rmSync(tempDir, { recursive: true, force: true });
+      }
+    },
+    10_000,
+  );
+
+  it.skipIf(process.platform === 'win32')(
+    'escalates to SIGKILL for commands that trap SIGTERM',
+    async () => {
+      const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-sigkill-test-'));
+      let childPid: number | null = null;
+      try {
+        const pidFile = join(tempDir, 'stubborn.pid');
+        const controller = new AbortController();
+        const script = [
+          "const fs = require('node:fs');",
+          "process.on('SIGTERM', () => {});",
+          `fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));`,
+          'setInterval(() => {}, 1000);',
+        ].join(' ');
+
+        const execPromise = executeLocalShellTool(
+          tempDir,
+          'local_shell_exec',
+          { command: process.execPath, args: ['-e', script], timeoutMs: 10_000 },
+          { approved: true, signal: controller.signal },
+        );
+
+        childPid = await waitForPidFile(pidFile);
+        expect(isProcessAlive(childPid)).toBe(true);
+
+        controller.abort();
+        const result = await execPromise;
+        expect(result.ok).toBe(false);
+        expect(result.summary).toBe('Command cancelled');
+        expect(await waitForProcessExit(childPid, 6_000)).toBe(true);
+      } finally {
+        if (childPid && isProcessAlive(childPid)) {
+          try { process.kill(childPid, 'SIGKILL'); } catch { /* ignore */ }
+        }
+        rmSync(tempDir, { recursive: true, force: true });
+      }
+    },
+    15_000,
+  );
 });
 

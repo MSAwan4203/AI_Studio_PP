@@ -87,6 +87,37 @@ async function executeShellTool(args) {
     return { isError: true, content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }] };
   }
 }
+const FORCE_KILL_DELAY_MS = 3_000;
+
+function signalProcessTree(child, sig) {
+  if (process.platform !== 'win32' && typeof child.pid === 'number') {
+    try {
+      process.kill(-child.pid, sig);
+      return;
+    } catch (error) {
+      if (error && error.code === 'ESRCH') {
+        return;
+      }
+    }
+  }
+  try {
+    child.kill(sig);
+  } catch (error) {
+    if (!error || error.code !== 'ESRCH') {
+      throw error;
+    }
+  }
+}
+
+function terminateProcessTree(child) {
+  signalProcessTree(child, 'SIGTERM');
+  const forceKillTimer = setTimeout(() => {
+    signalProcessTree(child, 'SIGKILL');
+  }, FORCE_KILL_DELAY_MS);
+  forceKillTimer.unref();
+  return forceKillTimer;
+}
+
 function execCommand(command, { cwd, env, timeoutMs }) {
   return new Promise((resolve, reject) => {
     const { shellBin, shellArgs } = createShellInvocation(command);
@@ -95,6 +126,7 @@ function execCommand(command, { cwd, env, timeoutMs }) {
       cwd,
       env,
       shell: false,
+      detached: process.platform !== 'win32',
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -108,8 +140,7 @@ function execCommand(command, { cwd, env, timeoutMs }) {
 
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGTERM');
-      forceKillTimer = setTimeout(() => child.kill('SIGKILL'), 3000);
+      forceKillTimer = terminateProcessTree(child);
     }, timeoutMs);
 
     const clearTimers = () => {
@@ -479,6 +510,7 @@ function execProcess(command, args, { cwd, env, input, timeoutMs, maxOutputBytes
       cwd,
       env,
       shell: false,
+      detached: process.platform !== 'win32',
       stdio: ['pipe', 'pipe', 'pipe'],
       windowsHide: true,
     });
@@ -492,8 +524,7 @@ function execProcess(command, args, { cwd, env, input, timeoutMs, maxOutputBytes
 
     const timer = setTimeout(() => {
       timedOut = true;
-      child.kill('SIGTERM');
-      forceKillTimer = setTimeout(() => child.kill('SIGKILL'), 3000);
+      forceKillTimer = terminateProcessTree(child);
     }, timeoutMs);
 
     const clearTimers = () => {

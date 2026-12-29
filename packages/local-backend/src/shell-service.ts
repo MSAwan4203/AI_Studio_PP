@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { resolveConfinedPath, sanitizeChildEnv } from './security';
@@ -34,6 +34,40 @@ const MAX_READ_BYTES = 64 * 1024;
 const MAX_EXEC_OUTPUT_BYTES = 64 * 1024;
 const DEFAULT_EXEC_TIMEOUT_MS = 30_000;
 const MAX_EXEC_TIMEOUT_MS = 120_000;
+const FORCE_KILL_DELAY_MS = 3_000;
+
+function isErrnoException(error: unknown): error is NodeJS.ErrnoException {
+  return error instanceof Error && 'code' in error;
+}
+
+function signalProcessTree(child: ChildProcess, sig: NodeJS.Signals): void {
+  if (process.platform !== 'win32' && typeof child.pid === 'number') {
+    try {
+      process.kill(-child.pid, sig);
+      return;
+    } catch (error) {
+      if (isErrnoException(error) && error.code === 'ESRCH') {
+        return;
+      }
+    }
+  }
+  try {
+    child.kill(sig);
+  } catch (error) {
+    if (!isErrnoException(error) || error.code !== 'ESRCH') {
+      throw error;
+    }
+  }
+}
+
+function terminateProcessTree(child: ChildProcess): ReturnType<typeof setTimeout> {
+  signalProcessTree(child, 'SIGTERM');
+  const forceKillTimer = setTimeout(() => {
+    signalProcessTree(child, 'SIGKILL');
+  }, FORCE_KILL_DELAY_MS);
+  forceKillTimer.unref();
+  return forceKillTimer;
+}
 
 export const LOCAL_SHELL_TOOLS: readonly LocalToolDefinition[] = [
   {
@@ -226,19 +260,39 @@ async function runWorkspaceRead(
     throw new Error('The "path" parameter is required.');
   }
   const resolved = resolveConfinedPath(shellRoot, pathArg);
-  const buffer = await fs.readFile(resolved);
-  const truncated = buffer.byteLength > MAX_READ_BYTES;
-  const content = (truncated ? buffer.subarray(0, MAX_READ_BYTES) : buffer).toString('utf8');
-  return {
-    ok: true,
-    name: 'local_workspace_read',
-    provider: 'local-shell',
-    summary: `Read ${path.relative(shellRoot, resolved)} (${buffer.byteLength} bytes)`,
-    detail: content,
-    output: { path: path.relative(shellRoot, resolved), content, bytes: buffer.byteLength, truncated },
-    truncated,
-    durationMs: Date.now() - startedAt,
-  };
+  const handle = await fs.open(resolved, 'r');
+  try {
+    const stats = await handle.stat();
+    const maxBufferBytes = MAX_READ_BYTES + 1;
+    const buffer = Buffer.allocUnsafe(maxBufferBytes);
+    let bytesReadTotal = 0;
+    while (bytesReadTotal < maxBufferBytes) {
+      const { bytesRead } = await handle.read(
+        buffer,
+        bytesReadTotal,
+        maxBufferBytes - bytesReadTotal,
+        null,
+      );
+      if (bytesRead === 0) break;
+      bytesReadTotal += bytesRead;
+    }
+    const truncated = bytesReadTotal > MAX_READ_BYTES;
+    const content = buffer.subarray(0, truncated ? MAX_READ_BYTES : bytesReadTotal).toString('utf8');
+    const totalBytes = Math.max(stats.size, bytesReadTotal);
+    const relativePath = path.relative(shellRoot, resolved);
+    return {
+      ok: true,
+      name: 'local_workspace_read',
+      provider: 'local-shell',
+      summary: `Read ${relativePath} (${totalBytes} bytes)`,
+      detail: content,
+      output: { path: relativePath, content, bytes: totalBytes, truncated },
+      truncated,
+      durationMs: Date.now() - startedAt,
+    };
+  } finally {
+    await handle.close();
+  }
 }
 
 async function runWorkspaceWrite(
@@ -289,10 +343,32 @@ async function runShellExec(
     : DEFAULT_EXEC_TIMEOUT_MS;
   const timeoutMs = Math.max(1_000, Math.min(MAX_EXEC_TIMEOUT_MS, requestedTimeout));
 
+  if (signal?.aborted) {
+    return {
+      ok: false,
+      name: 'local_shell_exec',
+      provider: 'local-shell',
+      summary: 'Command cancelled',
+      detail: '(exit code unknown)',
+      output: {
+        command,
+        args,
+        cwd: path.relative(shellRoot, cwd) || '.',
+        exitCode: null,
+        stdout: '',
+        stderr: '',
+        truncated: false,
+      },
+      truncated: false,
+      durationMs: Date.now() - startedAt,
+    };
+  }
+
   return new Promise<LocalToolExecutionResult>((resolve) => {
     const child = spawn(command, args, {
       cwd,
       shell: false,
+      detached: process.platform !== 'win32',
       env: sanitizeChildEnv(),
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -302,6 +378,19 @@ async function runShellExec(
     let totalBytes = 0;
     let truncated = false;
     let settled = false;
+    let forceKillTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const clearForceKillTimer = () => {
+      if (forceKillTimer) {
+        clearTimeout(forceKillTimer);
+        forceKillTimer = null;
+      }
+    };
+
+    const requestTermination = () => {
+      if (forceKillTimer) return;
+      forceKillTimer = terminateProcessTree(child);
+    };
 
     const finish = (ok: boolean, summary: string, exitCode: number | null) => {
       if (settled) return;
@@ -346,22 +435,24 @@ async function runShellExec(
     };
 
     const onAbort = () => {
-      child.kill('SIGTERM');
+      requestTermination();
       finish(false, 'Command cancelled', null);
     };
     signal?.addEventListener('abort', onAbort, { once: true });
 
     const timer = setTimeout(() => {
-      child.kill('SIGTERM');
+      requestTermination();
       finish(false, `Command timed out after ${timeoutMs}ms`, null);
     }, timeoutMs);
 
     child.stdout?.on('data', (chunk: Buffer) => appendChunk('stdout', chunk));
     child.stderr?.on('data', (chunk: Buffer) => appendChunk('stderr', chunk));
     child.on('error', (error) => {
+      clearForceKillTimer();
       finish(false, `Failed to start "${command}": ${error.message}`, null);
     });
     child.on('close', (code) => {
+      clearForceKillTimer();
       finish(
         code === 0,
         code === 0 ? `Executed "${command}" (exit 0)` : `"${command}" exited with code ${code ?? 'unknown'}`,
