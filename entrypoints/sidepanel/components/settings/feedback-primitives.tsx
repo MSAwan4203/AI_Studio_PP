@@ -14,13 +14,21 @@ export function StatusMessage({
   const palette = {
     success: { color: 'var(--ds-success)', bg: 'var(--ds-success-bg)' },
     error: { color: 'var(--ds-danger)', bg: 'var(--ds-danger-bg)' },
-    warning: { color: 'var(--ds-warning, var(--ds-text-secondary))', bg: 'var(--ds-warning-bg, var(--ds-surface))' },
+    warning: {
+      color: 'var(--ds-warning, var(--ds-text-secondary))',
+      bg: 'var(--ds-warning-bg, var(--ds-surface))',
+    },
     info: { color: 'var(--ds-text-secondary)', bg: 'var(--ds-surface)' },
   }[tone];
   return (
     <div
       className="text-[11px] px-3 py-2 flex items-start gap-2"
-      style={{ color: palette.color, background: palette.bg, border: '1px solid var(--ds-border)', borderRadius: 'var(--radius-ctrl)' }}
+      style={{
+        color: palette.color,
+        background: palette.bg,
+        border: '1px solid var(--ds-border)',
+        borderRadius: 'var(--radius-ctrl)',
+      }}
     >
       <div className="flex-1 min-w-0">{children}</div>
       {onDismiss && (
@@ -56,9 +64,10 @@ export function useConfirm() {
     message: string;
     confirmLabel: string;
     cancelLabel: string;
-  }) => new Promise<boolean>((resolve) => {
-    setState({ ...options, resolve });
-  });
+  }) =>
+    new Promise<boolean>((resolve) => {
+      setState({ ...options, resolve });
+    });
 
   const node = state ? (
     <ConfirmDialog
@@ -100,7 +109,8 @@ function ConfirmDialog({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onCancel();
       if (event.key !== 'Tab') return;
-      const focusable = dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])');
+      const focusable =
+        dialogRef.current?.querySelectorAll<HTMLButtonElement>('button:not([disabled])');
       if (!focusable?.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -112,6 +122,7 @@ function ConfirmDialog({
         first.focus();
       }
     };
+    dialogRef.current?.querySelector<HTMLButtonElement>('.ds-btn-danger')?.focus();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onCancel]);
@@ -122,10 +133,17 @@ function ConfirmDialog({
       role="dialog"
       aria-modal="true"
       aria-labelledby="ds-confirm-title"
-      onClick={onCancel}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onCancel();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onCancel();
+      }}
     >
-      <div ref={dialogRef} className="ds-modal-card" onClick={(event) => event.stopPropagation()}>
-        <h3 id="ds-confirm-title" className="ds-modal-title">{title}</h3>
+      <div ref={dialogRef} className="ds-modal-card">
+        <h3 id="ds-confirm-title" className="ds-modal-title">
+          {title}
+        </h3>
         <p className="ds-modal-message">{message}</p>
         <div className="ds-modal-actions">
           <button
@@ -141,7 +159,6 @@ function ConfirmDialog({
             className="ds-btn-danger px-3 py-2 text-[11px] font-medium"
             style={{ borderRadius: 'var(--radius-ctrl)' }}
             onClick={onConfirm}
-            autoFocus
           >
             {confirmLabel}
           </button>

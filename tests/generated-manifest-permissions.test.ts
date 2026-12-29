@@ -14,13 +14,7 @@ const CHROMIUM_PERMISSIONS = [
   'sidePanel',
 ];
 
-const FIREFOX_PERMISSIONS = [
-  'storage',
-  'alarms',
-  'nativeMessaging',
-  'contextMenus',
-  'identity',
-];
+const FIREFOX_PERMISSIONS = ['storage', 'alarms', 'nativeMessaging', 'contextMenus', 'identity'];
 
 describe('generated PC browser manifest permissions', () => {
   it('keeps Chrome and Edge unchanged while granting Firefox cloud-sync identity', () => {

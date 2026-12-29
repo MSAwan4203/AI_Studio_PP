@@ -3,22 +3,11 @@ import type {
   TypedRuntimeCommandResponse,
   TypedRuntimeCommandType,
 } from '../../core/messaging/runtime-command-registry';
-import {
-  getRuntimeErrorMessage,
-  isRuntimeFailure,
-} from '../../core/messaging/runtime-response';
-import {
-  resolveLocalePreference,
-  translate,
-  type SupportedLocale,
-} from '../../core/i18n';
+import { getRuntimeErrorMessage, isRuntimeFailure } from '../../core/messaging/runtime-response';
+import { resolveLocalePreference, translate, type SupportedLocale } from '../../core/i18n';
 import { getResolvedLocaleState } from '../../core/i18n/store';
 
-export type SidepanelRuntimeErrorKind =
-  | 'transport'
-  | 'unavailable'
-  | 'command'
-  | 'protocol';
+export type SidepanelRuntimeErrorKind = 'transport' | 'unavailable' | 'command' | 'protocol';
 
 export class SidepanelRuntimeError extends Error {
   readonly kind: SidepanelRuntimeErrorKind;
@@ -87,8 +76,9 @@ export interface SidepanelRuntimeClient {
 export function isRetryableChannelError(error: unknown): boolean {
   if (error instanceof SidepanelRuntimeError) return error.kind === 'transport';
   const message = getRuntimeErrorMessage(error).toLowerCase();
-  return message.includes('receiving end does not exist')
-    || message.includes('message port closed');
+  return (
+    message.includes('receiving end does not exist') || message.includes('message port closed')
+  );
 }
 
 export function createSidepanelRuntimeClient(
@@ -104,34 +94,27 @@ export function createSidepanelRuntimeClient(
     async request<
       TRequest extends AnyTypedRuntimeCommandRequest,
       TResult = RuntimeResponseFor<TRequest>,
-    >(
-      request: TRequest,
-      options?: SidepanelRuntimeRequestOptions<TResult>,
-    ): Promise<TResult> {
-      const response = await sendWithRetry(
-        transport,
-        request,
-        retryConfig,
-      );
+    >(request: TRequest, options?: SidepanelRuntimeRequestOptions<TResult>): Promise<TResult> {
+      const response = await sendWithRetry(transport, request, retryConfig);
 
       if (response === undefined) {
         const locale = await resolveSidepanelRuntimeLocale();
         throw new SidepanelRuntimeError({
           kind: 'unavailable',
           command: request.type,
-          message: options?.unavailableMessage
-            ?? translate(locale, 'sidepanel.runtime.noResponse', { command: request.type }),
+          message:
+            options?.unavailableMessage ??
+            translate(locale, 'sidepanel.runtime.noResponse', { command: request.type }),
         });
       }
       if (isRuntimeFailure(response) && !options?.acceptFailure) {
-        const message = typeof response.error === 'string'
-          ? response.error
-          : options?.unavailableMessage
-            ?? translate(
-              await resolveSidepanelRuntimeLocale(),
-              'sidepanel.runtime.commandFailed',
-              { command: request.type },
-            );
+        const message =
+          typeof response.error === 'string'
+            ? response.error
+            : (options?.unavailableMessage ??
+              translate(await resolveSidepanelRuntimeLocale(), 'sidepanel.runtime.commandFailed', {
+                command: request.type,
+              }));
         throw new SidepanelRuntimeError({
           kind: 'command',
           command: request.type,
@@ -219,6 +202,6 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export const sidepanelRuntimeClient = createSidepanelRuntimeClient(
-  (request) => chrome.runtime.sendMessage(request),
+export const sidepanelRuntimeClient = createSidepanelRuntimeClient((request) =>
+  chrome.runtime.sendMessage(request),
 );

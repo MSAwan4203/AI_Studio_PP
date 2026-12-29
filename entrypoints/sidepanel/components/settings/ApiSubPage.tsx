@@ -38,7 +38,9 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
   const [status, setStatus] = useState<LocalBackendStatusResponse | null>(null);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
-  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(
+    null,
+  );
 
   // Inline local MCP server form state
   const [mcpName, setMcpName] = useState('');
@@ -50,7 +52,10 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
   const [mcpEnvText, setMcpEnvText] = useState('');
   const [mcpReadOnly, setMcpReadOnly] = useState(true);
   const [mcpBusy, setMcpBusy] = useState(false);
-  const [mcpFeedback, setMcpFeedback] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [mcpFeedback, setMcpFeedback] = useState<{
+    tone: 'success' | 'error';
+    text: string;
+  } | null>(null);
 
   const applyReadOnlyPreset = (preset: 'github' | 'sentry' | 'cloudflare' | 'custom') => {
     setMcpReadOnly(true);
@@ -125,8 +130,9 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
       } else {
         setFeedback({
           tone: 'error',
-          text: nextStatus.error
-            || (!nextStatus.reachable
+          text:
+            nextStatus.error ||
+            (!nextStatus.reachable
               ? t('sidepanel.apiPage.feedback.unreachable')
               : !nextStatus.authorized
                 ? t('sidepanel.apiPage.feedback.tokenMismatch')
@@ -146,7 +152,10 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
       return;
     }
     if (mcpTransport === 'stdio' && !mcpCommand.trim()) {
-      setMcpFeedback({ tone: 'error', text: t('sidepanel.apiPage.mcp.validation.commandRequired') });
+      setMcpFeedback({
+        tone: 'error',
+        text: t('sidepanel.apiPage.mcp.validation.commandRequired'),
+      });
       return;
     }
     if (mcpTransport === 'http' && !mcpUrl.trim()) {
@@ -178,26 +187,27 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
           parsedHeaders.Authorization = raw.startsWith('Bearer ') ? raw : `Bearer ${raw}`;
         }
       }
-      const payload = mcpTransport === 'stdio'
-        ? {
-          name: mcpName.trim(),
-          transport: 'stdio',
-          command: mcpCommand.trim(),
-          args: mcpArgs.trim() ? mcpArgs.trim().split(/\s+/) : [],
-          env: Object.keys(parsedEnv).length > 0 ? parsedEnv : undefined,
-          readOnly: mcpReadOnly,
-          requireApproval: !mcpReadOnly,
-          enabled: true,
-        }
-        : {
-          name: mcpName.trim(),
-          transport: 'http',
-          url: mcpUrl.trim(),
-          headers: Object.keys(parsedHeaders).length > 0 ? parsedHeaders : undefined,
-          readOnly: mcpReadOnly,
-          requireApproval: !mcpReadOnly,
-          enabled: true,
-        };
+      const payload =
+        mcpTransport === 'stdio'
+          ? {
+              name: mcpName.trim(),
+              transport: 'stdio',
+              command: mcpCommand.trim(),
+              args: mcpArgs.trim() ? mcpArgs.trim().split(/\s+/) : [],
+              env: Object.keys(parsedEnv).length > 0 ? parsedEnv : undefined,
+              readOnly: mcpReadOnly,
+              requireApproval: !mcpReadOnly,
+              enabled: true,
+            }
+          : {
+              name: mcpName.trim(),
+              transport: 'http',
+              url: mcpUrl.trim(),
+              headers: Object.keys(parsedHeaders).length > 0 ? parsedHeaders : undefined,
+              readOnly: mcpReadOnly,
+              requireApproval: !mcpReadOnly,
+              enabled: true,
+            };
       const response = await sidepanelRuntimeClient.request({
         type: 'LOCAL_BACKEND_MCP_ADD',
         payload,
@@ -233,7 +243,8 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
         type: 'LOCAL_BACKEND_MCP_REFRESH',
         payload: { id },
       });
-      if (!response.ok) throw new Error(response.error || t('sidepanel.apiPage.mcp.feedback.refreshFailed'));
+      if (!response.ok)
+        throw new Error(response.error || t('sidepanel.apiPage.mcp.feedback.refreshFailed'));
       await loadAll();
     } catch (err) {
       setMcpFeedback({ tone: 'error', text: getRuntimeErrorMessage(err) });
@@ -250,7 +261,8 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
         type: 'LOCAL_BACKEND_MCP_REMOVE',
         payload: { id },
       });
-      if (!response.ok) throw new Error(response.error || t('sidepanel.apiPage.mcp.feedback.removeFailed'));
+      if (!response.ok)
+        throw new Error(response.error || t('sidepanel.apiPage.mcp.feedback.removeFailed'));
       await loadAll();
     } catch (err) {
       setMcpFeedback({ tone: 'error', text: getRuntimeErrorMessage(err) });
@@ -268,7 +280,10 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
         description={t('sidepanel.apiPage.backendDescription')}
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="text-[11px] font-mono space-y-0.5" style={{ color: 'var(--ds-text-tertiary)' }}>
+          <div
+            className="text-[11px] font-mono space-y-0.5"
+            style={{ color: 'var(--ds-text-tertiary)' }}
+          >
             <div>{t('sidepanel.apiPage.serverUrl', { url: config.baseUrl })}</div>
             {status?.shellRoot && (
               <div className="truncate max-w-[230px]" title={status.shellRoot}>
@@ -280,9 +295,11 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             <StatusBadge
               configured={connected}
               configuredLabel={t('sidepanel.apiPage.status.connected')}
-              notConfiguredLabel={status?.reachable
-                ? t('sidepanel.apiPage.status.tokenRequired')
-                : t('sidepanel.apiPage.status.offline')}
+              notConfiguredLabel={
+                status?.reachable
+                  ? t('sidepanel.apiPage.status.tokenRequired')
+                  : t('sidepanel.apiPage.status.offline')
+              }
             />
             <StatusBadge
               configured={Boolean(status?.geminiApiKeyConfigured)}
@@ -292,7 +309,10 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 pt-2 border-t" style={{ borderColor: 'var(--ds-border)' }}>
+        <div
+          className="grid grid-cols-1 gap-2.5 pt-2 border-t"
+          style={{ borderColor: 'var(--ds-border)' }}
+        >
           <TextField
             label={t('sidepanel.apiPage.fields.backendUrl')}
             type="url"
@@ -316,7 +336,9 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             </span>
             <select
               value={config.model}
-              onChange={(e) => setConfig((prev) => ({ ...prev, model: e.target.value as GeminiBackendModel }))}
+              onChange={(e) =>
+                setConfig((prev) => ({ ...prev, model: e.target.value as GeminiBackendModel }))
+              }
               className="w-full px-2.5 py-2 text-xs rounded-lg border bg-transparent"
               style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
             >
@@ -334,10 +356,12 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             </span>
             <select
               value={config.thinkingLevel}
-              onChange={(e) => setConfig((prev) => ({
-                ...prev,
-                thinkingLevel: e.target.value as GeminiThinkingLevel,
-              }))}
+              onChange={(e) =>
+                setConfig((prev) => ({
+                  ...prev,
+                  thinkingLevel: e.target.value as GeminiThinkingLevel,
+                }))
+              }
               className="w-full px-2.5 py-2 text-xs rounded-lg border bg-transparent"
               style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
             >
@@ -364,7 +388,9 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             disabled={saving || testing}
             className="ds-btn-primary flex-1 px-3 py-2 text-xs font-medium rounded-lg disabled:opacity-40"
           >
-            {saving ? t('sidepanel.apiPage.actions.saving') : t('sidepanel.apiPage.actions.saveAndTest')}
+            {saving
+              ? t('sidepanel.apiPage.actions.saving')
+              : t('sidepanel.apiPage.actions.saveAndTest')}
           </button>
           <button
             type="button"
@@ -384,25 +410,35 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text-secondary)' }}
           >
             <div>
-              <div style={{ color: 'var(--ds-text-tertiary)' }}>{t('sidepanel.apiPage.metrics.tools')}</div>
-              <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>{status.toolCount}</div>
-            </div>
-            <div>
-              <div style={{ color: 'var(--ds-text-tertiary)' }}>{t('sidepanel.apiPage.metrics.mcpServers')}</div>
-              <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>{status.mcpServers.length}</div>
-            </div>
-            <div>
-              <div style={{ color: 'var(--ds-text-tertiary)' }}>{t('sidepanel.apiPage.metrics.auth')}</div>
+              <div style={{ color: 'var(--ds-text-tertiary)' }}>
+                {t('sidepanel.apiPage.metrics.tools')}
+              </div>
               <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>
-                {status.authorized ? t('sidepanel.apiPage.metrics.paired') : t('sidepanel.apiPage.metrics.unpaired')}
+                {status.toolCount}
+              </div>
+            </div>
+            <div>
+              <div style={{ color: 'var(--ds-text-tertiary)' }}>
+                {t('sidepanel.apiPage.metrics.mcpServers')}
+              </div>
+              <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>
+                {status.mcpServers.length}
+              </div>
+            </div>
+            <div>
+              <div style={{ color: 'var(--ds-text-tertiary)' }}>
+                {t('sidepanel.apiPage.metrics.auth')}
+              </div>
+              <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>
+                {status.authorized
+                  ? t('sidepanel.apiPage.metrics.paired')
+                  : t('sidepanel.apiPage.metrics.unpaired')}
               </div>
             </div>
           </div>
         )}
 
-        {feedback && (
-          <StatusMessage tone={feedback.tone}>{feedback.text}</StatusMessage>
-        )}
+        {feedback && <StatusMessage tone={feedback.tone}>{feedback.text}</StatusMessage>}
       </SettingsSection>
 
       <SettingsSection
@@ -418,18 +454,31 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
                 style={{ borderColor: 'var(--ds-border)', backgroundColor: 'var(--ds-bg)' }}
               >
                 <div className="min-w-0 space-y-0.5">
-                  <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--ds-text)' }}>
+                  <div
+                    className="flex items-center gap-1.5 text-xs font-medium"
+                    style={{ color: 'var(--ds-text)' }}
+                  >
                     <Server className="w-3.5 h-3.5 shrink-0" />
                     <span className="truncate">{server.name}</span>
                   </div>
-                  <div className="text-[11px] font-mono tabular-nums" style={{ color: 'var(--ds-text-tertiary)' }}>
-                    {server.transport} · {server.readOnly ? `${t('sidepanel.apiPage.mcp.readOnlyBadge')} · ` : ''}{server.connected ? t('sidepanel.apiPage.mcp.connected') : t('sidepanel.apiPage.mcp.disconnected')} · {t('sidepanel.apiPage.mcp.toolCount', { count: server.toolCount })}
-                    {server.readOnly && server.filteredWriteToolCount ? t('sidepanel.apiPage.mcp.writeBlocked', { count: server.filteredWriteToolCount }) : ''}
+                  <div
+                    className="text-[11px] font-mono tabular-nums"
+                    style={{ color: 'var(--ds-text-tertiary)' }}
+                  >
+                    {server.transport} ·{' '}
+                    {server.readOnly ? `${t('sidepanel.apiPage.mcp.readOnlyBadge')} · ` : ''}
+                    {server.connected
+                      ? t('sidepanel.apiPage.mcp.connected')
+                      : t('sidepanel.apiPage.mcp.disconnected')}{' '}
+                    · {t('sidepanel.apiPage.mcp.toolCount', { count: server.toolCount })}
+                    {server.readOnly && server.filteredWriteToolCount
+                      ? t('sidepanel.apiPage.mcp.writeBlocked', {
+                          count: server.filteredWriteToolCount,
+                        })
+                      : ''}
                   </div>
                   {server.lastError && (
-                    <div className="text-[11px] text-red-500 break-words">
-                      {server.lastError}
-                    </div>
+                    <div className="text-[11px] text-red-500 break-words">{server.lastError}</div>
                   )}
                 </div>
                 <div className="flex items-center gap-1 shrink-0">
@@ -510,7 +559,10 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
               onChange={setMcpName}
             />
             <label className="block space-y-1">
-              <span className="text-[11px] font-medium" style={{ color: 'var(--ds-text-secondary)' }}>
+              <span
+                className="text-[11px] font-medium"
+                style={{ color: 'var(--ds-text-secondary)' }}
+              >
                 {t('sidepanel.apiPage.mcp.form.transport')}
               </span>
               <select
@@ -584,9 +636,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             {t('sidepanel.apiPage.mcp.actions.addServer')}
           </button>
 
-          {mcpFeedback && (
-            <StatusMessage tone={mcpFeedback.tone}>{mcpFeedback.text}</StatusMessage>
-          )}
+          {mcpFeedback && <StatusMessage tone={mcpFeedback.tone}>{mcpFeedback.text}</StatusMessage>}
         </div>
       </SettingsSection>
     </div>

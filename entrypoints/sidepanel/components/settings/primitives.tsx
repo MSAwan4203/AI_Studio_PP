@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../i18n';
 import { StatusMessage } from './feedback-primitives';
 
@@ -25,9 +25,7 @@ export function SettingsSection({
     <section className="space-y-2.5">
       <div className="space-y-0.5">
         <h2 className="ds-settings-section-title">{title}</h2>
-        {description && (
-          <p className="ds-settings-section-description">{description}</p>
-        )}
+        {description && <p className="ds-settings-section-description">{description}</p>}
       </div>
       <div className="ds-surface-panel p-4 space-y-3">{children}</div>
     </section>
@@ -98,11 +96,16 @@ export function Slider({
   format?: (value: number) => string;
   onChange: (value: number) => void;
 }) {
+  const sliderId = useId();
   const pct = ((value - min) / (max - min)) * 100;
   return (
     <div>
       <div className="flex justify-between items-center mb-1.5">
-        <label className="text-[11px]" style={{ color: 'var(--ds-text-secondary)' }}>
+        <label
+          htmlFor={sliderId}
+          className="text-[11px]"
+          style={{ color: 'var(--ds-text-secondary)' }}
+        >
           {label}
         </label>
         <span className="text-[11px] font-mono" style={{ color: 'var(--ds-text-tertiary)' }}>
@@ -110,6 +113,7 @@ export function Slider({
         </span>
       </div>
       <input
+        id={sliderId}
         type="range"
         min={min}
         max={max}
@@ -159,8 +163,10 @@ export function TextField({
   onKeyDown?: (e: React.KeyboardEvent<HTMLInputElement>) => void;
   trailing?: ReactNode;
 }) {
+  const inputId = useId();
   const input = (
     <input
+      id={inputId}
       type={type}
       value={value}
       placeholder={placeholder}
@@ -173,14 +179,21 @@ export function TextField({
     />
   );
   return (
-    <label className="block space-y-1">
+    <div className="block space-y-1">
       {(label || hint) && (
-        <span className="block text-[10px] font-medium" style={{ color: 'var(--ds-text-tertiary)' }}>
+        <label
+          htmlFor={inputId}
+          className="block text-[10px] font-medium"
+          style={{ color: 'var(--ds-text-tertiary)' }}
+        >
           {label}
-        </span>
+        </label>
       )}
       {trailing ? (
-        <div className="flex gap-2 items-stretch">{input}{trailing}</div>
+        <div className="flex gap-2 items-stretch">
+          {input}
+          {trailing}
+        </div>
       ) : (
         input
       )}
@@ -189,7 +202,7 @@ export function TextField({
           {hint}
         </span>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -257,6 +270,7 @@ export function SubTabs<T extends string>({
   }, []);
 
   useEffect(() => {
+    void tabsKey;
     updateArrows();
     const el = listRef.current;
     if (!el) return;
@@ -273,6 +287,8 @@ export function SubTabs<T extends string>({
   // tab set is rebuilt (labels/locale), scrolling the strip the minimum
   // amount needed.
   useEffect(() => {
+    void value;
+    void tabsKey;
     const el = listRef.current;
     if (!el) return;
     const active = el.querySelector<HTMLElement>('[aria-selected="true"]');
@@ -291,9 +307,8 @@ export function SubTabs<T extends string>({
   const onKeyDown = (e: React.KeyboardEvent, index: number) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    const next = e.key === 'ArrowRight'
-      ? (index + 1) % tabs.length
-      : (index - 1 + tabs.length) % tabs.length;
+    const next =
+      e.key === 'ArrowRight' ? (index + 1) % tabs.length : (index - 1 + tabs.length) % tabs.length;
     onChange(tabs[next].key);
   };
 
@@ -314,10 +329,18 @@ export function SubTabs<T extends string>({
         tabIndex={-1}
         onClick={() => scrollByPage(-1)}
       >
-        <svg className="sub-tabs-arrow-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
+        <svg
+          className="sub-tabs-arrow-icon"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          aria-hidden="true"
+        >
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
       </button>
+      {/* biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: SubTabs contract preserves nav[role="tablist"] landmark */}
       <nav ref={listRef} className="sub-tabs" aria-label={ariaLabel} role="tablist">
         {tabs.map((tab, index) => {
           const active = tab.key === value;
@@ -345,7 +368,14 @@ export function SubTabs<T extends string>({
         tabIndex={-1}
         onClick={() => scrollByPage(1)}
       >
-        <svg className="sub-tabs-arrow-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.2} aria-hidden="true">
+        <svg
+          className="sub-tabs-arrow-icon"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2.2}
+          aria-hidden="true"
+        >
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
         </svg>
       </button>
@@ -354,8 +384,10 @@ export function SubTabs<T extends string>({
 }
 
 function prefersReducedMotion(): boolean {
-  return typeof window !== 'undefined'
-    && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+  return (
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+  );
 }
 
 /**
@@ -380,15 +412,17 @@ export function SegmentedControl<T extends string>({
 }) {
   const padding = size === 'sm' ? 'px-2 py-1 text-[11px]' : 'px-2.5 py-1.5 text-[11px]';
   return (
-    <div className="ds-segmented flex flex-wrap gap-1.5" role="radiogroup" aria-label={ariaLabel}>
+    <fieldset
+      className="ds-segmented flex flex-wrap gap-1.5 border-0 p-0 m-0"
+      aria-label={ariaLabel}
+    >
       {options.map((option) => {
         const active = option.key === value;
         return (
           <button
             key={option.key}
             type="button"
-            role="radio"
-            aria-checked={active}
+            aria-pressed={active}
             disabled={disabled}
             onClick={() => onChange(option.key)}
             className={`${padding} font-medium border transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50`}
@@ -403,7 +437,7 @@ export function SegmentedControl<T extends string>({
           </button>
         );
       })}
-    </div>
+    </fieldset>
   );
 }
 
@@ -426,8 +460,19 @@ export function EmptyState({
     <div className="ds-empty-state">
       <div className="ds-empty-state-icon">
         {icon ?? (
-          <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0H4" />
+          <svg
+            aria-hidden="true"
+            className="w-6 h-6"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={1.8}
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0H4"
+            />
           </svg>
         )}
       </div>
@@ -445,19 +490,17 @@ export function EmptyState({
  */
 export function Skeleton({ className = '', width }: { className?: string; width?: string }) {
   return (
-    <div
-      className={`ds-skeleton rounded ${className}`}
-      style={width ? { width } : undefined}
-    />
+    <div className={`ds-skeleton rounded ${className}`} style={width ? { width } : undefined} />
   );
 }
 
 /** A vertical stack of skeleton rows for list placeholders. */
 export function SkeletonList({ rows = 3 }: { rows?: number }) {
+  const rowKeys = Array.from({ length: rows }, (_, i) => `skeleton-row-${i}`);
   return (
     <div className="space-y-2">
-      {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="ds-surface-panel p-3 space-y-2">
+      {rowKeys.map((rowKey) => (
+        <div key={rowKey} className="ds-surface-panel p-3 space-y-2">
           <Skeleton className="h-3" width="60%" />
           <Skeleton className="h-2.5" width="85%" />
         </div>
@@ -469,9 +512,19 @@ export function SkeletonList({ rows = 3 }: { rows?: number }) {
 /** Metric cell — a labeled value tile. Promoted from 4 duplicated definitions. */
 export function Meta({ label, value }: { label: string; value: string }) {
   return (
-    <div className="px-3 py-2" style={{ background: 'var(--ds-bg)', border: '1px solid var(--ds-border)' }}>
-      <div className="text-[10px] uppercase tracking-wide" style={{ color: 'var(--ds-text-tertiary)' }}>{label}</div>
-      <div className="mt-0.5 truncate text-[12px] font-mono" style={{ color: 'var(--ds-text)' }}>{value}</div>
+    <div
+      className="px-3 py-2"
+      style={{ background: 'var(--ds-bg)', border: '1px solid var(--ds-border)' }}
+    >
+      <div
+        className="text-[10px] uppercase tracking-wide"
+        style={{ color: 'var(--ds-text-tertiary)' }}
+      >
+        {label}
+      </div>
+      <div className="mt-0.5 truncate text-[12px] font-mono" style={{ color: 'var(--ds-text)' }}>
+        {value}
+      </div>
     </div>
   );
 }
@@ -494,7 +547,10 @@ export function Spinner({ className = 'w-3 h-3' }: { className?: string }) {
  * success banner that fades after `dismissMs` while errors stay until cleared.
  */
 export function useBanner(dismissMs = 4000) {
-  const [banner, setBanner] = useState<{ tone: 'success' | 'error' | 'warning' | 'info'; text: string } | null>(null);
+  const [banner, setBanner] = useState<{
+    tone: 'success' | 'error' | 'warning' | 'info';
+    text: string;
+  } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const show = (tone: 'success' | 'error' | 'warning' | 'info', text: string) => {

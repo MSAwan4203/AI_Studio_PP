@@ -122,8 +122,7 @@ describe('platform capability contracts', () => {
     });
     vi.stubGlobal('chrome', chromeStub);
 
-    expect(() => getCurrentPlatformEnvironment())
-      .toThrow('unexpected runtime getter failure');
+    expect(() => getCurrentPlatformEnvironment()).toThrow('unexpected runtime getter failure');
   });
 
   it('filters native MCP controls when native messaging is unsupported', () => {
@@ -132,10 +131,17 @@ describe('platform capability contracts', () => {
       name: 'Unknown',
       capabilities: createCapabilityMap({}),
     };
-    const kinds: McpServerTransportConfig['kind'][] = ['streamable_http', 'native_messaging', 'stdio_bridge'];
+    const kinds: McpServerTransportConfig['kind'][] = [
+      'streamable_http',
+      'native_messaging',
+      'stdio_bridge',
+    ];
 
     expect(isShellNativeHostSupported(environment)).toBe(false);
-    expect(getSupportedMcpTransportKinds(kinds, environment)).toEqual(['streamable_http', 'stdio_bridge']);
+    expect(getSupportedMcpTransportKinds(kinds, environment)).toEqual([
+      'streamable_http',
+      'stdio_bridge',
+    ]);
   });
 
   it('fails closed while the platform environment is not loaded', () => {

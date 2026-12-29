@@ -1,7 +1,4 @@
-import {
-  startChatLauncher,
-  type ChatLauncherController,
-} from './chat-launcher';
+import { startChatLauncher, type ChatLauncherController } from './chat-launcher';
 
 export interface ChatLauncherPageLifecycle {
   stop(): void;
@@ -9,8 +6,14 @@ export interface ChatLauncherPageLifecycle {
 
 export interface ChatLauncherPageLifecycleDependencies {
   startLauncher(): ChatLauncherController;
-  addPageListener(type: 'pagehide' | 'pageshow', listener: (event: PageTransitionEvent) => void): void;
-  removePageListener(type: 'pagehide' | 'pageshow', listener: (event: PageTransitionEvent) => void): void;
+  addPageListener(
+    type: 'pagehide' | 'pageshow',
+    listener: (event: PageTransitionEvent) => void,
+  ): void;
+  removePageListener(
+    type: 'pagehide' | 'pageshow',
+    listener: (event: PageTransitionEvent) => void,
+  ): void;
 }
 
 let activeLifecycleStop: (() => void) | null = null;
