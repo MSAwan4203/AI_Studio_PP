@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import {
   buildHealthPayload,
@@ -10,6 +11,7 @@ import {
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
+import { isMainModuleUrl } from './server';
 
 const PREVIEW_JSON_HEADERS: Record<string, string> = {
   'Cache-Control': 'no-store',
@@ -82,31 +84,107 @@ function readBuiltManifest(cwd: string): Record<string, unknown> | null {
 }
 
 const GDRIVE_APPDATA_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const GDRIVE_OAUTH_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
+const GDRIVE_OAUTH_CALLBACK_PATH = '/oauth/gdrive/callback';
+const GDRIVE_SETUP_HINT = 'Google Drive sign-in is not configured yet. Set AISTUDIO_GDRIVE_OAUTH_CLIENT_ID in your environment or .env file, or copy firebase-applet-config.example.json to gitignored firebase-applet-config.json and set oAuthClientId.';
 
-function readFirebaseAppletConfig(cwd: string): Record<string, string> | null {
-  const configPath = path.resolve(cwd, 'firebase-applet-config.json');
+export interface GoogleDriveOAuthConfig {
+  clientId: string;
+  authEndpoint: string;
+  redirectPath: string;
+  redirectUri?: string;
+}
+
+export function readFirebaseAppletConfig(
+  cwd: string,
+  env: NodeJS.ProcessEnv = process.env,
+): GoogleDriveOAuthConfig | null {
+  const envClientId = (env.AISTUDIO_GDRIVE_OAUTH_CLIENT_ID ?? env.GOOGLE_DRIVE_OAUTH_CLIENT_ID ?? '').trim();
+  const envRedirectUri = (env.AISTUDIO_GDRIVE_OAUTH_REDIRECT_URI ?? '').trim();
+  if (envClientId) {
+    return {
+      clientId: envClientId,
+      authEndpoint: GDRIVE_OAUTH_AUTH_ENDPOINT,
+      redirectPath: GDRIVE_OAUTH_CALLBACK_PATH,
+      ...(envRedirectUri ? { redirectUri: envRedirectUri } : {}),
+    };
+  }
+
+  const customConfigFile = (env.AISTUDIO_GDRIVE_CONFIG_FILE ?? '').trim();
+  const configPath = customConfigFile
+    ? path.resolve(cwd, customConfigFile)
+    : path.resolve(cwd, 'firebase-applet-config.json');
   if (!fs.existsSync(configPath)) return null;
   try {
     const raw = JSON.parse(fs.readFileSync(configPath, 'utf8')) as Record<string, unknown>;
-    const apiKey = typeof raw.apiKey === 'string' ? raw.apiKey.trim() : '';
-    const authDomain = typeof raw.authDomain === 'string' ? raw.authDomain.trim() : '';
-    const projectId = typeof raw.projectId === 'string' ? raw.projectId.trim() : '';
-    const appId = typeof raw.appId === 'string' ? raw.appId.trim() : '';
-    if (!apiKey || !authDomain || !projectId || !appId) return null;
+    const clientId = [raw.oAuthClientId, raw.oauthClientId, raw.clientId]
+      .find((value): value is string => typeof value === 'string' && value.trim().length > 0)
+      ?.trim() ?? '';
+    if (!clientId) return null;
+    const fileRedirectUri = typeof raw.redirectUri === 'string' ? raw.redirectUri.trim() : '';
+    const redirectUri = envRedirectUri || fileRedirectUri;
     return {
-      apiKey,
-      authDomain,
-      projectId,
-      appId,
-      storageBucket: typeof raw.storageBucket === 'string' ? raw.storageBucket : '',
-      messagingSenderId: typeof raw.messagingSenderId === 'string' ? raw.messagingSenderId : '',
+      clientId,
+      authEndpoint: GDRIVE_OAUTH_AUTH_ENDPOINT,
+      redirectPath: GDRIVE_OAUTH_CALLBACK_PATH,
+      ...(redirectUri ? { redirectUri } : {}),
     };
   } catch {
     return null;
   }
 }
 
-function renderDashboardHtml(previewSessionToken: string): string {
+export function renderOAuthCallbackHtml(): string {
+  return `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Studio++ — Google Drive Authorization</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <p id="status">Completing Google Drive sign-in...</p>
+  <script>
+    (function () {
+      const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+      const queryParams = new URLSearchParams(window.location.search || '');
+      const accessToken = hashParams.get('access_token') || '';
+      const error = hashParams.get('error') || queryParams.get('error') || '';
+      const errorDescription = hashParams.get('error_description') || queryParams.get('error_description') || '';
+      const state = hashParams.get('state') || queryParams.get('state') || '';
+      const payload = {
+        type: 'aistudio-gdrive-oauth-callback',
+        accessToken,
+        error,
+        errorDescription,
+        state,
+      };
+      if (window.opener && typeof window.opener.postMessage === 'function') {
+        window.opener.postMessage(payload, window.location.origin);
+        window.close();
+      } else {
+        document.getElementById('status').textContent = error
+          ? ('Google Drive authorization failed: ' + (errorDescription || error))
+          : 'Authorization received. You can close this window and return to the Workspace Console.';
+      }
+    })();
+  </script>
+</body>
+</html>`;
+}
+
+export function renderDashboardHtml(previewSessionToken: string): string {
   const escapedToken = JSON.stringify(previewSessionToken);
   return `<!doctype html>
 <html lang="en">
@@ -114,9 +192,6 @@ function renderDashboardHtml(previewSessionToken: string): string {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>AI Studio++ — Local Workspace &amp; Extension Console</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --canvas: #f8fafc;
@@ -133,9 +208,9 @@ function renderDashboardHtml(previewSessionToken: string): string {
       --ok: #16a34a;
       --warn: #d97706;
       --danger: #dc2626;
-      --font-display: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      --font-body: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-display: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
       --ease: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -2187,14 +2262,12 @@ npm run build:chrome</pre>
     document.getElementById('confirm-modal-cancel').addEventListener('click', () => closeConfirm(false));
     document.getElementById('confirm-modal-ok').addEventListener('click', () => closeConfirm(true));
 
-    /* --- Google Drive Auto-Sync (Firebase Auth, in-memory token cache ONLY) --- */
+    /* --- Google Drive Auto-Sync (Direct Google OAuth 2.0, in-memory token cache ONLY) --- */
     const GDRIVE_BACKUP_FILENAME = 'aistudio-pp-workspace-sync.json';
     const GDRIVE_AUTOSYNC_PREF_KEY = 'aistudio_pp_console_gdrive_autosync';
-    let gdriveFirebaseConfig = null;
+    let gdriveOAuthConfig = null;
     let gdriveScope = 'https://www.googleapis.com/auth/drive.appdata';
-    let gdriveAuthInstance = null;
-    let gdriveFirebaseMods = null;
-    let gdriveIsSigningIn = false;
+    let gdriveSetupHint = '';
     let cachedDriveAccessToken = null;
     let gdriveUser = null;
     let gdriveRemoteFile = null;
@@ -2378,36 +2451,80 @@ npm run build:chrome</pre>
       }, 2500);
     }
 
-    async function ensureFirebaseAuthReady() {
-      if (gdriveAuthInstance && gdriveFirebaseMods) return true;
+    async function loadGdriveOAuthConfig() {
       const cfgRes = await apiFetch('/api/gdrive/config');
       const cfgData = await cfgRes.json();
-      if (!cfgData.ok || !cfgData.configured || !cfgData.firebaseConfig) {
-        setGdriveAuthNotice('Google Drive sign-in is not configured for this workspace yet.');
+      gdriveScope = cfgData.scope || 'https://www.googleapis.com/auth/drive.appdata';
+      gdriveSetupHint = cfgData.setupHint || 'Google Drive sign-in is not configured for this workspace yet. Set AISTUDIO_GDRIVE_OAUTH_CLIENT_ID or configure gitignored firebase-applet-config.json.';
+      if (!cfgData.ok || !cfgData.configured || !cfgData.oauthConfig || !cfgData.oauthConfig.clientId) {
+        gdriveOAuthConfig = null;
+        setGdriveAuthNotice(gdriveSetupHint);
         return false;
       }
-      gdriveFirebaseConfig = cfgData.firebaseConfig;
-      gdriveScope = cfgData.scope || 'https://www.googleapis.com/auth/drive.appdata';
-      const [appMod, authMod] = await Promise.all([
-        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
-        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
-      ]);
-      const app = appMod.getApps().length > 0 ? appMod.getApp() : appMod.initializeApp(gdriveFirebaseConfig);
-      gdriveAuthInstance = authMod.getAuth(app);
-      gdriveFirebaseMods = authMod;
-      authMod.onAuthStateChanged(gdriveAuthInstance, (user) => {
-        if (!user) {
-          cachedDriveAccessToken = null;
-          gdriveUser = null;
-          gdriveRemoteFile = null;
-          updateGdriveUiState();
-        } else if (!cachedDriveAccessToken && !gdriveIsSigningIn) {
-          cachedDriveAccessToken = null;
-          gdriveUser = null;
-          updateGdriveUiState();
-        }
-      });
+      gdriveOAuthConfig = cfgData.oauthConfig;
+      if (!cachedDriveAccessToken) {
+        setGdriveAuthNotice('');
+      }
       return true;
+    }
+
+    function createOAuthStateToken() {
+      const bytes = new Uint8Array(16);
+      window.crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function runDirectGoogleOAuthPopup(oauthConfig, scope) {
+      return new Promise((resolve, reject) => {
+        const state = createOAuthStateToken();
+        const redirectUri = oauthConfig.redirectUri || (window.location.origin + (oauthConfig.redirectPath || '/oauth/gdrive/callback'));
+        const params = new URLSearchParams({
+          client_id: oauthConfig.clientId,
+          redirect_uri: redirectUri,
+          response_type: 'token',
+          scope,
+          state,
+          include_granted_scopes: 'true',
+          prompt: 'select_account',
+        });
+        const authUrl = (oauthConfig.authEndpoint || 'https://accounts.google.com/o/oauth2/v2/auth') + '?' + params.toString();
+        const popup = window.open(authUrl, 'aistudio_gdrive_oauth', 'width=520,height=640,menubar=no,toolbar=no');
+        if (!popup) {
+          reject(new Error('Pop-up was blocked by the browser.'));
+          return;
+        }
+
+        let settled = false;
+        const cleanup = () => {
+          window.removeEventListener('message', onMessage);
+          clearInterval(closedTimer);
+        };
+        const onMessage = (event) => {
+          if (event.origin !== window.location.origin) return;
+          const data = event.data;
+          if (!data || data.type !== 'aistudio-gdrive-oauth-callback') return;
+          if (data.state !== state) return;
+          settled = true;
+          cleanup();
+          if (data.error) {
+            reject(new Error(data.errorDescription || data.error));
+            return;
+          }
+          if (!data.accessToken) {
+            reject(new Error('Could not obtain Google Drive access token.'));
+            return;
+          }
+          resolve(data.accessToken);
+        };
+        const closedTimer = setInterval(() => {
+          if (!settled && popup.closed) {
+            settled = true;
+            cleanup();
+            reject(new Error('Sign-in popup was closed before completion.'));
+          }
+        }, 400);
+        window.addEventListener('message', onMessage);
+      });
     }
 
     document.getElementById('gdrive-signin-btn').addEventListener('click', async () => {
@@ -2415,18 +2532,14 @@ npm run build:chrome</pre>
       btn.disabled = true;
       setGdriveAuthNotice('');
       try {
-        const ready = await ensureFirebaseAuthReady();
-        if (!ready) return;
-        gdriveIsSigningIn = true;
-        const provider = new gdriveFirebaseMods.GoogleAuthProvider();
-        provider.addScope(gdriveScope);
-        const result = await gdriveFirebaseMods.signInWithPopup(gdriveAuthInstance, provider);
-        const credential = gdriveFirebaseMods.GoogleAuthProvider.credentialFromResult(result);
-        if (!credential || !credential.accessToken) {
-          throw new Error('Could not obtain Google Drive access token.');
-        }
-        cachedDriveAccessToken = credential.accessToken;
-        gdriveUser = result.user;
+        const ready = await loadGdriveOAuthConfig();
+        if (!ready || !gdriveOAuthConfig) return;
+        const accessToken = await runDirectGoogleOAuthPopup(gdriveOAuthConfig, gdriveScope);
+        cachedDriveAccessToken = accessToken;
+        gdriveUser = {
+          displayName: 'Google Drive App Folder',
+          email: 'Authorized via user OAuth client (drive.appdata scope only)',
+        };
         updateGdriveUiState();
         await refreshGdriveBackupMeta();
         if (gdrivePeriodicTimer) clearInterval(gdrivePeriodicTimer);
@@ -2437,9 +2550,8 @@ npm run build:chrome</pre>
         }, 15 * 60 * 1000);
         showToast('Connected to Google Drive');
       } catch (err) {
-        setGdriveAuthNotice('Sign-in was cancelled or blocked. Allow pop-ups and try again. (' + (err && err.message ? err.message : String(err)) + ')');
+        setGdriveAuthNotice('Sign-in was cancelled or blocked. Allow pop-ups and verify your OAuth redirect URI (' + window.location.origin + '/oauth/gdrive/callback). (' + (err && err.message ? err.message : String(err)) + ')');
       } finally {
-        gdriveIsSigningIn = false;
         btn.disabled = false;
       }
     });
@@ -2452,9 +2564,6 @@ npm run build:chrome</pre>
       cachedDriveAccessToken = null;
       gdriveUser = null;
       gdriveRemoteFile = null;
-      if (gdriveAuthInstance) {
-        await gdriveAuthInstance.signOut().catch(() => undefined);
-      }
       updateGdriveUiState();
       showToast('Signed out of Google Drive');
     });
@@ -2554,17 +2663,34 @@ npm run build:chrome</pre>
     updateGdriveUiState();
     renderMessages();
     void loadAll();
+    void loadGdriveOAuthConfig().catch(() => undefined);
   </script>
 </body>
 </html>`;
 }
 
-export async function startPreviewServer(): Promise<void> {
-  const cwd = process.cwd();
+export interface RunningPreviewServer {
+  server: http.Server;
+  port: number;
+  previewSessionToken: string;
+  close(): Promise<void>;
+}
+
+export async function startPreviewServer(options?: {
+  cwd?: string;
+  host?: string;
+  port?: number;
+  env?: NodeJS.ProcessEnv;
+  registerSignalHandlers?: boolean;
+}): Promise<RunningPreviewServer> {
+  const cwd = options?.cwd ?? process.cwd();
+  const env = options?.env ?? process.env;
   const baseConfig = loadLocalBackendConfig(cwd);
-  const rawPort = Number.parseInt(process.env.PORT ?? '', 10);
-  const port = Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535 ? rawPort : 3000;
-  const host = (process.env.HOST ?? '').trim() || '0.0.0.0';
+  const rawPort = options?.port !== undefined
+    ? options.port
+    : Number.parseInt(env.PORT ?? '', 10);
+  const port = Number.isInteger(rawPort) && rawPort >= 0 && rawPort <= 65535 ? rawPort : 3000;
+  const host = (options?.host ?? env.HOST ?? '').trim() || '0.0.0.0';
 
   const config: LocalBackendConfig = {
     ...baseConfig,
@@ -2576,7 +2702,7 @@ export async function startPreviewServer(): Promise<void> {
   const activeStreams = new Map<string, AbortController>();
 
   const server = http.createServer((req, res) => {
-    void handleRequest(req, res, { cwd, host, config, mcpManager, previewSessionToken, activeStreams }).catch((error) => {
+    void handleRequest(req, res, { cwd, host, env, config, mcpManager, previewSessionToken, activeStreams }).catch((error) => {
       if (!res.headersSent) {
         sendJson(
           res,
@@ -2601,18 +2727,29 @@ export async function startPreviewServer(): Promise<void> {
     });
   });
 
-  console.log(`AI Studio++ dev server listening on http://${host}:${port}`);
+  const addr = server.address() as AddressInfo | null;
+  const actualPort = addr?.port ?? port;
+  config.port = actualPort;
 
-  const handleShutdown = () => {
+  const close = () => new Promise<void>((resolve) => {
     for (const controller of activeStreams.values()) {
       controller.abort();
     }
     activeStreams.clear();
     mcpManager.shutdownAll();
-    server.close(() => process.exit(0));
-  };
-  process.once('SIGINT', handleShutdown);
-  process.once('SIGTERM', handleShutdown);
+    server.close(() => resolve());
+  });
+
+  if (options?.registerSignalHandlers !== false) {
+    console.log(`AI Studio++ dev server listening on http://${host}:${actualPort}`);
+    const handleShutdown = () => {
+      void close().then(() => process.exit(0));
+    };
+    process.once('SIGINT', handleShutdown);
+    process.once('SIGTERM', handleShutdown);
+  }
+
+  return { server, port: actualPort, previewSessionToken, close };
 }
 
 async function handleRequest(
@@ -2621,13 +2758,14 @@ async function handleRequest(
   ctx: {
     cwd: string;
     host: string;
+    env: NodeJS.ProcessEnv;
     config: LocalBackendConfig;
     mcpManager: LocalMcpManager;
     previewSessionToken: string;
     activeStreams: Map<string, AbortController>;
   },
 ): Promise<void> {
-  const { cwd, config, mcpManager, previewSessionToken, activeStreams } = ctx;
+  const { cwd, env, config, mcpManager, previewSessionToken, activeStreams } = ctx;
   const { allowedOrigin, rejected } = resolvePreviewCors(req, config);
   if (allowedOrigin) {
     res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
@@ -2650,6 +2788,17 @@ async function handleRequest(
 
   if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
     const html = renderDashboardHtml(previewSessionToken);
+    res.writeHead(200, {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Content-Length': Buffer.byteLength(html),
+      'Cache-Control': 'no-store',
+    });
+    res.end(html);
+    return;
+  }
+
+  if (req.method === 'GET' && pathname === GDRIVE_OAUTH_CALLBACK_PATH) {
+    const html = renderOAuthCallbackHtml();
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Length': Buffer.byteLength(html),
@@ -2684,15 +2833,16 @@ async function handleRequest(
   }
 
   if (req.method === 'GET' && pathname === '/api/gdrive/config') {
-    const firebaseConfig = readFirebaseAppletConfig(cwd);
+    const oauthConfig = readFirebaseAppletConfig(cwd, env);
     sendJson(
       res,
       200,
       {
         ok: true,
-        configured: Boolean(firebaseConfig),
-        firebaseConfig,
+        configured: Boolean(oauthConfig),
+        oauthConfig,
         scope: GDRIVE_APPDATA_SCOPE,
+        ...(oauthConfig ? {} : { setupHint: GDRIVE_SETUP_HINT }),
       },
       PREVIEW_JSON_HEADERS,
     );
@@ -2710,7 +2860,9 @@ async function handleRequest(
   sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` }, PREVIEW_JSON_HEADERS);
 }
 
-void startPreviewServer().catch((error) => {
-  console.error('[AI Studio++ Dev Server] Failed to start:', error);
-  process.exit(1);
-});
+if (isMainModuleUrl(import.meta.url, process.argv[1])) {
+  void startPreviewServer().catch((error) => {
+    console.error('[AI Studio++ Dev Server] Failed to start:', error);
+    process.exit(1);
+  });
+}

@@ -66,6 +66,9 @@ Data may be transferred only as part of user-facing features:
 - To Google AI Studio, when the user sends a chat message, attaches selected images in side-panel Vision mode, runs an automation task, or allows the extension to return selected context or tool results to a Google AI Studio conversation.
 - To the official Google AI Studio API, when the user configures a Gemini API Key and sends a side-panel chat message.
 - To Bing (`cn.bing.com` or `www.bing.com`), when the user invokes the built-in web search tool; the search query is sent to Bing and the resulting titles, links, and snippets are returned to the active Google AI Studio conversation.
+- To arbitrary user- or model-specified `http://` or `https://` target URLs, when the built-in `web_fetch` tool is invoked (gated by optional host permissions); the requested page content is fetched and returned as text to the active Google AI Studio conversation.
+- To GitHub (`api.github.com` and `raw.githubusercontent.com`), when the user imports or checks updates for remote Skills through the GitHub Skill Importer.
+- To the OfficeCLI download mirror (`d.officecli.ai`) and GitHub Releases (`github.com/iOfficeAI/OfficeCLI/releases/latest/download`), only when the user invokes the optional local Shell Native Host OfficeCLI installer to download the OfficeCLI binary.
 - To the local Multimodal Native Host, and from that host to user-configured OpenAI/Gemini-compatible endpoints, when the user attaches images or videos for multimodal analysis.
 - To a WebDAV server, Google Drive app data area, or OneDrive app folder selected and configured by the user, when the user enables sync.
 - To MCP endpoints selected and configured by the user, when the user tests or executes MCP tools.
@@ -93,7 +96,8 @@ AI Studio++ requests these Chrome permissions for the following purposes:
 - `*://cn.bing.com/*` and `*://www.bing.com/*`: run the built-in web search tool only when the user requests a search, then return the resulting titles, links, and snippets to the active Google AI Studio conversation.
 - `https://accounts.google.com/*`, `https://oauth2.googleapis.com/*`, and `https://www.googleapis.com/*`: complete user-approved Google Drive sync sign-in and read/write the extension's sync file in the user's Google Drive app data area.
 - `https://login.microsoftonline.com/*` and `https://graph.microsoft.com/*`: complete user-approved OneDrive sync sign-in and read/write the extension's sync file in the user's OneDrive app folder.
-- Optional `http://*/*` and `https://*/*` host permissions: connect to user-configured WebDAV or MCP endpoints. These permissions are requested for specific origins when needed.
+- Optional `http://*/*` and `https://*/*` host permissions: connect to user-configured WebDAV or MCP endpoints, fetch user- or model-requested `web_fetch` target URLs, and contact GitHub (`api.github.com` and `raw.githubusercontent.com`) when importing remote Skills. These permissions are requested for specific origins when needed.
+- Optional local companion host downloads (outside browser extension permissions): when the user explicitly installs OfficeCLI via the local Shell Native Host, the installer contacts `d.officecli.ai` and GitHub Releases (`github.com/iOfficeAI/OfficeCLI/releases/latest/download`).
 
 ## 7. User Controls
 
@@ -218,6 +222,9 @@ AI Studio++ 不运营用于收集扩展数据的后台服务。扩展不会出�
 - 当用户发送聊天消息、在侧边栏识图模式附加用户选择的图片、运行自动化任务，或允许扩展将选定上下文/工具结果回传到 Google AI Studio 对话时，传输给 Google AI Studio。
 - 用户配置 Gemini API Key 并发送侧边栏对话时，传输给 本地伴侣后端 / Gemini API。
 - 当用户调用内置联网搜索工具时，将搜索查询发送到 Bing（`cn.bing.com` 或 `www.bing.com`），并把结果标题、链接和摘要返回到当前 Google AI Studio 对话。
+- 当调用内置 `web_fetch` 工具时，向用户或模型指定的 `http://` 或 `https://` 目标 URL 发起请求（受可选主机权限保护），并将抓取的网页文本内容返回到当前 Google AI Studio 对话。
+- 当用户通过 GitHub Skill 导入器导入远程技能或检查更新时，向 GitHub（`api.github.com` 和 `raw.githubusercontent.com`）发起请求。
+- 仅当用户通过可选的本地 Shell Native Host 安装 OfficeCLI 工具时，安装器会向 OfficeCLI 镜像（`d.officecli.ai`）及 GitHub Releases（`github.com/iOfficeAI/OfficeCLI/releases/latest/download`）下载二进制文件。
 - 用户附加图片或视频进行多模态分析时，传输给本机多模态 Native Host，并由该 host 传输给用户配置的 OpenAI/Gemini 兼容端点。
 - 当用户启用同步时，传输给用户选择并配置的 WebDAV 服务器、Google Drive 应用数据空间或 OneDrive 应用文件夹。
 - 当用户测试或执行 MCP 工具时，传输给用户选择并配置的 MCP 端点。
@@ -245,7 +252,8 @@ AI Studio++ 请求以下 Chrome 权限：
 - `*://cn.bing.com/*` 和 `*://www.bing.com/*`：仅在用户请求联网搜索时运行内置搜索工具，并把结果标题、链接和摘要返回到当前 Google AI Studio 对话。
 - `https://accounts.google.com/*`、`https://oauth2.googleapis.com/*` 和 `https://www.googleapis.com/*`：完成用户批准的 Google Drive 同步登录，并在用户的 Google Drive 应用数据空间读写扩展同步文件。
 - `https://login.microsoftonline.com/*` 和 `https://graph.microsoft.com/*`：完成用户批准的 OneDrive 同步登录，并在用户的 OneDrive 应用文件夹读写扩展同步文件。
-- 可选的 `http://*/*` 和 `https://*/*` 主机权限：连接用户配置的 WebDAV 或 MCP 端点。扩展只会在需要时针对具体来源请求权限。
+- 可选的 `http://*/*` 和 `https://*/*` 主机权限：连接用户配置的 WebDAV 或 MCP 端点、通过 `web_fetch` 抓取用户或模型指定的目标 URL，以及在导入远程技能时访问 GitHub（`api.github.com` 和 `raw.githubusercontent.com`）。扩展只会在需要时针对具体来源请求权限。
+- 可选本地伴侣宿主下载（不属于浏览器扩展权限）：仅当用户主动通过本地 Shell Native Host 安装 OfficeCLI 时，安装器会访问 `d.officecli.ai` 及 GitHub Releases（`github.com/iOfficeAI/OfficeCLI/releases/latest/download`）。
 
 ## 7. 用户控制
 
