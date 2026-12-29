@@ -8,8 +8,13 @@ import {
   sendJson,
 } from './api-routes';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
+import {
+  CONSOLE_LOCALE_STORAGE_KEY,
+  serializeConsoleDictionariesForScript,
+} from './console-i18n';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
+import { isMainModuleUrl } from './server';
 
 const PREVIEW_JSON_HEADERS: Record<string, string> = {
   'Cache-Control': 'no-store',
@@ -106,8 +111,10 @@ function readFirebaseAppletConfig(cwd: string): Record<string, string> | null {
   }
 }
 
-function renderDashboardHtml(previewSessionToken: string): string {
+export function renderDashboardHtml(previewSessionToken: string): string {
   const escapedToken = JSON.stringify(previewSessionToken);
+  const serializedMessages = serializeConsoleDictionariesForScript();
+  const escapedLocaleStorageKey = JSON.stringify(CONSOLE_LOCALE_STORAGE_KEY);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -928,7 +935,7 @@ function renderDashboardHtml(previewSessionToken: string): string {
 </head>
 <body>
   <div class="app">
-    <aside class="sidebar" aria-label="Workspace navigation">
+    <aside class="sidebar" aria-label="Workspace navigation" data-i18n-aria-label="sidebar.ariaLabel">
       <div class="brand">
         <span class="brand-mark" aria-hidden="true">A+</span>
         <span>AI Studio++</span>
@@ -936,39 +943,39 @@ function renderDashboardHtml(previewSessionToken: string): string {
 
       <nav class="nav">
         <button type="button" class="nav-btn active" data-view="overview">
-          <span>Overview</span>
+          <span data-i18n="sidebar.nav.overview">Overview</span>
         </button>
         <button type="button" class="nav-btn" data-view="autoloop">
-          <span>Keyless Auto-Loop</span>
+          <span data-i18n="sidebar.nav.autoloop">Keyless Auto-Loop</span>
         </button>
         <button type="button" class="nav-btn" data-view="tools">
-          <span>Workspace Tools</span>
+          <span data-i18n="sidebar.nav.tools">Workspace Tools</span>
           <span id="nav-tools-count" class="nav-count">0</span>
         </button>
         <button type="button" class="nav-btn" data-view="mcp">
-          <span>MCP Servers</span>
+          <span data-i18n="sidebar.nav.mcp">MCP Servers</span>
           <span id="nav-mcp-count" class="nav-count">0</span>
         </button>
         <button type="button" class="nav-btn" data-view="gdrive">
-          <span>Google Drive Sync</span>
-          <span id="nav-gdrive-state" class="nav-count">Off</span>
+          <span data-i18n="sidebar.nav.gdrive">Google Drive Sync</span>
+          <span id="nav-gdrive-state" class="nav-count" data-i18n="gdrive.nav.off">Off</span>
         </button>
         <button type="button" class="nav-btn" data-view="playground">
-          <span>Gemini Playground</span>
+          <span data-i18n="sidebar.nav.playground">Gemini Playground</span>
         </button>
       </nav>
 
       <div class="sidebar-footer">
         <div class="sidebar-footer-line">
-          <span>Backend Port</span>
+          <span data-i18n="sidebar.footer.backendPort">Backend Port</span>
           <span id="sidebar-port" class="mono">3000</span>
         </div>
         <div class="sidebar-footer-line">
-          <span>Target Site</span>
+          <span data-i18n="sidebar.footer.targetSite">Target Site</span>
           <span class="mono">aistudio.google.com</span>
         </div>
         <div class="sidebar-footer-line" style="margin-top:6px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;color:var(--text-muted);">
-          <span>Apache-2.0 · Adapted from <a href="https://github.com/zhu1090093659/deepseek-pp" target="_blank" rel="noopener noreferrer" style="color:var(--text-secondary);text-decoration:underline;">DeepSeek++</a></span>
+          <span><span data-i18n="sidebar.footer.adaptedPrefix">Apache-2.0 · Adapted from </span><a href="https://github.com/zhu1090093659/deepseek-pp" target="_blank" rel="noopener noreferrer" style="color:var(--text-secondary);text-decoration:underline;">DeepSeek++</a><span data-i18n="sidebar.footer.adaptedSuffix"></span></span>
         </div>
       </div>
     </aside>
@@ -978,9 +985,15 @@ function renderDashboardHtml(previewSessionToken: string): string {
         <div class="breadcrumb">
           <span>AI Studio++</span>
           <span aria-hidden="true">/</span>
-          <span id="breadcrumb-title" class="breadcrumb-current">Overview</span>
+          <span id="breadcrumb-title" class="breadcrumb-current" data-i18n="sidebar.nav.overview">Overview</span>
         </div>
-        <button type="button" id="refresh-all-btn" class="btn btn-primary">Refresh Status</button>
+        <div class="row" style="flex-wrap:nowrap;">
+          <div id="lang-toggle" class="segmented" role="group" aria-label="Display language" data-i18n-aria-label="topbar.languageAriaLabel">
+            <button type="button" class="seg-btn lang-btn active" data-lang="en" aria-pressed="true">EN</button>
+            <button type="button" class="seg-btn lang-btn" data-lang="zh-CN" aria-pressed="false">中文</button>
+          </div>
+          <button type="button" id="refresh-all-btn" class="btn btn-primary" data-i18n="topbar.refreshStatus">Refresh Status</button>
+        </div>
       </header>
 
       <main class="main">
@@ -988,30 +1001,30 @@ function renderDashboardHtml(previewSessionToken: string): string {
         <section id="view-overview" class="view active">
           <div class="page-head">
             <div>
-              <h1 class="page-title">Local Backend &amp; Extension Workspace</h1>
-              <p class="page-desc">Open Google AI Studio, pick any model, and start chatting. AI Studio++ automatically syncs your memories, skills, and read-only MCPs (GitHub, Sentry, Cloudflare, or custom) without requiring a Gemini API key.</p>
+              <h1 class="page-title" data-i18n="overview.title">Local Backend &amp; Extension Workspace</h1>
+              <p class="page-desc" data-i18n="overview.desc">Open Google AI Studio, pick any model, and start chatting. AI Studio++ automatically syncs your memories, skills, and read-only MCPs (GitHub, Sentry, Cloudflare, or custom) without requiring a Gemini API key.</p>
             </div>
           </div>
 
           <div class="kpi-strip">
             <div class="kpi-cell">
-              <span class="kpi-label">Local Backend</span>
-              <span id="kpi-backend" class="kpi-value">Checking...</span>
-              <span id="kpi-backend-meta" class="kpi-meta">Waiting for health check</span>
+              <span class="kpi-label" data-i18n="overview.kpi.backendLabel">Local Backend</span>
+              <span id="kpi-backend" class="kpi-value" data-i18n="overview.kpi.backendChecking">Checking...</span>
+              <span id="kpi-backend-meta" class="kpi-meta" data-i18n="overview.kpi.backendWaiting">Waiting for health check</span>
             </div>
             <div class="kpi-cell">
-              <span class="kpi-label">Zero-Click Auto Mode</span>
-              <span id="kpi-keyless" class="kpi-value tone-ok">Ready</span>
-              <span id="kpi-keyless-meta" class="kpi-meta">Works with any AI Studio model</span>
+              <span class="kpi-label" data-i18n="overview.kpi.keylessLabel">Zero-Click Auto Mode</span>
+              <span id="kpi-keyless" class="kpi-value tone-ok" data-i18n="overview.kpi.keylessReady">Ready</span>
+              <span id="kpi-keyless-meta" class="kpi-meta" data-i18n="overview.kpi.keylessDefaultMeta">Works with any AI Studio model</span>
             </div>
             <div class="kpi-cell">
-              <span class="kpi-label">Local &amp; MCP Tools</span>
+              <span class="kpi-label" data-i18n="overview.kpi.toolsLabel">Local &amp; MCP Tools</span>
               <span id="kpi-tools" class="kpi-value">0</span>
               <span id="kpi-tools-meta" class="kpi-meta">0 MCP servers attached</span>
             </div>
             <div class="kpi-cell">
-              <span class="kpi-label">Chrome Bundle</span>
-              <span id="kpi-bundle" class="kpi-value">Checking...</span>
+              <span class="kpi-label" data-i18n="overview.kpi.bundleLabel">Chrome Bundle</span>
+              <span id="kpi-bundle" class="kpi-value" data-i18n="overview.kpi.bundleChecking">Checking...</span>
               <span id="kpi-bundle-meta" class="kpi-meta">dist/chrome-mv3</span>
             </div>
           </div>
@@ -1019,30 +1032,30 @@ function renderDashboardHtml(previewSessionToken: string): string {
           <div class="panel-grid">
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">Quick Start Guide</h2>
-                <button type="button" id="copy-setup-btn" class="btn btn-sm">Copy Commands</button>
+                <h2 class="panel-title" data-i18n="overview.quickstart.title">Quick Start Guide</h2>
+                <button type="button" id="copy-setup-btn" class="btn btn-sm" data-i18n="overview.quickstart.copyBtn">Copy Commands</button>
               </div>
               <div class="panel-body">
                 <ol class="step-list">
                   <li class="step-item">
                     <span class="step-num">1</span>
                     <div>
-                      <div class="step-title">Start the local backend on your computer</div>
-                      <div class="muted">Leave <span class="mono">GEMINI_API_KEY</span> blank in <span class="mono">.env</span> for 100% keyless mode on <span class="mono">aistudio.google.com</span>, or add a key to also enable Side Panel chat.</div>
+                      <div class="step-title" data-i18n="overview.quickstart.step1Title">Start the local backend on your computer</div>
+                      <div class="muted" data-i18n="overview.quickstart.step1Desc">Leave GEMINI_API_KEY blank in .env for 100% keyless mode on aistudio.google.com, or add a key to also enable Side Panel chat.</div>
                     </div>
                   </li>
                   <li class="step-item">
                     <span class="step-num">2</span>
                     <div>
-                      <div class="step-title">Load the unpacked extension in Chrome or Edge</div>
-                      <div class="muted">Open <span class="mono">chrome://extensions</span>, enable Developer Mode, click <strong>Load unpacked</strong>, and select <span class="mono">dist/chrome-mv3</span>.</div>
+                      <div class="step-title" data-i18n="overview.quickstart.step2Title">Load the unpacked extension in Chrome or Edge</div>
+                      <div class="muted" data-i18n="overview.quickstart.step2Desc">Open chrome://extensions, enable Developer Mode, click Load unpacked, and select dist/chrome-mv3.</div>
                     </div>
                   </li>
                   <li class="step-item">
                     <span class="step-num">3</span>
                     <div>
-                      <div class="step-title">Pair once, then just open AI Studio &amp; chat</div>
-                      <div class="muted">Paste your terminal pairing token once under <strong>Settings &rarr; Local Backend</strong>. After that, open <span class="mono">aistudio.google.com</span>, choose any model, and start chatting — context sync, read-only MCPs, auto-memory, and reusable skills run automatically.</div>
+                      <div class="step-title" data-i18n="overview.quickstart.step3Title">Pair once, then just open AI Studio &amp; chat</div>
+                      <div class="muted" data-i18n="overview.quickstart.step3Desc">Paste your terminal pairing token once under Settings → Local Backend. After that, open aistudio.google.com, choose any model, and start chatting — context sync, read-only MCPs, auto-memory, and reusable skills run automatically.</div>
                     </div>
                   </li>
                 </ol>
@@ -1054,12 +1067,12 @@ npm run build:chrome</pre>
 
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">Extension Manifest Verification</h2>
+                <h2 class="panel-title" data-i18n="overview.manifest.title">Extension Manifest Verification</h2>
               </div>
               <div class="panel-body">
-                <div id="manifest-details" class="muted">Loading manifest details...</div>
+                <div id="manifest-details" class="muted" data-i18n="overview.manifest.loading">Loading manifest details...</div>
                 <div id="workspace-root-box" class="notice">
-                  <span>Workspace root</span>
+                  <span data-i18n="overview.manifest.workspaceRoot">Workspace root</span>
                   <span id="overview-shell-root" class="mono">-</span>
                 </div>
               </div>
@@ -1071,37 +1084,37 @@ npm run build:chrome</pre>
         <section id="view-autoloop" class="view">
           <div class="page-head">
             <div>
-              <h1 class="page-title">Zero-Click Auto-Loop, Memories &amp; Skills</h1>
-              <p class="page-desc">Automatically active on every Google AI Studio chat for any model you select — zero API key required.</p>
+              <h1 class="page-title" data-i18n="autoloop.title">Zero-Click Auto-Loop, Memories &amp; Skills</h1>
+              <p class="page-desc" data-i18n="autoloop.desc">Automatically active on every Google AI Studio chat for any model you select — zero API key required.</p>
             </div>
           </div>
 
           <div class="panel-grid">
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">What Happens Automatically</h2>
+                <h2 class="panel-title" data-i18n="autoloop.auto.title">What Happens Automatically</h2>
               </div>
               <div class="panel-body">
                 <ol class="step-list">
                   <li class="step-item">
                     <span class="step-num">1</span>
                     <div>
-                      <div class="step-title">Auto-Synced System Instructions</div>
-                      <div class="muted">Whenever you open a new chat on <span class="mono">aistudio.google.com</span>, AI Studio++ automatically populates System Instructions with your Memories, Active Preset, Skills, and local/MCP tool list (skipping if you typed your own custom instructions).</div>
+                      <div class="step-title" data-i18n="autoloop.auto.step1Title">Auto-Synced System Instructions</div>
+                      <div class="muted" data-i18n="autoloop.auto.step1Desc">Whenever you open a new chat on aistudio.google.com, AI Studio++ automatically populates System Instructions with your Memories, Active Preset, Skills, and local/MCP tool list (skipping if you typed your own custom instructions).</div>
                     </div>
                   </li>
                   <li class="step-item">
                     <span class="step-num">2</span>
                     <div>
-                      <div class="step-title">Hands-Free Read-Only Tools &amp; MCPs</div>
-                      <div class="muted">Read-only workspace tools and <strong>Strict Read-Only</strong> MCP servers (GitHub, Sentry, Cloudflare, custom) execute automatically and return results to AI Studio (up to 8 steps). File writes, shell commands, and write-capable MCPs pause for your explicit click on <strong>Approve &amp; Send Back</strong>.</div>
+                      <div class="step-title" data-i18n="autoloop.auto.step2Title">Hands-Free Read-Only Tools &amp; MCPs</div>
+                      <div class="muted" data-i18n="autoloop.auto.step2Desc">Read-only workspace tools and Strict Read-Only MCP servers (GitHub, Sentry, Cloudflare, custom) execute automatically and return results to AI Studio (up to 8 steps). File writes, shell commands, and write-capable MCPs pause for your explicit click on Approve &amp; Send Back.</div>
                     </div>
                   </li>
                   <li class="step-item">
                     <span class="step-num">3</span>
                     <div>
-                      <div class="step-title">Auto-Saved Memories &amp; Reusable Skills</div>
-                      <div class="muted">As you chat, the model saves durable preferences and project facts via <span class="mono">memory_save</span> and creates reusable slash-command skills via <span class="mono">skill_draft_create</span> whenever you ask or establish a repeatable workflow — saved straight to your Side Panel library.</div>
+                      <div class="step-title" data-i18n="autoloop.auto.step3Title">Auto-Saved Memories &amp; Reusable Skills</div>
+                      <div class="muted" data-i18n="autoloop.auto.step3Desc">As you chat, the model saves durable preferences and project facts via memory_save and creates reusable slash-command skills via skill_draft_create whenever you ask or establish a repeatable workflow — saved straight to your Side Panel library.</div>
                     </div>
                   </li>
                 </ol>
@@ -1110,13 +1123,13 @@ npm run build:chrome</pre>
 
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">Test Keyless Tool Runner Live</h2>
+                <h2 class="panel-title" data-i18n="autoloop.runner.title">Test Keyless Tool Runner Live</h2>
               </div>
               <div class="panel-body">
-                <div class="muted">Run a real read-only local workspace tool right now (zero Gemini API key required) and preview the exact XML block returned to Google AI Studio.</div>
+                <div class="muted" data-i18n="autoloop.runner.desc">Run a real read-only local workspace tool right now (zero Gemini API key required) and preview the exact XML block returned to Google AI Studio.</div>
                 <div class="row">
-                  <input id="quick-path-input" class="input" value="." placeholder="Relative path inside workspace (e.g. . or packages)" style="flex:1;" />
-                  <button type="button" id="run-list-tool-btn" class="btn btn-primary">Run Workspace List</button>
+                  <input id="quick-path-input" class="input" value="." placeholder="Relative path inside workspace (e.g. . or packages)" data-i18n-placeholder="autoloop.runner.pathPlaceholder" style="flex:1;" />
+                  <button type="button" id="run-list-tool-btn" class="btn btn-primary" data-i18n="autoloop.runner.runBtn">Run Workspace List</button>
                 </div>
                 <pre id="quick-tool-output" class="code">Click "Run Workspace List" to test keyless local tool execution.</pre>
               </div>
@@ -1128,31 +1141,31 @@ npm run build:chrome</pre>
         <section id="view-tools" class="view">
           <div class="page-head">
             <div>
-              <h1 class="page-title">Workspace &amp; MCP Tools</h1>
-              <p class="page-desc">All local file, shell, and MCP tools currently exposed to Google AI Studio and the extension side panel.</p>
+              <h1 class="page-title" data-i18n="tools.title">Workspace &amp; MCP Tools</h1>
+              <p class="page-desc" data-i18n="tools.desc">All local file, shell, and MCP tools currently exposed to Google AI Studio and the extension side panel.</p>
             </div>
             <div class="row">
-              <div class="segmented" role="tablist" aria-label="Filter tools by approval policy">
-                <button type="button" class="seg-btn active" data-tool-filter="all">All</button>
-                <button type="button" class="seg-btn" data-tool-filter="readonly">Read-Only</button>
-                <button type="button" class="seg-btn" data-tool-filter="approval">Approval Required</button>
+              <div class="segmented" role="tablist" aria-label="Filter tools by approval policy" data-i18n-aria-label="tools.filterAriaLabel">
+                <button type="button" class="seg-btn active" data-tool-filter="all" data-i18n="tools.filter.all">All</button>
+                <button type="button" class="seg-btn" data-tool-filter="readonly" data-i18n="tools.filter.readonly">Read-Only</button>
+                <button type="button" class="seg-btn" data-tool-filter="approval" data-i18n="tools.filter.approval">Approval Required</button>
               </div>
             </div>
           </div>
 
           <div class="panel">
             <div class="panel-head">
-              <input id="tool-search-input" class="input" placeholder="Search tools by name or description..." style="max-width:340px;" />
-              <span id="tools-table-meta" class="muted">0 tools</span>
+              <input id="tool-search-input" class="input" placeholder="Search tools by name or description..." data-i18n-placeholder="tools.searchPlaceholder" style="max-width:340px;" />
+              <span id="tools-table-meta" class="muted" data-i18n="tools.table.countInitial">0 tools</span>
             </div>
             <div class="table-wrap">
               <table>
                 <thead>
                   <tr>
-                    <th>Tool Name</th>
-                    <th>Description</th>
-                    <th>Policy</th>
-                    <th class="text-right">Action</th>
+                    <th data-i18n="tools.table.colName">Tool Name</th>
+                    <th data-i18n="tools.table.colDesc">Description</th>
+                    <th data-i18n="tools.table.colPolicy">Policy</th>
+                    <th class="text-right" data-i18n="tools.table.colAction">Action</th>
                   </tr>
                 </thead>
                 <tbody id="tools-tbody"></tbody>
@@ -1162,17 +1175,17 @@ npm run build:chrome</pre>
 
           <div id="tool-runner-panel" class="panel" style="display:none;">
             <div class="panel-head">
-              <h2 id="tool-runner-title" class="panel-title">Run Tool</h2>
-              <button type="button" id="close-runner-btn" class="btn btn-sm">Close</button>
+              <h2 id="tool-runner-title" class="panel-title" data-i18n="tools.runner.titleDefault">Run Tool</h2>
+              <button type="button" id="close-runner-btn" class="btn btn-sm" data-i18n="tools.runner.closeBtn">Close</button>
             </div>
             <div class="panel-body">
               <div class="field">
-                <label for="tool-runner-args">JSON Arguments</label>
+                <label for="tool-runner-args" data-i18n="tools.runner.argsLabel">JSON Arguments</label>
                 <textarea id="tool-runner-args" class="textarea mono">{}</textarea>
               </div>
               <div class="row" style="justify-content:space-between;">
                 <span id="tool-runner-policy" class="muted"></span>
-                <button type="button" id="execute-runner-btn" class="btn btn-primary">Execute Tool</button>
+                <button type="button" id="execute-runner-btn" class="btn btn-primary" data-i18n="tools.runner.executeBtn">Execute Tool</button>
               </div>
               <pre id="tool-runner-output" class="code" style="display:none;"></pre>
             </div>
@@ -1183,25 +1196,25 @@ npm run build:chrome</pre>
         <section id="view-mcp" class="view">
           <div class="page-head">
             <div>
-              <h1 class="page-title">Read-Only &amp; Custom MCP Servers</h1>
-              <p class="page-desc">Connect GitHub, Sentry, Cloudflare, or any custom HTTP/stdio MCP server. Strict Read-Only Mode blocks all mutating or destructive tools and lets safe read-only queries run automatically.</p>
+              <h1 class="page-title" data-i18n="mcp.title">Read-Only &amp; Custom MCP Servers</h1>
+              <p class="page-desc" data-i18n="mcp.desc">Connect GitHub, Sentry, Cloudflare, or any custom HTTP/stdio MCP server. Strict Read-Only Mode blocks all mutating or destructive tools and lets safe read-only queries run automatically.</p>
             </div>
           </div>
 
           <div class="panel-grid">
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">Registered Servers</h2>
-                <span id="mcp-table-meta" class="muted">0 servers</span>
+                <h2 class="panel-title" data-i18n="mcp.registered.title">Registered Servers</h2>
+                <span id="mcp-table-meta" class="muted" data-i18n="mcp.registered.countInitial">0 servers</span>
               </div>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Server</th>
-                      <th>Mode &amp; Transport</th>
-                      <th>Status</th>
-                      <th class="text-right">Actions</th>
+                      <th data-i18n="mcp.registered.colServer">Server</th>
+                      <th data-i18n="mcp.registered.colMode">Mode &amp; Transport</th>
+                      <th data-i18n="mcp.registered.colStatus">Status</th>
+                      <th class="text-right" data-i18n="mcp.registered.colActions">Actions</th>
                     </tr>
                   </thead>
                   <tbody id="mcp-tbody"></tbody>
@@ -1211,49 +1224,49 @@ npm run build:chrome</pre>
 
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">Add MCP Server</h2>
+                <h2 class="panel-title" data-i18n="mcp.add.title">Add MCP Server</h2>
               </div>
               <div class="panel-body" style="gap:12px;padding:16px 20px;">
                 <div class="field">
-                  <label>Quick Read-Only Presets</label>
+                  <label data-i18n="mcp.add.presetsLabel">Quick Read-Only Presets</label>
                   <div id="mcp-presets-grid" class="preset-grid"></div>
                 </div>
                 <form id="mcp-form" style="display:grid;gap:10px;">
                   <div class="field">
-                    <label for="mcp-name">Server Name</label>
-                    <input id="mcp-name" class="input" placeholder="e.g. github, sentry, cloudflare" required />
+                    <label for="mcp-name" data-i18n="mcp.form.nameLabel">Server Name</label>
+                    <input id="mcp-name" class="input" placeholder="e.g. github, sentry, cloudflare" data-i18n-placeholder="mcp.form.namePlaceholder" required />
                   </div>
                   <div class="field">
-                    <label for="mcp-transport">Transport</label>
+                    <label for="mcp-transport" data-i18n="mcp.form.transportLabel">Transport</label>
                     <select id="mcp-transport" class="select">
-                      <option value="http">http (remote or local JSON-RPC endpoint)</option>
-                      <option value="stdio">stdio (local CLI / npx command)</option>
+                      <option value="http" data-i18n="mcp.form.transportHttp">http (remote or local JSON-RPC endpoint)</option>
+                      <option value="stdio" data-i18n="mcp.form.transportStdio">stdio (local CLI / npx command)</option>
                     </select>
                   </div>
                   <div class="field">
-                    <label id="mcp-command-label" for="mcp-command">HTTP MCP Endpoint URL</label>
+                    <label id="mcp-command-label" for="mcp-command" data-i18n="mcp.form.commandLabelHttp">HTTP MCP Endpoint URL</label>
                     <input id="mcp-command" class="input mono" placeholder="https://api.githubcopilot.com/mcp/" required />
                   </div>
                   <div id="mcp-args-field" class="field" style="display:none;">
-                    <label for="mcp-args">Arguments (space-separated, for stdio)</label>
+                    <label for="mcp-args" data-i18n="mcp.form.argsLabel">Arguments (space-separated, for stdio)</label>
                     <input id="mcp-args" class="input mono" placeholder="-y @modelcontextprotocol/server-filesystem ." />
                   </div>
                   <div id="mcp-auth-field" class="field">
-                    <label for="mcp-auth-header">Authorization Header (optional, kept local)</label>
-                    <input id="mcp-auth-header" type="password" class="input mono" placeholder="Bearer ghp_... (or raw token)" autocomplete="off" />
+                    <label for="mcp-auth-header" data-i18n="mcp.form.authLabel">Authorization Header (optional, kept local)</label>
+                    <input id="mcp-auth-header" type="password" class="input mono" placeholder="Bearer ghp_... (or raw token)" data-i18n-placeholder="mcp.form.authPlaceholder" autocomplete="off" />
                   </div>
                   <div id="mcp-env-field" class="field" style="display:none;">
-                    <label for="mcp-env">Environment Variables (optional, one KEY=VALUE per line)</label>
+                    <label for="mcp-env" data-i18n="mcp.form.envLabel">Environment Variables (optional, one KEY=VALUE per line)</label>
                     <textarea id="mcp-env" class="textarea mono" style="min-height:64px;" placeholder="GITHUB_PERSONAL_ACCESS_TOKEN=ghp_..."></textarea>
                   </div>
                   <label class="check-card" for="mcp-readonly">
                     <input id="mcp-readonly" type="checkbox" checked />
                     <div>
-                      <div style="font-size:12px;font-weight:600;color:var(--text);">Strict Read-Only Mode (Recommended)</div>
-                      <div class="muted">Fail-closed filter blocks write, edit, create, delete, merge, and deploy tools. Allowed read-only tools execute automatically in AI Studio Auto-Loop.</div>
+                      <div style="font-size:12px;font-weight:600;color:var(--text);" data-i18n="mcp.form.readonlyTitle">Strict Read-Only Mode (Recommended)</div>
+                      <div class="muted" data-i18n="mcp.form.readonlyDesc">Fail-closed filter blocks write, edit, create, delete, merge, and deploy tools. Allowed read-only tools execute automatically in AI Studio Auto-Loop.</div>
                     </div>
                   </label>
-                  <button type="submit" class="btn btn-primary">Register Server</button>
+                  <button type="submit" class="btn btn-primary" data-i18n="mcp.form.submitBtn">Register Server</button>
                 </form>
               </div>
             </div>
@@ -1264,18 +1277,18 @@ npm run build:chrome</pre>
         <section id="view-gdrive" class="view">
           <div class="page-head">
             <div>
-              <h1 class="page-title">Google Drive Auto-Sync</h1>
-              <p class="page-desc">Automatically back up your AI Studio++ workspace and Read-Only MCP server catalog in a private Google Drive app folder. Secrets and API tokens are stripped locally and never uploaded.</p>
+              <h1 class="page-title" data-i18n="gdrive.title">Google Drive Auto-Sync</h1>
+              <p class="page-desc" data-i18n="gdrive.desc">Automatically back up your AI Studio++ workspace and Read-Only MCP server catalog in a private Google Drive app folder. Secrets and API tokens are stripped locally and never uploaded.</p>
             </div>
           </div>
 
           <div id="gdrive-signed-out" class="panel">
             <div class="panel-head">
-              <h2 class="panel-title">Connect Google Drive</h2>
-              <span class="muted">Private App Data Folder</span>
+              <h2 class="panel-title" data-i18n="gdrive.signedOut.title">Connect Google Drive</h2>
+              <span class="muted" data-i18n="gdrive.signedOut.badge">Private App Data Folder</span>
             </div>
             <div class="panel-body">
-              <div style="font-size:14px;color:var(--text-secondary);max-width:66ch;">
+              <div style="font-size:14px;color:var(--text-secondary);max-width:66ch;" data-i18n="gdrive.signedOut.intro">
                 Sign in with Google to enable automatic cloud backup in your private Google Drive app folder. AI Studio++ only accesses its own hidden app data folder and cannot read, modify, or delete any of your personal Google Drive files.
               </div>
               <div id="gdrive-auth-notice" class="notice" style="display:none;"></div>
@@ -1290,41 +1303,41 @@ npm run build:chrome</pre>
                       <path fill="none" d="M0 0h48v48H0z"></path>
                     </svg>
                   </span>
-                  <span>Sign in with Google</span>
+                  <span data-i18n="gdrive.signedOut.signInBtn">Sign in with Google</span>
                 </button>
               </div>
-              <div class="muted">For extension Memories, Skills, Presets &amp; Projects auto-sync, you can also enable Auto-Sync in the Chrome Side Panel under <strong>Settings &rarr; Data</strong>.</div>
+              <div class="muted" data-i18n="gdrive.signedOut.sidepanelNote">For extension Memories, Skills, Presets &amp; Projects auto-sync, you can also enable Auto-Sync in the Chrome Side Panel under Settings → Data.</div>
             </div>
           </div>
 
           <div id="gdrive-signed-in" class="panel-grid" style="display:none;">
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">Connected Google Drive Account</h2>
-                <button type="button" id="gdrive-signout-btn" class="btn btn-sm">Sign Out</button>
+                <h2 class="panel-title" data-i18n="gdrive.signedIn.title">Connected Google Drive Account</h2>
+                <button type="button" id="gdrive-signout-btn" class="btn btn-sm" data-i18n="gdrive.signedIn.signOutBtn">Sign Out</button>
               </div>
               <div class="panel-body">
                 <div class="notice">
                   <div>
-                    <div id="gdrive-user-name" style="font-weight:600;color:var(--text);">Signed in</div>
+                    <div id="gdrive-user-name" style="font-weight:600;color:var(--text);" data-i18n="gdrive.signedIn.defaultUser">Signed in</div>
                     <div id="gdrive-user-email" class="muted"></div>
                   </div>
-                  <span class="tone-ok" style="font-size:12px;font-weight:600;">Google Drive Connected</span>
+                  <span class="tone-ok" style="font-size:12px;font-weight:600;" data-i18n="gdrive.signedIn.connectedBadge">Google Drive Connected</span>
                 </div>
 
                 <label class="check-card" for="gdrive-autosync-toggle">
                   <input id="gdrive-autosync-toggle" type="checkbox" checked />
                   <div>
-                    <div style="font-size:12px;font-weight:600;color:var(--text);">Auto-Sync on Workspace Changes</div>
-                    <div class="muted">Automatically uploads secret-redacted MCP server configurations to Google Drive whenever you add or remove servers and every 15 minutes while open.</div>
+                    <div style="font-size:12px;font-weight:600;color:var(--text);" data-i18n="gdrive.signedIn.autoSyncTitle">Auto-Sync on Workspace Changes</div>
+                    <div class="muted" data-i18n="gdrive.signedIn.autoSyncDesc">Automatically uploads secret-redacted MCP server configurations to Google Drive whenever you add or remove servers and every 15 minutes while open.</div>
                   </div>
                 </label>
 
                 <div class="row">
-                  <button type="button" id="gdrive-sync-now-btn" class="btn btn-primary">Sync Now to Drive</button>
-                  <button type="button" id="gdrive-restore-btn" class="btn">Restore from Drive</button>
-                  <button type="button" id="gdrive-refresh-btn" class="btn">Refresh</button>
-                  <button type="button" id="gdrive-delete-btn" class="btn btn-danger" style="display:none;">Delete Backup</button>
+                  <button type="button" id="gdrive-sync-now-btn" class="btn btn-primary" data-i18n="gdrive.signedIn.syncNowBtn">Sync Now to Drive</button>
+                  <button type="button" id="gdrive-restore-btn" class="btn" data-i18n="gdrive.signedIn.restoreBtn">Restore from Drive</button>
+                  <button type="button" id="gdrive-refresh-btn" class="btn" data-i18n="gdrive.signedIn.refreshBtn">Refresh</button>
+                  <button type="button" id="gdrive-delete-btn" class="btn btn-danger" style="display:none;" data-i18n="gdrive.signedIn.deleteBtn">Delete Backup</button>
                 </div>
                 <div id="gdrive-status-notice" class="notice" style="display:none;"></div>
               </div>
@@ -1332,11 +1345,11 @@ npm run build:chrome</pre>
 
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">Remote Backup Status</h2>
+                <h2 class="panel-title" data-i18n="gdrive.remote.title">Remote Backup Status</h2>
                 <span class="mono muted">appDataFolder</span>
               </div>
               <div class="panel-body">
-                <div id="gdrive-remote-state" class="muted">Checking Google Drive app folder...</div>
+                <div id="gdrive-remote-state" class="muted" data-i18n="gdrive.remote.checking">Checking Google Drive app folder...</div>
               </div>
             </div>
           </div>
@@ -1346,21 +1359,21 @@ npm run build:chrome</pre>
         <section id="view-playground" class="view">
           <div class="page-head">
             <div>
-              <h1 class="page-title">Local Gemini Playground</h1>
-              <p class="page-desc">Optional API mode for testing streaming Gemini responses and native function calling through your local backend.</p>
+              <h1 class="page-title" data-i18n="playground.title">Local Gemini Playground</h1>
+              <p class="page-desc" data-i18n="playground.desc">Optional API mode for testing streaming Gemini responses and native function calling through your local backend.</p>
             </div>
             <div class="row">
-              <select id="model-select" class="select" aria-label="Gemini model" style="width:auto;"></select>
-              <select id="thinking-select" class="select" aria-label="Thinking level" style="width:auto;">
-                <option value="low">Thinking: Low</option>
-                <option value="medium" selected>Thinking: Medium</option>
-                <option value="high">Thinking: High</option>
+              <select id="model-select" class="select" aria-label="Gemini model" data-i18n-aria-label="playground.modelAriaLabel" style="width:auto;"></select>
+              <select id="thinking-select" class="select" aria-label="Thinking level" data-i18n-aria-label="playground.thinkingAriaLabel" style="width:auto;">
+                <option value="low" data-i18n="playground.thinking.low">Thinking: Low</option>
+                <option value="medium" selected data-i18n="playground.thinking.medium">Thinking: Medium</option>
+                <option value="high" data-i18n="playground.thinking.high">Thinking: High</option>
               </select>
             </div>
           </div>
 
           <div id="playground-key-notice" class="notice" style="display:none;">
-            <span><strong>GEMINI_API_KEY is not set.</strong> Keyless Mode on aistudio.google.com still works without a key — add <span class="mono">GEMINI_API_KEY</span> to <span class="mono">.env</span> only if you want to chat here or in the Side Panel.</span>
+            <span data-i18n="playground.keyNotice">GEMINI_API_KEY is not set. Keyless Mode on aistudio.google.com still works without a key — add GEMINI_API_KEY to .env only if you want to chat here or in the Side Panel.</span>
           </div>
 
           <div class="panel">
@@ -1368,16 +1381,16 @@ npm run build:chrome</pre>
               <div id="messages" class="transcript"></div>
               <div id="approval-container"></div>
               <form id="chat-form" style="display:grid;gap:12px;">
-                <textarea id="prompt-input" class="textarea" placeholder="Ask Gemini to inspect files in the workspace or answer a question..."></textarea>
+                <textarea id="prompt-input" class="textarea" placeholder="Ask Gemini to inspect files in the workspace or answer a question..." data-i18n-placeholder="playground.promptPlaceholder"></textarea>
                 <div class="row" style="justify-content:space-between;">
                   <label class="row muted" style="gap:6px;cursor:pointer;">
                     <input id="tools-toggle" type="checkbox" checked />
-                    <span>Enable local workspace &amp; MCP tools</span>
+                    <span data-i18n="playground.toolsToggle">Enable local workspace &amp; MCP tools</span>
                   </label>
                   <div class="row">
-                    <button type="button" id="clear-btn" class="btn">Clear</button>
-                    <button type="button" id="stop-btn" class="btn btn-danger" style="display:none;">Stop</button>
-                    <button type="submit" id="send-btn" class="btn btn-primary">Send Message</button>
+                    <button type="button" id="clear-btn" class="btn" data-i18n="playground.clearBtn">Clear</button>
+                    <button type="button" id="stop-btn" class="btn btn-danger" style="display:none;" data-i18n="playground.stopBtn">Stop</button>
+                    <button type="submit" id="send-btn" class="btn btn-primary" data-i18n="playground.sendBtn">Send Message</button>
                   </div>
                 </div>
               </form>
@@ -1390,11 +1403,11 @@ npm run build:chrome</pre>
 
   <div id="confirm-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
     <div class="modal-card">
-      <div id="confirm-modal-title" class="modal-head">Confirm Action</div>
+      <div id="confirm-modal-title" class="modal-head" data-i18n="modal.defaultTitle">Confirm Action</div>
       <div id="confirm-modal-body" class="modal-body"></div>
       <div class="modal-actions">
-        <button type="button" id="confirm-modal-cancel" class="btn">Cancel</button>
-        <button type="button" id="confirm-modal-ok" class="btn btn-primary">Confirm</button>
+        <button type="button" id="confirm-modal-cancel" class="btn" data-i18n="modal.cancel">Cancel</button>
+        <button type="button" id="confirm-modal-ok" class="btn btn-primary" data-i18n="modal.confirm">Confirm</button>
       </div>
     </div>
   </div>
@@ -1403,16 +1416,35 @@ npm run build:chrome</pre>
 
   <script>
     const PREVIEW_TOKEN = ${escapedToken};
-    const VIEW_TITLES = {
-      overview: 'Overview',
-      autoloop: 'Keyless Auto-Loop',
-      tools: 'Workspace Tools',
-      mcp: 'MCP Servers',
-      gdrive: 'Google Drive Sync',
-      playground: 'Gemini Playground',
+    const I18N_MESSAGES = ${serializedMessages};
+    const LOCALE_STORAGE_KEY = ${escapedLocaleStorageKey};
+    const VIEW_TITLE_KEYS = {
+      overview: 'sidebar.nav.overview',
+      autoloop: 'sidebar.nav.autoloop',
+      tools: 'sidebar.nav.tools',
+      mcp: 'sidebar.nav.mcp',
+      gdrive: 'sidebar.nav.gdrive',
+      playground: 'sidebar.nav.playground',
     };
 
+    function normalizeLocale(input) {
+      if (typeof input === 'string' && input.trim().toLowerCase().startsWith('zh')) {
+        return 'zh-CN';
+      }
+      return 'en';
+    }
+
+    function resolveInitialLocale() {
+      try {
+        const saved = localStorage.getItem(LOCALE_STORAGE_KEY);
+        if (saved === 'en' || saved === 'zh-CN') return saved;
+      } catch {}
+      const browserLang = (navigator.language || (Array.isArray(navigator.languages) && navigator.languages[0]) || 'en');
+      return normalizeLocale(browserLang);
+    }
+
     const state = {
+      locale: resolveInitialLocale(),
       activeView: 'overview',
       tools: [],
       toolFilter: 'all',
@@ -1420,11 +1452,56 @@ npm run build:chrome</pre>
       selectedTool: null,
       mcpServers: [],
       mcpPresets: [],
+      selectedPresetId: null,
       messages: [],
       streaming: false,
       activeRequestId: null,
       pendingApprovals: [],
+      lastStatusData: null,
+      lastStatusError: null,
+      manifestLoaded: false,
+      lastManifest: null,
+      quickToolOutputPristine: true,
+      gdriveRemoteLoading: false,
     };
+
+    function hasMessage(key) {
+      const dict = I18N_MESSAGES[state.locale] || I18N_MESSAGES.en;
+      return Object.prototype.hasOwnProperty.call(dict, key)
+        || Object.prototype.hasOwnProperty.call(I18N_MESSAGES.en, key);
+    }
+
+    function t(key, params) {
+      const dict = I18N_MESSAGES[state.locale] || I18N_MESSAGES.en;
+      const template = Object.prototype.hasOwnProperty.call(dict, key)
+        ? dict[key]
+        : (Object.prototype.hasOwnProperty.call(I18N_MESSAGES.en, key) ? I18N_MESSAGES.en[key] : key);
+      if (!params) return template;
+      return template.replace(/\\{([a-zA-Z0-9_]+)\\}/g, (match, name) => (
+        Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match
+      ));
+    }
+
+    function getLocalizedPreset(preset) {
+      const labelKey = 'preset.' + preset.id + '.label';
+      const descKey = 'preset.' + preset.id + '.description';
+      const headerKey = 'preset.' + preset.id + '.headerPlaceholder';
+      return {
+        label: hasMessage(labelKey) ? t(labelKey) : preset.label,
+        description: hasMessage(descKey) ? t(descKey) : preset.description,
+        headerPlaceholder: preset.headerPlaceholder !== undefined
+          ? (hasMessage(headerKey) ? t(headerKey) : preset.headerPlaceholder)
+          : undefined,
+      };
+    }
+
+    function getLocalizedToolDescription(tool) {
+      if (tool && tool.provider === 'local-shell') {
+        const descKey = 'tool.' + tool.name + '.description';
+        if (hasMessage(descKey)) return t(descKey);
+      }
+      return (tool && tool.description) || '-';
+    }
 
     let toastTimer = null;
     function showToast(text) {
@@ -1445,7 +1522,7 @@ npm run build:chrome</pre>
 
     function switchView(viewId) {
       state.activeView = viewId;
-      document.getElementById('breadcrumb-title').textContent = VIEW_TITLES[viewId] || 'Overview';
+      document.getElementById('breadcrumb-title').textContent = t(VIEW_TITLE_KEYS[viewId] || 'sidebar.nav.overview');
       for (const btn of document.querySelectorAll('.nav-btn')) {
         btn.classList.toggle('active', btn.dataset.view === viewId);
       }
@@ -1461,7 +1538,9 @@ npm run build:chrome</pre>
     function syncMcpTransportFields() {
       const transport = document.getElementById('mcp-transport').value;
       const isHttp = transport === 'http';
-      document.getElementById('mcp-command-label').textContent = isHttp ? 'HTTP MCP Endpoint URL' : 'Local CLI Command';
+      document.getElementById('mcp-command-label').textContent = t(
+        isHttp ? 'mcp.form.commandLabelHttp' : 'mcp.form.commandLabelStdio',
+      );
       document.getElementById('mcp-args-field').style.display = isHttp ? 'none' : 'grid';
       document.getElementById('mcp-env-field').style.display = isHttp ? 'none' : 'grid';
       document.getElementById('mcp-auth-field').style.display = isHttp ? 'grid' : 'none';
@@ -1475,18 +1554,21 @@ npm run build:chrome</pre>
       const grid = document.getElementById('mcp-presets-grid');
       grid.replaceChildren();
       for (const preset of state.mcpPresets) {
+        const localized = getLocalizedPreset(preset);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'preset-btn';
         btn.dataset.presetId = preset.id;
         const title = document.createElement('span');
         title.className = 'preset-btn-title';
-        title.textContent = preset.label;
+        title.textContent = localized.label;
         const desc = document.createElement('span');
         desc.className = 'preset-btn-desc';
-        desc.textContent = preset.description;
+        desc.textContent = localized.description;
         btn.append(title, desc);
         btn.addEventListener('click', () => {
+          const currentLocalized = getLocalizedPreset(preset);
+          state.selectedPresetId = preset.id;
           document.getElementById('mcp-name').value = preset.name || '';
           document.getElementById('mcp-transport').value = preset.transport || 'http';
           syncMcpTransportFields();
@@ -1495,22 +1577,65 @@ npm run build:chrome</pre>
             : (preset.command || '');
           document.getElementById('mcp-args').value = Array.isArray(preset.args) ? preset.args.join(' ') : '';
           document.getElementById('mcp-readonly').checked = preset.readOnly !== false;
-          if (preset.headerPlaceholder) {
-            document.getElementById('mcp-auth-header').placeholder = preset.headerPlaceholder;
+          if (currentLocalized.headerPlaceholder) {
+            document.getElementById('mcp-auth-header').placeholder = currentLocalized.headerPlaceholder;
           }
-          showToast('Loaded ' + preset.label + ' preset (Strict Read-Only)');
+          showToast(t('toast.presetLoaded', { label: currentLocalized.label }));
         });
         grid.appendChild(btn);
+      }
+      if (state.selectedPresetId) {
+        const activePreset = state.mcpPresets.find((p) => p.id === state.selectedPresetId);
+        if (activePreset) {
+          const localizedActive = getLocalizedPreset(activePreset);
+          if (localizedActive.headerPlaceholder) {
+            document.getElementById('mcp-auth-header').placeholder = localizedActive.headerPlaceholder;
+          }
+        }
+      }
+    }
+
+    function renderStatusKpis() {
+      if (state.lastStatusData) {
+        const statusData = state.lastStatusData;
+        document.getElementById('sidebar-port').textContent = String(statusData.port);
+        const kpiBackend = document.getElementById('kpi-backend');
+        kpiBackend.textContent = t('overview.kpi.backendOnline');
+        kpiBackend.className = 'kpi-value tone-ok';
+        document.getElementById('kpi-backend-meta').textContent = t('overview.kpi.backendMeta', { port: statusData.port });
+
+        document.getElementById('kpi-keyless-meta').textContent = t(
+          statusData.geminiApiKeyConfigured
+            ? 'overview.kpi.keylessWithApiMeta'
+            : 'overview.kpi.keylessNoKeyMeta',
+        );
+        document.getElementById('playground-key-notice').style.display = statusData.geminiApiKeyConfigured
+          ? 'none'
+          : 'flex';
+
+        document.getElementById('overview-shell-root').textContent = statusData.shellRoot || '-';
+        document.getElementById('nav-mcp-count').textContent = String(state.mcpServers.length);
+        document.getElementById('kpi-tools-meta').textContent = t('overview.kpi.toolsMeta', { count: state.mcpServers.length });
+      } else if (state.lastStatusError) {
+        const kpiBackend = document.getElementById('kpi-backend');
+        kpiBackend.textContent = t('overview.kpi.backendOffline');
+        kpiBackend.className = 'kpi-value tone-danger';
+        document.getElementById('kpi-backend-meta').textContent = state.lastStatusError === '__UNREACHABLE__'
+          ? t('overview.kpi.backendUnreachable')
+          : state.lastStatusError;
+      } else {
+        document.getElementById('kpi-tools-meta').textContent = t('overview.kpi.toolsMeta', { count: state.mcpServers.length });
       }
     }
 
     async function loadAll() {
       try {
+        const langParam = '?lang=' + encodeURIComponent(state.locale);
         const [statusRes, toolsRes, manifestRes, presetsRes] = await Promise.all([
           apiFetch('/api/status'),
-          apiFetch('/api/tools'),
+          apiFetch('/api/tools' + langParam),
           apiFetch('/api/manifest'),
-          apiFetch('/api/mcp/presets'),
+          apiFetch('/api/mcp/presets' + langParam),
         ]);
         const statusData = await statusRes.json();
         const toolsData = await toolsRes.json();
@@ -1523,23 +1648,10 @@ npm run build:chrome</pre>
         }
 
         if (statusData.ok) {
-          document.getElementById('sidebar-port').textContent = String(statusData.port);
-          const kpiBackend = document.getElementById('kpi-backend');
-          kpiBackend.textContent = 'Online';
-          kpiBackend.className = 'kpi-value tone-ok';
-          document.getElementById('kpi-backend-meta').textContent = 'Port ' + statusData.port + ' · Local Node.js';
-
-          document.getElementById('kpi-keyless-meta').textContent = statusData.geminiApiKeyConfigured
-            ? 'Any AI Studio model + Side Panel API'
-            : 'Any AI Studio model · No API key needed';
-          document.getElementById('playground-key-notice').style.display = statusData.geminiApiKeyConfigured
-            ? 'none'
-            : 'flex';
-
-          document.getElementById('overview-shell-root').textContent = statusData.shellRoot || '-';
+          state.lastStatusData = statusData;
+          state.lastStatusError = null;
           state.mcpServers = Array.isArray(statusData.mcpServers) ? statusData.mcpServers : [];
-          document.getElementById('nav-mcp-count').textContent = String(state.mcpServers.length);
-          document.getElementById('kpi-tools-meta').textContent = state.mcpServers.length + ' MCP server(s) attached';
+          renderStatusKpis();
 
           const select = document.getElementById('model-select');
           if (select.options.length === 0 && Array.isArray(statusData.models)) {
@@ -1563,12 +1675,13 @@ npm run build:chrome</pre>
           renderToolsTable();
         }
 
-        renderManifest(manifestData.ok ? manifestData.manifest : null);
+        state.manifestLoaded = true;
+        state.lastManifest = manifestData.ok ? manifestData.manifest : null;
+        renderManifest(state.lastManifest);
       } catch (err) {
-        const kpiBackend = document.getElementById('kpi-backend');
-        kpiBackend.textContent = 'Offline';
-        kpiBackend.className = 'kpi-value tone-danger';
-        document.getElementById('kpi-backend-meta').textContent = err && err.message ? err.message : 'Unable to reach backend';
+        state.lastStatusData = null;
+        state.lastStatusError = err && err.message ? err.message : '__UNREACHABLE__';
+        renderStatusKpis();
       }
     }
 
@@ -1579,21 +1692,36 @@ npm run build:chrome</pre>
       details.replaceChildren();
 
       if (!manifest) {
-        kpiBundle.textContent = 'Not built';
+        kpiBundle.textContent = t('overview.kpi.bundleNotBuilt');
         kpiBundle.className = 'kpi-value tone-warn';
-        kpiBundleMeta.textContent = 'Run npm run build:chrome';
-        details.textContent = 'No compiled manifest found at dist/chrome-mv3/manifest.json yet.';
+        kpiBundleMeta.textContent = t('overview.kpi.bundleNotBuiltMeta');
+        details.textContent = t('overview.manifest.notFound');
         return;
       }
 
-      kpiBundle.textContent = 'Built';
+      kpiBundle.textContent = t('overview.kpi.bundleBuilt');
       kpiBundle.className = 'kpi-value tone-ok';
-      kpiBundleMeta.textContent = 'MV' + manifest.manifest_version + ' · v' + (manifest.version || '1.0.0');
+      kpiBundleMeta.textContent = t('overview.kpi.bundleBuiltMeta', {
+        manifestVersion: manifest.manifest_version,
+        version: manifest.version || '1.0.0',
+      });
 
       const lines = [
-        ['Manifest Version', 'Chrome MV' + manifest.manifest_version + ' (v' + (manifest.version || '') + ')'],
-        ['Target Site', ((manifest.content_scripts && manifest.content_scripts[0] && manifest.content_scripts[0].matches) || []).join(', ')],
-        ['Local Hosts', (manifest.host_permissions || []).filter((h) => h.includes('aistudio') || h.includes('127.0.0.1') || h.includes('localhost')).join(' · ')],
+        [
+          t('overview.manifest.versionLabel'),
+          t('overview.manifest.versionValue', {
+            manifestVersion: manifest.manifest_version,
+            version: manifest.version || '',
+          }),
+        ],
+        [
+          t('overview.manifest.targetSiteLabel'),
+          ((manifest.content_scripts && manifest.content_scripts[0] && manifest.content_scripts[0].matches) || []).join(', '),
+        ],
+        [
+          t('overview.manifest.localHostsLabel'),
+          (manifest.host_permissions || []).filter((h) => h.includes('aistudio') || h.includes('127.0.0.1') || h.includes('localhost')).join(' · '),
+        ],
       ];
 
       const list = document.createElement('div');
@@ -1627,20 +1755,24 @@ npm run build:chrome</pre>
         if (state.toolFilter === 'readonly' && tool.requiresApproval) return false;
         if (state.toolFilter === 'approval' && !tool.requiresApproval) return false;
         if (query) {
-          const hay = (tool.name + ' ' + (tool.description || '')).toLowerCase();
+          const localizedDesc = getLocalizedToolDescription(tool);
+          const hay = (tool.name + ' ' + localizedDesc + ' ' + (tool.description || '')).toLowerCase();
           if (!hay.includes(query)) return false;
         }
         return true;
       });
 
-      document.getElementById('tools-table-meta').textContent = filtered.length + ' of ' + state.tools.length + ' tools';
+      document.getElementById('tools-table-meta').textContent = t('tools.table.countFiltered', {
+        filtered: filtered.length,
+        total: state.tools.length,
+      });
 
       if (filtered.length === 0) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
         td.colSpan = 4;
         td.className = 'empty-box';
-        td.textContent = 'No tools match your current filter.';
+        td.textContent = t('tools.table.empty');
         tr.appendChild(td);
         tbody.appendChild(tr);
         return;
@@ -1656,21 +1788,21 @@ npm run build:chrome</pre>
 
         const tdDesc = document.createElement('td');
         tdDesc.style.color = 'var(--text-secondary)';
-        tdDesc.textContent = tool.description || '-';
+        tdDesc.textContent = getLocalizedToolDescription(tool);
 
         const tdPolicy = document.createElement('td');
         tdPolicy.className = tool.requiresApproval ? 'tone-warn' : 'tone-ok';
         tdPolicy.style.fontSize = '12px';
         tdPolicy.style.fontWeight = '600';
         tdPolicy.style.whiteSpace = 'nowrap';
-        tdPolicy.textContent = tool.requiresApproval ? 'Approval required' : 'Auto read-only';
+        tdPolicy.textContent = t(tool.requiresApproval ? 'tools.table.policyApproval' : 'tools.table.policyReadonly');
 
         const tdAct = document.createElement('td');
         tdAct.className = 'text-right';
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn btn-sm';
-        btn.textContent = 'Run';
+        btn.textContent = t('tools.table.runBtn');
         btn.addEventListener('click', () => openToolRunner(tool));
         tdAct.appendChild(btn);
 
@@ -1679,14 +1811,23 @@ npm run build:chrome</pre>
       }
     }
 
+    function updateToolRunnerLabels() {
+      if (!state.selectedTool) return;
+      document.getElementById('tool-runner-title').textContent = t('tools.runner.titleWithTool', {
+        name: state.selectedTool.name,
+      });
+      document.getElementById('tool-runner-policy').textContent = t(
+        state.selectedTool.requiresApproval
+          ? 'tools.runner.policyApproval'
+          : 'tools.runner.policyReadonly',
+      );
+    }
+
     function openToolRunner(tool) {
       state.selectedTool = tool;
       const panel = document.getElementById('tool-runner-panel');
       panel.style.display = 'block';
-      document.getElementById('tool-runner-title').textContent = 'Run Tool · ' + tool.name;
-      document.getElementById('tool-runner-policy').textContent = tool.requiresApproval
-        ? 'Mutating or shell action — clicking Execute Tool provides explicit approval.'
-        : 'Read-only workspace action confined to the workspace root.';
+      updateToolRunnerLabels();
       const defaultArgs = tool.name === 'local_workspace_list'
         ? { path: '.' }
         : tool.name === 'local_workspace_read'
@@ -1701,14 +1842,16 @@ npm run build:chrome</pre>
     function renderMcpTable() {
       const tbody = document.getElementById('mcp-tbody');
       tbody.replaceChildren();
-      document.getElementById('mcp-table-meta').textContent = state.mcpServers.length + ' server(s)';
+      document.getElementById('mcp-table-meta').textContent = t('mcp.registered.count', {
+        count: state.mcpServers.length,
+      });
 
       if (state.mcpServers.length === 0) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
         td.colSpan = 4;
         td.className = 'empty-box';
-        td.textContent = 'No MCP servers registered yet. Pick a Read-Only preset (GitHub, Sentry, Cloudflare) or add a custom MCP server on the right.';
+        td.textContent = t('mcp.registered.empty');
         tr.appendChild(td);
         tbody.appendChild(tr);
         return;
@@ -1731,10 +1874,12 @@ npm run build:chrome</pre>
         modeLine.style.fontSize = '12px';
         modeLine.style.fontWeight = '600';
         modeLine.className = srv.readOnly ? 'tone-ok' : 'tone-warn';
-        modeLine.textContent = srv.readOnly ? 'Strict Read-Only' : 'Approval-Gated';
+        modeLine.textContent = t(srv.readOnly ? 'mcp.registered.modeReadonly' : 'mcp.registered.modeApproval');
         const transportLine = document.createElement('div');
         transportLine.className = 'mono muted';
-        const authHint = srv.hasHeaders ? ' · auth header' : (srv.hasEnv ? ' · env vars' : '');
+        const authHint = srv.hasHeaders
+          ? t('mcp.registered.authHeaderHint')
+          : (srv.hasEnv ? t('mcp.registered.envVarsHint') : '');
         transportLine.textContent = srv.transport + authHint;
         tdTransport.append(modeLine, transportLine);
 
@@ -1745,7 +1890,10 @@ npm run build:chrome</pre>
         statusLine.className = srv.connected ? 'tone-ok' : 'tone-warn';
         const toolCount = typeof srv.toolCount === 'number' ? srv.toolCount : 0;
         const blocked = typeof srv.filteredWriteToolCount === 'number' ? srv.filteredWriteToolCount : 0;
-        statusLine.textContent = (srv.connected ? 'Connected' : 'Disconnected') + ' · ' + toolCount + ' tools' + (blocked > 0 ? ' (' + blocked + ' write blocked)' : '');
+        const statusLabel = t(srv.connected ? 'mcp.registered.statusConnected' : 'mcp.registered.statusDisconnected');
+        statusLine.textContent = blocked > 0
+          ? t('mcp.registered.statusSummaryBlocked', { status: statusLabel, toolCount, blocked })
+          : t('mcp.registered.statusSummary', { status: statusLabel, toolCount });
         tdStatus.appendChild(statusLine);
         if (srv.lastError) {
           const errLine = document.createElement('div');
@@ -1764,20 +1912,20 @@ npm run build:chrome</pre>
         const refreshBtn = document.createElement('button');
         refreshBtn.type = 'button';
         refreshBtn.className = 'btn btn-sm';
-        refreshBtn.textContent = 'Refresh';
+        refreshBtn.textContent = t('mcp.registered.refreshBtn');
         refreshBtn.onclick = async () => {
           await apiFetch('/api/mcp/servers/' + encodeURIComponent(srv.id) + '/refresh', { method: 'POST' });
-          showToast('Refreshed MCP server ' + srv.name);
+          showToast(t('toast.mcpRefreshed', { name: srv.name }));
           await loadAll();
         };
 
         const delBtn = document.createElement('button');
         delBtn.type = 'button';
         delBtn.className = 'btn btn-sm btn-danger';
-        delBtn.textContent = 'Remove';
+        delBtn.textContent = t('mcp.registered.removeBtn');
         delBtn.onclick = async () => {
           await apiFetch('/api/mcp/servers/' + encodeURIComponent(srv.id), { method: 'DELETE' });
-          showToast('Removed MCP server ' + srv.name);
+          showToast(t('toast.mcpRemoved', { name: srv.name }));
           await loadAll();
           scheduleGdriveAutoSync('mcp_removed');
         };
@@ -1795,7 +1943,7 @@ npm run build:chrome</pre>
       if (state.messages.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'empty-box';
-        empty.textContent = 'No messages yet. Ask Gemini a question or ask it to inspect workspace files.';
+        empty.textContent = t('playground.empty');
         container.appendChild(empty);
         return;
       }
@@ -1804,7 +1952,7 @@ npm run build:chrome</pre>
         div.className = 'msg ' + msg.role;
         const meta = document.createElement('div');
         meta.className = 'msg-meta';
-        meta.textContent = msg.role === 'user' ? 'You' : 'Gemini';
+        meta.textContent = t(msg.role === 'user' ? 'playground.role.user' : 'playground.role.assistant');
         div.appendChild(meta);
 
         if (msg.thought) {
@@ -1815,14 +1963,14 @@ npm run build:chrome</pre>
         }
 
         const body = document.createElement('div');
-        body.textContent = msg.content || (msg.streaming ? 'Thinking...' : '');
+        body.textContent = msg.content || (msg.streaming ? t('playground.thinking') : '');
         div.appendChild(body);
 
         if (msg.tools && msg.tools.length > 0) {
-          for (const t of msg.tools) {
+          for (const toolEntry of msg.tools) {
             const tb = document.createElement('div');
             tb.className = 'tool-trace';
-            tb.textContent = '[' + t.status + '] ' + t.name + (t.summary ? ' — ' + t.summary : '');
+            tb.textContent = '[' + toolEntry.status + '] ' + toolEntry.name + (toolEntry.summary ? ' — ' + toolEntry.summary : '');
             div.appendChild(tb);
           }
         }
@@ -1842,7 +1990,7 @@ npm run build:chrome</pre>
       const title = document.createElement('div');
       title.style.fontWeight = '600';
       title.style.color = 'var(--text)';
-      title.textContent = 'Approval required before running local tool(s)';
+      title.textContent = t('playground.approvalTitle');
       left.appendChild(title);
       for (const call of state.pendingApprovals) {
         const line = document.createElement('div');
@@ -1856,7 +2004,7 @@ npm run build:chrome</pre>
       const approveBtn = document.createElement('button');
       approveBtn.type = 'button';
       approveBtn.className = 'btn btn-primary btn-sm';
-      approveBtn.textContent = 'Approve & Continue';
+      approveBtn.textContent = t('playground.approveBtn');
       approveBtn.onclick = () => {
         const calls = state.pendingApprovals.slice();
         state.pendingApprovals = [];
@@ -1866,7 +2014,7 @@ npm run build:chrome</pre>
       const denyBtn = document.createElement('button');
       denyBtn.type = 'button';
       denyBtn.className = 'btn btn-danger btn-sm';
-      denyBtn.textContent = 'Deny';
+      denyBtn.textContent = t('playground.denyBtn');
       denyBtn.onclick = () => {
         state.pendingApprovals = [];
         renderApprovals();
@@ -1907,7 +2055,7 @@ npm run build:chrome</pre>
         });
 
         if (!res.ok || !res.body) {
-          assistantMsg.content = 'Request failed: ' + (await res.text());
+          assistantMsg.content = t('playground.err.requestFailed', { error: await res.text() });
           return;
         }
 
@@ -1936,7 +2084,7 @@ npm run build:chrome</pre>
               } else if (currentEvent === 'tool_call' || currentEvent === 'tool_start') {
                 assistantMsg.tools.push({ id: payload.callId, name: payload.name, status: 'running', summary: '' });
               } else if (currentEvent === 'tool_result') {
-                const entry = assistantMsg.tools.find((t) => t.id === payload.callId);
+                const entry = assistantMsg.tools.find((item) => item.id === payload.callId);
                 const textSummary = typeof payload.summary === 'string' && payload.summary
                   ? payload.summary
                   : (typeof payload.detail === 'string'
@@ -1956,14 +2104,17 @@ npm run build:chrome</pre>
                 });
                 renderApprovals();
               } else if (currentEvent === 'error') {
-                assistantMsg.content += (assistantMsg.content ? '\\n\\n' : '') + 'Error: ' + (payload.error || 'Unknown error');
+                assistantMsg.content += (assistantMsg.content ? '\\n\\n' : '')
+                  + t('playground.err.streamPrefix', { error: payload.error || t('playground.err.unknown') });
               }
               renderMessages();
             }
           }
         }
       } catch (err) {
-        assistantMsg.content = 'Stream error: ' + (err && err.message ? err.message : String(err));
+        assistantMsg.content = t('playground.err.streamError', {
+          error: err && err.message ? err.message : String(err),
+        });
       } finally {
         assistantMsg.streaming = false;
         state.streaming = false;
@@ -1976,19 +2127,20 @@ npm run build:chrome</pre>
 
     document.getElementById('refresh-all-btn').addEventListener('click', async () => {
       await loadAll();
-      showToast('Status refreshed');
+      showToast(t('toast.statusRefreshed'));
     });
 
     document.getElementById('copy-setup-btn').addEventListener('click', async () => {
       const text = document.getElementById('setup-commands').textContent || '';
       await navigator.clipboard.writeText(text);
-      showToast('Copied setup commands');
+      showToast(t('toast.copiedCommands'));
     });
 
     document.getElementById('run-list-tool-btn').addEventListener('click', async () => {
       const targetPath = document.getElementById('quick-path-input').value.trim() || '.';
       const out = document.getElementById('quick-tool-output');
-      out.textContent = 'Running local_workspace_list...';
+      state.quickToolOutputPristine = false;
+      out.textContent = t('autoloop.runner.running');
       const res = await apiFetch('/api/tools/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2004,14 +2156,14 @@ npm run build:chrome</pre>
         out.textContent = '<tool_result name="local_workspace_list" status="' + (r.ok ? 'ok' : 'error') + '">\\n'
           + (r.detail || r.summary) + '\\n</tool_result>';
       } else {
-        out.textContent = 'Error: ' + (data.error || 'Tool execution failed');
+        out.textContent = t('autoloop.runner.failed', { error: data.error || t('autoloop.runner.defaultError') });
       }
     });
 
-    for (const seg of document.querySelectorAll('.seg-btn')) {
+    for (const seg of document.querySelectorAll('.seg-btn[data-tool-filter]')) {
       seg.addEventListener('click', () => {
         state.toolFilter = seg.dataset.toolFilter;
-        for (const s of document.querySelectorAll('.seg-btn')) {
+        for (const s of document.querySelectorAll('.seg-btn[data-tool-filter]')) {
           s.classList.toggle('active', s === seg);
         }
         renderToolsTable();
@@ -2036,11 +2188,11 @@ npm run build:chrome</pre>
         args = JSON.parse(document.getElementById('tool-runner-args').value || '{}');
       } catch (err) {
         out.style.display = 'block';
-        out.textContent = 'Invalid JSON arguments: ' + (err && err.message ? err.message : String(err));
+        out.textContent = t('tools.runner.invalidJson', { error: err && err.message ? err.message : String(err) });
         return;
       }
       out.style.display = 'block';
-      out.textContent = 'Executing ' + state.selectedTool.name + '...';
+      out.textContent = t('tools.runner.executing', { name: state.selectedTool.name });
       const res = await apiFetch('/api/tools/execute', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -2052,9 +2204,9 @@ npm run build:chrome</pre>
       });
       const data = await res.json();
       if (data.ok && data.result) {
-        out.textContent = data.result.detail || data.result.summary || 'Completed';
+        out.textContent = data.result.detail || data.result.summary || t('tools.runner.completed');
       } else {
-        out.textContent = 'Error: ' + (data.error || 'Failed');
+        out.textContent = t('tools.runner.error', { error: data.error || t('tools.runner.defaultError') });
       }
     });
 
@@ -2123,14 +2275,16 @@ npm run build:chrome</pre>
       });
       const data = await res.json();
       if (data.ok) {
+        state.selectedPresetId = null;
         document.getElementById('mcp-form').reset();
         document.getElementById('mcp-readonly').checked = true;
+        document.getElementById('mcp-auth-header').placeholder = t('mcp.form.authPlaceholder');
         syncMcpTransportFields();
-        showToast('Registered MCP server ' + name + (readOnly ? ' (Strict Read-Only)' : ''));
+        showToast(t(readOnly ? 'toast.mcpRegisteredReadonly' : 'toast.mcpRegistered', { name }));
         await loadAll();
         scheduleGdriveAutoSync('mcp_added');
       } else {
-        showToast(data.error || 'Failed to add MCP server');
+        showToast(data.error || t('toast.mcpAddFailed'));
       }
     });
 
@@ -2171,7 +2325,7 @@ npm run build:chrome</pre>
         document.getElementById('confirm-modal-title').textContent = title;
         document.getElementById('confirm-modal-body').textContent = message;
         const okBtn = document.getElementById('confirm-modal-ok');
-        okBtn.textContent = confirmLabel || 'Confirm';
+        okBtn.textContent = confirmLabel || t('modal.confirm');
         okBtn.className = danger ? 'btn btn-danger' : 'btn btn-primary';
         document.getElementById('confirm-modal').classList.add('open');
       });
@@ -2233,34 +2387,35 @@ npm run build:chrome</pre>
       document.getElementById('gdrive-signed-out').style.display = signedIn ? 'none' : 'block';
       document.getElementById('gdrive-signed-in').style.display = signedIn ? 'grid' : 'none';
       document.getElementById('nav-gdrive-state').textContent = signedIn
-        ? (isGdriveAutoSyncEnabled() ? 'Auto' : 'On')
-        : 'Off';
+        ? t(isGdriveAutoSyncEnabled() ? 'gdrive.nav.auto' : 'gdrive.nav.on')
+        : t('gdrive.nav.off');
 
       if (signedIn && gdriveUser) {
-        document.getElementById('gdrive-user-name').textContent = gdriveUser.displayName || 'Google Account';
+        document.getElementById('gdrive-user-name').textContent = gdriveUser.displayName || t('gdrive.signedIn.fallbackAccount');
         document.getElementById('gdrive-user-email').textContent = gdriveUser.email || '';
       }
     }
 
     function renderGdriveRemoteState(loading) {
+      state.gdriveRemoteLoading = Boolean(loading);
       const box = document.getElementById('gdrive-remote-state');
       const delBtn = document.getElementById('gdrive-delete-btn');
       box.replaceChildren();
       if (loading) {
-        box.textContent = 'Fetching live Google Drive app folder status...';
+        box.textContent = t('gdrive.remote.fetching');
         delBtn.style.display = 'none';
         return;
       }
       if (!gdriveRemoteFile) {
-        box.textContent = 'No AI Studio++ backup exists in your Google Drive app folder yet. Click "Sync Now to Drive" to create your first backup.';
+        box.textContent = t('gdrive.remote.empty');
         delBtn.style.display = 'none';
         return;
       }
       delBtn.style.display = 'inline-flex';
       const rows = [
-        ['Backup File', gdriveRemoteFile.name],
-        ['Last Updated', gdriveRemoteFile.modifiedTime ? new Date(gdriveRemoteFile.modifiedTime).toLocaleString() : '-'],
-        ['Size', gdriveRemoteFile.size ? (gdriveRemoteFile.size + ' bytes') : '-'],
+        [t('gdrive.remote.fileLabel'), gdriveRemoteFile.name],
+        [t('gdrive.remote.updatedLabel'), gdriveRemoteFile.modifiedTime ? new Date(gdriveRemoteFile.modifiedTime).toLocaleString(state.locale) : '-'],
+        [t('gdrive.remote.sizeLabel'), gdriveRemoteFile.size ? t('gdrive.remote.sizeBytes', { size: gdriveRemoteFile.size }) : '-'],
       ];
       const list = document.createElement('div');
       list.style.display = 'grid';
@@ -2286,7 +2441,7 @@ npm run build:chrome</pre>
 
     async function driveFetch(url, options) {
       if (!cachedDriveAccessToken) {
-        throw new Error('Google Drive session expired. Please sign in again.');
+        throw new Error(t('gdrive.err.sessionExpired'));
       }
       const res = await fetch(url, Object.assign({}, options || {}, {
         headers: Object.assign(
@@ -2298,8 +2453,8 @@ npm run build:chrome</pre>
         cachedDriveAccessToken = null;
         gdriveUser = null;
         updateGdriveUiState();
-        setGdriveAuthNotice('Your Google Drive session expired. Sign in with Google again to resume auto-sync.');
-        throw new Error('Google Drive session expired (401).');
+        setGdriveAuthNotice(t('gdrive.err.sessionExpiredNotice'));
+        throw new Error(t('gdrive.err.sessionExpired401'));
       }
       return res;
     }
@@ -2315,12 +2470,15 @@ npm run build:chrome</pre>
           pageSize: '10',
         });
         const res = await driveFetch('https://www.googleapis.com/drive/v3/files?' + params.toString(), { method: 'GET' });
-        if (!res.ok) throw new Error('Drive query failed (HTTP ' + res.status + ')');
+        if (!res.ok) throw new Error(t('gdrive.err.queryFailed', { status: res.status }));
         const data = await res.json();
         gdriveRemoteFile = Array.isArray(data.files) && data.files.length > 0 ? data.files[0] : null;
         renderGdriveRemoteState(false);
       } catch (err) {
-        document.getElementById('gdrive-remote-state').textContent = 'Unable to read Google Drive status: ' + (err && err.message ? err.message : String(err));
+        state.gdriveRemoteLoading = false;
+        document.getElementById('gdrive-remote-state').textContent = t('gdrive.err.unableToRead', {
+          error: err && err.message ? err.message : String(err),
+        });
       }
     }
 
@@ -2329,7 +2487,7 @@ npm run build:chrome</pre>
       const snapRes = await apiFetch('/api/sync/workspace-snapshot');
       const snapData = await snapRes.json();
       if (!snapData.ok || !snapData.snapshot) {
-        throw new Error(snapData.error || 'Could not capture local workspace snapshot.');
+        throw new Error(snapData.error || t('gdrive.err.captureFailed'));
       }
       const content = JSON.stringify(snapData.snapshot, null, 2);
       if (gdriveRemoteFile && gdriveRemoteFile.id) {
@@ -2341,7 +2499,7 @@ npm run build:chrome</pre>
             body: content,
           },
         );
-        if (!res.ok) throw new Error('Drive upload failed (HTTP ' + res.status + ')');
+        if (!res.ok) throw new Error(t('gdrive.err.uploadFailed', { status: res.status }));
       } else {
         const boundary = 'aistudio_pp_drive_sync';
         const body = '--' + boundary + '\\r\\n'
@@ -2359,11 +2517,11 @@ npm run build:chrome</pre>
             body,
           },
         );
-        if (!res.ok) throw new Error('Drive create failed (HTTP ' + res.status + ')');
+        if (!res.ok) throw new Error(t('gdrive.err.createFailed', { status: res.status }));
       }
       await refreshGdriveBackupMeta();
-      const label = isAutomatic ? 'Auto-synced to Google Drive' : 'Synced backup to Google Drive';
-      setGdriveStatusNotice(label + ' at ' + new Date().toLocaleTimeString());
+      const label = t(isAutomatic ? 'gdrive.status.autoSynced' : 'gdrive.status.manualSynced');
+      setGdriveStatusNotice(t('gdrive.status.syncedAt', { label, time: new Date().toLocaleTimeString(state.locale) }));
       showToast(label);
     }
 
@@ -2373,7 +2531,10 @@ npm run build:chrome</pre>
       gdriveAutoSyncTimer = setTimeout(() => {
         gdriveAutoSyncTimer = null;
         void uploadWorkspaceSnapshotToDrive(true).catch((err) => {
-          setGdriveStatusNotice('Auto-sync failed (' + reason + '): ' + (err && err.message ? err.message : String(err)));
+          setGdriveStatusNotice(t('gdrive.err.autoSyncFailed', {
+            reason,
+            error: err && err.message ? err.message : String(err),
+          }));
         });
       }, 2500);
     }
@@ -2383,7 +2544,7 @@ npm run build:chrome</pre>
       const cfgRes = await apiFetch('/api/gdrive/config');
       const cfgData = await cfgRes.json();
       if (!cfgData.ok || !cfgData.configured || !cfgData.firebaseConfig) {
-        setGdriveAuthNotice('Google Drive sign-in is not configured for this workspace yet.');
+        setGdriveAuthNotice(t('gdrive.err.notConfigured'));
         return false;
       }
       gdriveFirebaseConfig = cfgData.firebaseConfig;
@@ -2423,7 +2584,7 @@ npm run build:chrome</pre>
         const result = await gdriveFirebaseMods.signInWithPopup(gdriveAuthInstance, provider);
         const credential = gdriveFirebaseMods.GoogleAuthProvider.credentialFromResult(result);
         if (!credential || !credential.accessToken) {
-          throw new Error('Could not obtain Google Drive access token.');
+          throw new Error(t('gdrive.err.noAccessToken'));
         }
         cachedDriveAccessToken = credential.accessToken;
         gdriveUser = result.user;
@@ -2435,9 +2596,11 @@ npm run build:chrome</pre>
             void uploadWorkspaceSnapshotToDrive(true).catch(() => undefined);
           }
         }, 15 * 60 * 1000);
-        showToast('Connected to Google Drive');
+        showToast(t('toast.gdriveConnected'));
       } catch (err) {
-        setGdriveAuthNotice('Sign-in was cancelled or blocked. Allow pop-ups and try again. (' + (err && err.message ? err.message : String(err)) + ')');
+        setGdriveAuthNotice(t('gdrive.err.signInBlocked', {
+          error: err && err.message ? err.message : String(err),
+        }));
       } finally {
         gdriveIsSigningIn = false;
         btn.disabled = false;
@@ -2456,7 +2619,7 @@ npm run build:chrome</pre>
         await gdriveAuthInstance.signOut().catch(() => undefined);
       }
       updateGdriveUiState();
-      showToast('Signed out of Google Drive');
+      showToast(t('toast.gdriveSignedOut'));
     });
 
     document.getElementById('gdrive-autosync-toggle').addEventListener('change', (e) => {
@@ -2464,7 +2627,7 @@ npm run build:chrome</pre>
         localStorage.setItem(GDRIVE_AUTOSYNC_PREF_KEY, e.target.checked ? '1' : '0');
       } catch {}
       updateGdriveUiState();
-      showToast(e.target.checked ? 'Google Drive Auto-Sync enabled' : 'Google Drive Auto-Sync paused');
+      showToast(t(e.target.checked ? 'toast.gdriveAutoSyncEnabled' : 'toast.gdriveAutoSyncPaused'));
     });
 
     document.getElementById('gdrive-refresh-btn').addEventListener('click', () => {
@@ -2472,21 +2635,29 @@ npm run build:chrome</pre>
     });
 
     document.getElementById('gdrive-sync-now-btn').addEventListener('click', async () => {
-      const actionMsg = gdriveRemoteFile
-        ? ('Overwrite your existing Google Drive backup "' + GDRIVE_BACKUP_FILENAME + '" with your current local MCP server catalog? (Auth tokens and secrets are stripped locally and never uploaded.)')
-        : ('Create a private Google Drive app-folder backup "' + GDRIVE_BACKUP_FILENAME + '" with your current local MCP server catalog? (Auth tokens and secrets are stripped locally.)');
-      const confirmed = await askConfirm('Sync to Google Drive', actionMsg, 'Sync Now', false);
+      const actionMsg = t(
+        gdriveRemoteFile ? 'gdrive.confirm.syncOverwrite' : 'gdrive.confirm.syncCreate',
+        { filename: GDRIVE_BACKUP_FILENAME },
+      );
+      const confirmed = await askConfirm(
+        t('gdrive.confirm.syncTitle'),
+        actionMsg,
+        t('gdrive.confirm.syncBtn'),
+        false,
+      );
       if (!confirmed) return;
       try {
         await uploadWorkspaceSnapshotToDrive(false);
       } catch (err) {
-        setGdriveStatusNotice('Sync failed: ' + (err && err.message ? err.message : String(err)));
+        setGdriveStatusNotice(t('gdrive.err.syncFailed', {
+          error: err && err.message ? err.message : String(err),
+        }));
       }
     });
 
     document.getElementById('gdrive-restore-btn').addEventListener('click', async () => {
       if (!gdriveRemoteFile || !gdriveRemoteFile.id) {
-        showToast('No Google Drive backup found to restore');
+        showToast(t('toast.gdriveNoBackup'));
         return;
       }
       try {
@@ -2494,13 +2665,13 @@ npm run build:chrome</pre>
           'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(gdriveRemoteFile.id) + '?alt=media',
           { method: 'GET' },
         );
-        if (!res.ok) throw new Error('Download failed (HTTP ' + res.status + ')');
+        if (!res.ok) throw new Error(t('gdrive.err.downloadFailed', { status: res.status }));
         const snapshot = await res.json();
         const servers = Array.isArray(snapshot && snapshot.mcpServers) ? snapshot.mcpServers : [];
         const confirmed = await askConfirm(
-          'Restore from Google Drive',
-          'Restore ' + servers.length + ' MCP server configuration(s) from "' + GDRIVE_BACKUP_FILENAME + '" into your local backend?',
-          'Restore Backup',
+          t('gdrive.confirm.restoreTitle'),
+          t('gdrive.confirm.restoreBody', { count: servers.length, filename: GDRIVE_BACKUP_FILENAME }),
+          t('gdrive.confirm.restoreBtn'),
           false,
         );
         if (!confirmed) return;
@@ -2510,21 +2681,23 @@ npm run build:chrome</pre>
           body: JSON.stringify({ mcpServers: servers }),
         });
         const restoreData = await restoreRes.json();
-        if (!restoreData.ok) throw new Error(restoreData.error || 'Restore failed');
-        setGdriveStatusNotice('Restored ' + restoreData.restoredCount + ' MCP server(s) from Google Drive.');
-        showToast('Restored from Google Drive');
+        if (!restoreData.ok) throw new Error(restoreData.error || t('gdrive.err.restoreDefault'));
+        setGdriveStatusNotice(t('gdrive.status.restoredCount', { count: restoreData.restoredCount }));
+        showToast(t('toast.gdriveRestored'));
         await loadAll();
       } catch (err) {
-        setGdriveStatusNotice('Restore failed: ' + (err && err.message ? err.message : String(err)));
+        setGdriveStatusNotice(t('gdrive.err.restoreFailed', {
+          error: err && err.message ? err.message : String(err),
+        }));
       }
     });
 
     document.getElementById('gdrive-delete-btn').addEventListener('click', async () => {
       if (!gdriveRemoteFile || !gdriveRemoteFile.id) return;
       const confirmed = await askConfirm(
-        'Delete Google Drive Backup',
-        'Permanently delete "' + GDRIVE_BACKUP_FILENAME + '" from your Google Drive app folder? This action cannot be undone.',
-        'Delete Backup',
+        t('gdrive.confirm.deleteTitle'),
+        t('gdrive.confirm.deleteBody', { filename: GDRIVE_BACKUP_FILENAME }),
+        t('gdrive.confirm.deleteBtn'),
         true,
       );
       if (!confirmed) return;
@@ -2533,15 +2706,76 @@ npm run build:chrome</pre>
           'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(gdriveRemoteFile.id),
           { method: 'DELETE' },
         );
-        if (!res.ok && res.status !== 204) throw new Error('Delete failed (HTTP ' + res.status + ')');
+        if (!res.ok && res.status !== 204) throw new Error(t('gdrive.err.deleteHttpFailed', { status: res.status }));
         gdriveRemoteFile = null;
         renderGdriveRemoteState(false);
-        setGdriveStatusNotice('Deleted backup from Google Drive.');
-        showToast('Deleted Google Drive backup');
+        setGdriveStatusNotice(t('gdrive.status.deleted'));
+        showToast(t('toast.gdriveDeleted'));
       } catch (err) {
-        setGdriveStatusNotice('Delete failed: ' + (err && err.message ? err.message : String(err)));
+        setGdriveStatusNotice(t('gdrive.err.deleteFailed', {
+          error: err && err.message ? err.message : String(err),
+        }));
       }
     });
+
+    function applyLocale(locale, persist) {
+      const normalized = normalizeLocale(locale);
+      state.locale = normalized;
+      if (persist !== false) {
+        try {
+          localStorage.setItem(LOCALE_STORAGE_KEY, normalized);
+        } catch {}
+      }
+      document.documentElement.lang = normalized;
+      document.title = t('doc.title');
+
+      for (const el of document.querySelectorAll('[data-i18n]')) {
+        const key = el.getAttribute('data-i18n');
+        if (key) el.textContent = t(key);
+      }
+      for (const el of document.querySelectorAll('[data-i18n-placeholder]')) {
+        const key = el.getAttribute('data-i18n-placeholder');
+        if (key) el.placeholder = t(key);
+      }
+      for (const el of document.querySelectorAll('[data-i18n-aria-label]')) {
+        const key = el.getAttribute('data-i18n-aria-label');
+        if (key) el.setAttribute('aria-label', t(key));
+      }
+
+      for (const btn of document.querySelectorAll('.lang-btn')) {
+        const active = btn.dataset.lang === normalized;
+        btn.classList.toggle('active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      }
+
+      switchView(state.activeView);
+      renderStatusKpis();
+      if (state.manifestLoaded) {
+        renderManifest(state.lastManifest);
+      }
+      if (state.quickToolOutputPristine) {
+        document.getElementById('quick-tool-output').textContent = t('autoloop.runner.initialOutput');
+      }
+      syncMcpTransportFields();
+      renderMcpPresets();
+      renderMcpTable();
+      renderToolsTable();
+      updateToolRunnerLabels();
+      updateGdriveUiState();
+      if (gdriveUser && cachedDriveAccessToken) {
+        renderGdriveRemoteState(state.gdriveRemoteLoading);
+      }
+      renderMessages();
+      renderApprovals();
+    }
+
+    for (const btn of document.querySelectorAll('.lang-btn')) {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.lang && btn.dataset.lang !== state.locale) {
+          applyLocale(btn.dataset.lang, true);
+        }
+      });
+    }
 
     try {
       const savedPref = localStorage.getItem(GDRIVE_AUTOSYNC_PREF_KEY);
@@ -2550,9 +2784,7 @@ npm run build:chrome</pre>
       }
     } catch {}
 
-    syncMcpTransportFields();
-    updateGdriveUiState();
-    renderMessages();
+    applyLocale(state.locale, false);
     void loadAll();
   </script>
 </body>
@@ -2710,7 +2942,9 @@ async function handleRequest(
   sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` }, PREVIEW_JSON_HEADERS);
 }
 
-void startPreviewServer().catch((error) => {
-  console.error('[AI Studio++ Dev Server] Failed to start:', error);
-  process.exit(1);
-});
+if (isMainModuleUrl(import.meta.url, process.argv[1])) {
+  void startPreviewServer().catch((error) => {
+    console.error('[AI Studio++ Dev Server] Failed to start:', error);
+    process.exit(1);
+  });
+}

@@ -8,6 +8,24 @@ import {
   type GeminiStreamRequest,
 } from './gemini-service';
 import { LocalMcpManager, MCP_READONLY_PRESETS } from './mcp-manager';
+import {
+  localizeLocalTools,
+  localizeMcpPresets,
+  normalizeConsoleLocale,
+  type ConsoleLocale,
+} from './console-i18n';
+
+function parseRequestedLocale(req: IncomingMessage): ConsoleLocale | null {
+  if (!req.url || !req.url.includes('?')) return null;
+  try {
+    const parsed = new URL(req.url, 'http://127.0.0.1');
+    const lang = parsed.searchParams.get('lang');
+    if (!lang || !lang.trim()) return null;
+    return normalizeConsoleLocale(lang);
+  } catch {
+    return null;
+  }
+}
 
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
@@ -96,12 +114,14 @@ export async function handleAuthenticatedApiRoute(
   }
 
   if (req.method === 'GET' && pathname === '/api/tools') {
+    const locale = parseRequestedLocale(req);
+    const tools = listAllLocalTools(mcpManager);
     sendJson(
       res,
       200,
       {
         ok: true,
-        tools: listAllLocalTools(mcpManager),
+        tools: locale ? localizeLocalTools(tools, locale) : tools,
       },
       jsonHeaders,
     );
@@ -133,7 +153,16 @@ export async function handleAuthenticatedApiRoute(
   }
 
   if (req.method === 'GET' && pathname === '/api/mcp/presets') {
-    sendJson(res, 200, { ok: true, presets: MCP_READONLY_PRESETS }, jsonHeaders);
+    const locale = parseRequestedLocale(req);
+    sendJson(
+      res,
+      200,
+      {
+        ok: true,
+        presets: locale ? localizeMcpPresets(MCP_READONLY_PRESETS, locale) : MCP_READONLY_PRESETS,
+      },
+      jsonHeaders,
+    );
     return true;
   }
 
