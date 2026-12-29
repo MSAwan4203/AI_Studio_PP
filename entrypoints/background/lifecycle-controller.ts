@@ -96,6 +96,7 @@ export interface BackgroundScenarioMenuEntry {
 export interface BackgroundLifecycleDependencies {
   isFirefox: boolean;
   deepSeekOrigin: string;
+  aistudioOrigin?: string;
   runtime: BackgroundRuntimePort;
   storage: BackgroundStoragePort;
   alarms: BackgroundAlarmsPort;
@@ -381,6 +382,7 @@ export function createBackgroundLifecycleController(
           runtimeId: dependencies.runtime.id,
           extensionOrigin: dependencies.runtime.getURL('/'),
           deepSeekOrigin: dependencies.deepSeekOrigin,
+          aistudioOrigin: dependencies.aistudioOrigin,
         });
         authorizeRuntimeMessage(envelope, context);
       } catch (error) {

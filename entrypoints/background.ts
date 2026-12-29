@@ -264,6 +264,7 @@ import { refreshDeepSeekAuthFromTabs } from './background/deepseek-auth-refresh'
 import { createSyncRuntimeService } from './background/sync-runtime-service';
 import {
   AI_STUDIO_HOME_URL,
+  AI_STUDIO_ORIGIN,
   AI_STUDIO_TAB_URL_PATTERN,
   isAiStudioUrl,
 } from '../core/aistudio/dom-adapter';
@@ -691,6 +692,7 @@ async function refreshBackgroundLocale(): Promise<void> {
 const backgroundLifecycleController = createBackgroundLifecycleController({
   isFirefox: Boolean(import.meta.env.FIREFOX),
   deepSeekOrigin: new URL(DEEPSEEK_HOME_URL).origin,
+  aistudioOrigin: new URL(AI_STUDIO_ORIGIN).origin,
   runtime: {
     get id() {
       return chrome.runtime.id;

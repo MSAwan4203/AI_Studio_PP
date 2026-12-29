@@ -22,6 +22,7 @@ import {
 const EXTENSION_ID = 'test-extension-id';
 const EXTENSION_ORIGIN = `chrome-extension://${EXTENSION_ID}/`;
 const DEEPSEEK_ORIGIN = 'https://chat.deepseek.com';
+const AISTUDIO_ORIGIN = 'https://aistudio.google.com';
 
 const EXTENSION_SENDER: RuntimeMessageSenderLike = {
   id: EXTENSION_ID,
@@ -105,6 +106,7 @@ function createLifecycleHarness(overrides: Partial<BackgroundLifecycleDependenci
   const deps: BackgroundLifecycleDependencies = {
     isFirefox: false,
     deepSeekOrigin: DEEPSEEK_ORIGIN,
+    aistudioOrigin: AISTUDIO_ORIGIN,
     runtime: {
       id: EXTENSION_ID,
       getURL: (path) => `${EXTENSION_ORIGIN}${path.replace(/^\//, '')}`,
@@ -316,6 +318,41 @@ describe('background lifecycle controller', () => {
       error: RUNTIME_BOUNDARY_ERROR_CODES.unauthorizedSender,
     });
     expect(harness.deps.handleMessage).not.toHaveBeenCalled();
+  });
+
+  it('authorizes AI Studio content senders when aistudioOrigin is configured', async () => {
+    const harness = createLifecycleHarness({
+      handleMessage: vi.fn(async (_envelope, context) => ({
+        surface: context.surface,
+        chatSessionId: context.chatSessionId,
+      })),
+    });
+    harness.controller.start();
+
+    const response = vi.fn();
+    const keepOpen = harness.onMessage(
+      { type: 'COMPOSE_AISTUDIO_CONTEXT' },
+      {
+        id: EXTENSION_ID,
+        url: `${AISTUDIO_ORIGIN}/prompts/session-ai-1`,
+        origin: AISTUDIO_ORIGIN,
+        frameId: 0,
+        documentId: 'ai-doc-1',
+        documentLifecycle: 'active',
+        tab: {
+          id: 99,
+          url: `${AISTUDIO_ORIGIN}/prompts/session-ai-1`,
+        },
+      },
+      response,
+    );
+    expect(keepOpen).toBe(true);
+    await flushMicrotasks();
+
+    expect(response).toHaveBeenCalledWith({
+      surface: 'aistudio_content',
+      chatSessionId: 'session-ai-1',
+    });
   });
 
   it('refreshes browser tab context for tool authorization commands and formats handler errors', async () => {
