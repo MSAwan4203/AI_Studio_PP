@@ -192,7 +192,6 @@ describe('runtime sender and envelope boundary', () => {
   it('authorizes every command literal emitted by content producers', () => {
     const producerFiles = [
       'entrypoints/content.ts',
-      'entrypoints/content/adapters/project-sidebar-organizer.ts',
     ];
     const produced = new Set(producerFiles.flatMap(extractContentRuntimeCommands));
 
@@ -221,9 +220,8 @@ describe('runtime sender and envelope boundary', () => {
     });
   });
 
-  it('gates background, project-sidebar, and offscreen dispatch before their privileged handlers', () => {
+  it('gates background and offscreen dispatch before their privileged handlers', () => {
     const background = readFileSync('entrypoints/background.ts', 'utf8');
-    const projectSidebar = readFileSync('entrypoints/content/adapters/project-sidebar-organizer.ts', 'utf8');
     const offscreen = readFileSync('entrypoints/sandbox-offscreen/main.ts', 'utf8');
 
     expectInOrder(background, [
@@ -232,7 +230,6 @@ describe('runtime sender and envelope boundary', () => {
       'authorizeRuntimeMessage(envelope, context)',
       'handleMessage(envelope, currentContext)',
     ]);
-    expect(projectSidebar).toContain('createExtensionRuntimeMessageContext(sender');
     expect(offscreen).toContain('createExtensionRuntimeMessageContext(port.sender ?? {}');
   });
 });

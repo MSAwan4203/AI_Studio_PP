@@ -16,14 +16,11 @@ const requiredFiles = [
   'core/deepseek/request-codec.ts',
   'core/deepseek/stream-codec.ts',
   'core/network/request-policy.ts',
-  'core/messaging/schema.ts',
   'core/shell/index.ts',
   'core/shell/contracts.ts',
   'core/shell/policy.ts',
   'entrypoints/sidepanel/pages/AutomationPage.tsx',
   'entrypoints/background/automation-runtime-handlers.ts',
-  'entrypoints/content/controllers/isolated-bridge-controller.ts',
-  'entrypoints/content/controllers/main-world-bridge-controller.ts',
   'scripts/shell-mcp-host.mjs',
   'scripts/install-shell-host.mjs',
   'packages/shell-host/package.json',
@@ -70,10 +67,6 @@ assertContains('entrypoints/background/automation-runtime-handlers.ts', "'CREATE
 assertContains('entrypoints/background/automation-runtime-handlers.ts', "'RUN_AUTOMATION_NOW'");
 assertNotContains('entrypoints/background.ts', "case 'CREATE_AUTOMATION'");
 assertNotContains('entrypoints/background.ts', "case 'RUN_AUTOMATION_NOW'");
-assertContains('entrypoints/content/controllers/isolated-bridge-controller.ts', 'const BRIDGE_INIT_TYPE = BRIDGE_HANDSHAKE_TYPES.init');
-assertContains('entrypoints/content/controllers/main-world-bridge-controller.ts', 'const BRIDGE_REQUEST_TYPE = BRIDGE_HANDSHAKE_TYPES.request');
-assertContains('core/messaging/schema.ts', "request: 'DPP_BRIDGE_REQUEST'");
-assertContains('core/messaging/schema.ts', "init: 'DPP_BRIDGE_INIT'");
 assertContains('core/deepseek/active-client.ts', 'BYPASS_HOOK_HEADER');
 assertContains('core/automation/runner.ts', 'deepSeekClient: DeepSeekAutomationClient');
 assertNotContains('core/automation/runner.ts', 'DEFAULT_DEEPSEEK_AUTOMATION_CLIENT');

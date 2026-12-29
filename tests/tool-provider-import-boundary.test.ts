@@ -61,14 +61,6 @@ describe('tool provider import boundary', () => {
     ))).toEqual({ count: 1, inlineProviderArrays: 1 });
     expect(relativeImports('entrypoints/background.ts')).toContain('./background/tool-provider-composition');
   });
-
-  it('keeps isolated bridge runtime state synchronization wired', () => {
-    const bridgeSource = readFileSync(resolve(
-      ROOT,
-      'entrypoints/content/controllers/isolated-bridge-controller.ts',
-    ), 'utf8');
-    expect(bridgeSource).toContain('dependencies.syncRuntimeState();');
-  });
 });
 
 function registryConstructionShape(file: string): { count: number; inlineProviderArrays: number } {

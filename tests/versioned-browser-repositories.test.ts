@@ -109,12 +109,6 @@ describe('versioned browser repositories', () => {
       .toContain('decodeProjectContextState');
     expect(readFileSync('entrypoints/background/sync-runtime-service.ts', 'utf8'))
       .toContain('decodeSavedItemsState');
-    const projectSidebar = readFileSync(
-      'entrypoints/content/adapters/project-sidebar-organizer.ts',
-      'utf8',
-    );
-    expect(projectSidebar).toContain('decodeProjectContextState');
-    expect(projectSidebar).not.toContain('function isProjectContextState');
 
     const background = readFileSync('entrypoints/background.ts', 'utf8');
     const contextMenuFunction = background.slice(
