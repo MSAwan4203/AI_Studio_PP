@@ -86,7 +86,25 @@ GitHub secret scanning flagged a publicly leaked Google API key in `firebase-app
 - The key was already public on GitHub — rotation via Google is mandatory and is the user's action.
 - `refs/original/` backup refs temporarily retain the key locally until expired/pruned.
 
-### What the user should try now
+## Status — completed (local) / pending (user actions)
+
+### Done (local)
+- `git rm --cached --ignore-unmatch firebase-applet-config.json` — file no longer tracked
+- Added `firebase-applet-config.json` to `.gitignore` (stays local, ignored)
+- `git filter-branch --index-filter 'git rm --cached --ignore-unmatch firebase-applet-config.json' -- --all` — rewrote all history so the file/key is removed from every commit
+- Verified: `git ls-tree -r HEAD` does NOT contain the file; HEAD is clean
+- File `firebase-applet-config.json` still exists on disk (local only) — True
+- Deleted all `refs/original/*` backup refs and ran `git gc --prune=now --aggressive`
+- Commit `e403838` ("chore(security): stop tracking leaked firebase config and ignore it locally") on local `main`
+
+### Not yet done — needs YOU
+1. **Force push to GitHub FAILED:** `git push --force origin main` returned HTTP 401 (not authenticated via GitHub CLI `gh`). You must authenticate (`gh auth login` or set a PAT) then run `git push --force origin main` so GitHub no longer holds the leaked key. Until this push succeeds, GitHub still has the key and the secret alert will remain.
+2. **Rotate/revoke the key via Google Cloud Console** — removing from git does NOT revoke an already-public key. Check Google security logs for potential breaches (per GitHub alert steps).
+
+### Notes
+- History rewrite changed commit SHAs from `5d6accb` onward. Local `main` is now `e403838`; anyone who cloned must rebase/re-clone after force push.
+- After the successful force push, `refs/remotes/origin/main` will point to the new clean history and old key objects become unreachable.
+
 
 Reload the extension side panel and the `aistudio.google.com` tab, then click **Inject Context** again. Make sure **Auto-Inject** is ON and the Settings → Prompt **AI Studio++ system prompt** toggle is ON so tool schemas are included. Then start a new chat in AI Studio; the model should no longer say it has no tools.
 
