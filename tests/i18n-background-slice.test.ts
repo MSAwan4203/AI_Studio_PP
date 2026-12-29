@@ -42,7 +42,6 @@ const SCAN_PATHS = [
   'core/chat',
   'core/token',
   'core/tool-loop',
-  'core/inline-agent',
   'core/diagnostics',
   'core/platform',
   'core/pet',
