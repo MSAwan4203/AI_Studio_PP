@@ -23,10 +23,7 @@ import {
   getVoiceSettings,
   saveVoiceSettings,
 } from '../core/voice/settings';
-import {
-  getSavedItemsState,
-  saveSavedItem,
-} from '../core/saved-items';
+import { getSavedItemsState, saveSavedItem } from '../core/saved-items';
 import type { Memory, ToolCall } from '../core/types';
 
 let storage: Record<string, unknown>;
@@ -56,29 +53,33 @@ describe('P1 interactive tool contracts', () => {
     expect(descriptor.execution.risk).toBe('high');
 
     const seenRequests: unknown[] = [];
-    const result = await executeSandboxToolCall({
-      async runSandbox(request) {
-        seenRequests.push(request);
-        return {
-          ok: true,
-          summary: 'Sandbox executed',
-          detail: '42',
-          output: {
+    const result = await executeSandboxToolCall(
+      {
+        async runSandbox(request) {
+          seenRequests.push(request);
+          return {
             ok: true,
-            stdout: '',
-            stderr: '',
-            result: '42',
-            durationMs: 7,
-            truncated: false,
-            error: '',
-          },
-        };
+            summary: 'Sandbox executed',
+            detail: '42',
+            output: {
+              ok: true,
+              stdout: '',
+              stderr: '',
+              result: '42',
+              durationMs: 7,
+              truncated: false,
+              error: '',
+            },
+          };
+        },
       },
-    }, toolCall('sandbox_run', {
-      language: 'javascript',
-      code: 'return 42;',
-      timeoutMs: 500,
-    }), 'en');
+      toolCall('sandbox_run', {
+        language: 'javascript',
+        code: 'return 42;',
+        timeoutMs: 500,
+      }),
+      'en',
+    );
 
     expect(result.ok).toBe(true);
     expect(result.summary).toBe('Sandbox executed');
@@ -88,33 +89,43 @@ describe('P1 interactive tool contracts', () => {
       ok: true,
       result: '42',
     });
-    expect(seenRequests).toEqual([{
-      language: 'javascript',
-      code: 'return 42;',
-      input: undefined,
-      timeoutMs: 1000,
-    }]);
+    expect(seenRequests).toEqual([
+      {
+        language: 'javascript',
+        code: 'return 42;',
+        input: undefined,
+        timeoutMs: 1000,
+      },
+    ]);
   });
 
   it('normalizes sandbox requests with explicit size and timeout boundaries', () => {
-    expect(normalizeSandboxRunRequest({
-      language: 'typescript',
-      code: 'const answer: number = 42;',
-      timeoutMs: 60_000,
-    }).timeoutMs).toBe(15_000);
-    expect(normalizeSandboxRunRequest({
-      language: 'python',
-      code: 'print(42)',
-    }).timeoutMs).toBe(15_000);
-    expect(normalizeSandboxRunRequest({
-      language: 'html',
-      code: '<h1>Hello</h1>',
-    }).language).toBe('html');
+    expect(
+      normalizeSandboxRunRequest({
+        language: 'typescript',
+        code: 'const answer: number = 42;',
+        timeoutMs: 60_000,
+      }).timeoutMs,
+    ).toBe(15_000);
+    expect(
+      normalizeSandboxRunRequest({
+        language: 'python',
+        code: 'print(42)',
+      }).timeoutMs,
+    ).toBe(15_000);
+    expect(
+      normalizeSandboxRunRequest({
+        language: 'html',
+        code: '<h1>Hello</h1>',
+      }).language,
+    ).toBe('html');
 
-    expect(() => normalizeSandboxRunRequest({
-      language: 'ruby',
-      code: 'puts 1',
-    })).toThrow('language must be javascript, typescript, python, or html');
+    expect(() =>
+      normalizeSandboxRunRequest({
+        language: 'ruby',
+        code: 'puts 1',
+      }),
+    ).toThrow('language must be javascript, typescript, python, or html');
   });
 
   it('keeps review-card tools out of sidepanel chat descriptors while artifact stays in the execution list', () => {
@@ -125,8 +136,9 @@ describe('P1 interactive tool contracts', () => {
       ...createMemoryImportToolDescriptors('en'),
     ];
 
-    const sidepanelNames = filterSidepanelChatToolDescriptors(descriptors)
-      .map((descriptor) => descriptor.name);
+    const sidepanelNames = filterSidepanelChatToolDescriptors(descriptors).map(
+      (descriptor) => descriptor.name,
+    );
 
     expect(sidepanelNames).toContain('memory_save');
     // Issue (drop plugin artifact extension): artifact tools are retired from
@@ -143,18 +155,21 @@ describe('P1 interactive tool contracts', () => {
     const draft = createSkillDraft({
       name: 'My Skill!',
       description: 'Use when drafting release notes.',
-      instructions: 'Write concise release notes with user-facing language and no implementation leakage.',
+      instructions:
+        'Write concise release notes with user-facing language and no implementation leakage.',
       memoryEnabled: true,
     });
 
     expect(draft.kind).toBe('skill_draft');
     expect(draft.draft.name).toBe('my-skill');
     expect(draft.draft.metadata?.createdBy).toBe('skill_draft_create');
-    expect(() => createSkillDraft({
-      name: 'bad',
-      description: 'Too short',
-      instructions: 'short',
-    })).toThrow('instructions must be at least 40 characters');
+    expect(() =>
+      createSkillDraft({
+        name: 'bad',
+        description: 'Too short',
+        instructions: 'short',
+      }),
+    ).toThrow('instructions must be at least 40 characters');
   });
 
   it('previews memory imports with per-item rejection and dedupe', () => {
@@ -201,18 +216,22 @@ describe('P1 interactive tool contracts', () => {
   });
 
   it('applies preset cadence decisions explicitly', () => {
-    expect(shouldInjectPresetForTurn({
-      hasActivePreset: true,
-      isFirstMessage: false,
-      messageCount: 10,
-      cadence: 'off',
-    })).toBe(false);
-    expect(shouldInjectPresetForTurn({
-      hasActivePreset: true,
-      isFirstMessage: false,
-      messageCount: 2,
-      cadence: 'every_message',
-    })).toBe(true);
+    expect(
+      shouldInjectPresetForTurn({
+        hasActivePreset: true,
+        isFirstMessage: false,
+        messageCount: 10,
+        cadence: 'off',
+      }),
+    ).toBe(false);
+    expect(
+      shouldInjectPresetForTurn({
+        hasActivePreset: true,
+        isFirstMessage: false,
+        messageCount: 2,
+        cadence: 'every_message',
+      }),
+    ).toBe(true);
   });
 
   it('merges partial voice saves and detects browser voice capabilities', async () => {
@@ -226,10 +245,12 @@ describe('P1 interactive tool contracts', () => {
       pitch: 1,
     });
     expect(await getVoiceSettings()).toEqual(saved);
-    expect(detectVoiceCapabilities({
-      SpeechRecognition: function SpeechRecognition() {},
-      speechSynthesis: {},
-    })).toEqual({
+    expect(
+      detectVoiceCapabilities({
+        SpeechRecognition: function SpeechRecognition() {},
+        speechSynthesis: {},
+      }),
+    ).toEqual({
       speechRecognition: true,
       speechSynthesis: true,
     });

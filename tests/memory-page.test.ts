@@ -33,10 +33,12 @@ describe('MemoryPage', () => {
     await renderMemoryPage(sendMessage);
 
     await act(async () => {
-      runtimeListeners.forEach((listener) => listener({
-        type: 'STATE_UPDATED',
-        memories: [createMemory('newer-update')],
-      }));
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'STATE_UPDATED',
+          memories: [createMemory('newer-update')],
+        });
+      });
     });
     expect(container.textContent).toContain('newer-update');
 
@@ -55,10 +57,12 @@ describe('MemoryPage', () => {
     expect(container.textContent).toContain('remember-me');
 
     await act(async () => {
-      runtimeListeners.forEach((listener) => listener({
-        type: 'STATE_UPDATED',
-        memories: [{ name: 'corrupt' }],
-      }));
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'STATE_UPDATED',
+          memories: [{ name: 'corrupt' }],
+        });
+      });
     });
 
     expect(container.textContent).toContain('remember-me');
@@ -100,9 +104,10 @@ describe('MemoryPage', () => {
     expect(container.textContent).not.toContain('archived-memory');
 
     // Click Archived tab (click 1).
-    const archivedTab = Array.from(container.querySelectorAll('button')).find((button) => (
-      button.textContent?.includes('已归档') || button.textContent?.includes('Archived')
-    ));
+    const archivedTab = Array.from(container.querySelectorAll('button')).find(
+      (button) =>
+        button.textContent?.includes('已归档') || button.textContent?.includes('Archived'),
+    );
     expect(archivedTab).toBeTruthy();
     await act(async () => {
       archivedTab?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -111,9 +116,11 @@ describe('MemoryPage', () => {
     expect(container.textContent).not.toContain('active-memory');
 
     // Click Restore (click 2) — clears archivedAt and updates lastAccessedAt.
-    const restoreButton = Array.from(container.querySelectorAll('button')).find((button) => (
-      button.getAttribute('aria-label') === '恢复' || button.getAttribute('aria-label') === 'Restore'
-    ));
+    const restoreButton = Array.from(container.querySelectorAll('button')).find(
+      (button) =>
+        button.getAttribute('aria-label') === '恢复' ||
+        button.getAttribute('aria-label') === 'Restore',
+    );
     expect(restoreButton).toBeTruthy();
     await act(async () => {
       restoreButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -130,18 +137,26 @@ describe('MemoryPage', () => {
     await act(async () => {
       currentMemories = [
         createMemory('active-memory', { id: 1, syncId: 'sync-1' }),
-        createMemory('archived-delete-me', { id: 3, syncId: 'sync-3', archivedAt: 1_700_000_000_000 }),
+        createMemory('archived-delete-me', {
+          id: 3,
+          syncId: 'sync-3',
+          archivedAt: 1_700_000_000_000,
+        }),
       ];
-      runtimeListeners.forEach((listener) => listener({
-        type: 'STATE_UPDATED',
-        memories: currentMemories,
-      }));
+      for (const listener of runtimeListeners) {
+        listener({
+          type: 'STATE_UPDATED',
+          memories: currentMemories,
+        });
+      }
     });
     expect(container.textContent).toContain('archived-delete-me');
 
-    const deleteButton = Array.from(container.querySelectorAll('button')).find((button) => (
-      button.getAttribute('aria-label') === '永久删除' || button.getAttribute('aria-label') === 'Delete permanently'
-    ));
+    const deleteButton = Array.from(container.querySelectorAll('button')).find(
+      (button) =>
+        button.getAttribute('aria-label') === '永久删除' ||
+        button.getAttribute('aria-label') === 'Delete permanently',
+    );
     expect(deleteButton).toBeTruthy();
     await act(async () => {
       deleteButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -149,12 +164,16 @@ describe('MemoryPage', () => {
 
     // Confirmation dialog appears before DELETE_MEMORY is sent.
     expect(sendMessage.mock.calls.some(([msg]) => msg.type === 'DELETE_MEMORY')).toBe(false);
-    const confirmButtons = Array.from(container.querySelectorAll('button')).filter((button) => (
-      button.textContent?.trim() === '永久删除' || button.textContent?.trim() === 'Delete permanently'
-    ));
+    const confirmButtons = Array.from(container.querySelectorAll('button')).filter(
+      (button) =>
+        button.textContent?.trim() === '永久删除' ||
+        button.textContent?.trim() === 'Delete permanently',
+    );
     expect(confirmButtons.length).toBeGreaterThan(0);
     await act(async () => {
-      confirmButtons[confirmButtons.length - 1]?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      confirmButtons[confirmButtons.length - 1]?.dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      );
     });
 
     expect(sendMessage).toHaveBeenCalledWith({

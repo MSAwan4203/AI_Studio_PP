@@ -20,7 +20,7 @@ export const SYNC_APPLY_STEP_ORDER = [
   'savedItems',
 ] as const;
 
-export type SyncApplyStep = typeof SYNC_APPLY_STEP_ORDER[number];
+export type SyncApplyStep = (typeof SYNC_APPLY_STEP_ORDER)[number];
 
 export interface OpaqueStoragePreimage {
   present: boolean;
@@ -262,7 +262,10 @@ async function restoreAllSteps(
     }
   }
   if (failures.length > 0) {
-    throw new AggregateError(failures, 'Sync local rollback did not restore every persistence store');
+    throw new AggregateError(
+      failures,
+      'Sync local rollback did not restore every persistence store',
+    );
   }
 }
 
@@ -318,9 +321,9 @@ function parseUndoPreimage(value: unknown): SyncUndoPreimageV1 {
   if (!Array.isArray(object.memoryRecords)) {
     throw new Error('Sync local journal memoryRecords must be an array');
   }
-  const memoryRecords = object.memoryRecords.map((record, index) => (
-    objectValue(record, `Sync local journal memoryRecords[${index}]`)
-  ));
+  const memoryRecords = object.memoryRecords.map((record, index) =>
+    objectValue(record, `Sync local journal memoryRecords[${index}]`),
+  );
   const storage = objectValue(object.storage, 'Sync local journal storage');
   return {
     memoryRecords,
@@ -361,8 +364,10 @@ function serializePreimage(preimage: SyncUndoPreimageV1): string {
 }
 
 function sameJournal(left: SyncLocalApplyJournalV1, right: SyncLocalApplyJournalV1): boolean {
-  return left.operationId === right.operationId
-    && left.preimageChecksum.value === right.preimageChecksum.value;
+  return (
+    left.operationId === right.operationId &&
+    left.preimageChecksum.value === right.preimageChecksum.value
+  );
 }
 
 function defaultOperationId(): string {

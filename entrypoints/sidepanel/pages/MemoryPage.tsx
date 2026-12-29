@@ -3,7 +3,12 @@ import type { MemoryType } from '../../../core/types';
 import MemoryCard from '../components/MemoryCard';
 import MemoryForm from '../components/MemoryForm';
 import PageIntro from '../components/PageIntro';
-import { SegmentedControl, SkeletonList, useBanner, useConfirm } from '../components/settings/primitives';
+import {
+  SegmentedControl,
+  SkeletonList,
+  useBanner,
+  useConfirm,
+} from '../components/settings/primitives';
 import { MEMORY_TYPE_CONFIG } from '../constants';
 import { useMemoryPageController } from '../controllers/useMemoryPageController';
 import { useI18n } from '../i18n';
@@ -33,11 +38,12 @@ export default function MemoryPage() {
 
   const activeMemories = memories.filter((m) => m.archivedAt === undefined);
   const archivedMemories = memories.filter((m) => m.archivedAt !== undefined);
-  const filtered = filter === 'archived'
-    ? archivedMemories
-    : filter === 'all'
-      ? activeMemories
-      : activeMemories.filter((m) => m.type === filter);
+  const filtered =
+    filter === 'archived'
+      ? archivedMemories
+      : filter === 'all'
+        ? activeMemories
+        : activeMemories.filter((m) => m.type === filter);
   const filterTypes = [
     { key: 'all' as const, label: t('common.all') },
     ...MEMORY_TYPE_CONFIG.map((typeConfig) => ({
@@ -46,9 +52,10 @@ export default function MemoryPage() {
     })),
     {
       key: 'archived' as const,
-      label: archivedMemories.length > 0
-        ? `${t('sidepanel.memoryPage.archivedTab')} (${archivedMemories.length})`
-        : t('sidepanel.memoryPage.archivedTab'),
+      label:
+        archivedMemories.length > 0
+          ? `${t('sidepanel.memoryPage.archivedTab')} (${archivedMemories.length})`
+          : t('sidepanel.memoryPage.archivedTab'),
     },
   ];
 
@@ -69,10 +76,18 @@ export default function MemoryPage() {
           size="sm"
         />
         <button
+          type="button"
           onClick={toggleCreateForm}
           className="ds-btn-primary px-3 py-1.5 text-xs font-medium text-white rounded-lg transition-all duration-150 flex items-center gap-1"
         >
-          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+          <svg
+            aria-hidden="true"
+            className="w-3 h-3"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2.5}
+          >
             <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
           </svg>
           {t('common.add')}
@@ -84,11 +99,7 @@ export default function MemoryPage() {
 
       {showForm && (
         <div className="animate-slide-down">
-          <MemoryForm
-            initial={editingMemory}
-            onSave={save}
-            onCancel={cancelEdit}
-          />
+          <MemoryForm initial={editingMemory} onSave={save} onCancel={cancelEdit} />
         </div>
       )}
 
@@ -97,8 +108,19 @@ export default function MemoryPage() {
       ) : !loadFailed && filtered.length === 0 ? (
         <div className="ds-empty-state">
           <div className="ds-empty-state-icon">
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z" />
+            <svg
+              aria-hidden="true"
+              className="w-6 h-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={1.8}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2zM9 9h6v6H9V9z"
+              />
             </svg>
           </div>
           <div className="ds-empty-state-title">
@@ -109,9 +131,7 @@ export default function MemoryPage() {
                 : t('sidepanel.memoryPage.emptyFiltered')}
           </div>
           {filter !== 'archived' && activeMemories.length === 0 && (
-            <div className="ds-empty-state-description">
-              {t('sidepanel.memoryPage.emptyHelp')}
-            </div>
+            <div className="ds-empty-state-description">{t('sidepanel.memoryPage.emptyHelp')}</div>
           )}
         </div>
       ) : (
@@ -128,7 +148,6 @@ export default function MemoryPage() {
           ))}
         </div>
       )}
-
     </div>
   );
 }

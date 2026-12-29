@@ -27,7 +27,7 @@ export const DEFAULT_PROMPT_INJECTION_SETTINGS: PromptInjectionSettings = {
 const STORAGE_KEY = 'deepseek_pp_prompt_injection_settings';
 
 export async function getPromptInjectionSettings(): Promise<PromptInjectionSettings> {
-  const data = await chrome.storage.local.get(STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(STORAGE_KEY)) as Record<string, unknown>;
   return normalizePromptInjectionSettings(data[STORAGE_KEY]);
 }
 
@@ -41,9 +41,10 @@ export async function savePromptInjectionSettings(
 }
 
 export function normalizePromptInjectionSettings(value: unknown): PromptInjectionSettings {
-  const object = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Partial<PromptInjectionSettings>
-    : {};
+  const object =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Partial<PromptInjectionSettings>)
+      : {};
   return {
     memoryEnabled: object.memoryEnabled !== false,
     systemPromptEnabled: object.systemPromptEnabled !== false,
@@ -90,10 +91,10 @@ function normalizeForcedLanguage(value: unknown): ForcedResponseLanguage {
 function normalizeStaleMemoryRetentionDays(value: unknown): StaleMemoryRetentionDays {
   if (value === null || value === 0) return null;
   if (
-    typeof value === 'number'
-    && Number.isSafeInteger(value)
-    && value >= 1
-    && value <= MAX_STALE_MEMORY_RETENTION_DAYS
+    typeof value === 'number' &&
+    Number.isSafeInteger(value) &&
+    value >= 1 &&
+    value <= MAX_STALE_MEMORY_RETENTION_DAYS
   ) {
     return value;
   }

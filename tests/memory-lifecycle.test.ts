@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { Memory, NewMemory } from '../core/types';
 import { createMemoryAccessTracker } from '../core/memory/access-tracker';
 import { decodeStoredMemory, decodeSyncMemory } from '../core/memory/codec';
-import { MEMORY_DATABASE_NAME, MEMORY_TABLE_NAME } from '../core/memory/schema';
+import { MEMORY_DATABASE_NAME } from '../core/memory/schema';
 import { selectMemories } from '../core/memory/selector';
 import { buildPromptAugmentation } from '../core/prompt/augmentation';
 import {
@@ -60,7 +60,8 @@ describe('memory access tracker', () => {
 
   it('reports touchMemories errors through onError without throwing or stalling subsequent flushes', async () => {
     const failure = new Error('indexeddb busy');
-    const touchMemories = vi.fn<(_ids: number[]) => Promise<void>>()
+    const touchMemories = vi
+      .fn<(_ids: number[]) => Promise<void>>()
       .mockRejectedValueOnce(failure)
       .mockResolvedValueOnce(undefined);
     const onError = vi.fn();
@@ -103,13 +104,8 @@ describe('soft archival and restore in memory store', () => {
     const baseNow = 1_800_000_000_000;
     vi.spyOn(Date, 'now').mockReturnValue(baseNow - 100 * dayMs);
 
-    const {
-      archiveStaleMemories,
-      getAllMemories,
-      saveMemory,
-      touchMemories,
-      updateMemory,
-    } = await import('../core/memory/store');
+    const { archiveStaleMemories, getAllMemories, saveMemory, touchMemories, updateMemory } =
+      await import('../core/memory/store');
 
     const staleId = await saveMemory(createDraft('stale-unpinned', false));
     const pinnedId = await saveMemory(createDraft('stale-pinned', true));
@@ -156,7 +152,9 @@ describe('soft archival and restore in memory store', () => {
     const baseNow = 1_800_000_000_000;
     vi.spyOn(Date, 'now').mockReturnValue(baseNow - 40 * dayMs);
 
-    const { archiveStaleMemories, getAllMemories, saveMemory } = await import('../core/memory/store');
+    const { archiveStaleMemories, getAllMemories, saveMemory } = await import(
+      '../core/memory/store'
+    );
     const id = await saveMemory(createDraft('forty-days-old', false));
 
     vi.spyOn(Date, 'now').mockReturnValue(baseNow);
@@ -201,11 +199,13 @@ describe('memory codec backward compatibility and selector exclusion', () => {
     });
     expect(decodedArchived.archivedAt).toBe(2000);
 
-    expect(() => decodeStoredMemory({
-      ...legacyPayload,
-      scope: 'global',
-      archivedAt: 'not-a-number',
-    })).toThrow('memory.archivedAt');
+    expect(() =>
+      decodeStoredMemory({
+        ...legacyPayload,
+        scope: 'global',
+        archivedAt: 'not-a-number',
+      }),
+    ).toThrow('memory.archivedAt');
   });
 
   it('excludes archived memories from selectMemories and buildPromptAugmentation', () => {
@@ -251,25 +251,41 @@ describe('staleMemoryRetentionDays settings and background wiring', () => {
   it('normalizes and validates staleMemoryRetentionDays with 90-day default and null disable option', () => {
     expect(DEFAULT_PROMPT_INJECTION_SETTINGS.staleMemoryRetentionDays).toBe(90);
     expect(normalizePromptInjectionSettings(undefined).staleMemoryRetentionDays).toBe(90);
-    expect(normalizePromptInjectionSettings({ staleMemoryRetentionDays: 30 }).staleMemoryRetentionDays).toBe(30);
-    expect(normalizePromptInjectionSettings({ staleMemoryRetentionDays: null }).staleMemoryRetentionDays).toBeNull();
-    expect(normalizePromptInjectionSettings({ staleMemoryRetentionDays: 0 }).staleMemoryRetentionDays).toBeNull();
-    expect(normalizePromptInjectionSettings({ staleMemoryRetentionDays: -5 }).staleMemoryRetentionDays).toBe(90);
+    expect(
+      normalizePromptInjectionSettings({ staleMemoryRetentionDays: 30 }).staleMemoryRetentionDays,
+    ).toBe(30);
+    expect(
+      normalizePromptInjectionSettings({ staleMemoryRetentionDays: null }).staleMemoryRetentionDays,
+    ).toBeNull();
+    expect(
+      normalizePromptInjectionSettings({ staleMemoryRetentionDays: 0 }).staleMemoryRetentionDays,
+    ).toBeNull();
+    expect(
+      normalizePromptInjectionSettings({ staleMemoryRetentionDays: -5 }).staleMemoryRetentionDays,
+    ).toBe(90);
 
     expect(
-      decodePersistenceRuntimePayload('SAVE_PROMPT_INJECTION_SETTINGS', { staleMemoryRetentionDays: 30 }),
+      decodePersistenceRuntimePayload('SAVE_PROMPT_INJECTION_SETTINGS', {
+        staleMemoryRetentionDays: 30,
+      }),
     ).toEqual({ staleMemoryRetentionDays: 30 });
     expect(
-      decodePersistenceRuntimePayload('SAVE_PROMPT_INJECTION_SETTINGS', { staleMemoryRetentionDays: null }),
+      decodePersistenceRuntimePayload('SAVE_PROMPT_INJECTION_SETTINGS', {
+        staleMemoryRetentionDays: null,
+      }),
     ).toEqual({ staleMemoryRetentionDays: null });
     expect(() =>
-      decodePersistenceRuntimePayload('SAVE_PROMPT_INJECTION_SETTINGS', { staleMemoryRetentionDays: -1 }),
+      decodePersistenceRuntimePayload('SAVE_PROMPT_INJECTION_SETTINGS', {
+        staleMemoryRetentionDays: -1,
+      }),
     ).toThrow('staleMemoryRetentionDays');
   });
 
   it('wires all four background injection paths and startup archival state notifications', () => {
     const background = readFileSync('entrypoints/background.ts', 'utf8');
-    expect(background).toContain("reportBackgroundStartupError('memory_access_track_failed', error)");
+    expect(background).toContain(
+      "reportBackgroundStartupError('memory_access_track_failed', error)",
+    );
     expect(background).toContain('if (archivedCount > 0)');
     expect(background).toContain('await notifyCommittedStateUpdate()');
     expect(background).toContain('onMemoriesUsed: (ids) => memoryAccessTracker.record(ids)');

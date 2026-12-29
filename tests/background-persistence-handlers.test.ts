@@ -147,7 +147,9 @@ describe('R4.1 persistence runtime handler ownership', () => {
       localPreference: createLocalPreferenceDependencies(),
     });
     const types = handlers.map((handler) => handler.type);
-    const expected = readInventoryCommands('R4.1 / #360 — Persistence, library, and local preferences (63)');
+    const expected = readInventoryCommands(
+      'R4.1 / #360 — Persistence, library, and local preferences (63)',
+    );
 
     expect(types).toHaveLength(63);
     expect(new Set(types).size).toBe(63);
@@ -163,7 +165,9 @@ describe('R4.1 persistence runtime handler ownership', () => {
     const registry = createRuntimeCommandRegistry({
       typedHandlers: completeTypedHandlers([
         definePayloadlessRuntimeCommandHandler('GET_CONFIG', () => ({ version: '1.10.0' })),
-        definePayloadlessRuntimeCommandHandler('WHATS_NEW_DISMISSED', () => ({ ok: true as const })),
+        definePayloadlessRuntimeCommandHandler('WHATS_NEW_DISMISSED', () => ({
+          ok: true as const,
+        })),
         ...handlers,
       ]),
     });
@@ -174,8 +178,9 @@ describe('R4.1 persistence runtime handler ownership', () => {
     const dependencies = createMemoryDependencies();
     const handlers = createMemoryRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, { type: 'SAVE_MEMORY' }))
-      .rejects.toThrow('SAVE_MEMORY.payload must be a plain object');
+    await expect(dispatch(handlers, { type: 'SAVE_MEMORY' })).rejects.toThrow(
+      'SAVE_MEMORY.payload must be a plain object',
+    );
     expect(dependencies.saveMemory).not.toHaveBeenCalled();
   });
 
@@ -183,10 +188,12 @@ describe('R4.1 persistence runtime handler ownership', () => {
     const dependencies = createMemoryDependencies();
     const handlers = createMemoryRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'SAVE_MEMORY',
-      payload: new Date(0),
-    })).rejects.toThrow('SAVE_MEMORY.payload must be a plain object');
+    await expect(
+      dispatch(handlers, {
+        type: 'SAVE_MEMORY',
+        payload: new Date(0),
+      }),
+    ).rejects.toThrow('SAVE_MEMORY.payload must be a plain object');
     expect(dependencies.saveMemory).not.toHaveBeenCalled();
   });
 
@@ -198,22 +205,28 @@ describe('R4.1 persistence runtime handler ownership', () => {
     );
     const skillHandlers = createSkillRuntimeHandlers(skillDependencies);
 
-    await expect(dispatch(localPreferenceHandlers, {
-      type: 'SAVE_PET',
-      payload: { ...createPetConfig(), enabled: 'yes', motion: 'no' },
-    })).rejects.toThrow('SAVE_PET.payload.enabled must be a boolean');
+    await expect(
+      dispatch(localPreferenceHandlers, {
+        type: 'SAVE_PET',
+        payload: { ...createPetConfig(), enabled: 'yes', motion: 'no' },
+      }),
+    ).rejects.toThrow('SAVE_PET.payload.enabled must be a boolean');
     expect(localPreferenceDependencies.savePetConfig).not.toHaveBeenCalled();
 
-    await expect(dispatch(localPreferenceHandlers, {
-      type: 'SET_MODEL_TYPE',
-      payload: 'unsupported-model',
-    })).rejects.toThrow('SET_MODEL_TYPE.payload must be expert, vision, or null');
+    await expect(
+      dispatch(localPreferenceHandlers, {
+        type: 'SET_MODEL_TYPE',
+        payload: 'unsupported-model',
+      }),
+    ).rejects.toThrow('SET_MODEL_TYPE.payload must be expert, vision, or null');
     expect(localPreferenceDependencies.setModelType).not.toHaveBeenCalled();
 
-    await expect(dispatch(skillHandlers, {
-      type: 'PREVIEW_LOCAL_SKILL_SOURCE',
-      payload: { rootPath: 7 },
-    })).rejects.toThrow('PREVIEW_LOCAL_SKILL_SOURCE.payload.rootPath must be a non-empty string');
+    await expect(
+      dispatch(skillHandlers, {
+        type: 'PREVIEW_LOCAL_SKILL_SOURCE',
+        payload: { rootPath: 7 },
+      }),
+    ).rejects.toThrow('PREVIEW_LOCAL_SKILL_SOURCE.payload.rootPath must be a non-empty string');
     expect(skillDependencies.previewLocalSkillSource).not.toHaveBeenCalled();
   });
 });
@@ -223,35 +236,44 @@ describe('Memory handlers', () => {
     const dependencies = createMemoryDependencies();
     vi.mocked(dependencies.importMemoriesAtomically).mockResolvedValue([11, 12]);
     const handlers = createMemoryRuntimeHandlers(dependencies);
-    const drafts = [{
-      type: 'user' as const,
-      name: 'Imported',
-      content: 'Memory',
-      description: '',
-      tags: [],
-      pinned: false,
-    }];
+    const drafts = [
+      {
+        type: 'user' as const,
+        name: 'Imported',
+        content: 'Memory',
+        description: '',
+        tags: [],
+        pinned: false,
+      },
+    ];
 
-    await expect(dispatch(handlers, {
-      type: 'IMPORT_MEMORY_DRAFTS',
-      payload: { memories: drafts },
-    })).resolves.toEqual({ ok: true, ids: [11, 12], count: 2 });
+    await expect(
+      dispatch(handlers, {
+        type: 'IMPORT_MEMORY_DRAFTS',
+        payload: { memories: drafts },
+      }),
+    ).resolves.toEqual({ ok: true, ids: [11, 12], count: 2 });
     expect(dependencies.importMemoriesAtomically).toHaveBeenCalledWith(drafts);
     expect(dependencies.notifyCommittedStateUpdate).toHaveBeenCalledWith(17);
 
     vi.mocked(dependencies.notifyCommittedStateUpdate).mockClear();
-    await expect(dispatch(handlers, {
-      type: 'IMPORT_MEMORY_DRAFTS',
-      payload: { memories: 'invalid' },
-    })).resolves.toEqual({ ok: false, error: 'invalid_memories' });
+    await expect(
+      dispatch(handlers, {
+        type: 'IMPORT_MEMORY_DRAFTS',
+        payload: { memories: 'invalid' },
+      }),
+    ).resolves.toEqual({ ok: false, error: 'invalid_memories' });
     expect(dependencies.notifyCommittedStateUpdate).not.toHaveBeenCalled();
 
-    vi.mocked(dependencies.importMemoriesAtomically)
-      .mockRejectedValueOnce(new Error('memory.name must be a string'));
-    await expect(dispatch(handlers, {
-      type: 'IMPORT_MEMORY_DRAFTS',
-      payload: { memories: drafts },
-    })).resolves.toEqual({ ok: false, error: 'memory.name must be a string' });
+    vi.mocked(dependencies.importMemoriesAtomically).mockRejectedValueOnce(
+      new Error('memory.name must be a string'),
+    );
+    await expect(
+      dispatch(handlers, {
+        type: 'IMPORT_MEMORY_DRAFTS',
+        payload: { memories: drafts },
+      }),
+    ).resolves.toEqual({ ok: false, error: 'memory.name must be a string' });
     expect(dependencies.notifyCommittedStateUpdate).not.toHaveBeenCalled();
   });
 
@@ -260,10 +282,12 @@ describe('Memory handlers', () => {
     vi.mocked(dependencies.saveMemory).mockRejectedValueOnce(new Error('IndexedDB unavailable'));
     const handlers = createMemoryRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'SAVE_MEMORY',
-      payload: memory,
-    })).rejects.toThrow('IndexedDB unavailable');
+    await expect(
+      dispatch(handlers, {
+        type: 'SAVE_MEMORY',
+        payload: memory,
+      }),
+    ).rejects.toThrow('IndexedDB unavailable');
     expect(dependencies.notifyCommittedStateUpdate).not.toHaveBeenCalled();
   });
 });
@@ -296,18 +320,23 @@ describe('Skill and library handlers', () => {
     vi.mocked(dependencies.importLocalSkillSource).mockResolvedValueOnce(blocked);
     const handlers = createSkillRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'IMPORT_LOCAL_SKILL_SOURCE',
-      payload: { rootPath: '/skills', selectedPaths: ['one/SKILL.md'] },
-    })).resolves.toEqual(blocked);
+    await expect(
+      dispatch(handlers, {
+        type: 'IMPORT_LOCAL_SKILL_SOURCE',
+        payload: { rootPath: '/skills', selectedPaths: ['one/SKILL.md'] },
+      }),
+    ).resolves.toEqual(blocked);
     expect(dependencies.broadcastStateUpdate).not.toHaveBeenCalled();
 
-    vi.mocked(dependencies.broadcastStateUpdate)
-      .mockRejectedValueOnce(new Error('state snapshot unavailable'));
-    await expect(dispatch(handlers, {
-      type: 'SAVE_SKILL',
-      payload: skill,
-    })).rejects.toThrow('state snapshot unavailable');
+    vi.mocked(dependencies.broadcastStateUpdate).mockRejectedValueOnce(
+      new Error('state snapshot unavailable'),
+    );
+    await expect(
+      dispatch(handlers, {
+        type: 'SAVE_SKILL',
+        payload: skill,
+      }),
+    ).rejects.toThrow('state snapshot unavailable');
     expect(dependencies.saveSkill).toHaveBeenCalled();
   });
 
@@ -317,38 +346,48 @@ describe('Skill and library handlers', () => {
     const skillHandlers = createSkillRuntimeHandlers(skillDependencies);
     const libraryHandlers = createLibraryRuntimeHandlers(libraryDependencies);
 
-    await expect(dispatch(skillHandlers, { type: 'PICK_LOCAL_SKILL_FOLDER' }))
-      .resolves.toEqual({ path: '/picked' });
+    await expect(dispatch(skillHandlers, { type: 'PICK_LOCAL_SKILL_FOLDER' })).resolves.toEqual({
+      path: '/picked',
+    });
     expect(skillDependencies.pickLocalSkillFolder).toHaveBeenCalledWith(undefined);
 
-    await expect(dispatch(libraryHandlers, { type: 'INSERT_SAVED_PROMPT_INTO_CHAT' }))
-      .resolves.toEqual({ ok: false, error: 'empty_prompt_text' });
-    await expect(dispatch(libraryHandlers, {
-      type: 'INSERT_SAVED_PROMPT_INTO_CHAT',
-      payload: { text: 7 },
-    })).resolves.toEqual({ ok: false, error: 'empty_prompt_text' });
-    expect(vi.mocked(libraryDependencies.insertPromptIntoActiveDeepSeekTab).mock.calls)
-      .toEqual([[''], ['']]);
+    await expect(
+      dispatch(libraryHandlers, { type: 'INSERT_SAVED_PROMPT_INTO_CHAT' }),
+    ).resolves.toEqual({ ok: false, error: 'empty_prompt_text' });
+    await expect(
+      dispatch(libraryHandlers, {
+        type: 'INSERT_SAVED_PROMPT_INTO_CHAT',
+        payload: { text: 7 },
+      }),
+    ).resolves.toEqual({ ok: false, error: 'empty_prompt_text' });
+    expect(vi.mocked(libraryDependencies.insertPromptIntoActiveDeepSeekTab).mock.calls).toEqual([
+      [''],
+      [''],
+    ]);
   });
 
   it('passes partial Prompt and Voice settings to their released normalizers', async () => {
     const dependencies = createLibraryDependencies();
     const handlers = createLibraryRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'SAVE_PROMPT_INJECTION_SETTINGS',
-      payload: { memoryEnabled: false },
-    })).resolves.toEqual({
+    await expect(
+      dispatch(handlers, {
+        type: 'SAVE_PROMPT_INJECTION_SETTINGS',
+        payload: { memoryEnabled: false },
+      }),
+    ).resolves.toEqual({
       memoryEnabled: false,
       systemPromptEnabled: true,
       presetCadence: 'default',
       forceResponseLanguage: 'auto',
       staleMemoryRetentionDays: 90,
     });
-    await expect(dispatch(handlers, {
-      type: 'SAVE_VOICE_SETTINGS',
-      payload: { rate: 1.5 },
-    })).resolves.toEqual({
+    await expect(
+      dispatch(handlers, {
+        type: 'SAVE_VOICE_SETTINGS',
+        payload: { rate: 1.5 },
+      }),
+    ).resolves.toEqual({
       inputEnabled: false,
       readAloudEnabled: false,
       rate: 1.5,
@@ -375,10 +414,12 @@ describe('Project and local preference handlers', () => {
     });
     const handlers = createProjectRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'DELETE_PROJECT_CONTEXT',
-      payload: { projectId: project.id },
-    })).resolves.toEqual({ ok: true, deletedMemories: 2 });
+    await expect(
+      dispatch(handlers, {
+        type: 'DELETE_PROJECT_CONTEXT',
+        payload: { projectId: project.id },
+      }),
+    ).resolves.toEqual({ ok: true, deletedMemories: 2 });
     expect(events).toEqual(['delete', 'project-notify', 'state-notify']);
 
     events.length = 0;
@@ -395,10 +436,12 @@ describe('Project and local preference handlers', () => {
     const handlers = createProjectRuntimeHandlers(dependencies);
     const input = { conversationId: conversation.conversationId };
 
-    await expect(dispatch(handlers, {
-      type: 'GET_PROJECT_CONTEXT_FOR_CONVERSATION',
-      payload: { conversation: input, bindPendingProject: true },
-    })).resolves.toEqual({
+    await expect(
+      dispatch(handlers, {
+        type: 'GET_PROJECT_CONTEXT_FOR_CONVERSATION',
+        payload: { conversation: input, bindPendingProject: true },
+      }),
+    ).resolves.toEqual({
       projectId: project.id,
       context: '## Project Context\nProject: Project',
     });
@@ -411,23 +454,29 @@ describe('Project and local preference handlers', () => {
     const dependencies = createLocalPreferenceDependencies();
     const handlers = createLocalPreferenceRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'SET_DEEPSEEK_THEME',
-      payload: { theme: 'system' },
-    })).resolves.toEqual({ ok: false, error: 'invalid_theme' });
+    await expect(
+      dispatch(handlers, {
+        type: 'SET_DEEPSEEK_THEME',
+        payload: { theme: 'system' },
+      }),
+    ).resolves.toEqual({ ok: false, error: 'invalid_theme' });
     expect(dependencies.getDeepSeekTheme).not.toHaveBeenCalled();
 
     vi.mocked(dependencies.getDeepSeekTheme).mockResolvedValueOnce('dark');
-    await expect(dispatch(handlers, {
-      type: 'SET_DEEPSEEK_THEME',
-      payload: { theme: 'dark' },
-    })).resolves.toEqual({ ok: true });
+    await expect(
+      dispatch(handlers, {
+        type: 'SET_DEEPSEEK_THEME',
+        payload: { theme: 'dark' },
+      }),
+    ).resolves.toEqual({ ok: true });
     expect(dependencies.saveDeepSeekTheme).not.toHaveBeenCalled();
 
-    await expect(dispatch(handlers, {
-      type: 'SET_MODEL_TYPE',
-      payload: 'vision',
-    })).resolves.toEqual({ ok: true });
+    await expect(
+      dispatch(handlers, {
+        type: 'SET_MODEL_TYPE',
+        payload: 'vision',
+      }),
+    ).resolves.toEqual({ ok: true });
     expect(dependencies.setModelType).toHaveBeenCalledWith('vision');
 
     const background: BackgroundConfig = {
@@ -444,8 +493,9 @@ describe('Project and local preference handlers', () => {
 
     vi.mocked(dependencies.broadcastPetUpdate).mockClear();
     await dispatch(handlers, { type: 'CLEAR_PET' });
-    expect(vi.mocked(dependencies.clearPetConfig))
-      .toHaveBeenCalledBefore(vi.mocked(dependencies.getPetConfig));
+    expect(vi.mocked(dependencies.clearPetConfig)).toHaveBeenCalledBefore(
+      vi.mocked(dependencies.getPetConfig),
+    );
     expect(dependencies.broadcastPetUpdate).toHaveBeenCalledWith(pet);
   });
 
@@ -454,19 +504,22 @@ describe('Project and local preference handlers', () => {
     const handlers = createLocalPreferenceRuntimeHandlers(dependencies);
 
     vi.mocked(dependencies.getMcpRequestTimeoutMs).mockResolvedValueOnce(180_000);
-    await expect(dispatch(handlers, { type: 'GET_MCP_REQUEST_TIMEOUT' }))
-      .resolves.toBe(180_000);
+    await expect(dispatch(handlers, { type: 'GET_MCP_REQUEST_TIMEOUT' })).resolves.toBe(180_000);
 
-    await expect(dispatch(handlers, {
-      type: 'SET_MCP_REQUEST_TIMEOUT',
-      payload: { requestTimeoutMs: 240_000 },
-    })).resolves.toEqual({ ok: true });
+    await expect(
+      dispatch(handlers, {
+        type: 'SET_MCP_REQUEST_TIMEOUT',
+        payload: { requestTimeoutMs: 240_000 },
+      }),
+    ).resolves.toEqual({ ok: true });
     expect(dependencies.saveMcpRequestTimeoutMs).toHaveBeenCalledWith(240_000);
 
-    await expect(dispatch(handlers, {
-      type: 'SET_MCP_REQUEST_TIMEOUT',
-      payload: { requestTimeoutMs: 'not-a-number' },
-    })).rejects.toThrow('SET_MCP_REQUEST_TIMEOUT.payload.requestTimeoutMs must be a finite number');
+    await expect(
+      dispatch(handlers, {
+        type: 'SET_MCP_REQUEST_TIMEOUT',
+        payload: { requestTimeoutMs: 'not-a-number' },
+      }),
+    ).rejects.toThrow('SET_MCP_REQUEST_TIMEOUT.payload.requestTimeoutMs must be a finite number');
     expect(dependencies.saveMcpRequestTimeoutMs).toHaveBeenCalledTimes(1);
   });
 });
@@ -485,9 +538,19 @@ function createMemoryDependencies(): MemoryRuntimeHandlerDependencies {
 }
 
 function createSkillDependencies(): SkillRuntimeHandlerDependencies {
-  const githubPreview = { source: { provider: 'github' }, skills: [], warnings: [], truncated: false } as unknown as GitHubSkillPreview;
+  const githubPreview = {
+    source: { provider: 'github' },
+    skills: [],
+    warnings: [],
+    truncated: false,
+  } as unknown as GitHubSkillPreview;
   const githubImport = { ok: true, imported: [skill] } as GitHubSkillImportResult;
-  const localPreview = { source: { provider: 'local' }, skills: [], warnings: [], truncated: false } as unknown as LocalSkillPreview;
+  const localPreview = {
+    source: { provider: 'local' },
+    skills: [],
+    warnings: [],
+    truncated: false,
+  } as unknown as LocalSkillPreview;
   const localImport = { ok: true, imported: [skill] } as LocalSkillImportResponse;
   const updatePreview = { hasUpdates: false } as GitHubSkillUpdatePreview;
   return {
@@ -532,18 +595,23 @@ function createLibraryDependencies(): LibraryRuntimeHandlerDependencies {
       systemPromptEnabled: settings.systemPromptEnabled !== false,
       presetCadence: settings.presetCadence ?? ('default' as const),
       forceResponseLanguage: settings.forceResponseLanguage ?? ('auto' as const),
-      staleMemoryRetentionDays: settings.staleMemoryRetentionDays === undefined
-        ? 90
-        : settings.staleMemoryRetentionDays,
+      staleMemoryRetentionDays:
+        settings.staleMemoryRetentionDays === undefined ? 90 : settings.staleMemoryRetentionDays,
     })),
-    getSkillAutoActivationSettings: vi.fn(async () => ({ firstMessage: true, everyMessage: false })),
-    saveSkillAutoActivationSettings: vi.fn(async () => ({ firstMessage: true, everyMessage: false })),
+    getSkillAutoActivationSettings: vi.fn(async () => ({
+      firstMessage: true,
+      everyMessage: false,
+    })),
+    saveSkillAutoActivationSettings: vi.fn(async () => ({
+      firstMessage: true,
+      everyMessage: false,
+    })),
     getAllSavedItems: vi.fn(async () => [savedItem]),
     saveSavedItem: vi.fn(async () => savedItem),
     deleteSavedItem: vi.fn(async () => undefined),
-    insertPromptIntoActiveDeepSeekTab: vi.fn(async (text) => (
-      text ? { ok: true as const } : { ok: false as const, error: 'empty_prompt_text' }
-    )),
+    insertPromptIntoActiveDeepSeekTab: vi.fn(async (text) =>
+      text ? { ok: true as const } : { ok: false as const, error: 'empty_prompt_text' },
+    ),
     getVoiceSettings: vi.fn(async () => ({
       inputEnabled: false,
       readAloudEnabled: false,
@@ -645,19 +713,22 @@ function completeTypedHandlers(
   handlers: readonly RuntimeCommandHandler[],
 ): RuntimeCommandHandler[] {
   const provided = new Set<string>(handlers.map((handler) => handler.type));
-  const stubs = TYPED_RUNTIME_COMMAND_TYPES
-    .filter((type) => !provided.has(type))
-    .map((type) => ({
-      type,
-      handle: async () => null,
-    } as unknown as RuntimeCommandHandler));
+  const stubs = TYPED_RUNTIME_COMMAND_TYPES.filter((type) => !provided.has(type)).map(
+    (type) =>
+      ({
+        type,
+        handle: async () => null,
+      }) as unknown as RuntimeCommandHandler,
+  );
   return [...handlers, ...stubs];
 }
 
 function readInventoryCommands(heading: string): string[] {
   const source = readFileSync('docs/compatibility/runtime-command-inventory.md', 'utf8');
   const escaped = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const block = source.match(new RegExp(`### ${escaped}[^\\n]*\\n\\n` + '```text\\n([\\s\\S]*?)\\n```'))?.[1];
+  const block = source.match(
+    new RegExp(`### ${escaped}[^\\n]*\\n\\n` + '```text\\n([\\s\\S]*?)\\n```'),
+  )?.[1];
   if (!block) throw new Error(`Inventory block not found: ${heading}`);
   return block.split('\n').filter(Boolean);
 }

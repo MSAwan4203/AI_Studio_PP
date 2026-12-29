@@ -1,8 +1,5 @@
 import { isSupportedLocale } from '../i18n/background';
-import {
-  decodeImportedMemory,
-  decodePersistedMemoryRecord,
-} from '../memory/codec';
+import { decodeImportedMemory, decodePersistedMemoryRecord } from '../memory/codec';
 import { decodePreset } from '../preset/codec';
 import { decodeSkill } from '../skill/codec';
 import type { PersistenceRuntimeCommandContracts } from './persistence-runtime-contracts';
@@ -25,10 +22,9 @@ const { stringRecord } = createCodecPrimitives(undefined, {
 type PersistenceRuntimeCommandType = keyof PersistenceRuntimeCommandContracts;
 
 export type PersistencePayloadCommandType = {
-  [TType in PersistenceRuntimeCommandType]:
-    'payload' extends keyof PersistenceRuntimeCommandContracts[TType]['request']
-      ? TType
-      : never;
+  [TType in PersistenceRuntimeCommandType]: 'payload' extends keyof PersistenceRuntimeCommandContracts[TType]['request']
+    ? TType
+    : never;
 }[PersistenceRuntimeCommandType];
 
 export type PersistenceRuntimePayload<TType extends PersistencePayloadCommandType> =
@@ -39,9 +35,7 @@ export type PersistenceRuntimePayload<TType extends PersistencePayloadCommandTyp
       : never;
 
 type PersistenceRuntimePayloadDecoderMap = {
-  [TType in PersistencePayloadCommandType]: (
-    value: unknown,
-  ) => PersistenceRuntimePayload<TType>;
+  [TType in PersistencePayloadCommandType]: (value: unknown) => PersistenceRuntimePayload<TType>;
 };
 
 export const PERSISTENCE_RUNTIME_PAYLOAD_DECODERS: PersistenceRuntimePayloadDecoderMap = {
@@ -51,10 +45,7 @@ export const PERSISTENCE_RUNTIME_PAYLOAD_DECODERS: PersistenceRuntimePayloadDeco
     return typedPayload<'GET_MEMORY_BY_ID'>(payload);
   },
   SAVE_MEMORY(value) {
-    return decodeImportedMemory(
-      recordValue(value, 'SAVE_MEMORY.payload'),
-      'SAVE_MEMORY.payload',
-    );
+    return decodeImportedMemory(recordValue(value, 'SAVE_MEMORY.payload'), 'SAVE_MEMORY.payload');
   },
   IMPORT_MEMORY_DRAFTS(value) {
     const payload = recordValue(value, 'IMPORT_MEMORY_DRAFTS.payload');
@@ -119,10 +110,7 @@ export const PERSISTENCE_RUNTIME_PAYLOAD_DECODERS: PersistenceRuntimePayloadDeco
   IMPORT_GITHUB_SKILL_SOURCE(value) {
     const payload = recordValue(value, 'IMPORT_GITHUB_SKILL_SOURCE.payload');
     nonEmptyString(payload.url, 'IMPORT_GITHUB_SKILL_SOURCE.payload.url');
-    nonEmptyStringArray(
-      payload.selectedPaths,
-      'IMPORT_GITHUB_SKILL_SOURCE.payload.selectedPaths',
-    );
+    nonEmptyStringArray(payload.selectedPaths, 'IMPORT_GITHUB_SKILL_SOURCE.payload.selectedPaths');
     return typedPayload<'IMPORT_GITHUB_SKILL_SOURCE'>(payload);
   },
   PREVIEW_LOCAL_SKILL_SOURCE(value) {
@@ -145,10 +133,7 @@ export const PERSISTENCE_RUNTIME_PAYLOAD_DECODERS: PersistenceRuntimePayloadDeco
   IMPORT_LOCAL_SKILL_SOURCE(value) {
     const payload = recordValue(value, 'IMPORT_LOCAL_SKILL_SOURCE.payload');
     nonEmptyString(payload.rootPath, 'IMPORT_LOCAL_SKILL_SOURCE.payload.rootPath');
-    nonEmptyStringArray(
-      payload.selectedPaths,
-      'IMPORT_LOCAL_SKILL_SOURCE.payload.selectedPaths',
-    );
+    nonEmptyStringArray(payload.selectedPaths, 'IMPORT_LOCAL_SKILL_SOURCE.payload.selectedPaths');
     if (payload.selectedImportNames !== undefined) {
       stringRecord(
         payload.selectedImportNames,
@@ -198,10 +183,7 @@ export const PERSISTENCE_RUNTIME_PAYLOAD_DECODERS: PersistenceRuntimePayloadDeco
   },
   SAVE_PROMPT_INJECTION_SETTINGS(value) {
     const payload = recordValue(value, 'SAVE_PROMPT_INJECTION_SETTINGS.payload');
-    optionalBoolean(
-      payload.memoryEnabled,
-      'SAVE_PROMPT_INJECTION_SETTINGS.payload.memoryEnabled',
-    );
+    optionalBoolean(payload.memoryEnabled, 'SAVE_PROMPT_INJECTION_SETTINGS.payload.memoryEnabled');
     optionalBoolean(
       payload.systemPromptEnabled,
       'SAVE_PROMPT_INJECTION_SETTINGS.payload.systemPromptEnabled',
@@ -214,22 +196,20 @@ export const PERSISTENCE_RUNTIME_PAYLOAD_DECODERS: PersistenceRuntimePayloadDeco
       );
     }
     if (
-      payload.forceResponseLanguage !== undefined
-      && payload.forceResponseLanguage !== 'auto'
-      && !isSupportedLocale(payload.forceResponseLanguage)
+      payload.forceResponseLanguage !== undefined &&
+      payload.forceResponseLanguage !== 'auto' &&
+      !isSupportedLocale(payload.forceResponseLanguage)
     ) {
       throw new Error(
         'SAVE_PROMPT_INJECTION_SETTINGS.payload.forceResponseLanguage is not supported',
       );
     }
     if (
-      payload.staleMemoryRetentionDays !== undefined
-      && payload.staleMemoryRetentionDays !== null
-      && (
-        !Number.isSafeInteger(payload.staleMemoryRetentionDays)
-        || (payload.staleMemoryRetentionDays as number) < 1
-        || (payload.staleMemoryRetentionDays as number) > 3650
-      )
+      payload.staleMemoryRetentionDays !== undefined &&
+      payload.staleMemoryRetentionDays !== null &&
+      (!Number.isSafeInteger(payload.staleMemoryRetentionDays) ||
+        (payload.staleMemoryRetentionDays as number) < 1 ||
+        (payload.staleMemoryRetentionDays as number) > 3650)
     ) {
       throw new Error(
         'SAVE_PROMPT_INJECTION_SETTINGS.payload.staleMemoryRetentionDays must be a positive integer (1-3650) or null',
@@ -239,8 +219,14 @@ export const PERSISTENCE_RUNTIME_PAYLOAD_DECODERS: PersistenceRuntimePayloadDeco
   },
   SAVE_SKILL_AUTO_ACTIVATION_SETTINGS(value) {
     const payload = recordValue(value, 'SAVE_SKILL_AUTO_ACTIVATION_SETTINGS.payload');
-    optionalBoolean(payload.firstMessage, 'SAVE_SKILL_AUTO_ACTIVATION_SETTINGS.payload.firstMessage');
-    optionalBoolean(payload.everyMessage, 'SAVE_SKILL_AUTO_ACTIVATION_SETTINGS.payload.everyMessage');
+    optionalBoolean(
+      payload.firstMessage,
+      'SAVE_SKILL_AUTO_ACTIVATION_SETTINGS.payload.firstMessage',
+    );
+    optionalBoolean(
+      payload.everyMessage,
+      'SAVE_SKILL_AUTO_ACTIVATION_SETTINGS.payload.everyMessage',
+    );
     return typedPayload<'SAVE_SKILL_AUTO_ACTIVATION_SETTINGS'>(payload);
   },
   SAVE_SAVED_ITEM(value) {
@@ -378,9 +364,7 @@ export const PERSISTENCE_RUNTIME_PAYLOAD_DECODERS: PersistenceRuntimePayloadDeco
   },
 };
 
-export function decodePersistenceRuntimePayload<
-  TType extends PersistencePayloadCommandType,
->(
+export function decodePersistenceRuntimePayload<TType extends PersistencePayloadCommandType>(
   type: TType,
   value: unknown,
 ): PersistenceRuntimePayload<TType> {
@@ -435,15 +419,13 @@ function positiveSafeInteger(value: unknown, path: string): number {
 }
 
 function safeIntegerArray(value: unknown, path: string): number[] {
-  return arrayValue(value, path).map((item, index) => (
-    positiveSafeInteger(item, `${path}[${index}]`)
-  ));
+  return arrayValue(value, path).map((item, index) =>
+    positiveSafeInteger(item, `${path}[${index}]`),
+  );
 }
 
 function nonEmptyStringArray(value: unknown, path: string): string[] {
-  return arrayValue(value, path).map((item, index) => (
-    nonEmptyString(item, `${path}[${index}]`)
-  ));
+  return arrayValue(value, path).map((item, index) => nonEmptyString(item, `${path}[${index}]`));
 }
 
 function enumValue<TValue extends string>(

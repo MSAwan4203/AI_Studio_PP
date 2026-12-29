@@ -34,6 +34,7 @@ const MIN_LEAD_GAP = 50;
 // still wins activation (e.g. a two-char word that is itself a Skill name should still activate).
 // Note: specific scenario words (e.g. "weekly report", "report generation") must NOT be listed here, or they
 // would wrongly suppress genuinely applicable hits.
+// biome-ignore format: i18n-coverage-check allowlist matches single-line list
 const GENERIC_TWO_CHAR_TERMS = new Set<string>([
   '财务', '新闻', '报告', '报表', '分析', '数据', '文件', '信息', '内容', '总结', '查询', '搜索', '处理', '管理', '生成', '编写', '检查', '说明',
 ]);
@@ -88,14 +89,21 @@ function scenarioCoverage(applicableText: string, queryTerms: string[]): number 
 // "## not-applicable-scenario" heading because the negation character sits between "## " and the label.
 // Removing the negative-ahead guard lets the not-applicable heading be correctly extracted by its own heading
 // (fixes A2: previously the guard excluded the negative block, disabling scenarioAdjustment's -1000 entirely).
-export function extractScenarioBlock(desc: string, headingLabel: string, inlineLabels: string): string {
+export function extractScenarioBlock(
+  desc: string,
+  headingLabel: string,
+  inlineLabels: string,
+): string {
   const inlinePattern = new RegExp(
     `(?<!不)(?:${inlineLabels})[：:]\\s*([\\s\\S]*?)(?=\\n#{1,3}\\s|\\n\\s*(?:适用场景|适用|使用场景|不适用场景|不适用|禁用场景)[：:]|$)`,
     'i',
   );
   const m = desc.match(inlinePattern);
   if (m) return m[1];
-  const headingPattern = new RegExp(`##\\s*${headingLabel}[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|$)`, 'i');
+  const headingPattern = new RegExp(
+    `##\\s*${headingLabel}[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|$)`,
+    'i',
+  );
   const hm = desc.match(headingPattern);
   if (hm) return hm[1].replace(/^\s*[-*+]\s+/gm, '').trim();
   return '';
@@ -137,7 +145,11 @@ export function scenarioAdjustment(desc: string, queryNorm: string, queryTerms: 
   return 0;
 }
 
-export function scoreLocalSkill(s: LocalSkillIndex, queryNorm: string, queryTerms: string[]): number {
+export function scoreLocalSkill(
+  s: LocalSkillIndex,
+  queryNorm: string,
+  queryTerms: string[],
+): number {
   // Baseline purification: scoringText contains only description + applicable block, excluding notApplicable positive scoring
   // (fixes B10 mis-activation: words in the not-applicable block no longer contribute positive baseline score).
   const applicableFromInstructions = extractScenarioBlock(
@@ -158,23 +170,31 @@ export function scoreLocalSkill(s: LocalSkillIndex, queryNorm: string, queryTerm
     // Exact-name hit still grants description whole-string +400 (strong signal); with generic query and no exact-name hit,
     // the 2-char query is already defended by length>=3, and 3-char generic queries also get no +400, preventing weak two-char
     // words from mis-activating via description whole-string match (R4②).
-    if (descNorm.includes(queryNorm) && queryNorm.length >= 3 && !(generic && !exactNameHit)) score += 400;
+    if (descNorm.includes(queryNorm) && queryNorm.length >= 3 && !(generic && !exactNameHit))
+      score += 400;
   }
   for (const term of queryTerms) {
     if (nameNorm.includes(term)) score += 100;
     // Generic query with no exact-name hit: description token score halved (+40 => +20) to lower weak-word correlation (R4② down-weight).
-    if (descNorm.includes(term)) score += (generic && !exactNameHit) ? 20 : 40;
+    if (descNorm.includes(term)) score += generic && !exactNameHit ? 20 : 40;
   }
   // scenarioAdjustment: applicable-scenario dynamic bonus (capped +100) / not-applicable -1000, preserving R4 scoring factors.
-  const scenarioAdj = scenarioAdjustment(`${s.description}\n${s.instructions ?? ''}`, queryNorm, queryTerms);
+  const scenarioAdj = scenarioAdjustment(
+    `${s.description}\n${s.instructions ?? ''}`,
+    queryNorm,
+    queryTerms,
+  );
   // Generic query with no exact-name hit: applicable-scenario bonus capped at +30 (R4② prevents weak two-char words from
   // triggering +100 mis-activation via scenario coverage); the -1000 negative is unaffected and still suppresses. Exact-name hit
   // takes priority over down-weighting (A4 fix invariant).
-  score += (generic && !exactNameHit && scenarioAdj > 0) ? Math.min(30, scenarioAdj) : scenarioAdj;
+  score += generic && !exactNameHit && scenarioAdj > 0 ? Math.min(30, scenarioAdj) : scenarioAdj;
   return score;
 }
 
-export function selectImplicitSkill(query: string, skills: LocalSkillIndex[]): LocalSkillIndex | null {
+export function selectImplicitSkill(
+  query: string,
+  skills: LocalSkillIndex[],
+): LocalSkillIndex | null {
   if (skills.length === 0) return null;
   const queryNorm = normalizeSearchText(query);
   // Generic gate (A4 fix): no longer pre-emptively returns null to block. When a query is composed of <=2 common two-char words,

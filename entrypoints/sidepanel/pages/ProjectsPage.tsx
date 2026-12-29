@@ -17,7 +17,12 @@ import { createRequestGenerationFence } from '../async-state';
 import MemoryCard from '../components/MemoryCard';
 import MemoryForm from '../components/MemoryForm';
 import PageIntro from '../components/PageIntro';
-import { SkeletonList, StatusBadge, useBanner, useConfirm } from '../components/settings/primitives';
+import {
+  SkeletonList,
+  StatusBadge,
+  useBanner,
+  useConfirm,
+} from '../components/settings/primitives';
 import { useI18n } from '../i18n';
 import { decodeMemoryList } from '../controllers/library-controller';
 import { isSidepanelRuntimeEvent } from '../runtime-event-codec';
@@ -39,15 +44,17 @@ const PROJECT_UPDATE_EVENTS = ['PROJECT_CONTEXT_UPDATED', 'STATE_UPDATED'] as co
 
 type ProjectMutationRequest = Extract<
   AnyTypedRuntimeCommandRequest,
-  { type:
-    | 'UPDATE_PROJECT_CONTEXT'
-    | 'DELETE_PROJECT_CONTEXT'
-    | 'ADD_CONVERSATION_TO_PROJECT'
-    | 'REMOVE_CONVERSATION_FROM_PROJECT'
-    | 'SET_PENDING_PROJECT_CONTEXT'
-    | 'SAVE_MEMORY'
-    | 'UPDATE_MEMORY'
-    | 'DELETE_MEMORY' }
+  {
+    type:
+      | 'UPDATE_PROJECT_CONTEXT'
+      | 'DELETE_PROJECT_CONTEXT'
+      | 'ADD_CONVERSATION_TO_PROJECT'
+      | 'REMOVE_CONVERSATION_FROM_PROJECT'
+      | 'SET_PENDING_PROJECT_CONTEXT'
+      | 'SAVE_MEMORY'
+      | 'UPDATE_MEMORY'
+      | 'DELETE_MEMORY';
+  }
 >;
 
 export default function ProjectsPage() {
@@ -65,46 +72,62 @@ export default function ProjectsPage() {
   const [editInstructions, setEditInstructions] = useState('');
   const [showMemoryForm, setShowMemoryForm] = useState(false);
   const [editingMemory, setEditingMemory] = useState<Memory | null>(null);
-  const [currentConversation, setCurrentConversation] = useState<CurrentDeepSeekConversation | null>(null);
+  const [currentConversation, setCurrentConversation] =
+    useState<CurrentDeepSeekConversation | null>(null);
   const loadFence = useRef(createRequestGenerationFence());
   const conversationFence = useRef(createRequestGenerationFence());
   const banner = useBanner();
   const { confirm, node: confirmNode } = useConfirm();
+  const loadAllRef = useRef(loadAll);
+  loadAllRef.current = loadAll;
+  const refreshCurrentConversationRef = useRef(refreshCurrentConversation);
+  refreshCurrentConversationRef.current = refreshCurrentConversation;
+  const showProjectErrorRef = useRef(showProjectError);
+  showProjectErrorRef.current = showProjectError;
 
   useEffect(() => {
-    void loadAll().catch(showProjectError);
-    void refreshCurrentConversation();
+    const onError = (error: unknown) => showProjectErrorRef.current(error);
+    const onFocus = () => void refreshCurrentConversationRef.current();
+    void loadAllRef.current().catch(onError);
+    void refreshCurrentConversationRef.current();
     const handler = (message: unknown) => {
       if (isSidepanelRuntimeEvent(message, PROJECT_UPDATE_EVENTS)) {
-        void loadAll().catch(showProjectError);
+        void loadAllRef.current().catch(onError);
       }
     };
     chrome.runtime.onMessage.addListener(handler);
-    window.addEventListener('focus', refreshCurrentConversation);
+    window.addEventListener('focus', onFocus);
     return () => {
       loadFence.current.invalidate();
       conversationFence.current.invalidate();
       chrome.runtime.onMessage.removeListener(handler);
-      window.removeEventListener('focus', refreshCurrentConversation);
+      window.removeEventListener('focus', onFocus);
     };
   }, []);
 
   const selectedProject = useMemo(
-    () => state.projects.find((project) => project.id === selectedProjectId) ?? state.projects[0] ?? null,
+    () =>
+      state.projects.find((project) => project.id === selectedProjectId) ??
+      state.projects[0] ??
+      null,
     [selectedProjectId, state.projects],
   );
   const projectConversations = useMemo(
-    () => selectedProject
-      ? state.conversations
-        .filter((conversation) => conversation.projectId === selectedProject.id)
-        .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
-      : [],
+    () =>
+      selectedProject
+        ? state.conversations
+            .filter((conversation) => conversation.projectId === selectedProject.id)
+            .sort((a, b) => b.lastSeenAt - a.lastSeenAt)
+        : [],
     [selectedProject, state.conversations],
   );
   const projectMemories = useMemo(
-    () => selectedProject
-      ? memories.filter((memory) => memory.scope === 'project' && memory.projectId === selectedProject.id)
-      : [],
+    () =>
+      selectedProject
+        ? memories.filter(
+            (memory) => memory.scope === 'project' && memory.projectId === selectedProject.id,
+          )
+        : [],
     [memories, selectedProject],
   );
   const currentConversationProject = currentConversation
@@ -338,13 +361,14 @@ export default function ProjectsPage() {
   }
 
   function showProjectError(error: unknown) {
-    if (error instanceof SidepanelRuntimeError
-      && error.kind === 'transport'
-      && error.retryable) {
+    if (error instanceof SidepanelRuntimeError && error.kind === 'transport' && error.retryable) {
       banner.show('error', t('sidepanel.projectsPage.backendStarting'));
       return;
     }
-    banner.show('error', t('sidepanel.projectsPage.operationFailed', { error: getRuntimeErrorMessage(error) }));
+    banner.show(
+      'error',
+      t('sidepanel.projectsPage.operationFailed', { error: getRuntimeErrorMessage(error) }),
+    );
   }
 
   async function runProjectMutation(message: ProjectMutationRequest): Promise<void> {
@@ -409,7 +433,9 @@ export default function ProjectsPage() {
         <div className="grid grid-cols-1 gap-4">
           <section className="space-y-2">
             {state.projects.map((project) => {
-              const count = state.conversations.filter((conversation) => conversation.projectId === project.id).length;
+              const count = state.conversations.filter(
+                (conversation) => conversation.projectId === project.id,
+              ).length;
               const selected = project.id === selectedProject?.id;
               const pending = project.id === state.pendingProjectId;
               return (
@@ -423,12 +449,23 @@ export default function ProjectsPage() {
                     background: selected ? 'var(--ds-blue-light)' : 'var(--ds-surface-panel)',
                   }}
                 >
-                  <span className="shrink-0" style={{ color: selected ? 'var(--ds-blue)' : 'var(--ds-text-tertiary)' }}>
+                  <span
+                    className="shrink-0"
+                    style={{ color: selected ? 'var(--ds-blue)' : 'var(--ds-text-tertiary)' }}
+                  >
                     <FolderIcon />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-medium truncate" style={{ color: 'var(--ds-text)' }}>{project.name}</span>
-                    <span className="block text-[11px]" style={{ color: 'var(--ds-text-tertiary)' }}>
+                    <span
+                      className="block text-xs font-medium truncate"
+                      style={{ color: 'var(--ds-text)' }}
+                    >
+                      {project.name}
+                    </span>
+                    <span
+                      className="block text-[11px]"
+                      style={{ color: 'var(--ds-text-tertiary)' }}
+                    >
                       {t('sidepanel.projectsPage.conversationCount', { count })}
                     </span>
                   </span>
@@ -448,7 +485,12 @@ export default function ProjectsPage() {
             <section className="ds-surface-panel rounded-xl p-4 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold truncate" style={{ color: 'var(--ds-text)' }}>{selectedProject.name}</div>
+                  <div
+                    className="text-xs font-semibold truncate"
+                    style={{ color: 'var(--ds-text)' }}
+                  >
+                    {selectedProject.name}
+                  </div>
                   <div className="text-[11px]" style={{ color: 'var(--ds-text-tertiary)' }}>
                     {t('sidepanel.projectsPage.detailMeta', {
                       conversations: projectConversations.length,
@@ -456,7 +498,11 @@ export default function ProjectsPage() {
                     })}
                   </div>
                 </div>
-                <button type="button" onClick={() => deleteProject(selectedProject)} className="ds-btn-danger px-2 py-1 text-[11px] rounded-md">
+                <button
+                  type="button"
+                  onClick={() => deleteProject(selectedProject)}
+                  className="ds-btn-danger px-2 py-1 text-[11px] rounded-md"
+                >
                   {t('sidepanel.projectsPage.deleteProject')}
                 </button>
               </div>
@@ -483,20 +529,37 @@ export default function ProjectsPage() {
                   className="w-full px-3 py-2 text-xs rounded-lg border outline-none min-h-[96px]"
                   style={inputStyle}
                 />
-                <button type="button" onClick={saveProject} disabled={!editName.trim()} className="ds-btn-primary px-3 py-2 text-xs rounded-lg disabled:opacity-40">
+                <button
+                  type="button"
+                  onClick={saveProject}
+                  disabled={!editName.trim()}
+                  className="ds-btn-primary px-3 py-2 text-xs rounded-lg disabled:opacity-40"
+                >
                   {t('common.saveChanges')}
                 </button>
               </div>
 
               <section className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-semibold" style={{ color: 'var(--ds-text)' }}>{t('sidepanel.projectsPage.currentConversation')}</div>
-                  <button type="button" onClick={refreshCurrentConversation} className="ds-btn-secondary px-2 py-1 text-[11px] rounded-md">
+                  <div className="text-xs font-semibold" style={{ color: 'var(--ds-text)' }}>
+                    {t('sidepanel.projectsPage.currentConversation')}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={refreshCurrentConversation}
+                    className="ds-btn-secondary px-2 py-1 text-[11px] rounded-md"
+                  >
                     {t('common.refresh')}
                   </button>
                 </div>
-                <div className="rounded-lg border px-3 py-2 space-y-2" style={{ borderColor: 'var(--ds-border)', background: 'var(--ds-bg)' }}>
-                  <div className="text-[11px] truncate" style={{ color: 'var(--ds-text-secondary)' }}>
+                <div
+                  className="rounded-lg border px-3 py-2 space-y-2"
+                  style={{ borderColor: 'var(--ds-border)', background: 'var(--ds-bg)' }}
+                >
+                  <div
+                    className="text-[11px] truncate"
+                    style={{ color: 'var(--ds-text-secondary)' }}
+                  >
                     {currentConversation
                       ? currentConversation.title
                       : t('sidepanel.projectsPage.noCurrentConversation')}
@@ -514,7 +577,11 @@ export default function ProjectsPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => setPending(state.pendingProjectId === selectedProject.id ? null : selectedProject.id)}
+                      onClick={() =>
+                        setPending(
+                          state.pendingProjectId === selectedProject.id ? null : selectedProject.id,
+                        )
+                      }
                       className="ds-btn-secondary px-3 py-1.5 text-[11px] rounded-md"
                     >
                       {state.pendingProjectId === selectedProject.id
@@ -526,22 +593,44 @@ export default function ProjectsPage() {
               </section>
 
               <section className="space-y-2">
-                <div className="text-xs font-semibold" style={{ color: 'var(--ds-text)' }}>{t('sidepanel.projectsPage.conversationsTitle')}</div>
+                <div className="text-xs font-semibold" style={{ color: 'var(--ds-text)' }}>
+                  {t('sidepanel.projectsPage.conversationsTitle')}
+                </div>
                 {projectConversations.length === 0 ? (
-                  <div className="text-[11px] rounded-lg px-3 py-2" style={{ color: 'var(--ds-text-tertiary)', background: 'var(--ds-bg)' }}>
+                  <div
+                    className="text-[11px] rounded-lg px-3 py-2"
+                    style={{ color: 'var(--ds-text-tertiary)', background: 'var(--ds-bg)' }}
+                  >
                     {t('sidepanel.projectsPage.emptyConversations')}
                   </div>
                 ) : (
                   <div className="space-y-1.5">
                     {projectConversations.map((conversation) => (
-                      <div key={conversation.conversationId} className="flex items-center gap-2 rounded-lg border px-2.5 py-2" style={{ borderColor: 'var(--ds-border)', background: 'var(--ds-bg)' }}>
-                        <a href={conversation.url || '#'} target="_blank" rel="noreferrer" className="flex-1 min-w-0 text-[11px] truncate" style={{ color: 'var(--ds-text)' }}>
+                      <div
+                        key={conversation.conversationId}
+                        className="flex items-center gap-2 rounded-lg border px-2.5 py-2"
+                        style={{ borderColor: 'var(--ds-border)', background: 'var(--ds-bg)' }}
+                      >
+                        <a
+                          href={conversation.url || '#'}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="flex-1 min-w-0 text-[11px] truncate"
+                          style={{ color: 'var(--ds-text)' }}
+                        >
                           {conversation.title}
                         </a>
-                        <span className="text-[10px] shrink-0" style={{ color: 'var(--ds-text-tertiary)' }}>
+                        <span
+                          className="text-[10px] shrink-0"
+                          style={{ color: 'var(--ds-text-tertiary)' }}
+                        >
                           {formatAge(conversation.lastSeenAt, t)}
                         </span>
-                        <button type="button" onClick={() => removeConversation(conversation)} className="ds-btn-secondary px-2 py-1 text-[10px] rounded-md">
+                        <button
+                          type="button"
+                          onClick={() => removeConversation(conversation)}
+                          className="ds-btn-secondary px-2 py-1 text-[10px] rounded-md"
+                        >
                           {t('common.remove')}
                         </button>
                       </div>
@@ -552,10 +641,15 @@ export default function ProjectsPage() {
 
               <section className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-semibold" style={{ color: 'var(--ds-text)' }}>{t('sidepanel.projectsPage.memoriesTitle')}</div>
+                  <div className="text-xs font-semibold" style={{ color: 'var(--ds-text)' }}>
+                    {t('sidepanel.projectsPage.memoriesTitle')}
+                  </div>
                   <button
                     type="button"
-                    onClick={() => { setEditingMemory(null); setShowMemoryForm(!showMemoryForm); }}
+                    onClick={() => {
+                      setEditingMemory(null);
+                      setShowMemoryForm(!showMemoryForm);
+                    }}
                     className="ds-btn-secondary px-2 py-1 text-[11px] rounded-md"
                   >
                     {t('common.add')}
@@ -565,11 +659,17 @@ export default function ProjectsPage() {
                   <MemoryForm
                     initial={editingMemory}
                     onSave={saveProjectMemory}
-                    onCancel={() => { setShowMemoryForm(false); setEditingMemory(null); }}
+                    onCancel={() => {
+                      setShowMemoryForm(false);
+                      setEditingMemory(null);
+                    }}
                   />
                 )}
                 {projectMemories.length === 0 ? (
-                  <div className="text-[11px] rounded-lg px-3 py-2" style={{ color: 'var(--ds-text-tertiary)', background: 'var(--ds-bg)' }}>
+                  <div
+                    className="text-[11px] rounded-lg px-3 py-2"
+                    style={{ color: 'var(--ds-text-tertiary)', background: 'var(--ds-bg)' }}
+                  >
                     {t('sidepanel.projectsPage.emptyMemories')}
                   </div>
                 ) : (
@@ -579,7 +679,10 @@ export default function ProjectsPage() {
                         key={memory.id}
                         memory={memory}
                         onDelete={() => deleteMemory(memory.id!)}
-                        onEdit={() => { setEditingMemory(memory); setShowMemoryForm(true); }}
+                        onEdit={() => {
+                          setEditingMemory(memory);
+                          setShowMemoryForm(true);
+                        }}
                         onTogglePin={() => toggleMemoryPin(memory)}
                       />
                     ))}
@@ -602,8 +705,19 @@ const inputStyle = {
 
 function FolderIcon() {
   return (
-    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+    <svg
+      className="w-4 h-4"
+      fill="none"
+      viewBox="0 0 24 24"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      aria-hidden="true"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z"
+      />
     </svg>
   );
 }
