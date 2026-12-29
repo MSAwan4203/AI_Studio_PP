@@ -341,7 +341,7 @@ function parseOpaqueStoragePreimage(value: unknown, slot: string): OpaqueStorage
     throw new Error(`Sync local journal storage.${slot}.present must be a boolean`);
   }
   if (!object.present) return { present: false };
-  if (!Object.prototype.hasOwnProperty.call(object, 'value')) {
+  if (!Object.hasOwn(object, 'value')) {
     throw new Error(`Sync local journal storage.${slot}.value is required`);
   }
   return { present: true, value: object.value };

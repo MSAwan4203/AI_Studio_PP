@@ -165,7 +165,7 @@ function decodePromptOptions(value: unknown): AutomationPromptOptions {
   }
   for (let index = 0; index < options.refFileIds.length; index++) {
     if (
-      !Object.prototype.hasOwnProperty.call(options.refFileIds, index)
+      !Object.hasOwn(options.refFileIds, index)
       || typeof options.refFileIds[index] !== 'string'
     ) {
       throw new Error('Automation refFileIds must contain only strings.');

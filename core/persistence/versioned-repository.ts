@@ -33,7 +33,7 @@ export function createChromeStorageSlot(key: string): StorageSlotPort {
   return {
     async read() {
       const values = await chrome.storage.local.get(key) as Record<string, unknown>;
-      if (!Object.prototype.hasOwnProperty.call(values, key) || values[key] === undefined) {
+      if (!Object.hasOwn(values, key) || values[key] === undefined) {
         return { present: false };
       }
       return { present: true, value: values[key] };

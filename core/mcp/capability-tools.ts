@@ -336,7 +336,7 @@ function resolveJsonPointer(value: unknown, pointer: string): unknown | typeof J
       continue;
     }
     const record = asPlainRecord(current);
-    if (!record || !Object.prototype.hasOwnProperty.call(record, segment)) return JSON_POINTER_NOT_FOUND;
+    if (!record || !Object.hasOwn(record, segment)) return JSON_POINTER_NOT_FOUND;
     current = record[segment];
   }
   return current;

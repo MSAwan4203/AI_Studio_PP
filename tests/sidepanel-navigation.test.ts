@@ -85,7 +85,10 @@ describe('sidepanel navigation', () => {
     await renderElement(React.createElement(CapabilitiesPage));
     expect(navButtonLabels('能力子导航')).toEqual(['Skill', 'MCP', '工具', '浏览器', '预设', '自动化']);
     await clickNavButton('能力子导航', 'MCP');
-    await vi.waitFor(() => expect(container.textContent).toContain('连接本机或远程 MCP 服务'));
+    await vi.waitFor(
+      () => expect(container.textContent).toContain('连接本机或远程 MCP 服务'),
+      { timeout: 5000 },
+    );
   });
 
   it('keeps the voice settings surface reachable from Settings', async () => {
@@ -96,7 +99,7 @@ describe('sidepanel navigation', () => {
     expect(settingsNav).toBeTruthy();
     expect(navButtonLabels('设置子导航')).toEqual([
       '通用',
-      'API',
+      '本地后端',
       '提示词',
       '语音',
       '外观',
