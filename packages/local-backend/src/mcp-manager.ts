@@ -175,6 +175,13 @@ interface DiscoveredMcpTool {
 interface StdioSession {
   process: ChildProcessWithoutNullStreams;
   buffer: string;
+  bufferBytes: number;
+  stderrChunks: Buffer[];
+  stderrBytes: number;
+  detached: boolean;
+  closed: boolean;
+  failed: boolean;
+  killTimer?: ReturnType<typeof setTimeout>;
   nextId: number;
   pending: Map<number, {
     resolve: (value: unknown) => void;
@@ -193,15 +200,33 @@ interface ManagedServer {
   httpSessionId?: string;
 }
 
+export interface LocalMcpManagerOptions {
+  requestTimeoutMs?: number;
+  shutdownGraceMs?: number;
+  maxStdoutBufferBytes?: number;
+  maxStderrBytes?: number;
+}
+
 const MCP_REQUEST_TIMEOUT_MS = 20_000;
+const STDIO_SHUTDOWN_GRACE_MS = 2_000;
+const MAX_STDOUT_BUFFER_BYTES = 4 * 1024 * 1024;
+const MAX_STDERR_BYTES = 16 * 1024;
 
 export class LocalMcpManager {
   private readonly servers = new Map<string, ManagedServer>();
   private readonly shellRoot: string;
+  private readonly requestTimeoutMs: number;
+  private readonly shutdownGraceMs: number;
+  private readonly maxStdoutBufferBytes: number;
+  private readonly maxStderrBytes: number;
   private persistencePath: string | null = null;
 
-  constructor(shellRoot: string) {
+  constructor(shellRoot: string, options?: LocalMcpManagerOptions) {
     this.shellRoot = shellRoot;
+    this.requestTimeoutMs = options?.requestTimeoutMs ?? MCP_REQUEST_TIMEOUT_MS;
+    this.shutdownGraceMs = options?.shutdownGraceMs ?? STDIO_SHUTDOWN_GRACE_MS;
+    this.maxStdoutBufferBytes = options?.maxStdoutBufferBytes ?? MAX_STDOUT_BUFFER_BYTES;
+    this.maxStderrBytes = options?.maxStderrBytes ?? MAX_STDERR_BYTES;
   }
 
   async loadFromFile(filePath: string | null): Promise<void> {
@@ -517,16 +542,161 @@ export class LocalMcpManager {
     }
   }
 
+  private isStdioSessionAlive(session: StdioSession): boolean {
+    const proc = session.process;
+    return (
+      !session.closed
+      && proc.exitCode === null
+      && proc.signalCode === null
+      && !proc.killed
+      && !proc.stdin.destroyed
+    );
+  }
+
+  private appendStderr(session: StdioSession, chunk: Buffer | string): void {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk, 'utf8');
+    if (buf.byteLength === 0) return;
+    if (this.maxStderrBytes <= 0) return;
+
+    if (buf.byteLength >= this.maxStderrBytes) {
+      const tail = Buffer.from(buf.subarray(buf.byteLength - this.maxStderrBytes));
+      session.stderrChunks = [tail];
+      session.stderrBytes = tail.byteLength;
+      return;
+    }
+
+    session.stderrChunks.push(buf);
+    session.stderrBytes += buf.byteLength;
+
+    while (session.stderrBytes > this.maxStderrBytes && session.stderrChunks.length > 0) {
+      const excess = session.stderrBytes - this.maxStderrBytes;
+      const head = session.stderrChunks[0]!;
+      if (head.byteLength <= excess) {
+        session.stderrChunks.shift();
+        session.stderrBytes -= head.byteLength;
+      } else {
+        session.stderrChunks[0] = head.subarray(excess);
+        session.stderrBytes -= excess;
+      }
+    }
+  }
+
+  private getRecentStderr(session: StdioSession): string {
+    if (session.stderrChunks.length === 0) return '';
+    return Buffer.concat(session.stderrChunks).toString('utf8').trim();
+  }
+
+  private rejectPendingWaiters(session: StdioSession, error: Error): void {
+    for (const waiter of session.pending.values()) {
+      clearTimeout(waiter.timer);
+      waiter.reject(error);
+    }
+    session.pending.clear();
+  }
+
+  private handleStdioFailure(
+    entry: ManagedServer,
+    session: StdioSession,
+    baseMessage: string,
+    options?: { terminate?: boolean },
+  ): void {
+    const stderrTail = this.getRecentStderr(session);
+    const fullMessage = stderrTail && !baseMessage.includes('Recent stderr:')
+      ? `${baseMessage} Recent stderr: ${stderrTail}`
+      : baseMessage;
+    const isActiveSession = entry.stdio === session;
+    session.failed = true;
+
+    this.rejectPendingWaiters(session, new Error(fullMessage));
+
+    if (isActiveSession) {
+      entry.connected = false;
+      entry.lastError = fullMessage;
+      entry.stdio = undefined;
+    }
+
+    if (options?.terminate) {
+      session.closed = true;
+      this.terminateChildProcess(session);
+    }
+  }
+
+  private handleStdoutOverflow(entry: ManagedServer, session: StdioSession): void {
+    session.buffer = '';
+    session.bufferBytes = 0;
+    this.handleStdioFailure(
+      entry,
+      session,
+      `MCP server "${entry.config.name}" stdout buffer exceeded maximum size (${this.maxStdoutBufferBytes} bytes).`,
+      { terminate: true },
+    );
+  }
+
+  private terminateChildProcess(session: StdioSession): void {
+    const child = session.process;
+    if (child.exitCode !== null || child.signalCode !== null) {
+      if (session.killTimer) {
+        clearTimeout(session.killTimer);
+        session.killTimer = undefined;
+      }
+      return;
+    }
+
+    const sendSignal = (signal: NodeJS.Signals): void => {
+      if (child.exitCode !== null || child.signalCode !== null) return;
+      try {
+        if (session.detached && typeof child.pid === 'number' && child.pid > 0) {
+          process.kill(-child.pid, signal);
+        } else {
+          child.kill(signal);
+        }
+      } catch {
+        try {
+          child.kill(signal);
+        } catch {
+          // Ignore kill error if process already exited.
+        }
+      }
+    };
+
+    try {
+      if (!child.stdin.destroyed && !child.stdin.writableEnded) {
+        child.stdin.end();
+      }
+    } catch {
+      // Ignore stdin close errors during shutdown.
+    }
+
+    sendSignal('SIGTERM');
+
+    if (session.killTimer) {
+      clearTimeout(session.killTimer);
+    }
+    const killTimer = setTimeout(() => {
+      session.killTimer = undefined;
+      sendSignal('SIGKILL');
+    }, this.shutdownGraceMs);
+    killTimer.unref();
+    session.killTimer = killTimer;
+  }
+
   private ensureStdioSession(entry: ManagedServer): StdioSession {
-    if (entry.stdio && !entry.stdio.process.killed) return entry.stdio;
+    if (entry.stdio) {
+      if (this.isStdioSessionAlive(entry.stdio)) {
+        return entry.stdio;
+      }
+      this.closeServerSession(entry);
+    }
     if (!entry.config.command) {
       throw new Error(`MCP stdio server "${entry.config.name}" is missing a command.`);
     }
     const cwd = entry.config.cwd
       ? resolveConfinedPath(this.shellRoot, entry.config.cwd)
       : this.shellRoot;
+    const detached = process.platform !== 'win32';
     const child = spawn(entry.config.command, entry.config.args ?? [], {
       cwd,
+      detached,
       shell: false,
       env: sanitizeChildEnv(entry.config.env),
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -535,16 +705,84 @@ export class LocalMcpManager {
     const session: StdioSession = {
       process: child,
       buffer: '',
+      bufferBytes: 0,
+      stderrChunks: [],
+      stderrBytes: 0,
+      detached,
+      closed: false,
+      failed: false,
       nextId: 1,
       pending: new Map(),
     };
 
+    child.stderr.on('data', (chunk: Buffer | string) => {
+      this.appendStderr(session, chunk);
+    });
+    child.stderr.on('error', () => {
+      // Ignore stderr stream errors to prevent unhandled error events.
+    });
+
+    child.on('error', (error: Error) => {
+      this.handleStdioFailure(
+        entry,
+        session,
+        `MCP server "${entry.config.name}" process error: ${error.message}`,
+        { terminate: true },
+      );
+    });
+
+    child.stdin.on('error', (error: Error) => {
+      if (session.closed) return;
+      this.handleStdioFailure(
+        entry,
+        session,
+        `MCP server "${entry.config.name}" stdin error: ${error.message}`,
+        { terminate: true },
+      );
+    });
+
+    child.stdout.on('error', (error: Error) => {
+      if (session.closed) return;
+      this.handleStdioFailure(
+        entry,
+        session,
+        `MCP server "${entry.config.name}" stdout error: ${error.message}`,
+        { terminate: true },
+      );
+    });
+
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
+      if (session.closed) return;
+      const chunkBytes = Buffer.byteLength(chunk, 'utf8');
+      const firstNewlineInChunk = chunk.indexOf('\n');
+
+      if (firstNewlineInChunk === -1) {
+        if (session.bufferBytes + chunkBytes > this.maxStdoutBufferBytes) {
+          this.handleStdoutOverflow(entry, session);
+          return;
+        }
+        session.buffer += chunk;
+        session.bufferBytes += chunkBytes;
+        return;
+      }
+
+      const firstFrameBytes = session.bufferBytes
+        + Buffer.byteLength(chunk.slice(0, firstNewlineInChunk), 'utf8');
+      if (firstFrameBytes > this.maxStdoutBufferBytes) {
+        this.handleStdoutOverflow(entry, session);
+        return;
+      }
+
       session.buffer += chunk;
       let newlineIdx = session.buffer.indexOf('\n');
       while (newlineIdx !== -1) {
-        const line = session.buffer.slice(0, newlineIdx).trim();
+        const rawLine = session.buffer.slice(0, newlineIdx);
+        if (Buffer.byteLength(rawLine, 'utf8') > this.maxStdoutBufferBytes) {
+          this.handleStdoutOverflow(entry, session);
+          return;
+        }
+        const line = rawLine.trim();
         session.buffer = session.buffer.slice(newlineIdx + 1);
         if (line) {
           try {
@@ -565,15 +803,36 @@ export class LocalMcpManager {
         }
         newlineIdx = session.buffer.indexOf('\n');
       }
+
+      session.bufferBytes = Buffer.byteLength(session.buffer, 'utf8');
+      if (session.bufferBytes > this.maxStdoutBufferBytes) {
+        this.handleStdoutOverflow(entry, session);
+      }
     });
 
-    child.on('exit', () => {
-      entry.connected = false;
-      for (const waiter of session.pending.values()) {
-        clearTimeout(waiter.timer);
-        waiter.reject(new Error(`MCP server "${entry.config.name}" exited unexpectedly.`));
+    child.on('exit', (code: number | null, signal: NodeJS.Signals | null) => {
+      if (session.killTimer) {
+        clearTimeout(session.killTimer);
+        session.killTimer = undefined;
       }
-      session.pending.clear();
+
+      const statusPart = signal
+        ? `signal ${signal}`
+        : `code ${code ?? 'unknown'}`;
+      const stderrTail = this.getRecentStderr(session);
+      const message = stderrTail
+        ? `MCP server "${entry.config.name}" exited unexpectedly (${statusPart}). Recent stderr: ${stderrTail}`
+        : `MCP server "${entry.config.name}" exited unexpectedly (${statusPart}).`;
+
+      this.rejectPendingWaiters(session, new Error(message));
+
+      if (entry.stdio === session) {
+        entry.stdio = undefined;
+        entry.connected = false;
+        if (!session.failed && !session.closed) {
+          entry.lastError = message;
+        }
+      }
     });
 
     entry.stdio = session;
@@ -587,14 +846,43 @@ export class LocalMcpManager {
   ): Promise<unknown> {
     if (entry.config.transport === 'stdio') {
       const session = this.ensureStdioSession(entry);
+      const stdin = session.process.stdin;
+      if (!stdin.writable || stdin.destroyed || stdin.writableEnded) {
+        const message = `MCP server "${entry.config.name}" stdin is not writable.`;
+        this.handleStdioFailure(entry, session, message, { terminate: true });
+        throw new Error(message);
+      }
       const id = session.nextId++;
+      const payload = `${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`;
       return new Promise<unknown>((resolve, reject) => {
         const timer = setTimeout(() => {
           session.pending.delete(id);
           reject(new Error(`MCP request "${method}" timed out.`));
-        }, MCP_REQUEST_TIMEOUT_MS);
+        }, this.requestTimeoutMs);
         session.pending.set(id, { resolve, reject, timer });
-        session.process.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+        try {
+          stdin.write(payload, 'utf8', (writeError) => {
+            if (!writeError) return;
+            const message = `Failed to write MCP request "${method}" to "${entry.config.name}": ${writeError.message}`;
+            const waiter = session.pending.get(id);
+            if (waiter) {
+              session.pending.delete(id);
+              clearTimeout(waiter.timer);
+              waiter.reject(new Error(message));
+            }
+            this.handleStdioFailure(entry, session, message, { terminate: true });
+          });
+        } catch (syncError) {
+          const errText = syncError instanceof Error ? syncError.message : String(syncError);
+          const message = `Failed to write MCP request "${method}" to "${entry.config.name}": ${errText}`;
+          const waiter = session.pending.get(id);
+          if (waiter) {
+            session.pending.delete(id);
+            clearTimeout(waiter.timer);
+            waiter.reject(new Error(message));
+          }
+          this.handleStdioFailure(entry, session, message, { terminate: true });
+        }
       });
     }
 
@@ -603,7 +891,7 @@ export class LocalMcpManager {
     }
     const targetUrl = validateHttpMcpUrl(entry.config.url);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), MCP_REQUEST_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), this.requestTimeoutMs);
     try {
       const response = await fetch(targetUrl, {
         method: 'POST',
@@ -648,35 +936,60 @@ export class LocalMcpManager {
   ): Promise<void> {
     if (entry.config.transport === 'stdio') {
       const session = this.ensureStdioSession(entry);
-      session.process.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`);
+      const stdin = session.process.stdin;
+      if (!stdin.writable || stdin.destroyed || stdin.writableEnded) {
+        const message = `MCP server "${entry.config.name}" stdin is not writable.`;
+        this.handleStdioFailure(entry, session, message, { terminate: true });
+        throw new Error(message);
+      }
+      const payload = `${JSON.stringify({ jsonrpc: '2.0', method, params })}\n`;
+      await new Promise<void>((resolve, reject) => {
+        try {
+          stdin.write(payload, 'utf8', (writeError) => {
+            if (writeError) {
+              const message = `Failed to write MCP notification "${method}" to "${entry.config.name}": ${writeError.message}`;
+              this.handleStdioFailure(entry, session, message, { terminate: true });
+              reject(new Error(message));
+              return;
+            }
+            resolve();
+          });
+        } catch (syncError) {
+          const errText = syncError instanceof Error ? syncError.message : String(syncError);
+          const message = `Failed to write MCP notification "${method}" to "${entry.config.name}": ${errText}`;
+          this.handleStdioFailure(entry, session, message, { terminate: true });
+          reject(new Error(message));
+        }
+      });
       return;
     }
     if (!entry.config.url) return;
     const targetUrl = validateHttpMcpUrl(entry.config.url);
-    await fetch(targetUrl, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(entry.config.headers ?? {}),
-        ...(entry.httpSessionId ? { 'Mcp-Session-Id': entry.httpSessionId } : {}),
-      },
-      body: JSON.stringify({ jsonrpc: '2.0', method, params }),
-    }).catch(() => undefined);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.requestTimeoutMs);
+    try {
+      await fetch(targetUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(entry.config.headers ?? {}),
+          ...(entry.httpSessionId ? { 'Mcp-Session-Id': entry.httpSessionId } : {}),
+        },
+        body: JSON.stringify({ jsonrpc: '2.0', method, params }),
+        signal: controller.signal,
+      }).catch(() => undefined);
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   private closeServerSession(entry: ManagedServer): void {
-    if (entry.stdio) {
-      for (const waiter of entry.stdio.pending.values()) {
-        clearTimeout(waiter.timer);
-        waiter.reject(new Error('MCP server closed.'));
-      }
-      entry.stdio.pending.clear();
-      try {
-        entry.stdio.process.kill('SIGTERM');
-      } catch {
-        // Ignore kill error if process already exited.
-      }
+    const session = entry.stdio;
+    if (session) {
+      session.closed = true;
       entry.stdio = undefined;
+      this.rejectPendingWaiters(session, new Error('MCP server closed.'));
+      this.terminateChildProcess(session);
     }
     entry.httpSessionId = undefined;
   }
