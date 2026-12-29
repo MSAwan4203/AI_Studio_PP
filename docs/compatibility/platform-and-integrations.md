@@ -60,4 +60,4 @@ The former `AN-001` through `AN-004` Android minimum contracts were retired by I
 
 ## Current Evidence Limit
 
-Reconciled AI Studio++ v1.14.0 validation passes the full Vitest suite (174 files / 1,297 tests), TypeScript compilation, prompt freeze, Chrome/Edge/Firefox builds, exact manifest policy (`verify:manifest-policy`), UTF-8 policy, production audit, PoW, MCP discovery/call/mock, and Shell smoke checks. Historical Android evidence from T1.5 is superseded by #345 and is not a current validation requirement.
+Reconciled AI Studio++ v1.14.0 validation passes the full Vitest suite (175 files / 1,308 tests), TypeScript compilation, prompt freeze, Chrome/Edge/Firefox builds, exact manifest policy (`verify:manifest-policy`), UTF-8 policy, production audit, PoW, MCP discovery/call/mock, and Shell smoke checks. Historical Android evidence from T1.5 is superseded by #345 and is not a current validation requirement.

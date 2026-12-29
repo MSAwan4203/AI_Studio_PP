@@ -15,8 +15,14 @@ const ROOT = resolve(import.meta.dirname, '..');
 const packageJson = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')) as {
   version: string;
 };
-const persistenceDoc = readFileSync(join(ROOT, 'docs/compatibility/persistence-and-sync.md'), 'utf8');
-const promptRuntimeDoc = readFileSync(join(ROOT, 'docs/compatibility/prompt-and-runtime.md'), 'utf8');
+const persistenceDoc = readFileSync(
+  join(ROOT, 'docs/compatibility/persistence-and-sync.md'),
+  'utf8',
+);
+const promptRuntimeDoc = readFileSync(
+  join(ROOT, 'docs/compatibility/prompt-and-runtime.md'),
+  'utf8',
+);
 const runtimeInventoryDoc = readFileSync(
   join(ROOT, 'docs/compatibility/runtime-command-inventory.md'),
   'utf8',
@@ -43,9 +49,15 @@ describe('compatibility registry parity', () => {
     const documentedLocal = parseStorageRegistryRows(persistenceDoc, 'LS');
     const documentedSession = parseStorageRegistryRows(persistenceDoc, 'SS');
 
-    const activeDocumentedLocal = documentedLocal.filter((row) => !row.retired).map((row) => row.key);
-    const retiredDocumentedLocal = documentedLocal.filter((row) => row.retired).map((row) => row.key);
-    const activeDocumentedSession = documentedSession.filter((row) => !row.retired).map((row) => row.key);
+    const activeDocumentedLocal = documentedLocal
+      .filter((row) => !row.retired)
+      .map((row) => row.key);
+    const retiredDocumentedLocal = documentedLocal
+      .filter((row) => row.retired)
+      .map((row) => row.key);
+    const activeDocumentedSession = documentedSession
+      .filter((row) => !row.retired)
+      .map((row) => row.key);
 
     expect(documentedLocal).toHaveLength(42);
     expect(documentedSession).toHaveLength(3);
@@ -53,9 +65,10 @@ describe('compatibility registry parity', () => {
     expect(sortedUnique(sessionKeys)).toEqual(sortedUnique(activeDocumentedSession));
 
     for (const retiredKey of retiredDocumentedLocal) {
-      expect(localKeys, `Retired key ${retiredKey} should not have live production storage access`).not.toContain(
-        retiredKey,
-      );
+      expect(
+        localKeys,
+        `Retired key ${retiredKey} should not have live production storage access`,
+      ).not.toContain(retiredKey);
     }
 
     expect(persistenceDoc).toContain('42 fixed `chrome.storage.local` keys');
@@ -79,7 +92,8 @@ describe('compatibility registry parity', () => {
     const clientOnlyCount = CLIENT_ONLY_RUNTIME_COMMAND_TYPES.length;
     const totalCount = Object.keys(RUNTIME_COMMAND_CONTRACTS).length;
     const payloadDecodedCount = Object.values(RUNTIME_COMMAND_CONTRACTS).filter(
-      (contract) => contract.owner === 'typed-handler' && contract.request.access === 'payload-decoded',
+      (contract) =>
+        contract.owner === 'typed-handler' && contract.request.access === 'payload-decoded',
     ).length;
     const allowlistCount = DEEPSEEK_CONTENT_RUNTIME_COMMANDS.size;
 
@@ -107,7 +121,8 @@ describe('compatibility registry parity', () => {
     const shared = contracts.filter((contract) => contract.surface === 'live-and-declared').length;
     const liveOnly = contracts.filter((contract) => contract.surface === 'live-only').length;
     const decoded = contracts.filter(
-      (contract) => contract.owner === 'typed-handler' && contract.request.access === 'payload-decoded',
+      (contract) =>
+        contract.owner === 'typed-handler' && contract.request.access === 'payload-decoded',
     ).length;
     const payloadLess = contracts.filter(
       (contract) => contract.owner === 'typed-handler' && contract.request.access === 'none',
@@ -116,7 +131,9 @@ describe('compatibility registry parity', () => {
     expect(runtimeInventoryDoc).toContain(`owns ${live} live commands`);
     expect(runtimeInventoryDoc).toContain(`declares ${declared} unique command names`);
     expect(runtimeInventoryDoc).toContain(`single ${total}-name metadata`);
-    expect(runtimeInventoryDoc).toContain(`\`${live} typed / 0 legacy / ${clientOnly} client-only\``);
+    expect(runtimeInventoryDoc).toContain(
+      `\`${live} typed / 0 legacy / ${clientOnly} client-only\``,
+    );
     expect(runtimeInventoryDoc).toContain(`## Replanned Cutover Ownership — ${live} Live Commands`);
     expect(runtimeInventoryDoc).toContain(
       `freezes \`${live}/${declared}/${shared}/${liveOnly}/${clientOnly}\`, current \`${decoded}/${payloadLess}\` payload access`,
@@ -138,9 +155,10 @@ describe('compatibility registry parity', () => {
     expect(firefoxManifest.permissions).toContain('identity');
     expect(pf002).toContain('Firefox `identity`');
 
-    const geckoId = 'browser_specific_settings' in firefoxManifest
-      ? firefoxManifest.browser_specific_settings?.gecko?.id
-      : undefined;
+    const geckoId =
+      'browser_specific_settings' in firefoxManifest
+        ? firefoxManifest.browser_specific_settings?.gecko?.id
+        : undefined;
     expect(geckoId).toBe('aistudio-pp@local.extension');
     expect(pf003).toContain(geckoId!);
     expect(chromeManifest.web_accessible_resources).toHaveLength(1);
@@ -287,8 +305,11 @@ function resolveStorageArea(
   }
   if (t.isOptionalMemberExpression(node) && t.isIdentifier(node.property)) {
     const area = node.property.name;
-    if ((area === 'local' || area === 'session') && t.isMemberExpression(node.object)
-      && t.isIdentifier(node.object.property, { name: 'storage' })) {
+    if (
+      (area === 'local' || area === 'session') &&
+      t.isMemberExpression(node.object) &&
+      t.isIdentifier(node.object.property, { name: 'storage' })
+    ) {
       return area;
     }
   }
@@ -298,8 +319,8 @@ function resolveStorageArea(
 
   const storageObj = node.object;
   if (
-    t.isMemberExpression(storageObj)
-    && t.isIdentifier(storageObj.property, { name: 'storage' })
+    t.isMemberExpression(storageObj) &&
+    t.isIdentifier(storageObj.property, { name: 'storage' })
   ) {
     return area;
   }
@@ -308,7 +329,11 @@ function resolveStorageArea(
 
 function unwrapExpression(node: t.Node | null | undefined): t.Node | null {
   if (!node) return null;
-  if (t.isTSAsExpression(node) || t.isTSSatisfiesExpression(node) || t.isTSNonNullExpression(node)) {
+  if (
+    t.isTSAsExpression(node) ||
+    t.isTSSatisfiesExpression(node) ||
+    t.isTSNonNullExpression(node)
+  ) {
     return unwrapExpression(node.expression);
   }
   return node;
@@ -354,8 +379,8 @@ function collectImportBindings(
   for (const stmt of program.body) {
     if (!t.isImportDeclaration(stmt) || !stmt.source.value.startsWith('.')) continue;
     const base = resolve(dirname(filePath), stmt.source.value);
-    const targetPath = [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts')].find((candidate) =>
-      parsedFiles.has(candidate),
+    const targetPath = [base, `${base}.ts`, `${base}.tsx`, join(base, 'index.ts')].find(
+      (candidate) => parsedFiles.has(candidate),
     );
     if (!targetPath) continue;
     const targetConstants = parsedFiles.get(targetPath)!.constants;
@@ -405,7 +430,12 @@ function resolveStringConstant(
     if (typeof aliased === 'string') return aliased;
     return null;
   }
-  if (t.isMemberExpression(expr) && !expr.computed && t.isIdentifier(expr.object) && t.isIdentifier(expr.property)) {
+  if (
+    t.isMemberExpression(expr) &&
+    !expr.computed &&
+    t.isIdentifier(expr.object) &&
+    t.isIdentifier(expr.property)
+  ) {
     const obj = constants.get(expr.object.name) ?? imports.get(expr.object.name);
     if (obj instanceof Map) {
       return obj.get(expr.property.name) ?? null;

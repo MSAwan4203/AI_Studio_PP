@@ -35,7 +35,7 @@ Every registry row has a stable ID and the following fields:
 
 ## Baseline and Validation
 
-This registry is reconciled for AI Studio++ v1.14.0 and validated against the current suite (174 test files / 1,297 tests), TypeScript compilation, the prompt source freeze, Chrome/Edge/Firefox builds, manifest policy, UTF-8 policy, and production audit.
+This registry is reconciled for AI Studio++ v1.14.0 and validated against the current suite (175 test files / 1,308 tests), TypeScript compilation, the prompt source freeze, Chrome/Edge/Firefox builds, manifest policy, UTF-8 policy, and production audit.
 
 The current repository commands referenced by this registry are:
 
