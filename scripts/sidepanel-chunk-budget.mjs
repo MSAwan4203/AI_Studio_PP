@@ -101,8 +101,13 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // Refreshed after PR #9 (07847cc, shared codec-primitives.ts refactor):
 // rolldown's shared-module wrapper added +44 raw / +10 gzip to initialShell
 // across chrome/edge/firefox (409132 raw / 124822 gzip under Node 22).
+// Refreshed for PR #56 (zh-CN/en i18n parity across prompt/sidepanel/content/
+// background/tool catalogs): translating English prose to ASCII-escaped zh-CN
+// strings and adding bilingual local-backend/aiStudioContext keys to the shared
+// core/i18n/resources tree added +10495 raw / +2165 gzip to initialShell across
+// chrome/edge/firefox (419627 raw / 126987 gzip under Node 22).
 const BASELINE = Object.freeze({
-  initialShell: { raw: 409_132, gzip: 124_822 },
+  initialShell: { raw: 419_627, gzip: 126_987 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },
@@ -161,12 +166,16 @@ const GZIP_ENCODER_VARIANCE_BYTES = 256;
 // Raised 125500 -> 125600 for 1.14.0: the same-build measurement under the
 // CI Node-22.23.1 runtime is 125600 gzip (local Node-25: 125307), so the cap
 // is set to the CI measurement to stay green on both runtimes.
+// Raised 440000 -> 451000 raw / 136000 -> 138500 gzip for PR #56: the shared
+// zh-CN/en i18n parity additions in initialShell (+10495 raw / +2165 gzip)
+// flow into the first-chat-screen module graph (measured 448915 raw / 137545
+// gzip under Node 22 across chrome/edge/firefox; ChatPage itself unchanged).
 const BUDGET = Object.freeze({
   initialShell: {
     raw: BASELINE.initialShell.raw,
     gzip: BASELINE.initialShell.gzip + GZIP_ENCODER_VARIANCE_BYTES,
   },
-  firstChatScreen: { raw: 440_000, gzip: 136_000 },
+  firstChatScreen: { raw: 451_000, gzip: 138_500 },
   richRendererIncrement: { raw: 120_000, gzip: 36_000 },
   routeChunks: {
     ChatPage: { raw: 25_000, gzip: 8_000 },
