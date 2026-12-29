@@ -30,8 +30,28 @@ export function runWorkerSandbox(input: {
   }
   if (input.language === 'python') return runPythonWorkerSandbox(input);
 
+  const startedAt = Date.now();
+  let executableCode = input.code;
+  if (input.language === 'typescript') {
+    try {
+      executableCode = transpileTypeScript(input.code);
+    } catch (error) {
+      const stderr = limitText(
+        error instanceof Error ? error.message : String(error),
+        WORKER_STDERR_MAX_CHARS,
+      );
+      return Promise.resolve({
+        ok: false,
+        stdout: '',
+        stderr: stderr.text,
+        durationMs: Math.max(0, Date.now() - startedAt),
+        truncated: stderr.truncated,
+        error: 'sandbox_exception',
+      });
+    }
+  }
+
   return new Promise((resolve) => {
-    const startedAt = Date.now();
     const workerUrl = URL.createObjectURL(new Blob([createWorkerSource()], { type: 'text/javascript' }));
     const worker = new Worker(workerUrl);
     let settled = false;
@@ -72,7 +92,7 @@ export function runWorkerSandbox(input: {
     };
 
     worker.postMessage({
-      code: input.language === 'typescript' ? transpileTypeScript(input.code) : input.code,
+      code: executableCode,
       input: input.userInput ?? '',
       outputLimit: WORKER_OUTPUT_LIMIT,
     });

@@ -31,3 +31,11 @@ export {
   type SandboxBoundaryRequestMessages,
   type SandboxMessageType,
 } from './contracts';
+
+export {
+  createSandboxOffscreenLifecycle,
+  DEFAULT_SANDBOX_OFFSCREEN_IDLE_TIMEOUT_MS,
+  type SandboxOffscreenDocumentPort,
+  type SandboxOffscreenLifecycle,
+  type SandboxOffscreenLifecycleOptions,
+} from './offscreen-lifecycle';

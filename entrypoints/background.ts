@@ -142,6 +142,8 @@ import {
   saveVoiceSettings,
 } from '../core/voice/settings';
 import {
+  createSandboxOffscreenLifecycle,
+  DEFAULT_SANDBOX_OFFSCREEN_IDLE_TIMEOUT_MS,
   normalizeSandboxExecutionResult,
   parseSandboxEnvelope,
   readSandboxRequestId,
@@ -336,7 +338,6 @@ const {
 });
 let currentBackgroundLocale: SupportedLocale = DEFAULT_LOCALE;
 let currentBackgroundTranslator = createTranslator(DEFAULT_LOCALE);
-let sandboxOffscreenCreation: Promise<void> | null = null;
 const chatRuntimeService = createChatRuntimeService({
   getChatEnabled,
   getDeepSeekApiKey,
@@ -440,6 +441,22 @@ const autoSyncScheduler = new AutoSyncScheduler({
   },
 });
 const SANDBOX_OFFSCREEN_URL = 'sandbox-offscreen.html';
+const sandboxOffscreenLifecycle = createSandboxOffscreenLifecycle({
+  hasDocument: () => chrome.offscreen.hasDocument(),
+  createDocument: () => chrome.offscreen.createDocument({
+    url: SANDBOX_OFFSCREEN_URL,
+    reasons: [chrome.offscreen.Reason.IFRAME_SCRIPTING, chrome.offscreen.Reason.WORKERS],
+    justification: 'Run DeepSeek-requested JavaScript, TypeScript, Python, and HTML in an isolated extension sandbox instead of the DeepSeek page.',
+  }),
+  closeDocument: () => chrome.offscreen?.closeDocument
+    ? chrome.offscreen.closeDocument()
+    : Promise.resolve(),
+}, {
+  idleTimeoutMs: DEFAULT_SANDBOX_OFFSCREEN_IDLE_TIMEOUT_MS,
+  onCloseError: (error) => {
+    reportBackgroundStartupError('offscreen_document_close_failed', error);
+  },
+});
 const browserSandboxRuntime: SandboxToolRuntime = {
   runSandbox: (request) => runBrowserSandboxToolResult(request),
 };
@@ -1389,32 +1406,28 @@ async function requestOffscreenSandboxRun(request: SandboxRunRequest): Promise<S
     );
   }
 
+  const releaseRun = sandboxOffscreenLifecycle.beginRun();
   try {
-    await ensureSandboxOffscreenDocument();
-  } catch (error) {
-    return createSandboxFailure(
-      error instanceof Error ? error.message : String(error),
-      'sandbox_offscreen_create_failed',
-    );
+    try {
+      await sandboxOffscreenLifecycle.ensureDocument();
+    } catch (error) {
+      return createSandboxFailure(
+        error instanceof Error ? error.message : String(error),
+        'sandbox_offscreen_create_failed',
+      );
+    }
+
+    const result = await sendSandboxRunToOffscreen(request);
+    if (
+      result.error === 'sandbox_offscreen_timeout' ||
+      result.error === 'sandbox_offscreen_disconnected'
+    ) {
+      sandboxOffscreenLifecycle.markUnhealthy();
+    }
+    return result;
+  } finally {
+    releaseRun();
   }
-
-  return sendSandboxRunToOffscreen(request);
-}
-
-async function ensureSandboxOffscreenDocument(): Promise<void> {
-  if (await chrome.offscreen.hasDocument()) return;
-
-  if (!sandboxOffscreenCreation) {
-    sandboxOffscreenCreation = chrome.offscreen.createDocument({
-      url: SANDBOX_OFFSCREEN_URL,
-      reasons: [chrome.offscreen.Reason.IFRAME_SCRIPTING, chrome.offscreen.Reason.WORKERS],
-      justification: 'Run DeepSeek-requested JavaScript, TypeScript, Python, and HTML in an isolated extension sandbox instead of the DeepSeek page.',
-    }).finally(() => {
-      sandboxOffscreenCreation = null;
-    });
-  }
-
-  await sandboxOffscreenCreation;
 }
 
 function sendSandboxRunToOffscreen(request: SandboxRunRequest): Promise<SandboxExecutionResult> {
