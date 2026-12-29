@@ -8,11 +8,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { copyHostRuntime } from '../packages/shell-host/lib/installer.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
-import { REQUIRED_HOST_RUNTIME_FILES, getMissingHostRuntimeFiles } from '../packages/shell-host/lib/host-files.mjs';
+import * as hostFiles from '../packages/shell-host/lib/host-files.mjs';
+
+const { REQUIRED_HOST_RUNTIME_FILES, getMissingHostRuntimeFiles } = hostFiles;
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { createNativeMessageChannel, NATIVE_EOF } from '../packages/shell-host/native/framing.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
-import { createHostLogger, registerFatalErrorHandlers } from '../packages/shell-host/native/logger.mjs';
+import * as hostLogger from '../packages/shell-host/native/logger.mjs';
+
+const { createHostLogger, registerFatalErrorHandlers } = hostLogger;
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { createToolRegistry } from '../packages/shell-host/native/router.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
@@ -36,7 +40,9 @@ describe('Shell Host modular runtime ownership', () => {
       input,
       output,
       logLine: (message: unknown) => logs.push(String(message)),
-      onInvalidFrame: () => { throw new Error('unexpected invalid frame'); },
+      onInvalidFrame: () => {
+        throw new Error('unexpected invalid frame');
+      },
     });
     const first = { sequence: 1, text: '分片' };
     const second = { sequence: 2, text: 'queued' };
@@ -58,18 +64,27 @@ describe('Shell Host modular runtime ownership', () => {
     const definitions = [{ name: 'one' }, { name: 'two' }];
     const handler = () => ({ content: [] });
 
-    expect(() => createToolRegistry(definitions, [[{ name: 'one', handle: handler }]]))
-      .toThrow('Shell tool handlers missing: two');
-    expect(() => createToolRegistry(definitions, [[
-      { name: 'one', handle: handler },
-      { name: 'one', handle: handler },
-      { name: 'two', handle: handler },
-    ]])).toThrow('Shell tool handler registered more than once: one');
-    expect(() => createToolRegistry(definitions, [[
-      { name: 'one', handle: handler },
-      { name: 'two', handle: handler },
-      { name: 'future', handle: handler },
-    ]])).toThrow('Shell tool handler is not declared in the catalog: future');
+    expect(() => createToolRegistry(definitions, [[{ name: 'one', handle: handler }]])).toThrow(
+      'Shell tool handlers missing: two',
+    );
+    expect(() =>
+      createToolRegistry(definitions, [
+        [
+          { name: 'one', handle: handler },
+          { name: 'one', handle: handler },
+          { name: 'two', handle: handler },
+        ],
+      ]),
+    ).toThrow('Shell tool handler registered more than once: one');
+    expect(() =>
+      createToolRegistry(definitions, [
+        [
+          { name: 'one', handle: handler },
+          { name: 'two', handle: handler },
+          { name: 'future', handle: handler },
+        ],
+      ]),
+    ).toThrow('Shell tool handler is not declared in the catalog: future');
   });
 
   it('copies the complete modular runtime and executes the installed entrypoint', async () => {
@@ -82,17 +97,19 @@ describe('Shell Host modular runtime ownership', () => {
       expect(existsSync(join(installDir, moduleName)), moduleName).toBe(true);
     }
 
-    await expect(callHost(hostPath, {
-      protocol: 'deepseek-pp-mcp-native',
-      version: 1,
-      server: { id: 'installed-runtime' },
-      message: {
-        jsonrpc: '2.0',
-        id: 'initialize',
-        method: 'initialize',
-        params: { protocolVersion: '2025-06-18' },
-      },
-    })).resolves.toMatchObject({
+    await expect(
+      callHost(hostPath, {
+        protocol: 'deepseek-pp-mcp-native',
+        version: 1,
+        server: { id: 'installed-runtime' },
+        message: {
+          jsonrpc: '2.0',
+          id: 'initialize',
+          method: 'initialize',
+          params: { protocolVersion: '2025-06-18' },
+        },
+      }),
+    ).resolves.toMatchObject({
       jsonrpc: '2.0',
       id: 'initialize',
       result: { serverInfo: { name: 'deepseek-pp-shell', version: shellPackage.version } },
@@ -108,44 +125,45 @@ describe('Shell Host modular runtime ownership', () => {
     const packDir = tempRoot;
     const installDir = join(tempRoot, 'installed');
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const packOutput = execFileSync(npm, [
-      'pack',
-      '--json',
-      '--pack-destination',
-      packDir,
-    ], {
+    const packOutput = execFileSync(npm, ['pack', '--json', '--pack-destination', packDir], {
       cwd: resolve('packages/shell-host'),
       encoding: 'utf8',
     });
     const [{ filename }] = JSON.parse(packOutput) as Array<{ filename: string }>;
     const tarball = resolve(packDir, filename);
-    execFileSync(npm, [
-      'install',
-      '--ignore-scripts',
-      '--no-audit',
-      '--no-fund',
-      '--package-lock=false',
-      '--prefix',
-      installDir,
-      tarball,
-    ], { stdio: 'pipe' });
+    execFileSync(
+      npm,
+      [
+        'install',
+        '--ignore-scripts',
+        '--no-audit',
+        '--no-fund',
+        '--package-lock=false',
+        '--prefix',
+        installDir,
+        tarball,
+      ],
+      { stdio: 'pipe' },
+    );
 
     const installedRoot = join(installDir, 'node_modules', shellPackage.name);
     const installedPackage = readJson(join(installedRoot, 'package.json'));
     const hostPath = join(installedRoot, 'native', 'shell-mcp-host.mjs');
     expect(existsSync(hostPath)).toBe(true);
 
-    await expect(callHost(hostPath, {
-      protocol: 'deepseek-pp-mcp-native',
-      version: 1,
-      server: { id: 'npm-layout' },
-      message: {
-        jsonrpc: '2.0',
-        id: 'initialize',
-        method: 'initialize',
-        params: { protocolVersion: '2025-06-18' },
-      },
-    })).resolves.toMatchObject({
+    await expect(
+      callHost(hostPath, {
+        protocol: 'deepseek-pp-mcp-native',
+        version: 1,
+        server: { id: 'npm-layout' },
+        message: {
+          jsonrpc: '2.0',
+          id: 'initialize',
+          method: 'initialize',
+          params: { protocolVersion: '2025-06-18' },
+        },
+      }),
+    ).resolves.toMatchObject({
       jsonrpc: '2.0',
       id: 'initialize',
       result: { serverInfo: { name: 'deepseek-pp-shell', version: installedPackage.version } },
@@ -178,25 +196,28 @@ describe('Shell Host modular runtime ownership', () => {
 
   it('serves control requests while a long tool call remains in the tool FIFO', async () => {
     const command = process.platform === 'win32' ? 'Start-Sleep -Milliseconds 1200' : 'sleep 1.2';
-    const responses = await callHostResponses(resolve('packages/shell-host/native/shell-mcp-host.mjs'), [
-      {
-        protocol: 'deepseek-pp-mcp-native',
-        version: 1,
-        server: { id: 'concurrent-runtime' },
-        message: {
-          jsonrpc: '2.0',
-          id: 'slow',
-          method: 'tools/call',
-          params: { name: 'shell_exec', arguments: { command, timeout_ms: 3_000 } },
+    const responses = await callHostResponses(
+      resolve('packages/shell-host/native/shell-mcp-host.mjs'),
+      [
+        {
+          protocol: 'deepseek-pp-mcp-native',
+          version: 1,
+          server: { id: 'concurrent-runtime' },
+          message: {
+            jsonrpc: '2.0',
+            id: 'slow',
+            method: 'tools/call',
+            params: { name: 'shell_exec', arguments: { command, timeout_ms: 3_000 } },
+          },
         },
-      },
-      {
-        protocol: 'deepseek-pp-mcp-native',
-        version: 1,
-        server: { id: 'concurrent-runtime' },
-        message: { jsonrpc: '2.0', id: 'tools', method: 'tools/list' },
-      },
-    ]);
+        {
+          protocol: 'deepseek-pp-mcp-native',
+          version: 1,
+          server: { id: 'concurrent-runtime' },
+          message: { jsonrpc: '2.0', id: 'tools', method: 'tools/list' },
+        },
+      ],
+    );
 
     expect(responses.map((response) => response.id)).toEqual(['tools', 'slow']);
   });
@@ -232,11 +253,7 @@ describe('Shell Host modular runtime ownership', () => {
     await dispatcher.settle();
 
     expect(handled).toEqual(['control', 'tool-1', 'tool-2']);
-    expect(responses).toEqual([
-      { id: 'control' },
-      { id: 'tool-1' },
-      { id: 'tool-2' },
-    ]);
+    expect(responses).toEqual([{ id: 'control' }, { id: 'tool-1' }, { id: 'tool-2' }]);
   });
 
   it('logs native input stream errors with error code before resolving NATIVE_EOF', async () => {
@@ -247,7 +264,9 @@ describe('Shell Host modular runtime ownership', () => {
       input,
       output,
       logLine: (message: unknown) => logs.push(String(message)),
-      onInvalidFrame: () => { throw new Error('unexpected invalid frame'); },
+      onInvalidFrame: () => {
+        throw new Error('unexpected invalid frame');
+      },
     });
 
     const pendingRead = channel.readMessage();
@@ -265,8 +284,12 @@ describe('Shell Host modular runtime ownership', () => {
     const provider = createSessionProvider({
       logLine: (message: unknown) => logs.push(String(message)),
     });
-    const begin = provider.handlers.find((h: { name: string }) => h.name === 'shell_session_begin').handle;
-    const exec = provider.handlers.find((h: { name: string }) => h.name === 'shell_session_exec').handle;
+    const begin = provider.handlers.find(
+      (h: { name: string }) => h.name === 'shell_session_begin',
+    ).handle;
+    const exec = provider.handlers.find(
+      (h: { name: string }) => h.name === 'shell_session_exec',
+    ).handle;
 
     try {
       // 1. Missing shell binary triggers async ENOENT error event.
@@ -275,7 +298,9 @@ describe('Shell Host modular runtime ownership', () => {
       });
       expect(badStart.isError).toBe(true);
       expect(badStart.content[0].text).toMatch(/ENOENT|Failed to start persistent shell/i);
-      expect(logs.some((line) => line.includes('child error') && line.includes('ENOENT'))).toBe(true);
+      expect(logs.some((line) => line.includes('child error') && line.includes('ENOENT'))).toBe(
+        true,
+      );
 
       // 2. Start a real persistent shell, kill it right before exec to force broken pipe / unwritable stdin.
       const goodStart = await begin({ cwd: tmpdir() });
@@ -287,9 +312,15 @@ describe('Shell Host modular runtime ownership', () => {
       // Kill the shell and immediately attempt a large write to trigger concurrent EPIPE or unwritable stdin.
       process.kill(pid, 'SIGKILL');
       const largePayload = `echo ${'x'.repeat(128 * 1024)}`;
-      const execResult = await exec({ session_id: sessionId, command: largePayload, timeout_ms: 2_000 });
+      const execResult = await exec({
+        session_id: sessionId,
+        command: largePayload,
+        timeout_ms: 2_000,
+      });
       expect(execResult.isError).toBe(true);
-      expect(execResult.content[0].text).toMatch(/Failed to write to session shell|exited|EPIPE|not writable|Session not found/i);
+      expect(execResult.content[0].text).toMatch(
+        /Failed to write to session shell|exited|EPIPE|not writable|Session not found/i,
+      );
     } finally {
       provider.shutdown();
     }
@@ -344,7 +375,8 @@ describe('Shell Host modular runtime ownership', () => {
     });
 
     // Startup failure was reported once.
-    const countFailureNotices = () => failureStderr.filter((line) => line.includes('failed to')).length;
+    const countFailureNotices = () =>
+      failureStderr.filter((line) => line.includes('failed to')).length;
     expect(countFailureNotices()).toBe(1);
 
     // Within rate-limit window, additional failures are suppressed.
@@ -405,26 +437,31 @@ describe('Shell Host modular runtime ownership', () => {
 
   it('logs and exits non-zero in the real shell-mcp-host.mjs entrypoint on uncaughtException', async () => {
     const hostPath = resolve('packages/shell-host/native/shell-mcp-host.mjs');
-    const triggerModule = 'data:text/javascript,setTimeout(() => { throw new Error("simulated-host-crash"); }, 50);';
-    const result = await new Promise<{ code: number | null; stderr: string }>((resolveRun, rejectRun) => {
-      const child = spawn(process.execPath, ['--import', triggerModule, hostPath], {
-        stdio: ['pipe', 'pipe', 'pipe'],
-      });
-      let stderr = '';
-      const timer = setTimeout(() => {
-        child.kill('SIGKILL');
-        rejectRun(new Error(`Timed out waiting for shell-mcp-host fatal exit. stderr=${stderr}`));
-      }, 5_000);
-      child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
-      child.on('error', (err) => {
-        clearTimeout(timer);
-        rejectRun(err);
-      });
-      child.on('close', (code) => {
-        clearTimeout(timer);
-        resolveRun({ code, stderr });
-      });
-    });
+    const triggerModule =
+      'data:text/javascript,setTimeout(() => { throw new Error("simulated-host-crash"); }, 50);';
+    const result = await new Promise<{ code: number | null; stderr: string }>(
+      (resolveRun, rejectRun) => {
+        const child = spawn(process.execPath, ['--import', triggerModule, hostPath], {
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        let stderr = '';
+        const timer = setTimeout(() => {
+          child.kill('SIGKILL');
+          rejectRun(new Error(`Timed out waiting for shell-mcp-host fatal exit. stderr=${stderr}`));
+        }, 5_000);
+        child.stderr.on('data', (chunk: Buffer) => {
+          stderr += chunk.toString('utf8');
+        });
+        child.on('error', (err) => {
+          clearTimeout(timer);
+          rejectRun(err);
+        });
+        child.on('close', (code) => {
+          clearTimeout(timer);
+          resolveRun({ code, stderr });
+        });
+      },
+    );
 
     expect(result.code).toBe(1);
     expect(result.stderr).toContain('Fatal uncaughtException');
@@ -473,8 +510,10 @@ function callHost(hostPath: string, envelope: unknown): Promise<any> {
       child.kill();
       callback();
     };
-    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
-    child.on('error', error => finish(() => reject(error)));
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+    });
+    child.on('error', (error) => finish(() => reject(error)));
     child.stdout.on('data', (chunk: Buffer) => {
       stdout = Buffer.concat([stdout, chunk]);
       if (stdout.length < 4) return;

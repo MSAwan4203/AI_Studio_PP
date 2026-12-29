@@ -7,9 +7,8 @@ export const DEFAULT_LOG_MAX_BYTES = 5 * 1024 * 1024;
 const DEFAULT_FAILURE_NOTICE_INTERVAL_MS = 60_000;
 
 function resolveLogMaxBytes(explicitMaxBytes) {
-  const candidate = explicitMaxBytes !== undefined
-    ? explicitMaxBytes
-    : process.env.DPP_LOG_MAX_BYTES;
+  const candidate =
+    explicitMaxBytes !== undefined ? explicitMaxBytes : process.env.DPP_LOG_MAX_BYTES;
   if (candidate === undefined || candidate === null || candidate === '') {
     return DEFAULT_LOG_MAX_BYTES;
   }
@@ -22,9 +21,10 @@ function resolveLogMaxBytes(explicitMaxBytes) {
 
 export function createHostLogger(logFile = process.env.DPP_LOG_FILE || '', options = {}) {
   const maxBytes = resolveLogMaxBytes(options.maxBytes);
-  const failureNoticeIntervalMs = typeof options.failureNoticeIntervalMs === 'number' && options.failureNoticeIntervalMs >= 0
-    ? options.failureNoticeIntervalMs
-    : DEFAULT_FAILURE_NOTICE_INTERVAL_MS;
+  const failureNoticeIntervalMs =
+    typeof options.failureNoticeIntervalMs === 'number' && options.failureNoticeIntervalMs >= 0
+      ? options.failureNoticeIntervalMs
+      : DEFAULT_FAILURE_NOTICE_INTERVAL_MS;
   const nowFn = typeof options.now === 'function' ? options.now : () => Date.now();
   const stderr = options.stderr ?? process.stderr;
 
@@ -35,11 +35,17 @@ export function createHostLogger(logFile = process.env.DPP_LOG_FILE || '', optio
   function reportWriteFailure(context, error) {
     hadWriteFailure = true;
     const now = nowFn();
-    if (lastWriteFailureNoticeAt === 0 || now - lastWriteFailureNoticeAt >= failureNoticeIntervalMs) {
-      const suppressedNote = suppressedWriteFailures > 0
-        ? ` (${suppressedWriteFailures} earlier write failure(s) suppressed)`
-        : '';
-      stderr.write(`${LOG_PREFIX} ${context} ${logFile}${suppressedNote}: ${errorMessage(error)}\n`);
+    if (
+      lastWriteFailureNoticeAt === 0 ||
+      now - lastWriteFailureNoticeAt >= failureNoticeIntervalMs
+    ) {
+      const suppressedNote =
+        suppressedWriteFailures > 0
+          ? ` (${suppressedWriteFailures} earlier write failure(s) suppressed)`
+          : '';
+      stderr.write(
+        `${LOG_PREFIX} ${context} ${logFile}${suppressedNote}: ${errorMessage(error)}\n`,
+      );
       lastWriteFailureNoticeAt = now;
       suppressedWriteFailures = 0;
     } else {
@@ -112,7 +118,10 @@ export function createHostLogger(logFile = process.env.DPP_LOG_FILE || '', optio
       const line = typeof message === 'string' ? message : String(message);
       stderr.write(`${LOG_PREFIX} ${line}\n`);
       if (!logFile) return;
-      appendLogEntry(`${new Date().toISOString()} ${LOG_PREFIX} ${line}\n`, 'failed to write log file');
+      appendLogEntry(
+        `${new Date().toISOString()} ${LOG_PREFIX} ${line}\n`,
+        'failed to write log file',
+      );
     },
   };
 }

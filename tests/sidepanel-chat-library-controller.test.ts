@@ -45,16 +45,19 @@ describe('sidepanel chat controller', () => {
   });
 
   it('loads and normalizes the full confirmed runtime snapshot once', async () => {
-    const controller = createChatController(createSidepanelRuntimeClient(async (request) => {
-      if (request.type === 'GET_AUTH_STATUS') {
-        return { available: true, provider: 'deepseek-web', hasToken: true, hasApiKey: false };
-      }
-      if (request.type === 'GET_LOCAL_BACKEND_CONFIG') return DEFAULT_LOCAL_BACKEND_CONFIG;
-      if (request.type === 'GET_OFFICIAL_API_CHAT_CONFIG') return DEFAULT_OFFICIAL_API_CHAT_CONFIG;
-      if (request.type === 'GET_MODEL_TYPE') return 'vision';
-      if (request.type === 'GET_VOICE_SETTINGS') return DEFAULT_VOICE_SETTINGS;
-      throw new Error(`Unexpected command: ${request.type}`);
-    }));
+    const controller = createChatController(
+      createSidepanelRuntimeClient(async (request) => {
+        if (request.type === 'GET_AUTH_STATUS') {
+          return { available: true, provider: 'deepseek-web', hasToken: true, hasApiKey: false };
+        }
+        if (request.type === 'GET_LOCAL_BACKEND_CONFIG') return DEFAULT_LOCAL_BACKEND_CONFIG;
+        if (request.type === 'GET_OFFICIAL_API_CHAT_CONFIG')
+          return DEFAULT_OFFICIAL_API_CHAT_CONFIG;
+        if (request.type === 'GET_MODEL_TYPE') return 'vision';
+        if (request.type === 'GET_VOICE_SETTINGS') return DEFAULT_VOICE_SETTINGS;
+        throw new Error(`Unexpected command: ${request.type}`);
+      }),
+    );
 
     await expect(controller.load()).resolves.toMatchObject({
       authStatus: { provider: 'deepseek-web', available: true },
@@ -66,16 +69,19 @@ describe('sidepanel chat controller', () => {
   });
 
   it('keeps independently confirmed chat state while reporting a failed optional read', async () => {
-    const controller = createChatController(createSidepanelRuntimeClient(async (request) => {
-      if (request.type === 'GET_AUTH_STATUS') {
-        return { available: true, provider: 'deepseek-web', hasToken: true, hasApiKey: false };
-      }
-      if (request.type === 'GET_LOCAL_BACKEND_CONFIG') return DEFAULT_LOCAL_BACKEND_CONFIG;
-      if (request.type === 'GET_OFFICIAL_API_CHAT_CONFIG') return DEFAULT_OFFICIAL_API_CHAT_CONFIG;
-      if (request.type === 'GET_MODEL_TYPE') return 'vision';
-      if (request.type === 'GET_VOICE_SETTINGS') throw new Error('voice settings unavailable');
-      throw new Error(`Unexpected command: ${request.type}`);
-    }));
+    const controller = createChatController(
+      createSidepanelRuntimeClient(async (request) => {
+        if (request.type === 'GET_AUTH_STATUS') {
+          return { available: true, provider: 'deepseek-web', hasToken: true, hasApiKey: false };
+        }
+        if (request.type === 'GET_LOCAL_BACKEND_CONFIG') return DEFAULT_LOCAL_BACKEND_CONFIG;
+        if (request.type === 'GET_OFFICIAL_API_CHAT_CONFIG')
+          return DEFAULT_OFFICIAL_API_CHAT_CONFIG;
+        if (request.type === 'GET_MODEL_TYPE') return 'vision';
+        if (request.type === 'GET_VOICE_SETTINGS') throw new Error('voice settings unavailable');
+        throw new Error(`Unexpected command: ${request.type}`);
+      }),
+    );
 
     const snapshot = await controller.load();
 
@@ -112,7 +118,9 @@ describe('sidepanel library controller', () => {
   });
 
   it('rejects malformed confirmed data instead of rendering a fake empty library', async () => {
-    const controller = createLibraryController(createSidepanelRuntimeClient(async () => [{ id: 1 }]));
+    const controller = createLibraryController(
+      createSidepanelRuntimeClient(async () => [{ id: 1 }]),
+    );
     await expect(controller.getMemories()).rejects.toMatchObject({ kind: 'protocol' });
   });
 });

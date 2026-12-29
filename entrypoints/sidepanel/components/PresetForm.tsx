@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { SystemPromptPreset } from '../../../core/types';
 import { useI18n } from '../i18n';
 
@@ -10,6 +10,7 @@ interface Props {
 
 export default function PresetForm({ initial, onSave, onCancel }: Props) {
   const { t } = useI18n();
+  const contentId = useId();
   const [name, setName] = useState(initial?.name ?? '');
   const [content, setContent] = useState(initial?.content ?? '');
 
@@ -37,10 +38,15 @@ export default function PresetForm({ initial, onSave, onCancel }: Props) {
       />
 
       <div>
-        <label className="text-[11px] mb-1.5 block font-medium" style={{ color: 'var(--ds-text-tertiary)' }}>
+        <label
+          htmlFor={contentId}
+          className="text-[11px] mb-1.5 block font-medium"
+          style={{ color: 'var(--ds-text-tertiary)' }}
+        >
           {t('sidepanel.preset.form.contentLabel')}
         </label>
         <textarea
+          id={contentId}
           rows={8}
           placeholder={t('sidepanel.preset.form.contentPlaceholder')}
           value={content}

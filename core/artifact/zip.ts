@@ -30,26 +30,28 @@ export function createStoredZip(files: readonly ArtifactFile[]): Uint8Array {
       contentBytes,
     ]);
     localParts.push(local);
-    centralParts.push(concatBytes([
-      u32(0x02014b50),
-      u16(20),
-      u16(20),
-      u16(0x0800),
-      u16(0),
-      u16(0),
-      u16(0),
-      u32(crc),
-      u32(contentBytes.length),
-      u32(contentBytes.length),
-      u16(nameBytes.length),
-      u16(0),
-      u16(0),
-      u16(0),
-      u16(0),
-      u32(0),
-      u32(offset),
-      nameBytes,
-    ]));
+    centralParts.push(
+      concatBytes([
+        u32(0x02014b50),
+        u16(20),
+        u16(20),
+        u16(0x0800),
+        u16(0),
+        u16(0),
+        u16(0),
+        u32(crc),
+        u32(contentBytes.length),
+        u32(contentBytes.length),
+        u16(nameBytes.length),
+        u16(0),
+        u16(0),
+        u16(0),
+        u16(0),
+        u32(0),
+        u32(offset),
+        nameBytes,
+      ]),
+    );
     offset += local.length;
   }
 
@@ -75,7 +77,10 @@ export function bytesToBase64(bytes: Uint8Array): string {
 }
 
 function normalizeZipPath(path: string): string {
-  return path.replace(/\\/g, '/').replace(/^\/+/, '').split('/')
+  return path
+    .replace(/\\/g, '/')
+    .replace(/^\/+/, '')
+    .split('/')
     .filter((part) => part && part !== '.' && part !== '..')
     .join('/');
 }
@@ -117,7 +122,7 @@ function createCrcTable(): Uint32Array {
   for (let i = 0; i < 256; i += 1) {
     let c = i;
     for (let k = 0; k < 8; k += 1) {
-      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     }
     table[i] = c >>> 0;
   }

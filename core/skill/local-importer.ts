@@ -16,10 +16,7 @@ import type { McpServerConfig } from '../mcp/types';
 import type { LocalStateMutationRunner } from '../persistence/local-state-mutation';
 import type { JsonValue, ToolResult } from '../tool/types';
 import type { ToolCall } from '../tool/types';
-import {
-  getAllSkillSources,
-  stageUpsertLocalSkillSourceAlreadyLocked,
-} from './registry';
+import { getAllSkillSources, stageUpsertLocalSkillSourceAlreadyLocked } from './registry';
 import {
   commitImportedSkillSource,
   createExistingSkillContext,
@@ -27,10 +24,7 @@ import {
   normalizeSkillSlug,
   type ExistingSkillContext,
 } from './import-shared';
-import {
-  parseSkillDoc as parseSharedSkillDoc,
-  type ParsedSkillDoc,
-} from './skill-doc-parser';
+import { parseSkillDoc as parseSharedSkillDoc, type ParsedSkillDoc } from './skill-doc-parser';
 import { extractScenarioBlock } from './local-skill-scorer';
 
 export type { ParsedSkillDoc };
@@ -113,10 +107,15 @@ export async function pickLocalSkillFolder(
 ): Promise<string> {
   if (!deps) throw new Error('Local Skill importer runtime executor is required.');
   const server = await getShellMcpServer();
-  const result = await executeShellMcpTool(server, 'local_folder_pick', {
-    title: 'Choose a local Skill folder',
-    ...(defaultPath ? { defaultPath } : {}),
-  }, deps);
+  const result = await executeShellMcpTool(
+    server,
+    'local_folder_pick',
+    {
+      title: 'Choose a local Skill folder',
+      ...(defaultPath ? { defaultPath } : {}),
+    },
+    deps,
+  );
 
   if (!result.ok) {
     throw new Error(formatToolFailure(result));
@@ -195,7 +194,9 @@ export async function updateLocalSkillSource(
     // relocateLocalSkillSource); other failures fall back to shell_discovery_failed so
     // the UI's UPDATE branch still enters !response.ok and guides re-selection (T8).
     const importBlock: LocalSkillImportBlock =
-      error instanceof LocalSkillImportBlockedError ? error.importBlock : { code: 'shell_discovery_failed' };
+      error instanceof LocalSkillImportBlockedError
+        ? error.importBlock
+        : { code: 'shell_discovery_failed' };
     return {
       ok: false,
       error: error instanceof Error ? error.message : String(error),
@@ -226,7 +227,12 @@ export async function relocateLocalSkillSource(
 
   let loaded: LoadedLocalSource;
   try {
-    loaded = await loadLocalSkillSource(newRootPath.trim(), new Set(localSource.skillPaths), undefined, deps);
+    loaded = await loadLocalSkillSource(
+      newRootPath.trim(),
+      new Set(localSource.skillPaths),
+      undefined,
+      deps,
+    );
   } catch (error) {
     if (error instanceof LocalSkillImportBlockedError) {
       return { ok: false, error: error.message, importBlock: error.importBlock };
@@ -265,7 +271,11 @@ async function loadLocalSkillSource(
   deps?: LocalSkillImporterDeps,
 ): Promise<LoadedLocalSource> {
   if (!deps) throw new Error('Local Skill importer runtime executor is required.');
-  const { bundle, onDemandResourceBlock } = await readLocalSkillBundle(rootPath, selectedPaths, deps);
+  const { bundle, onDemandResourceBlock } = await readLocalSkillBundle(
+    rootPath,
+    selectedPaths,
+    deps,
+  );
   if (bundle.skills.length === 0) {
     throw new Error('No SKILL.md was found under this local directory.');
   }
@@ -286,13 +296,15 @@ async function loadLocalSkillSource(
   };
 
   const existingContext = await createExistingSkillContext(source.id);
-  const loadedSkills = bundle.skills.map((skill) => loadLocalSkill(
-    source,
-    skill,
-    existingContext,
-    skill.omittedFiles.length > 0 ? onDemandResourceBlock : undefined,
-    selectedImportNames?.get(skill.path),
-  ));
+  const loadedSkills = bundle.skills.map((skill) =>
+    loadLocalSkill(
+      source,
+      skill,
+      existingContext,
+      skill.omittedFiles.length > 0 ? onDemandResourceBlock : undefined,
+      selectedImportNames?.get(skill.path),
+    ),
+  );
   const previewSkills = loadedSkills.map((skill) => skill.item);
 
   return {
@@ -319,13 +331,17 @@ function loadLocalSkill(
 ): LoadedLocalSkill {
   const warnings = [...hostSkill.warnings];
   if (hostSkill.content.length > MAX_SKILL_BYTES) {
-    throw new Error(`${hostSkill.path} is too large to import (${hostSkill.content.length} bytes).`);
+    throw new Error(
+      `${hostSkill.path} is too large to import (${hostSkill.content.length} bytes).`,
+    );
   }
 
   const parsed = parseSkillDoc(hostSkill.content, hostSkill.path);
   const existingRemoteSkill = existingContext.bySourcePath.get(`${source.id}:${hostSkill.path}`);
   const baseImportName = existingRemoteSkill?.name ?? selectedImportName ?? parsed.name;
-  const importName = existingRemoteSkill?.name ?? createUniqueSkillName(baseImportName, existingContext.occupiedNames);
+  const importName =
+    existingRemoteSkill?.name ??
+    createUniqueSkillName(baseImportName, existingContext.occupiedNames);
   existingContext.occupiedNames.add(importName);
 
   const now = Date.now();
@@ -345,12 +361,20 @@ function loadLocalSkill(
   // can never extract scenario text, and Chinese queries almost never activate the local Skill
   // (breaking the intended "activate on match" design).
   const applicable = extractScenarioBlock(hostSkill.content, '适用场景', '适用场景|适用|使用场景');
-  const notApplicable = extractScenarioBlock(hostSkill.content, '不适用场景', '不适用场景|不适用|禁用场景');
+  const notApplicable = extractScenarioBlock(
+    hostSkill.content,
+    '不适用场景',
+    '不适用场景|不适用|禁用场景',
+  );
   const scenarioSection = [
     applicable && `适用场景：\n${applicable}`,
     notApplicable && `不适用场景：\n${notApplicable}`,
-  ].filter(Boolean).join('\n\n');
-  const finalInstructions = scenarioSection ? `${instructions}\n\n---\n\n${scenarioSection}` : instructions;
+  ]
+    .filter(Boolean)
+    .join('\n\n');
+  const finalInstructions = scenarioSection
+    ? `${instructions}\n\n---\n\n${scenarioSection}`
+    : instructions;
   const remote = {
     provider: 'local' as const,
     sourceId: source.id,
@@ -418,10 +442,15 @@ async function readLocalSkillBundle(
   deps: LocalSkillImporterDeps,
 ): Promise<LocalSkillBundleReadResult> {
   const server = await getShellMcpServer();
-  const result = await executeShellMcpTool(server, 'local_skill_preview', {
-    rootPath,
-    ...(selectedPaths ? { selectedPaths: [...selectedPaths] } : {}),
-  }, deps);
+  const result = await executeShellMcpTool(
+    server,
+    'local_skill_preview',
+    {
+      rootPath,
+      ...(selectedPaths ? { selectedPaths: [...selectedPaths] } : {}),
+    },
+    deps,
+  );
 
   if (!result.ok) {
     throw new Error(formatToolFailure(result));
@@ -466,14 +495,17 @@ async function getOnDemandResourceIssue(
     };
   }
   const runtimeDescriptors = await getMcpToolDescriptors();
-  const reader = runtimeDescriptors.find((descriptor) =>
-    descriptor.provider.kind === 'mcp' &&
-    descriptor.provider.id === server.id &&
-    ON_DEMAND_RESOURCE_READER_NAMES.has(descriptor.name)
+  const reader = runtimeDescriptors.find(
+    (descriptor) =>
+      descriptor.provider.kind === 'mcp' &&
+      descriptor.provider.id === server.id &&
+      ON_DEMAND_RESOURCE_READER_NAMES.has(descriptor.name),
   );
   if (reader) return null;
 
-  const hasLocalFileReader = discovery.descriptors.some((descriptor) => descriptor.name === 'local_file_read');
+  const hasLocalFileReader = discovery.descriptors.some(
+    (descriptor) => descriptor.name === 'local_file_read',
+  );
   if (!hasLocalFileReader) {
     return {
       code: 'shell_host_update_required',
@@ -482,7 +514,8 @@ async function getOnDemandResourceIssue(
   }
   return {
     code: 'shell_reader_unavailable',
-    message: 'Shell MCP on-demand file reading is not available to chat. Set Shell Local execution mode to Auto and allow local_file_read before importing this Skill.',
+    message:
+      'Shell MCP on-demand file reading is not available to chat. Set Shell Local execution mode to Auto and allow local_file_read before importing this Skill.',
   };
 }
 
@@ -518,25 +551,30 @@ async function executeShellMcpTool(
 
 async function getShellMcpServer(): Promise<McpServerConfig> {
   const servers = await getAllMcpServers({ includeSecrets: false });
-  let server = servers.find((candidate) =>
-    candidate.transport.kind === 'native_messaging' &&
-    isShellMcpServer(candidate)
+  let server = servers.find(
+    (candidate) => candidate.transport.kind === 'native_messaging' && isShellMcpServer(candidate),
   );
 
   if (!server) {
-    throw new Error('Shell MCP was not found. Create and install Shell Native Host from the MCP page first.');
+    throw new Error(
+      'Shell MCP was not found. Create and install Shell Native Host from the MCP page first.',
+    );
   }
   if (!server.enabled) {
     throw new Error('Shell MCP is disabled. Enable Shell Local on the MCP page first.');
   }
   if (!server.execution.enabled || server.execution.mode === 'disabled') {
-    throw new Error('Shell MCP execution is disabled. Enable execution on the MCP page before importing local Skills.');
+    throw new Error(
+      'Shell MCP execution is disabled. Enable execution on the MCP page before importing local Skills.',
+    );
   }
   server = await ensureLocalSkillShellToolsAllowed(server);
   return server;
 }
 
-async function ensureLocalSkillShellToolsAllowed(server: McpServerConfig): Promise<McpServerConfig> {
+async function ensureLocalSkillShellToolsAllowed(
+  server: McpServerConfig,
+): Promise<McpServerConfig> {
   const upgradedAllowlist = buildShellAllowlistUpgrade(server.allowlist);
   if (!upgradedAllowlist) return server;
 
@@ -547,12 +585,14 @@ async function ensureLocalSkillShellToolsAllowed(server: McpServerConfig): Promi
 }
 
 function parseLocalSkillHostBundle(output: JsonValue | undefined): LocalSkillHostBundle {
-  const value = output && typeof output === 'object' && !Array.isArray(output)
-    ? output as Record<string, unknown>
-    : {};
-  const data = value.data && typeof value.data === 'object' && !Array.isArray(value.data)
-    ? value.data as Record<string, unknown>
-    : value;
+  const value =
+    output && typeof output === 'object' && !Array.isArray(output)
+      ? (output as Record<string, unknown>)
+      : {};
+  const data =
+    value.data && typeof value.data === 'object' && !Array.isArray(value.data)
+      ? (value.data as Record<string, unknown>)
+      : value;
   const rootPath = readRequiredString(data, 'rootPath');
   const displayName = readRequiredString(data, 'displayName');
   const directoryName = readRequiredString(data, 'directoryName');
@@ -568,12 +608,14 @@ function parseLocalSkillHostBundle(output: JsonValue | undefined): LocalSkillHos
 }
 
 function parseLocalFolderPickOutput(output: JsonValue | undefined): string {
-  const value = output && typeof output === 'object' && !Array.isArray(output)
-    ? output as Record<string, unknown>
-    : {};
-  const data = value.data && typeof value.data === 'object' && !Array.isArray(value.data)
-    ? value.data as Record<string, unknown>
-    : value;
+  const value =
+    output && typeof output === 'object' && !Array.isArray(output)
+      ? (output as Record<string, unknown>)
+      : {};
+  const data =
+    value.data && typeof value.data === 'object' && !Array.isArray(value.data)
+      ? (value.data as Record<string, unknown>)
+      : value;
   const path = data.path;
   if (typeof path !== 'string' || !path.trim()) {
     throw new Error('Shell MCP local_folder_pick response is missing path');
@@ -582,9 +624,10 @@ function parseLocalFolderPickOutput(output: JsonValue | undefined): string {
 }
 
 function parseHostSkill(value: unknown): LocalSkillHostItem {
-  const data = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
+  const data =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
   return {
     path: readRequiredString(data, 'path'),
     directory: readRequiredString(data, 'directory'),
@@ -599,9 +642,10 @@ function parseHostSkill(value: unknown): LocalSkillHostItem {
 }
 
 function parseContentFile(value: unknown): RemoteSkillFile & { content: string } {
-  const data = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
+  const data =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
   return {
     ...parseFile(data),
     content: readRequiredString(data, 'content'),
@@ -609,9 +653,10 @@ function parseContentFile(value: unknown): RemoteSkillFile & { content: string }
 }
 
 function parseFile(value: unknown): RemoteSkillFile {
-  const data = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
+  const data =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
   return {
     path: readRequiredString(data, 'path'),
     bytes: readNumber(data.bytes),
@@ -636,7 +681,16 @@ function buildLocalImportedInstructions(input: {
   omittedFiles: RemoteSkillFile[];
   scriptFiles: RemoteSkillFile[];
 }): string {
-  const { source, skillPath, directory, directoryPath, parsed, resources, omittedFiles, scriptFiles } = input;
+  const {
+    source,
+    skillPath,
+    directory,
+    directoryPath,
+    parsed,
+    resources,
+    omittedFiles,
+    scriptFiles,
+  } = input;
   // Plan 2: import only registers an "index" (name/description + skillDir pointer + activation hint + D4 boundary),
   // no longer inlining the SKILL.md body and full text-resource contents. The real disk read is done by the
   // Agent at activation via local_file_read (see the local-skill activation branch in request-augmentation.ts).
@@ -659,37 +713,51 @@ function buildLocalImportedInstructions(input: {
     '## Activation Notice',
     '',
     'This Skill was imported by reference from a local folder. Its full SKILL.md body and supporting file contents are NOT inlined here.',
-    'When this Skill is activated (explicit `/' + parsed.name + '` or an implicit scoring match), you MUST read the local definition before doing any work:',
+    'When this Skill is activated (explicit `/' +
+      parsed.name +
+      '` or an implicit scoring match), you MUST read the local definition before doing any work:',
     `- Read the Skill definition file with the local file tool: ${directoryPath}/SKILL.md`,
     '- Parse and follow it fully before starting the task.',
     '- Resolve every relative path inside it against the Skill directory path above (double-base rule).',
-  ].filter(Boolean).join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 
-  const scripts = scriptFiles.length === 0 ? '' : [
-    '## Local Script Files',
-    '',
-    'These scripts remain in the local Skill directory. Import does not execute them and does not bundle their source into the prompt.',
-    '',
-    ...scriptFiles.map((file) => `- ${relativeToSkillDirectory(file.path, directory)} (${file.bytes} bytes)`),
-  ].join('\n');
+  const scripts =
+    scriptFiles.length === 0
+      ? ''
+      : [
+          '## Local Script Files',
+          '',
+          'These scripts remain in the local Skill directory. Import does not execute them and does not bundle their source into the prompt.',
+          '',
+          ...scriptFiles.map(
+            (file) => `- ${relativeToSkillDirectory(file.path, directory)} (${file.bytes} bytes)`,
+          ),
+        ].join('\n');
 
-  const omitted = omittedFiles.length === 0 ? '' : [
-    '## Supporting Files Available on Demand',
-    '',
-    'These files remain in the referenced local Skill directory and were not bundled into the prompt because of count or size limits. Read them with the local file tool when the upstream instructions need them.',
-    '',
-    ...omittedFiles.map((file) => `- ${relativeToSkillDirectory(file.path, directory)} (${file.bytes} bytes)`),
-  ].join('\n');
+  const omitted =
+    omittedFiles.length === 0
+      ? ''
+      : [
+          '## Supporting Files Available on Demand',
+          '',
+          'These files remain in the referenced local Skill directory and were not bundled into the prompt because of count or size limits. Read them with the local file tool when the upstream instructions need them.',
+          '',
+          ...omittedFiles.map(
+            (file) => `- ${relativeToSkillDirectory(file.path, directory)} (${file.bytes} bytes)`,
+          ),
+        ].join('\n');
 
   const executionBoundary = buildLocalExecutionBoundary(directoryPath);
 
   return [header, scripts, omitted, executionBoundary].filter(Boolean).join('\n\n---\n\n');
 }
 
-  // D4 dynamic soft hint (fallback layer): generates a "local execution boundary" note from skillDir.
-  // Both import and activation use this function, keeping path-resolution rules / initial cwd hint / escape prohibition consistent.
-  // Note (Review #4 Route A): "cwd set to skillDir" means the initial hint that "session-start cwd is skillDir",
-  // not a hard session-wide persistent binding; real-body relative references rely on the Agent following the "double-base rule" (Review #3 Route A).
+// D4 dynamic soft hint (fallback layer): generates a "local execution boundary" note from skillDir.
+// Both import and activation use this function, keeping path-resolution rules / initial cwd hint / escape prohibition consistent.
+// Note (Review #4 Route A): "cwd set to skillDir" means the initial hint that "session-start cwd is skillDir",
+// not a hard session-wide persistent binding; real-body relative references rely on the Agent following the "double-base rule" (Review #3 Route A).
 export function buildLocalExecutionBoundary(skillDir: string): string {
   return [
     '## Local Execution Boundary',
@@ -728,7 +796,8 @@ export function parseSkillDoc(raw: string, path: string): ParsedSkillDoc {
 
 function readRequiredString(record: Record<string, unknown>, key: string): string {
   const value = record[key];
-  if (typeof value !== 'string') throw new Error(`Shell MCP local_skill_preview response is missing ${key}`);
+  if (typeof value !== 'string')
+    throw new Error(`Shell MCP local_skill_preview response is missing ${key}`);
   return value;
 }
 
@@ -741,7 +810,9 @@ function readArray(value: unknown): unknown[] {
 }
 
 function readStringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
 }
 
 function createLocalSourceId(rootPath: string): string {
@@ -770,7 +841,8 @@ function formatToolFailure(result: ToolResult): string {
   if (result.error?.code === 'mcp_tool_not_found' && result.name === 'local_skill_preview') {
     return 'Current Shell Native Host does not expose local_skill_preview. Reinstall Shell Native Host from the MCP page, restart the browser, then try again.';
   }
-  const message = result.error?.message || result.detail || result.summary || 'Local Skill scan failed';
+  const message =
+    result.error?.message || result.detail || result.summary || 'Local Skill scan failed';
   if (isLegacyWindowsFolderPickerFailure(message)) {
     return [
       'The installed Shell Native Host is older than the extension and still passes folder picker labels as PowerShell command text.',
@@ -782,6 +854,8 @@ function formatToolFailure(result: ToolResult): string {
 }
 
 function isLegacyWindowsFolderPickerFailure(message: string): boolean {
-  return /powershell\.exe[\s\S]*-Command[\s\S]*FolderBrowserDialog/i.test(message) &&
-    /CommandNotFoundException|ObjectNotFound|Choose a local Skill folder|Choose\s*:/i.test(message);
+  return (
+    /powershell\.exe[\s\S]*-Command[\s\S]*FolderBrowserDialog/i.test(message) &&
+    /CommandNotFoundException|ObjectNotFound|Choose a local Skill folder|Choose\s*:/i.test(message)
+  );
 }

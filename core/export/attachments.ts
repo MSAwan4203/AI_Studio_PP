@@ -48,7 +48,10 @@ export function buildAttachmentManifest(
   return attachments.sort((a, b) => a.id.localeCompare(b.id));
 }
 
-export function normalizeDeepSeekFileMetadata(raw: unknown, includeRaw: boolean): ExportedAttachment | null {
+export function normalizeDeepSeekFileMetadata(
+  raw: unknown,
+  includeRaw: boolean,
+): ExportedAttachment | null {
   const value = asRecord(raw);
   const id = firstString(value.id, value.file_id, value.fileId);
   if (!id) return null;
@@ -109,5 +112,7 @@ function coerceNullableNumber(...values: unknown[]): number | null {
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
