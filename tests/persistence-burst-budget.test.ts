@@ -75,10 +75,12 @@ describe('persistence 100-mutation trace', () => {
     let lastSyncAt: number | null = null;
     const syncStartedAt = performance.now();
     for (let index = 0; index < MUTATION_COUNT; index += 1) {
-      const result = await sync.upload(createSyncCommandTarget(
-        webdav(`target-${String(index).padStart(3, '0')}`, lastSyncAt),
-        expectedRevision,
-      ));
+      const result = await sync.upload(
+        createSyncCommandTarget(
+          webdav(`target-${String(index).padStart(3, '0')}`, lastSyncAt),
+          expectedRevision,
+        ),
+      );
       expectedRevision = result.revision;
       lastSyncAt = result.lastSyncAt;
     }
@@ -142,14 +144,26 @@ describe('persistence 100-mutation trace', () => {
     });
     assertBudget(metrics.usage, PERSISTENCE_BURST_BUDGET.usage);
     assertBudget(metrics.toolHistory, PERSISTENCE_BURST_BUDGET.toolHistory);
-    expect(metrics.syncConfigStatus.writes).toBe(PERSISTENCE_BURST_BUDGET.syncConfigStatus.exactWrites);
-    expect(metrics.syncConfigStatus.bytes).toBeLessThanOrEqual(PERSISTENCE_BURST_BUDGET.syncConfigStatus.maxBytes);
-    expect(metrics.syncConfigStatus.elapsedMs).toBeLessThanOrEqual(PERSISTENCE_BURST_BUDGET.syncConfigStatus.maxElapsedMs);
+    expect(metrics.syncConfigStatus.writes).toBe(
+      PERSISTENCE_BURST_BUDGET.syncConfigStatus.exactWrites,
+    );
+    expect(metrics.syncConfigStatus.bytes).toBeLessThanOrEqual(
+      PERSISTENCE_BURST_BUDGET.syncConfigStatus.maxBytes,
+    );
+    expect(metrics.syncConfigStatus.elapsedMs).toBeLessThanOrEqual(
+      PERSISTENCE_BURST_BUDGET.syncConfigStatus.maxElapsedMs,
+    );
     expect(burst.usageResults.map((record) => record.id)).toEqual(
-      Array.from({ length: MUTATION_COUNT }, (_, index) => `usage-${String(index).padStart(3, '0')}`),
+      Array.from(
+        { length: MUTATION_COUNT },
+        (_, index) => `usage-${String(index).padStart(3, '0')}`,
+      ),
     );
     expect(usage.map((record) => record.id)).toEqual(
-      Array.from({ length: MUTATION_COUNT }, (_, index) => `usage-${String(index).padStart(3, '0')}`),
+      Array.from(
+        { length: MUTATION_COUNT },
+        (_, index) => `usage-${String(index).padStart(3, '0')}`,
+      ),
     );
     expect(burst.historyResults.map((record) => record.call.name)).toEqual(
       Array.from({ length: MUTATION_COUNT }, (_, index) => `tool_${index}`),
@@ -158,7 +172,10 @@ describe('persistence 100-mutation trace', () => {
       Array.from({ length: MUTATION_COUNT }, (_, index) => `tool_${99 - index}`),
     );
     expect(syncTargetsSeen).toEqual(
-      Array.from({ length: MUTATION_COUNT }, (_, index) => `target-${String(index).padStart(3, '0')}`),
+      Array.from(
+        { length: MUTATION_COUNT },
+        (_, index) => `target-${String(index).padStart(3, '0')}`,
+      ),
     );
     expect(syncConfig).toMatchObject({
       provider: 'webdav',
@@ -180,7 +197,9 @@ describe('persistence 100-mutation trace', () => {
     await expect(restartedHistory.getToolCallHistory()).resolves.toEqual(history);
     await expect(createSyncCoordinator(syncStorage).getConfig()).resolves.toEqual(syncConfig);
     expect(burst.local.metric(USAGE_STORAGE_KEY).writes).toBe(writesBeforeRestart.usage);
-    expect(burst.local.metric(TOOL_HISTORY_STORAGE_KEY).writes).toBe(writesBeforeRestart.toolHistory);
+    expect(burst.local.metric(TOOL_HISTORY_STORAGE_KEY).writes).toBe(
+      writesBeforeRestart.toolHistory,
+    );
     expect(syncStorage.writes).toBe(writesBeforeRestart.syncConfigStatus);
   });
 
@@ -213,10 +232,9 @@ describe('persistence 100-mutation trace', () => {
 
     const usageFailure = new Error('usage write failed');
     local.failNextWrite(usageFailure);
-    await expect(Promise.allSettled([
-      recordUsageTurn(usageInput(1)),
-      recordUsageTurn(usageInput(2)),
-    ])).resolves.toEqual([
+    await expect(
+      Promise.allSettled([recordUsageTurn(usageInput(1)), recordUsageTurn(usageInput(2))]),
+    ).resolves.toEqual([
       { status: 'rejected', reason: usageFailure },
       { status: 'rejected', reason: usageFailure },
     ]);
@@ -225,16 +243,19 @@ describe('persistence 100-mutation trace', () => {
 
     const historyFailure = new Error('tool history write failed');
     local.failNextWrite(historyFailure);
-    await expect(Promise.allSettled([
-      appendToolCallHistory(toolCall(1), toolResult(1), 'manual_chat'),
-      appendToolCallHistory(toolCall(2), toolResult(2), 'manual_chat'),
-    ])).resolves.toEqual([
+    await expect(
+      Promise.allSettled([
+        appendToolCallHistory(toolCall(1), toolResult(1), 'manual_chat'),
+        appendToolCallHistory(toolCall(2), toolResult(2), 'manual_chat'),
+      ]),
+    ).resolves.toEqual([
       { status: 'rejected', reason: historyFailure },
       { status: 'rejected', reason: historyFailure },
     ]);
     await expect(getToolCallHistory()).resolves.toEqual([]);
-    await expect(appendToolCallHistory(toolCall(3), toolResult(3), 'manual_chat'))
-      .resolves.toMatchObject({ call: { name: 'tool_3' } });
+    await expect(
+      appendToolCallHistory(toolCall(3), toolResult(3), 'manual_chat'),
+    ).resolves.toMatchObject({ call: { name: 'tool_3' } });
 
     await expect(getUsageRecords()).resolves.toMatchObject([{ id: 'usage-003' }]);
     await expect(getToolCallHistory()).resolves.toMatchObject([{ call: { name: 'tool_3' } }]);
@@ -314,15 +335,19 @@ function createSyncCoordinator(
     test: overrides.test ?? (async () => {}),
     authorize: overrides.authorize ?? (async () => 'refresh'),
     upload: overrides.upload ?? (async () => COUNTS),
-    download: overrides.download ?? (async () => ({
-      counts: COUNTS,
-      projectContextChanged: false,
-      savedItemsChanged: false,
-    })),
-    deleteRemoteBackup: overrides.deleteRemoteBackup ?? (async () => ({
-      deletedCount: 0,
-      deletedKeys: [],
-    })),
+    download:
+      overrides.download ??
+      (async () => ({
+        counts: COUNTS,
+        projectContextChanged: false,
+        savedItemsChanged: false,
+      })),
+    deleteRemoteBackup:
+      overrides.deleteRemoteBackup ??
+      (async () => ({
+        deletedCount: 0,
+        deletedKeys: [],
+      })),
     now: overrides.now,
   });
 }
@@ -387,21 +412,25 @@ async function runLocalTrace(mode: 'concurrent' | 'sequential') {
   vi.stubGlobal('chrome', local.chromeStub);
 
   const usageStartedAt = performance.now();
-  const usageResults = mode === 'concurrent'
-    ? await Promise.all(Array.from({ length: MUTATION_COUNT }, (_, index) => (
-      recordUsageTurn(usageInput(index))
-    )))
-    : await runSequentially((index) => recordUsageTurn(usageInput(index)));
+  const usageResults =
+    mode === 'concurrent'
+      ? await Promise.all(
+          Array.from({ length: MUTATION_COUNT }, (_, index) => recordUsageTurn(usageInput(index))),
+        )
+      : await runSequentially((index) => recordUsageTurn(usageInput(index)));
   const usageElapsedMs = performance.now() - usageStartedAt;
 
   const historyStartedAt = performance.now();
-  const historyResults = mode === 'concurrent'
-    ? await Promise.all(Array.from({ length: MUTATION_COUNT }, (_, index) => (
-      appendToolCallHistory(toolCall(index), toolResult(index), 'manual_chat')
-    )))
-    : await runSequentially((index) => (
-      appendToolCallHistory(toolCall(index), toolResult(index), 'manual_chat')
-    ));
+  const historyResults =
+    mode === 'concurrent'
+      ? await Promise.all(
+          Array.from({ length: MUTATION_COUNT }, (_, index) =>
+            appendToolCallHistory(toolCall(index), toolResult(index), 'manual_chat'),
+          ),
+        )
+      : await runSequentially((index) =>
+          appendToolCallHistory(toolCall(index), toolResult(index), 'manual_chat'),
+        );
   const historyElapsedMs = performance.now() - historyStartedAt;
 
   return { local, usageResults, historyResults, usageElapsedMs, historyElapsedMs };
@@ -419,7 +448,10 @@ function installDeterministicEnvironment(): void {
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
   let nextUuid = 0;
   vi.stubGlobal('crypto', {
-    randomUUID: () => `00000000-0000-4000-8000-${String(nextUuid += 1).padStart(12, '0')}`,
+    randomUUID: () => {
+      nextUuid += 1;
+      return `00000000-0000-4000-8000-${String(nextUuid).padStart(12, '0')}`;
+    },
   });
 }
 

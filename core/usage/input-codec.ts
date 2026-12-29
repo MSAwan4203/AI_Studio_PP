@@ -1,9 +1,6 @@
 import type { TokenMetricSource } from '../deepseek/stream-metrics';
 import { toLocalDayKey } from './stats';
-import type {
-  UsageRecordSource,
-  UsageTurnRecord,
-} from './types';
+import type { UsageRecordSource, UsageTurnRecord } from './types';
 
 export function normalizeUsageTurnInput(input: unknown): UsageTurnRecord {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {

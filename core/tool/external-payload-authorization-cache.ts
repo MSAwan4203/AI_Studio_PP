@@ -26,9 +26,11 @@ export class ExternalPayloadAuthorizationCache {
       this.bindings.delete(key);
       return false;
     }
-    return Boolean(binding &&
-      binding.invocationName === input.invocationName &&
-      subjectsMatch(binding.subject, input.subject));
+    return Boolean(
+      binding &&
+        binding.invocationName === input.invocationName &&
+        subjectsMatch(binding.subject, input.subject),
+    );
   }
 
   remember(
@@ -66,15 +68,14 @@ function createKey(grantId: string, callId: string): string {
   return `${grantId}:${callId}`;
 }
 
-function subjectsMatch(
-  left: ToolAuthorizationSubject,
-  right: ToolAuthorizationSubject,
-): boolean {
-  return left.surface === right.surface &&
+function subjectsMatch(left: ToolAuthorizationSubject, right: ToolAuthorizationSubject): boolean {
+  return (
+    left.surface === right.surface &&
     left.documentSessionId === right.documentSessionId &&
     left.tabId === right.tabId &&
     left.frameId === right.frameId &&
-    normalizeChatSessionId(left.chatSessionId) === normalizeChatSessionId(right.chatSessionId);
+    normalizeChatSessionId(left.chatSessionId) === normalizeChatSessionId(right.chatSessionId)
+  );
 }
 
 function normalizeChatSessionId(value: string | null | undefined): string | null {

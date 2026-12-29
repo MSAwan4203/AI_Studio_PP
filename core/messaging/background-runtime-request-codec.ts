@@ -43,9 +43,8 @@ interface DecodedBackgroundRuntimePayloads {
 
 export type BackgroundRuntimePayloadCommandType = keyof DecodedBackgroundRuntimePayloads;
 
-export type BackgroundRuntimeDecodedPayload<
-  TType extends BackgroundRuntimePayloadCommandType,
-> = DecodedBackgroundRuntimePayloads[TType];
+export type BackgroundRuntimeDecodedPayload<TType extends BackgroundRuntimePayloadCommandType> =
+  DecodedBackgroundRuntimePayloads[TType];
 
 type BackgroundRuntimePayloadDecoderMap = {
   [TType in BackgroundRuntimePayloadCommandType]: (
@@ -78,9 +77,7 @@ export const BACKGROUND_RUNTIME_PAYLOAD_DECODERS: BackgroundRuntimePayloadDecode
   SCENARIOS_UPDATED: decodeScenarioRuntimeRequest,
 };
 
-export function decodeBackgroundRuntimePayload<
-  TType extends BackgroundRuntimePayloadCommandType,
->(
+export function decodeBackgroundRuntimePayload<TType extends BackgroundRuntimePayloadCommandType>(
   type: TType,
   value: unknown,
 ): BackgroundRuntimeDecodedPayload<TType> {
@@ -91,10 +88,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 
-type _AllBackgroundPayloadCommandsAreRegistered = Exclude<
-  BackgroundRuntimePayloadCommandType,
-  BackgroundRuntimeCommandType
-> extends never ? true : never;
+type _AllBackgroundPayloadCommandsAreRegistered =
+  Exclude<BackgroundRuntimePayloadCommandType, BackgroundRuntimeCommandType> extends never
+    ? true
+    : never;
 
 const _allBackgroundPayloadCommandsAreRegistered: _AllBackgroundPayloadCommandsAreRegistered = true;
 void _allBackgroundPayloadCommandsAreRegistered;

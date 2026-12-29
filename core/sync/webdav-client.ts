@@ -44,7 +44,8 @@ export async function webdavMkcol(config: WebdavSyncConfig): Promise<void> {
     headers: headers(config),
   });
   if (res.status === 405 || res.status === 301 || res.ok) return;
-  if (res.status === 409) throw new Error(`无法创建远程目录，请确认父目录存在: ${config.remotePath}`);
+  if (res.status === 409)
+    throw new Error(`无法创建远程目录，请确认父目录存在: ${config.remotePath}`);
   throw new Error(`创建远程目录失败 (HTTP ${res.status})`);
 }
 
@@ -59,7 +60,11 @@ export async function webdavGet(config: WebdavSyncConfig, file: string): Promise
   return res.text();
 }
 
-export async function webdavPut(config: WebdavSyncConfig, file: string, content: string): Promise<void> {
+export async function webdavPut(
+  config: WebdavSyncConfig,
+  file: string,
+  content: string,
+): Promise<void> {
   const url = buildUrl(config, file);
   const res = await fetch(url, {
     method: 'PUT',
@@ -96,15 +101,19 @@ export async function webdavDelete(config: WebdavSyncConfig, file: string): Prom
 function parseWebdavPropfindFiles(xml: string, directoryUrl: string): string[] {
   const dirPathname = normalizePathname(new URL(directoryUrl).pathname);
   const files = new Set<string>();
-  const responsePattern = /<(?:[a-z0-9_-]+:)?response\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?response>/gi;
-  let match: RegExpExecArray | null;
+  const responsePattern =
+    /<(?:[a-z0-9_-]+:)?response\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?response>/gi;
 
-  while ((match = responsePattern.exec(xml)) !== null) {
+  for (const match of xml.matchAll(responsePattern)) {
     const block = match[1];
-    if (/<(?:[a-z0-9_-]+:)?resourcetype\b[^>]*>[\s\S]*?<(?:[a-z0-9_-]+:)?collection\b/i.test(block)) {
+    if (
+      /<(?:[a-z0-9_-]+:)?resourcetype\b[^>]*>[\s\S]*?<(?:[a-z0-9_-]+:)?collection\b/i.test(block)
+    ) {
       continue;
     }
-    const hrefMatch = /<(?:[a-z0-9_-]+:)?href\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?href>/i.exec(block);
+    const hrefMatch = /<(?:[a-z0-9_-]+:)?href\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?href>/i.exec(
+      block,
+    );
     if (!hrefMatch) continue;
     const rawHref = unescapeXmlEntities(hrefMatch[1].trim());
     if (!rawHref) continue;

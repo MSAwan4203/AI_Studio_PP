@@ -30,8 +30,12 @@ export interface SyncOperationCoordinator {
   getConfig(): Promise<VersionedSyncConfig | null>;
   save(target: SyncCommandTarget): Promise<{ ok: true; revision: number }>;
   test(target: SyncCommandTarget): Promise<{ ok: true; revision: number }>;
-  authorize(target: SyncCommandTarget): Promise<{ ok: true; refreshToken: string; revision: number }>;
-  upload(target: SyncCommandTarget): Promise<{ ok: true; lastSyncAt: number; counts: SyncCounts; revision: number }>;
+  authorize(
+    target: SyncCommandTarget,
+  ): Promise<{ ok: true; refreshToken: string; revision: number }>;
+  upload(
+    target: SyncCommandTarget,
+  ): Promise<{ ok: true; lastSyncAt: number; counts: SyncCounts; revision: number }>;
   download(
     target: SyncCommandTarget,
     notifyCommitted?: (result: SyncDownloadResult) => Promise<void>,
@@ -93,10 +97,11 @@ export function createSyncOperationCoordinator(
       return await operation(stored.config, stored.revision);
     } catch (error) {
       if (
-        error instanceof SyncConfigCommitIndeterminateError
-        || error instanceof SyncOperationAfterConfigCommitError
-        || error instanceof SyncOperationAfterEffectPersistenceError
-      ) throw error;
+        error instanceof SyncConfigCommitIndeterminateError ||
+        error instanceof SyncOperationAfterConfigCommitError ||
+        error instanceof SyncOperationAfterEffectPersistenceError
+      )
+        throw error;
       throw new SyncOperationAfterConfigCommitError(
         error,
         stored.revision,
@@ -113,9 +118,8 @@ export function createSyncOperationCoordinator(
     }
   };
 
-  const updateLastSyncAfterEffect = (revision: number, lastSyncAt: number) => (
-    persistAfterEffect(() => store.updateLastSyncAt(revision, lastSyncAt))
-  );
+  const updateLastSyncAfterEffect = (revision: number, lastSyncAt: number) =>
+    persistAfterEffect(() => store.updateLastSyncAt(revision, lastSyncAt));
 
   return Object.freeze({
     getConfig: () => operations.run(async () => (await store.read())?.config ?? null),
@@ -128,10 +132,12 @@ export function createSyncOperationCoordinator(
     },
     test(target: SyncCommandTarget) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(() => runAfterConfigCommit(confirmedTarget, async (config, revision) => {
-        await effects.test(config);
-        return { ok: true as const, revision };
-      }));
+      return operations.run(() =>
+        runAfterConfigCommit(confirmedTarget, async (config, revision) => {
+          await effects.test(config);
+          return { ok: true as const, revision };
+        }),
+      );
     },
     authorize(target: SyncCommandTarget) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
@@ -139,8 +145,8 @@ export function createSyncOperationCoordinator(
         await store.assertExpectedRevision(confirmedTarget.expectedRevision);
         if (confirmedTarget.config.provider === 'webdav') {
           throw new Error(
-            effects.authorizationNotRequiredMessage?.()
-              ?? 'WebDAV sync does not require OAuth authorization',
+            effects.authorizationNotRequiredMessage?.() ??
+              'WebDAV sync does not require OAuth authorization',
           );
         }
         const refreshToken = await effects.authorize(
@@ -156,41 +162,52 @@ export function createSyncOperationCoordinator(
     },
     upload(target: SyncCommandTarget) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(() => runAfterConfigCommit(confirmedTarget, async (config, revision) => {
-        const counts = await effects.upload(config);
-        const lastSyncAt = effects.now?.() ?? Date.now();
-        const updated = await updateLastSyncAfterEffect(revision, lastSyncAt);
-        return { ok: true as const, lastSyncAt, counts, revision: updated.revision };
-      }));
+      return operations.run(() =>
+        runAfterConfigCommit(confirmedTarget, async (config, revision) => {
+          const counts = await effects.upload(config);
+          const lastSyncAt = effects.now?.() ?? Date.now();
+          const updated = await updateLastSyncAfterEffect(revision, lastSyncAt);
+          return { ok: true as const, lastSyncAt, counts, revision: updated.revision };
+        }),
+      );
     },
     download(
       target: SyncCommandTarget,
       notifyCommitted?: (result: SyncDownloadResult) => Promise<void>,
     ) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(() => runAfterConfigCommit(confirmedTarget, async (config, revision) => {
-        const result = await effects.download(config);
-        const lastSyncAt = effects.now?.() ?? Date.now();
-        const updated = await updateLastSyncAfterEffect(revision, lastSyncAt);
-        try {
-          await notifyCommitted?.(result);
-        } catch (error) {
-          throw new SyncOperationAfterConfigCommitError(
-            error,
-            updated.revision,
-            updated.config.lastSyncAt,
-            true,
-          );
-        }
-        return { ok: true as const, lastSyncAt, counts: result.counts, revision: updated.revision };
-      }));
+      return operations.run(() =>
+        runAfterConfigCommit(confirmedTarget, async (config, revision) => {
+          const result = await effects.download(config);
+          const lastSyncAt = effects.now?.() ?? Date.now();
+          const updated = await updateLastSyncAfterEffect(revision, lastSyncAt);
+          try {
+            await notifyCommitted?.(result);
+          } catch (error) {
+            throw new SyncOperationAfterConfigCommitError(
+              error,
+              updated.revision,
+              updated.config.lastSyncAt,
+              true,
+            );
+          }
+          return {
+            ok: true as const,
+            lastSyncAt,
+            counts: result.counts,
+            revision: updated.revision,
+          };
+        }),
+      );
     },
     deleteRemoteBackup(target: SyncCommandTarget) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(() => runAfterConfigCommit(confirmedTarget, async (config, revision) => {
-        const result = await effects.deleteRemoteBackup(config);
-        return { ok: true as const, deletedCount: result.deletedCount, revision };
-      }));
+      return operations.run(() =>
+        runAfterConfigCommit(confirmedTarget, async (config, revision) => {
+          const result = await effects.deleteRemoteBackup(config);
+          return { ok: true as const, deletedCount: result.deletedCount, revision };
+        }),
+      );
     },
   });
 }

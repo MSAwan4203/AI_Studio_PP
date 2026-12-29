@@ -2,17 +2,11 @@ import {
   definePayloadlessRuntimeCommandHandler,
   type RuntimeCommandHandler,
 } from '../../core/messaging/runtime-command-registry';
-import type {
-  SavedItem,
-  SavedItemInput,
-  SystemPromptPreset,
-} from '../../core/types';
+import type { SavedItem, SavedItemInput, SystemPromptPreset } from '../../core/types';
 import type { PromptInjectionSettings } from '../../core/prompt/settings';
 import type { SkillAutoActivationSettings } from '../../core/skill/auto-activation-settings';
 import type { VoiceCapabilityState, VoiceSettings } from '../../core/voice/settings';
-import {
-  definePersistencePayloadRuntimeCommandHandler,
-} from './runtime-handler';
+import { definePersistencePayloadRuntimeCommandHandler } from './runtime-handler';
 
 type AckOrFailure = { ok: true } | { ok: false; error: string };
 
@@ -23,9 +17,13 @@ export interface LibraryRuntimeHandlerDependencies {
   setActivePresetId(id: string | null): Promise<void>;
   getActivePreset(): Promise<SystemPromptPreset | null>;
   getPromptInjectionSettings(): Promise<PromptInjectionSettings>;
-  savePromptInjectionSettings(settings: Partial<PromptInjectionSettings>): Promise<PromptInjectionSettings>;
+  savePromptInjectionSettings(
+    settings: Partial<PromptInjectionSettings>,
+  ): Promise<PromptInjectionSettings>;
   getSkillAutoActivationSettings(): Promise<SkillAutoActivationSettings>;
-  saveSkillAutoActivationSettings(settings: Partial<SkillAutoActivationSettings>): Promise<SkillAutoActivationSettings>;
+  saveSkillAutoActivationSettings(
+    settings: Partial<SkillAutoActivationSettings>,
+  ): Promise<SkillAutoActivationSettings>;
   getAllSavedItems(): Promise<SavedItem[]>;
   saveSavedItem(input: SavedItemInput): Promise<SavedItem>;
   deleteSavedItem(id: string): Promise<void>;
@@ -42,9 +40,7 @@ export function createLibraryRuntimeHandlers(
   dependencies: LibraryRuntimeHandlerDependencies,
 ): readonly RuntimeCommandHandler[] {
   return Object.freeze([
-    definePayloadlessRuntimeCommandHandler('GET_PRESETS', () => (
-      dependencies.getAllPresets()
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_PRESETS', () => dependencies.getAllPresets()),
     definePersistencePayloadRuntimeCommandHandler('SAVE_PRESET', async (preset, context) => {
       await dependencies.savePreset(preset);
       await dependencies.broadcastStateUpdate(context.tabId);
@@ -60,28 +56,34 @@ export function createLibraryRuntimeHandlers(
       await dependencies.broadcastStateUpdate(context.tabId);
       return { ok: true as const };
     }),
-    definePayloadlessRuntimeCommandHandler('GET_ACTIVE_PRESET', () => (
-      dependencies.getActivePreset()
-    )),
-    definePayloadlessRuntimeCommandHandler('GET_PROMPT_INJECTION_SETTINGS', () => (
-      dependencies.getPromptInjectionSettings()
-    )),
-    definePersistencePayloadRuntimeCommandHandler('SAVE_PROMPT_INJECTION_SETTINGS', async (settings, context) => {
-      const saved = await dependencies.savePromptInjectionSettings(settings);
-      await dependencies.broadcastStateUpdate(context.tabId);
-      return saved;
-    }),
-    definePayloadlessRuntimeCommandHandler('GET_SKILL_AUTO_ACTIVATION_SETTINGS', () => (
-      dependencies.getSkillAutoActivationSettings()
-    )),
-    definePersistencePayloadRuntimeCommandHandler('SAVE_SKILL_AUTO_ACTIVATION_SETTINGS', async (settings, context) => {
-      const saved = await dependencies.saveSkillAutoActivationSettings(settings);
-      await dependencies.broadcastStateUpdate(context.tabId);
-      return saved;
-    }),
-    definePayloadlessRuntimeCommandHandler('GET_SAVED_ITEMS', () => (
-      dependencies.getAllSavedItems()
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_ACTIVE_PRESET', () =>
+      dependencies.getActivePreset(),
+    ),
+    definePayloadlessRuntimeCommandHandler('GET_PROMPT_INJECTION_SETTINGS', () =>
+      dependencies.getPromptInjectionSettings(),
+    ),
+    definePersistencePayloadRuntimeCommandHandler(
+      'SAVE_PROMPT_INJECTION_SETTINGS',
+      async (settings, context) => {
+        const saved = await dependencies.savePromptInjectionSettings(settings);
+        await dependencies.broadcastStateUpdate(context.tabId);
+        return saved;
+      },
+    ),
+    definePayloadlessRuntimeCommandHandler('GET_SKILL_AUTO_ACTIVATION_SETTINGS', () =>
+      dependencies.getSkillAutoActivationSettings(),
+    ),
+    definePersistencePayloadRuntimeCommandHandler(
+      'SAVE_SKILL_AUTO_ACTIVATION_SETTINGS',
+      async (settings, context) => {
+        const saved = await dependencies.saveSkillAutoActivationSettings(settings);
+        await dependencies.broadcastStateUpdate(context.tabId);
+        return saved;
+      },
+    ),
+    definePayloadlessRuntimeCommandHandler('GET_SAVED_ITEMS', () =>
+      dependencies.getAllSavedItems(),
+    ),
     definePersistencePayloadRuntimeCommandHandler('SAVE_SAVED_ITEM', async (input, context) => {
       const item = await dependencies.saveSavedItem(input);
       await dependencies.broadcastSavedItemsUpdate(context.tabId);
@@ -92,21 +94,24 @@ export function createLibraryRuntimeHandlers(
       await dependencies.broadcastSavedItemsUpdate(context.tabId);
       return { ok: true as const };
     }),
-    definePersistencePayloadRuntimeCommandHandler('INSERT_SAVED_PROMPT_INTO_CHAT', (payload) => (
+    definePersistencePayloadRuntimeCommandHandler('INSERT_SAVED_PROMPT_INTO_CHAT', (payload) =>
       dependencies.insertPromptIntoActiveDeepSeekTab(
         typeof payload?.text === 'string' ? payload.text : '',
-      )
-    )),
-    definePayloadlessRuntimeCommandHandler('GET_VOICE_SETTINGS', () => (
-      dependencies.getVoiceSettings()
-    )),
-    definePersistencePayloadRuntimeCommandHandler('SAVE_VOICE_SETTINGS', async (settings, context) => {
-      const saved = await dependencies.saveVoiceSettings(settings);
-      await dependencies.broadcastVoiceSettingsUpdate(context.tabId);
-      return saved;
-    }),
-    definePayloadlessRuntimeCommandHandler('GET_VOICE_CAPABILITIES', () => (
-      dependencies.detectVoiceCapabilities()
-    )),
+      ),
+    ),
+    definePayloadlessRuntimeCommandHandler('GET_VOICE_SETTINGS', () =>
+      dependencies.getVoiceSettings(),
+    ),
+    definePersistencePayloadRuntimeCommandHandler(
+      'SAVE_VOICE_SETTINGS',
+      async (settings, context) => {
+        const saved = await dependencies.saveVoiceSettings(settings);
+        await dependencies.broadcastVoiceSettingsUpdate(context.tabId);
+        return saved;
+      },
+    ),
+    definePayloadlessRuntimeCommandHandler('GET_VOICE_CAPABILITIES', () =>
+      dependencies.detectVoiceCapabilities(),
+    ),
   ]);
 }

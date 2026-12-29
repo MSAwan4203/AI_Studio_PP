@@ -1,13 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  getAllSkills,
-  getSkillCollisionCandidates,
-  getSkillLibrary,
-} from '../core/skill/registry';
-import {
-  fetchBundledSkillAsset,
-  getBundledSkillAssetUrl,
-} from './helpers/bundled-skill-assets';
+import { getAllSkills, getSkillCollisionCandidates, getSkillLibrary } from '../core/skill/registry';
+import { fetchBundledSkillAsset, getBundledSkillAssetUrl } from './helpers/bundled-skill-assets';
 
 const fetchAsset = vi.fn(fetchBundledSkillAsset);
 
@@ -46,9 +39,7 @@ describe('bundled Skill initial path', () => {
     ]);
     expect(fetchAsset.mock.calls.map(([url]) => String(url))).toEqual([
       getBundledSkillAssetUrl('bundled-skills/catalog.json'),
-      getBundledSkillAssetUrl(
-        'bundled-skills/spec-driven-develop/deep-discuss/SKILL.md',
-      ),
+      getBundledSkillAssetUrl('bundled-skills/spec-driven-develop/deep-discuss/SKILL.md'),
     ]);
 
     const requestsBeforeCollisionCheck = fetchAsset.mock.calls.length;

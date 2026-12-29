@@ -4,10 +4,7 @@ import {
   DEEPSEEK_WEB_ROUTES,
 } from './contracts';
 import { encodeDeepSeekRouteRequest } from './request-codec';
-import {
-  fetchWithNetworkPolicy,
-  readNetworkResponseText,
-} from '../network/request-policy';
+import { fetchWithNetworkPolicy, readNetworkResponseText } from '../network/request-policy';
 import {
   extractBizData,
   normalizeDeepSeekSessionSummary,
@@ -15,7 +12,6 @@ import {
 } from '../export/normalize';
 
 const SESSION_FETCH_PATH = DEEPSEEK_WEB_ROUTES.fetchSessions;
-const HISTORY_PATH = DEEPSEEK_WEB_ROUTES.history;
 const FILE_FETCH_PATH = DEEPSEEK_WEB_ROUTES.fetchFiles;
 
 export interface DeepSeekConversationExportTransportOptions {
@@ -44,7 +40,13 @@ export class DeepSeekExportEndpointError extends Error {
 
   constructor(
     message: string,
-    options: { endpoint: string; status: number; bizCode?: number | string | null; retryable?: boolean; code?: string },
+    options: {
+      endpoint: string;
+      status: number;
+      bizCode?: number | string | null;
+      retryable?: boolean;
+      code?: string;
+    },
   ) {
     super(message);
     this.name = 'DeepSeekExportEndpointError';
@@ -56,23 +58,34 @@ export class DeepSeekExportEndpointError extends Error {
   }
 }
 
-export function createDeepSeekConversationExportTransport(options: DeepSeekConversationExportTransportOptions) {
+export function createDeepSeekConversationExportTransport(
+  options: DeepSeekConversationExportTransportOptions,
+) {
   return {
-    listSessions: (input: { pageSize: number; sessionLimit?: number; includeRaw: boolean; signal?: AbortSignal }) =>
-      listDeepSeekSessions({ ...options, ...input }),
-    fetchHistory: (input: { session: DeepSeekSessionSummary; includeRaw: boolean; signal?: AbortSignal }) =>
-      fetchDeepSeekSessionHistory({ ...options, ...input }),
+    listSessions: (input: {
+      pageSize: number;
+      sessionLimit?: number;
+      includeRaw: boolean;
+      signal?: AbortSignal;
+    }) => listDeepSeekSessions({ ...options, ...input }),
+    fetchHistory: (input: {
+      session: DeepSeekSessionSummary;
+      includeRaw: boolean;
+      signal?: AbortSignal;
+    }) => fetchDeepSeekSessionHistory({ ...options, ...input }),
     fetchFiles: (input: { fileIds: string[]; includeRaw: boolean; signal?: AbortSignal }) =>
       fetchDeepSeekFileMetadata({ ...options, ...input }),
   };
 }
 
-export async function listDeepSeekSessions(input: DeepSeekConversationExportTransportOptions & {
-  pageSize: number;
-  sessionLimit?: number;
-  includeRaw: boolean;
-  signal?: AbortSignal;
-}): Promise<DeepSeekSessionSummary[]> {
+export async function listDeepSeekSessions(
+  input: DeepSeekConversationExportTransportOptions & {
+    pageSize: number;
+    sessionLimit?: number;
+    includeRaw: boolean;
+    signal?: AbortSignal;
+  },
+): Promise<DeepSeekSessionSummary[]> {
   const sessions: DeepSeekSessionSummary[] = [];
   let cursor: DeepSeekSessionCursor | null = null;
   let page = 0;
@@ -93,7 +106,12 @@ export async function listDeepSeekSessions(input: DeepSeekConversationExportTran
     if (!result.nextCursor) {
       throw new DeepSeekExportEndpointError(
         `DeepSeek session page ${page} had has_more=true but no cursor could be derived.`,
-        { endpoint: SESSION_FETCH_PATH, status: 200, retryable: true, code: 'session_cursor_missing' },
+        {
+          endpoint: SESSION_FETCH_PATH,
+          status: 200,
+          retryable: true,
+          code: 'session_cursor_missing',
+        },
       );
     }
     cursor = result.nextCursor;
@@ -102,11 +120,13 @@ export async function listDeepSeekSessions(input: DeepSeekConversationExportTran
   return sessions;
 }
 
-export async function fetchDeepSeekSessionHistory(input: DeepSeekConversationExportTransportOptions & {
-  session: DeepSeekSessionSummary;
-  includeRaw: boolean;
-  signal?: AbortSignal;
-}): Promise<unknown> {
+export async function fetchDeepSeekSessionHistory(
+  input: DeepSeekConversationExportTransportOptions & {
+    session: DeepSeekSessionSummary;
+    includeRaw: boolean;
+    signal?: AbortSignal;
+  },
+): Promise<unknown> {
   return fetchDeepSeekJson({
     route: 'history',
     baseUrl: input.baseUrl,
@@ -117,11 +137,13 @@ export async function fetchDeepSeekSessionHistory(input: DeepSeekConversationExp
   });
 }
 
-export async function fetchDeepSeekFileMetadata(input: DeepSeekConversationExportTransportOptions & {
-  fileIds: string[];
-  includeRaw: boolean;
-  signal?: AbortSignal;
-}): Promise<unknown[]> {
+export async function fetchDeepSeekFileMetadata(
+  input: DeepSeekConversationExportTransportOptions & {
+    fileIds: string[];
+    includeRaw: boolean;
+    signal?: AbortSignal;
+  },
+): Promise<unknown[]> {
   if (input.fileIds.length === 0) return [];
   const json = await fetchDeepSeekJson({
     route: 'fetchFiles',
@@ -133,21 +155,26 @@ export async function fetchDeepSeekFileMetadata(input: DeepSeekConversationExpor
   });
   const bizData = extractBizData(json);
   if (Array.isArray(bizData.files)) return bizData.files;
-  throw new DeepSeekExportEndpointError(
-    'DeepSeek file metadata response did not include files.',
-    { endpoint: FILE_FETCH_PATH, status: 200, retryable: true, code: 'file_metadata_missing' },
-  );
+  throw new DeepSeekExportEndpointError('DeepSeek file metadata response did not include files.', {
+    endpoint: FILE_FETCH_PATH,
+    status: 200,
+    retryable: true,
+    code: 'file_metadata_missing',
+  });
 }
 
-async function fetchDeepSeekSessionPage(input: DeepSeekConversationExportTransportOptions & {
-  count: number;
-  cursor: DeepSeekSessionCursor | null;
-  includeRaw: boolean;
-  signal?: AbortSignal;
-}): Promise<DeepSeekSessionPage> {
+async function fetchDeepSeekSessionPage(
+  input: DeepSeekConversationExportTransportOptions & {
+    count: number;
+    cursor: DeepSeekSessionCursor | null;
+    includeRaw: boolean;
+    signal?: AbortSignal;
+  },
+): Promise<DeepSeekSessionPage> {
   const searchParams: Record<string, string> = { count: String(input.count) };
   if (input.cursor) {
-    if (input.cursor.updatedAt !== null) searchParams['lte_cursor.updated_at'] = String(input.cursor.updatedAt);
+    if (input.cursor.updatedAt !== null)
+      searchParams['lte_cursor.updated_at'] = String(input.cursor.updatedAt);
     searchParams['lte_cursor.pinned'] = String(input.cursor.pinned);
   }
 
@@ -168,15 +195,15 @@ async function fetchDeepSeekSessionPage(input: DeepSeekConversationExportTranspo
   }
 
   const sessions = bizData.chat_sessions.map((session, index) =>
-    normalizeDeepSeekSessionSummary(session, index, input.includeRaw)
+    normalizeDeepSeekSessionSummary(session, index, input.includeRaw),
   );
   const lastRaw = bizData.chat_sessions.at(-1);
-  const last = lastRaw && typeof lastRaw === 'object' ? lastRaw as Record<string, unknown> : null;
+  const last = lastRaw && typeof lastRaw === 'object' ? (lastRaw as Record<string, unknown>) : null;
   const nextCursor = last
     ? {
-      updatedAt: firstCursorValue(last.updated_at, last.updatedAt),
-      pinned: Boolean(last.pinned),
-    }
+        updatedAt: firstCursorValue(last.updated_at, last.updatedAt),
+        pinned: Boolean(last.pinned),
+      }
     : null;
 
   return {
@@ -196,18 +223,22 @@ async function fetchDeepSeekJson(input: {
 }): Promise<unknown> {
   const endpoint = DEEPSEEK_WEB_ROUTES[input.route];
   const operation = `DeepSeek export ${endpoint}`;
-  const request = encodeDeepSeekRouteRequest(input.route, {
-    credentials: 'include',
-    signal: input.signal,
-    headers: {
-      accept: 'application/json',
-      [DEEPSEEK_BYPASS_HOOK_HEADER]: '1',
-      ...input.clientHeaders,
+  const request = encodeDeepSeekRouteRequest(
+    input.route,
+    {
+      credentials: 'include',
+      signal: input.signal,
+      headers: {
+        accept: 'application/json',
+        [DEEPSEEK_BYPASS_HOOK_HEADER]: '1',
+        ...input.clientHeaders,
+      },
     },
-  }, {
-    baseUrl: input.baseUrl,
-    searchParams: input.searchParams,
-  });
+    {
+      baseUrl: input.baseUrl,
+      searchParams: input.searchParams,
+    },
+  );
   const response = await fetchWithNetworkPolicy(request.url, request.init, {
     operation,
     phase: 'export',
@@ -226,7 +257,10 @@ async function fetchDeepSeekJson(input: {
         status: response.status,
         bizCode,
         retryable: response.status >= 500,
-        code: isAuthBizCode(bizCode) || response.status === 401 ? 'deepseek_auth_failed' : 'deepseek_endpoint_failed',
+        code:
+          isAuthBizCode(bizCode) || response.status === 401
+            ? 'deepseek_auth_failed'
+            : 'deepseek_endpoint_failed',
       },
     );
   }
@@ -247,8 +281,9 @@ function parseJson(text: string, endpoint: string, status: number): unknown {
 }
 
 function readBizCode(json: unknown): number | string | null {
-  const value = json && typeof json === 'object' ? json as Record<string, unknown> : {};
-  const data = value.data && typeof value.data === 'object' ? value.data as Record<string, unknown> : {};
+  const value = json && typeof json === 'object' ? (json as Record<string, unknown>) : {};
+  const data =
+    value.data && typeof value.data === 'object' ? (value.data as Record<string, unknown>) : {};
   const code = data.biz_code ?? value.biz_code ?? value.code;
   if (typeof code === 'number' || typeof code === 'string') return code;
   return null;

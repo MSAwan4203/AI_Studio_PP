@@ -64,12 +64,16 @@ export async function authorizeGDrive(
   t: SyncErrorTranslator = defaultSyncErrorTranslator,
 ): Promise<string> {
   const code = await runAuthCodeFlow(buildAuthUrl(config, t), t);
-  const tokens = await exchangeCodeForTokens(TOKEN_URL, {
-    code,
-    client_id: config.clientId,
-    client_secret: config.clientSecret,
-    redirect_uri: getRedirectUri(t),
-  }, t);
+  const tokens = await exchangeCodeForTokens(
+    TOKEN_URL,
+    {
+      code,
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      redirect_uri: getRedirectUri(t),
+    },
+    t,
+  );
   if (!tokens.refreshToken) {
     throw new Error(t('background.sync.gdriveMissingRefreshToken'));
   }
@@ -107,8 +111,9 @@ async function findAllMatchingFiles(
       { method: 'GET' },
       t,
     );
-    if (!res.ok) throw new Error(t('background.sync.gdriveQueryFailed', { name, status: res.status }));
-    const data = await res.json() as { files?: DriveFileMeta[]; nextPageToken?: string };
+    if (!res.ok)
+      throw new Error(t('background.sync.gdriveQueryFailed', { name, status: res.status }));
+    const data = (await res.json()) as { files?: DriveFileMeta[]; nextPageToken?: string };
     for (const file of data.files ?? []) {
       if (file.name === name) matches.push(file);
     }
@@ -169,7 +174,8 @@ async function createFile(
     },
     t,
   );
-  if (!res.ok) throw new Error(t('background.sync.gdriveUploadFailed', { name, status: res.status }));
+  if (!res.ok)
+    throw new Error(t('background.sync.gdriveUploadFailed', { name, status: res.status }));
 }
 
 async function updateFile(
@@ -192,7 +198,8 @@ async function updateFile(
     },
     t,
   );
-  if (!res.ok) throw new Error(t('background.sync.gdriveUploadFailed', { name, status: res.status }));
+  if (!res.ok)
+    throw new Error(t('background.sync.gdriveUploadFailed', { name, status: res.status }));
 }
 
 function requireRefreshToken(config: GDriveSyncConfig, t: SyncErrorTranslator): string {
@@ -210,7 +217,11 @@ export function createGDriveBackend(
     async test(): Promise<void> {
       requireRefreshToken(config, t);
       // A successful appDataFolder list == credentials + token are valid.
-      const params = new URLSearchParams({ spaces: 'appDataFolder', pageSize: '1', fields: 'files(id)' });
+      const params = new URLSearchParams({
+        spaces: 'appDataFolder',
+        pageSize: '1',
+        fields: 'files(id)',
+      });
       const res = await authedFetch(
         cacheKey(config),
         requireRefreshToken(config, t),
@@ -221,7 +232,8 @@ export function createGDriveBackend(
         t,
       );
       if (res.status === 401) throw new Error(t('background.sync.gdriveAuthorizationExpired'));
-      if (!res.ok) throw new Error(t('background.sync.gdriveConnectFailed', { status: res.status }));
+      if (!res.ok)
+        throw new Error(t('background.sync.gdriveConnectFailed', { status: res.status }));
     },
 
     async ensureStore(): Promise<void> {
@@ -241,7 +253,8 @@ export function createGDriveBackend(
         t,
       );
       if (res.status === 404) return null;
-      if (!res.ok) throw new Error(t('background.sync.gdriveDownloadFailed', { key, status: res.status }));
+      if (!res.ok)
+        throw new Error(t('background.sync.gdriveDownloadFailed', { key, status: res.status }));
       return res.text();
     },
 
@@ -276,7 +289,10 @@ export function createGDriveBackend(
           t,
         );
         if (!res.ok) throw new Error(t('background.sync.gdriveListFailed', { status: res.status }));
-        const data = await res.json() as { files?: Array<{ name?: string }>; nextPageToken?: string };
+        const data = (await res.json()) as {
+          files?: Array<{ name?: string }>;
+          nextPageToken?: string;
+        };
         for (const file of data.files ?? []) {
           if (typeof file.name === 'string' && file.name.length > 0) {
             names.add(file.name);
@@ -301,7 +317,8 @@ export function createGDriveBackend(
           t,
         );
         if (res.status === 404) continue;
-        if (!res.ok) throw new Error(t('background.sync.gdriveDeleteFailed', { key, status: res.status }));
+        if (!res.ok)
+          throw new Error(t('background.sync.gdriveDeleteFailed', { key, status: res.status }));
       }
     },
   };

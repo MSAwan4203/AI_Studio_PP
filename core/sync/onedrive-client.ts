@@ -63,13 +63,17 @@ export async function authorizeOneDrive(
   t: SyncErrorTranslator = defaultSyncErrorTranslator,
 ): Promise<string> {
   const code = await runAuthCodeFlow(buildAuthUrl(config, t), t);
-  const tokens = await exchangeCodeForTokens(TOKEN_URL, {
-    code,
-    client_id: config.clientId,
-    client_secret: config.clientSecret,
-    redirect_uri: getRedirectUri(t),
-    scope: SCOPES.join(' '),
-  }, t);
+  const tokens = await exchangeCodeForTokens(
+    TOKEN_URL,
+    {
+      code,
+      client_id: config.clientId,
+      client_secret: config.clientSecret,
+      redirect_uri: getRedirectUri(t),
+      scope: SCOPES.join(' '),
+    },
+    t,
+  );
   if (!tokens.refreshToken) {
     throw new Error(t('background.sync.onedriveMissingRefreshToken'));
   }
@@ -93,7 +97,8 @@ export function createOneDriveBackend(
         t,
       );
       if (res.status === 401) throw new Error(t('background.sync.onedriveAuthorizationExpired'));
-      if (!res.ok) throw new Error(t('background.sync.onedriveConnectFailed', { status: res.status }));
+      if (!res.ok)
+        throw new Error(t('background.sync.onedriveConnectFailed', { status: res.status }));
     },
 
     async ensureStore(): Promise<void> {
@@ -112,7 +117,8 @@ export function createOneDriveBackend(
         t,
       );
       if (res.status === 404) return null;
-      if (!res.ok) throw new Error(t('background.sync.onedriveDownloadFailed', { key, status: res.status }));
+      if (!res.ok)
+        throw new Error(t('background.sync.onedriveDownloadFailed', { key, status: res.status }));
       return res.text();
     },
 
@@ -131,7 +137,8 @@ export function createOneDriveBackend(
         },
         t,
       );
-      if (!res.ok) throw new Error(t('background.sync.onedriveUploadFailed', { key, status: res.status }));
+      if (!res.ok)
+        throw new Error(t('background.sync.onedriveUploadFailed', { key, status: res.status }));
     },
 
     async list(): Promise<string[]> {
@@ -151,8 +158,9 @@ export function createOneDriveBackend(
         );
         if (isFirstPage && res.status === 404) return [];
         isFirstPage = false;
-        if (!res.ok) throw new Error(t('background.sync.onedriveListFailed', { status: res.status }));
-        const data = await res.json() as {
+        if (!res.ok)
+          throw new Error(t('background.sync.onedriveListFailed', { status: res.status }));
+        const data = (await res.json()) as {
           value?: Array<{ name?: string; folder?: unknown }>;
           '@odata.nextLink'?: string;
         };
@@ -161,9 +169,10 @@ export function createOneDriveBackend(
             names.add(item.name);
           }
         }
-        nextUrl = typeof data['@odata.nextLink'] === 'string' && data['@odata.nextLink'].length > 0
-          ? data['@odata.nextLink']
-          : undefined;
+        nextUrl =
+          typeof data['@odata.nextLink'] === 'string' && data['@odata.nextLink'].length > 0
+            ? data['@odata.nextLink']
+            : undefined;
       }
 
       return Array.from(names);
@@ -180,7 +189,8 @@ export function createOneDriveBackend(
         t,
       );
       if (res.status === 404) return;
-      if (!res.ok) throw new Error(t('background.sync.onedriveDeleteFailed', { key, status: res.status }));
+      if (!res.ok)
+        throw new Error(t('background.sync.onedriveDeleteFailed', { key, status: res.status }));
     },
   };
 }

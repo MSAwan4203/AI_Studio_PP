@@ -65,8 +65,9 @@ describe('R4.4 background runtime closure', () => {
   it('owns exactly the final 17 handlers and 14 receiving decoders', () => {
     const handlers = createBackgroundRuntimeHandlers(createDependencies());
     expect(handlers.map((handler) => handler.type).sort()).toEqual([...R44_COMMANDS].sort());
-    expect(Object.keys(BACKGROUND_RUNTIME_PAYLOAD_DECODERS).sort())
-      .toEqual([...R44_PAYLOAD_COMMANDS].sort());
+    expect(Object.keys(BACKGROUND_RUNTIME_PAYLOAD_DECODERS).sort()).toEqual(
+      [...R44_PAYLOAD_COMMANDS].sort(),
+    );
     for (const type of R44_COMMANDS) expect(getRuntimeCommandOwner(type)).toBe('typed-handler');
 
     const background = readFileSync('entrypoints/background.ts', 'utf8');
@@ -77,10 +78,12 @@ describe('R4.4 background runtime closure', () => {
   it('rejects malformed usage before storage and preserves normalized range behavior', async () => {
     const dependencies = createDependencies();
     const handlers = createBackgroundRuntimeHandlers(dependencies);
-    await expect(dispatch(handlers, {
-      type: 'RECORD_USAGE_TURN',
-      payload: { id: '', totalTokens: 1 },
-    })).rejects.toThrow('Usage turn id is required');
+    await expect(
+      dispatch(handlers, {
+        type: 'RECORD_USAGE_TURN',
+        payload: { id: '', totalTokens: 1 },
+      }),
+    ).rejects.toThrow('Usage turn id is required');
     expect(dependencies.usage.recordUsageTurn).not.toHaveBeenCalled();
 
     await dispatch(handlers, { type: 'GET_USAGE_SUMMARY', payload: { rangeDays: 7 } });
@@ -91,14 +94,17 @@ describe('R4.4 background runtime closure', () => {
 
   it('decodes sync targets once and preserves classified conflict responses', async () => {
     const dependencies = createDependencies();
-    vi.mocked(dependencies.sync.coordinator.save)
-      .mockRejectedValue(new SyncConfigConflictError(null, null, 'changed'));
+    vi.mocked(dependencies.sync.coordinator.save).mockRejectedValue(
+      new SyncConfigConflictError(null, null, 'changed'),
+    );
     const handlers = createBackgroundRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'SAVE_SYNC_CONFIG',
-      payload: syncTarget(),
-    })).resolves.toEqual({
+    await expect(
+      dispatch(handlers, {
+        type: 'SAVE_SYNC_CONFIG',
+        payload: syncTarget(),
+      }),
+    ).resolves.toEqual({
       ok: false,
       error: 'changed',
       code: 'sync_config_conflict',
@@ -112,27 +118,38 @@ describe('R4.4 background runtime closure', () => {
       expectedRevision: null,
     });
 
-    await expect(dispatch(handlers, {
-      type: 'WEBDAV_UPLOAD_LOCAL',
-      payload: { config: { provider: 'unknown' }, expectedRevision: null },
-    })).rejects.toThrow();
+    await expect(
+      dispatch(handlers, {
+        type: 'WEBDAV_UPLOAD_LOCAL',
+        payload: { config: { provider: 'unknown' }, expectedRevision: null },
+      }),
+    ).rejects.toThrow();
     expect(dependencies.sync.coordinator.upload).not.toHaveBeenCalled();
   });
 
   it('notifies downloaded state only through the committed coordinator callback', async () => {
     const dependencies = createDependencies();
-    vi.mocked(dependencies.sync.coordinator.download).mockImplementation(async (_target, notify) => {
-      await notify?.({ counts: syncCounts(), projectContextChanged: true, savedItemsChanged: false });
-      return { ok: true, lastSyncAt: 7, counts: syncCounts(), revision: 2 };
-    });
+    vi.mocked(dependencies.sync.coordinator.download).mockImplementation(
+      async (_target, notify) => {
+        await notify?.({
+          counts: syncCounts(),
+          projectContextChanged: true,
+          savedItemsChanged: false,
+        });
+        return { ok: true, lastSyncAt: 7, counts: syncCounts(), revision: 2 };
+      },
+    );
     const handlers = createBackgroundRuntimeHandlers(dependencies);
 
     await dispatch(handlers, { type: 'WEBDAV_DOWNLOAD_REMOTE', payload: syncTarget() });
-    expect(dependencies.sync.notifyDownloadedState).toHaveBeenCalledWith({
-      counts: syncCounts(),
-      projectContextChanged: true,
-      savedItemsChanged: false,
-    }, context);
+    expect(dependencies.sync.notifyDownloadedState).toHaveBeenCalledWith(
+      {
+        counts: syncCounts(),
+        projectContextChanged: true,
+        savedItemsChanged: false,
+      },
+      context,
+    );
   });
 
   it('runs automation mutation, schedule refresh, and broadcast in order', async () => {
@@ -151,32 +168,40 @@ describe('R4.4 background runtime closure', () => {
     });
     const handlers = createBackgroundRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'CREATE_AUTOMATION',
-      payload: automationInput(),
-    })).resolves.toMatchObject({ id: 'refreshed' });
+    await expect(
+      dispatch(handlers, {
+        type: 'CREATE_AUTOMATION',
+        payload: automationInput(),
+      }),
+    ).resolves.toMatchObject({ id: 'refreshed' });
     expect(events).toEqual(['create', 'refresh', 'broadcast']);
   });
 
   it('rejects malformed automation before mutation and cancels before delete broadcasts', async () => {
     const dependencies = createDependencies();
     const handlers = createBackgroundRuntimeHandlers(dependencies);
-    await expect(dispatch(handlers, {
-      type: 'CREATE_AUTOMATION',
-      payload: { name: 'name', prompt: 'prompt', schedule: null },
-    })).rejects.toThrow('Automation schedule must be a plain object');
+    await expect(
+      dispatch(handlers, {
+        type: 'CREATE_AUTOMATION',
+        payload: { name: 'name', prompt: 'prompt', schedule: null },
+      }),
+    ).rejects.toThrow('Automation schedule must be a plain object');
     expect(dependencies.automation.createAutomation).not.toHaveBeenCalled();
 
-    await expect(dispatch(handlers, {
-      type: 'UPDATE_AUTOMATION',
-      payload: { id: 'automation-1', patch: { id: 'replacement-id' } },
-    })).rejects.toThrow('Automation patch contains an unsupported field: id');
+    await expect(
+      dispatch(handlers, {
+        type: 'UPDATE_AUTOMATION',
+        payload: { id: 'automation-1', patch: { id: 'replacement-id' } },
+      }),
+    ).rejects.toThrow('Automation patch contains an unsupported field: id');
     expect(dependencies.automation.updateAutomation).not.toHaveBeenCalled();
 
-    await expect(dispatch(handlers, {
-      type: 'SET_AUTOMATION_STATUS',
-      payload: { id: 'automation-1', status: 'unknown' },
-    })).resolves.toEqual({ ok: false, error: 'invalid_automation_status' });
+    await expect(
+      dispatch(handlers, {
+        type: 'SET_AUTOMATION_STATUS',
+        payload: { id: 'automation-1', status: 'unknown' },
+      }),
+    ).resolves.toEqual({ ok: false, error: 'invalid_automation_status' });
     expect(dependencies.automation.setAutomationStatus).not.toHaveBeenCalled();
 
     const events: string[] = [];
@@ -189,9 +214,11 @@ describe('R4.4 background runtime closure', () => {
     vi.mocked(dependencies.automation.broadcastAutomationUpdate).mockImplementation(async () => {
       events.push('automations');
     });
-    vi.mocked(dependencies.automation.broadcastAutomationRunsUpdate).mockImplementation(async () => {
-      events.push('runs');
-    });
+    vi.mocked(dependencies.automation.broadcastAutomationRunsUpdate).mockImplementation(
+      async () => {
+        events.push('runs');
+      },
+    );
     await dispatch(handlers, { type: 'DELETE_AUTOMATION', payload: { id: 'automation-1' } });
     expect(events).toEqual(['cancel', 'delete', 'automations', 'runs']);
   });
@@ -199,24 +226,26 @@ describe('R4.4 background runtime closure', () => {
   it('waits for scenario menu refresh and surfaces refresh failure', async () => {
     const dependencies = createDependencies();
     const handlers = createBackgroundRuntimeHandlers(dependencies);
-    await expect(dispatch(handlers, { type: 'SCENARIOS_UPDATED' }))
-      .resolves.toEqual({ ok: true });
-    vi.mocked(dependencies.scenario.refreshScenarioMenus)
-      .mockRejectedValueOnce(new Error('menu failed'));
-    await expect(dispatch(handlers, { type: 'SCENARIOS_UPDATED' }))
-      .rejects.toThrow('menu failed');
+    await expect(dispatch(handlers, { type: 'SCENARIOS_UPDATED' })).resolves.toEqual({ ok: true });
+    vi.mocked(dependencies.scenario.refreshScenarioMenus).mockRejectedValueOnce(
+      new Error('menu failed'),
+    );
+    await expect(dispatch(handlers, { type: 'SCENARIOS_UPDATED' })).rejects.toThrow('menu failed');
 
-    await expect(dispatch(handlers, {
-      type: 'SCENARIOS_UPDATED',
-      payload: { operation: 'add', label: 'Custom', template: 'Use {text}' },
-    })).resolves.toEqual({ ok: true, scenarios: [] });
-    expect(dependencies.scenario.addCustomScenario)
-      .toHaveBeenCalledWith('Custom', 'Use {text}');
+    await expect(
+      dispatch(handlers, {
+        type: 'SCENARIOS_UPDATED',
+        payload: { operation: 'add', label: 'Custom', template: 'Use {text}' },
+      }),
+    ).resolves.toEqual({ ok: true, scenarios: [] });
+    expect(dependencies.scenario.addCustomScenario).toHaveBeenCalledWith('Custom', 'Use {text}');
 
-    await expect(dispatch(handlers, {
-      type: 'SCENARIOS_UPDATED',
-      payload: { operation: 'delete', id: 'custom-1', unsupported: true },
-    })).rejects.toThrow('contains an unsupported field: unsupported');
+    await expect(
+      dispatch(handlers, {
+        type: 'SCENARIOS_UPDATED',
+        payload: { operation: 'delete', id: 'custom-1', unsupported: true },
+      }),
+    ).rejects.toThrow('contains an unsupported field: unsupported');
     expect(dependencies.scenario.deleteScenario).not.toHaveBeenCalled();
   });
 });
@@ -249,9 +278,23 @@ function createDependencies(): BackgroundRuntimeHandlerDependencies {
         save: vi.fn(async () => ({ ok: true as const, revision: 1 })),
         test: vi.fn(async () => ({ ok: true as const, revision: 1 })),
         authorize: vi.fn(async () => ({ ok: true as const, refreshToken: 'token', revision: 1 })),
-        upload: vi.fn(async () => ({ ok: true as const, lastSyncAt: 1, counts: syncCounts(), revision: 1 })),
-        download: vi.fn(async () => ({ ok: true as const, lastSyncAt: 1, counts: syncCounts(), revision: 1 })),
-        deleteRemoteBackup: vi.fn(async () => ({ ok: true as const, deletedCount: 0, revision: 1 })),
+        upload: vi.fn(async () => ({
+          ok: true as const,
+          lastSyncAt: 1,
+          counts: syncCounts(),
+          revision: 1,
+        })),
+        download: vi.fn(async () => ({
+          ok: true as const,
+          lastSyncAt: 1,
+          counts: syncCounts(),
+          revision: 1,
+        })),
+        deleteRemoteBackup: vi.fn(async () => ({
+          ok: true as const,
+          deletedCount: 0,
+          revision: 1,
+        })),
       },
       notifyDownloadedState: vi.fn(async () => undefined),
     },

@@ -5,10 +5,7 @@ import {
 } from '../../../core/floating-chat/runtime-state';
 import { getFloatingChatEnabled, setFloatingChatEnabled } from '../../../core/floating-chat/store';
 import type { SyncCommandTarget } from '../../../core/types';
-import {
-  sidepanelRuntimeClient,
-  type SidepanelRuntimeClient,
-} from '../runtime-client';
+import { sidepanelRuntimeClient, type SidepanelRuntimeClient } from '../runtime-client';
 
 export interface FloatingChatPermissionPort {
   contains(origins: readonly string[]): Promise<boolean>;
@@ -26,11 +23,12 @@ export function createFloatingChatSettingsController(dependencies: {
   permissions: FloatingChatPermissionPort;
   isContextInvalidated(error: unknown): boolean;
 }): FloatingChatSettingsController {
-  const load = () => resolveFloatingChatRuntimeState({
-    readEnabled: dependencies.readEnabled,
-    hasHostPermission: () => dependencies.permissions.contains(FLOATING_CHAT_HOST_ORIGINS),
-    isContextInvalidated: dependencies.isContextInvalidated,
-  });
+  const load = () =>
+    resolveFloatingChatRuntimeState({
+      readEnabled: dependencies.readEnabled,
+      hasHostPermission: () => dependencies.permissions.contains(FLOATING_CHAT_HOST_ORIGINS),
+      isContextInvalidated: dependencies.isContextInvalidated,
+    });
 
   const controller: FloatingChatSettingsController = {
     load,
@@ -47,8 +45,8 @@ export function createFloatingChatSettingsController(dependencies: {
 
       try {
         const alreadyGranted = await dependencies.permissions.contains(FLOATING_CHAT_HOST_ORIGINS);
-        const granted = alreadyGranted
-          || await dependencies.permissions.request(FLOATING_CHAT_HOST_ORIGINS);
+        const granted =
+          alreadyGranted || (await dependencies.permissions.request(FLOATING_CHAT_HOST_ORIGINS));
         if (!granted) return { kind: 'missing-permission' };
         await dependencies.writeEnabled(true);
         return { kind: 'ready' };
