@@ -6,11 +6,9 @@ describe('coalescing mutation queue', () => {
     const flush = vi.fn(async (inputs: readonly number[]) => inputs.map((input) => input * 10));
     const queue = createCoalescingMutationQueue(flush);
 
-    await expect(Promise.all([
-      queue.mutate(1),
-      queue.mutate(2),
-      queue.mutate(3),
-    ])).resolves.toEqual([10, 20, 30]);
+    await expect(Promise.all([queue.mutate(1), queue.mutate(2), queue.mutate(3)])).resolves.toEqual(
+      [10, 20, 30],
+    );
     expect(flush).toHaveBeenCalledTimes(1);
     expect(flush).toHaveBeenCalledWith([1, 2, 3]);
   });
@@ -30,8 +28,12 @@ describe('coalescing mutation queue', () => {
     });
     const third = queue.mutate(3);
 
-    await expect(Promise.all([first, second, barrier, third]))
-      .resolves.toEqual([1, 2, 'observed', 3]);
+    await expect(Promise.all([first, second, barrier, third])).resolves.toEqual([
+      1,
+      2,
+      'observed',
+      3,
+    ]);
     expect(events).toEqual(['flush:1,2', 'barrier', 'flush:3']);
   });
 
@@ -64,7 +66,8 @@ describe('coalescing mutation queue', () => {
 
   it('rejects every member of a failed batch and accepts later work', async () => {
     const failure = new Error('physical write failed');
-    const flush = vi.fn()
+    const flush = vi
+      .fn()
       .mockRejectedValueOnce(failure)
       .mockImplementation(async (inputs: readonly number[]) => inputs);
     const queue = createCoalescingMutationQueue<number, number>(flush);

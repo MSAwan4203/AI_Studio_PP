@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_AT_PANEL_RESULTS, parseAtTrigger, searchTrustedFiles } from '../core/trusted-directory/at-panel';
+import {
+  MAX_AT_PANEL_RESULTS,
+  parseAtTrigger,
+  searchTrustedFiles,
+} from '../core/trusted-directory/at-panel';
 import type { TrustedFileMeta } from '../core/trusted-directory/types';
 
-function entry(relativePath: string, name: string, kind: 'image' | 'text' = 'text'): TrustedFileMeta {
+function entry(
+  relativePath: string,
+  name: string,
+  kind: 'image' | 'text' = 'text',
+): TrustedFileMeta {
   return { relativePath, name, sizeBytes: 1, kind, lastModified: 1 };
 }
 
@@ -37,8 +45,10 @@ describe('searchTrustedFiles', () => {
   });
 
   it('matches case-insensitively against path and name', () => {
-    expect(searchTrustedFiles(files, 'SRC').map((item) => item.relativePath))
-      .toEqual(['proj/src/App.tsx', 'proj/src/main.ts']);
+    expect(searchTrustedFiles(files, 'SRC').map((item) => item.relativePath)).toEqual([
+      'proj/src/App.tsx',
+      'proj/src/main.ts',
+    ]);
     expect(searchTrustedFiles(files, 'readme').map((item) => item.name)).toEqual(['README.md']);
     expect(searchTrustedFiles(files, 'logo').map((item) => item.name)).toEqual(['logo.png']);
   });

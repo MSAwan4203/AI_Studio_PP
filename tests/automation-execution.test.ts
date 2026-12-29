@@ -39,7 +39,9 @@ function createChromeStub() {
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((next) => { resolve = next; });
+  const promise = new Promise<T>((next) => {
+    resolve = next;
+  });
   return { promise, resolve };
 }
 
@@ -60,7 +62,7 @@ describe('automation execution authority', () => {
     const started = deferred<void>();
     const finished = deferred<AutomationRunnerResult>();
     let observedSignal: AbortSignal | undefined;
-    const executor = vi.fn(async (request, execution) => {
+    const executor = vi.fn(async (_request, execution) => {
       observedSignal = execution.signal;
       started.resolve();
       return finished.promise;
@@ -78,13 +80,15 @@ describe('automation execution authority', () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(observedSignal?.aborted).toBe(true);
     expect(hasActiveAutomationRun(automation.id)).toBe(true);
-    expect(await runAutomation({
-      automationId: automation.id,
-      trigger: 'manual',
-      scheduledFor: null,
-      timeoutMs: 100,
-      executor,
-    })).toBeNull();
+    expect(
+      await runAutomation({
+        automationId: automation.id,
+        trigger: 'manual',
+        scheduledFor: null,
+        timeoutMs: 100,
+        executor,
+      }),
+    ).toBeNull();
 
     finished.resolve(successResult(executor.mock.calls[0][0], Date.now()));
     const completed = await pendingRun;
@@ -159,12 +163,13 @@ describe('automation execution authority', () => {
 
   it('does not replay an ambiguous external failure even when its provider marks it retryable', async () => {
     const automation = await createTestAutomation();
-    const executor = vi.fn(async (request): Promise<AutomationRunnerResult> => failureResult(
-      request,
-      'completion_response_lost',
-      true,
-      { externalOutcome: 'ambiguous', retrySafe: false },
-    ));
+    const executor = vi.fn(
+      async (request): Promise<AutomationRunnerResult> =>
+        failureResult(request, 'completion_response_lost', true, {
+          externalOutcome: 'ambiguous',
+          retrySafe: false,
+        }),
+    );
 
     const completed = await runAutomation({
       automationId: automation.id,
@@ -182,34 +187,36 @@ describe('automation execution authority', () => {
     ['missing', undefined],
     ['confirmed', 'confirmed'],
     ['unknown', 'future-outcome'],
-  ])('does not retry a retrySafe result with %s external outcome', async (_label, externalOutcome) => {
-    const automation = await createTestAutomation();
-    const details: Record<string, unknown> = { retrySafe: true };
-    if (externalOutcome !== undefined) details.externalOutcome = externalOutcome;
-    const executor = vi.fn(async (request): Promise<AutomationRunnerResult> => failureResult(
-      request,
-      'unsafe_retry_classification',
-      true,
-      details,
-    ));
+  ])(
+    'does not retry a retrySafe result with %s external outcome',
+    async (_label, externalOutcome) => {
+      const automation = await createTestAutomation();
+      const details: Record<string, unknown> = { retrySafe: true };
+      if (externalOutcome !== undefined) details.externalOutcome = externalOutcome;
+      const executor = vi.fn(
+        async (request): Promise<AutomationRunnerResult> =>
+          failureResult(request, 'unsafe_retry_classification', true, details),
+      );
 
-    const completed = await runAutomation({
-      automationId: automation.id,
-      trigger: 'manual',
-      scheduledFor: null,
-      timeoutMs: 30_000,
-      executor,
-    });
+      const completed = await runAutomation({
+        automationId: automation.id,
+        trigger: 'manual',
+        scheduledFor: null,
+        timeoutMs: 30_000,
+        executor,
+      });
 
-    expect(completed?.status).toBe('failed');
-    expect(executor).toHaveBeenCalledTimes(1);
-  });
+      expect(completed?.status).toBe('failed');
+      expect(executor).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it('uses one stable scheduled occurrence identity and never executes it twice', async () => {
     const automation = await createTestAutomation();
     const scheduledFor = Date.now();
-    const executor = vi.fn(async (request): Promise<AutomationRunnerResult> =>
-      successResult(request, Date.now()));
+    const executor = vi.fn(
+      async (request): Promise<AutomationRunnerResult> => successResult(request, Date.now()),
+    );
 
     const first = await runAutomation({
       automationId: automation.id,
@@ -365,7 +372,7 @@ async function createScheduledAutomation(): Promise<Automation> {
 }
 
 function successResult(
-  request: AutomationRunnerRequest,
+  _request: AutomationRunnerRequest,
   completedAt: number,
 ): AutomationRunnerResult {
   return {

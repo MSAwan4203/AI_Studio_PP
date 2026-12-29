@@ -26,26 +26,38 @@ export function resolveAllowedCorsOrigin(
   }
 
   if (
-    parsed.protocol === 'http:'
-    && (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
+    parsed.protocol === 'http:' &&
+    (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost')
   ) {
     return parsed.origin;
   }
 
   if (parsed.protocol === 'chrome-extension:' || parsed.protocol === 'moz-extension:') {
+    if (
+      !parsed.hostname
+      || parsed.username
+      || parsed.password
+      || parsed.port
+      || parsed.pathname
+      || parsed.search
+      || parsed.hash
+    ) {
+      return null;
+    }
+    const serializedOrigin = `${parsed.protocol}//${parsed.hostname}`;
+    if (parsed.href !== serializedOrigin) {
+      return null;
+    }
     if (allowedExtensionIds.size > 0 && !allowedExtensionIds.has(parsed.hostname)) {
       return null;
     }
-    return parsed.origin;
+    return serializedOrigin;
   }
 
   return null;
 }
 
-export function verifyBearerToken(
-  authHeader: string | undefined,
-  expectedToken: string,
-): boolean {
+export function verifyBearerToken(authHeader: string | undefined, expectedToken: string): boolean {
   if (!authHeader || !expectedToken) return false;
   const prefix = 'Bearer ';
   if (!authHeader.startsWith(prefix)) return false;
@@ -58,9 +70,10 @@ export function verifyBearerToken(
 
 export function resolveConfinedPath(rootDir: string, targetPath: string): string {
   const normalizedRoot = path.resolve(rootDir);
-  const candidate = targetPath.trim() === '' || targetPath.trim() === '.'
-    ? normalizedRoot
-    : path.resolve(normalizedRoot, targetPath);
+  const candidate =
+    targetPath.trim() === '' || targetPath.trim() === '.'
+      ? normalizedRoot
+      : path.resolve(normalizedRoot, targetPath);
 
   if (candidate !== normalizedRoot && !candidate.startsWith(normalizedRoot + path.sep)) {
     throw new Error(`Path "${targetPath}" escapes the configured workspace root.`);
@@ -68,9 +81,7 @@ export function resolveConfinedPath(rootDir: string, targetPath: string): string
   return candidate;
 }
 
-export function sanitizeChildEnv(
-  extraEnv?: Record<string, string>,
-): NodeJS.ProcessEnv {
+export function sanitizeChildEnv(extraEnv?: Record<string, string>): NodeJS.ProcessEnv {
   const cleanEnv: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (SENSITIVE_ENV_KEYS.has(key)) continue;

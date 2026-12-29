@@ -4,12 +4,13 @@ import type {
 } from './runtime-command-registry';
 
 export type BootstrapRuntimeRequest =
-  | TypedRuntimeCommandRequest<'GET_CONFIG'>
-  | TypedRuntimeCommandRequest<'WHATS_NEW_DISMISSED'>;
+  TypedRuntimeCommandRequest<'GET_CONFIG'> | TypedRuntimeCommandRequest<'WHATS_NEW_DISMISSED'>;
 
 export type RuntimeFailureResponse = { ok: false; error: string };
-export type RuntimeConfigResponse = TypedRuntimeCommandResponse<'GET_CONFIG'> | RuntimeFailureResponse;
-export type RuntimeAckResponse = TypedRuntimeCommandResponse<'WHATS_NEW_DISMISSED'> | RuntimeFailureResponse;
+export type RuntimeConfigResponse =
+  TypedRuntimeCommandResponse<'GET_CONFIG'> | RuntimeFailureResponse;
+export type RuntimeAckResponse =
+  TypedRuntimeCommandResponse<'WHATS_NEW_DISMISSED'> | RuntimeFailureResponse;
 
 export interface BootstrapRuntimeClient {
   getConfig(): Promise<RuntimeConfigResponse>;
