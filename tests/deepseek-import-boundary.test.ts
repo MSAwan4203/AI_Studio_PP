@@ -3,10 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 describe('DeepSeek active protocol import boundary', () => {
   it('keeps pure codecs independent from runtime and passive interceptor modules', () => {
-    for (const path of [
-      'core/deepseek/request-codec.ts',
-      'core/deepseek/stream-codec.ts',
-    ]) {
+    for (const path of ['core/deepseek/request-codec.ts', 'core/deepseek/stream-codec.ts']) {
       const source = readFileSync(path, 'utf8');
       expect(source, path).not.toMatch(/from ['"].*interceptor/);
       expect(source, path).not.toMatch(/from ['"].*automation/);

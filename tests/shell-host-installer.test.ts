@@ -1,10 +1,15 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // @ts-ignore - .mjs files have no type declarations; tested via runtime only
-import { createWrapper, detectLogFile, escapeShellValue, parseArgs } from '../packages/shell-host/lib/installer.mjs';
+import {
+  createWrapper,
+  detectLogFile,
+  escapeShellValue,
+  parseArgs,
+} from '../packages/shell-host/lib/installer.mjs';
 
 const tempRoots: string[] = [];
 
@@ -59,7 +64,7 @@ describe('installer createWrapper + detectLogFile round-trip', () => {
     tempRoots.push(dir);
     const hostPath = join(dir, 'shell-mcp-host.mjs');
     writeFileSync(hostPath, '', 'utf8');
-    const logFile = '/tmp/o\'reilly/dpp-host.log';
+    const logFile = "/tmp/o'reilly/dpp-host.log";
 
     const wrapperPath = createWrapper(hostPath, logFile);
     expect(detectLogFile(wrapperPath)).toBe(logFile);
@@ -119,8 +124,9 @@ describe('installer createWrapper + detectLogFile round-trip', () => {
     const hostPath = join(dir, 'shell-mcp-host.mjs');
     writeFileSync(hostPath, '', 'utf8');
 
-    expect(() => createWrapper(hostPath, '/tmp/host.log\nmalicious-command'))
-      .toThrow('--log-file must be a single filesystem path without control characters.');
+    expect(() => createWrapper(hostPath, '/tmp/host.log\nmalicious-command')).toThrow(
+      '--log-file must be a single filesystem path without control characters.',
+    );
   });
 });
 

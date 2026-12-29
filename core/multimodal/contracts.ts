@@ -5,7 +5,7 @@ export const MULTIMODAL_MCP_NATIVE_HOST = 'com.deepseek_pp.multimodal';
 export const MULTIMODAL_MCP_PACKAGE_NAME = '@aistudio-plus-plus/multimodal-mcp';
 
 export const MULTIMODAL_TOOL_NAMES = ['vision_status', 'analyze_images', 'analyze_video'] as const;
-export type MultimodalToolName = typeof MULTIMODAL_TOOL_NAMES[number];
+export type MultimodalToolName = (typeof MULTIMODAL_TOOL_NAMES)[number];
 
 export interface MultimodalToolSpec {
   name: MultimodalToolName;

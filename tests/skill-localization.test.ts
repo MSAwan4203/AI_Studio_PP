@@ -3,10 +3,7 @@ import { BUILTIN_SKILLS, getLocalizedBuiltinSkills } from '../core/skill/builtin
 import { loadBundledSkills } from '../core/skill/bundled-loader';
 import { getAllSkills, setSkillEnabled, setSkillsEnabled } from '../core/skill/registry';
 import type { Skill } from '../core/types';
-import {
-  fetchBundledSkillAsset,
-  getBundledSkillAssetUrl,
-} from './helpers/bundled-skill-assets';
+import { fetchBundledSkillAsset, getBundledSkillAssetUrl } from './helpers/bundled-skill-assets';
 
 const SKILL_STORAGE_KEY = 'deepseek_pp_skills';
 const BUNDLED_ENABLED_STORAGE_KEY = 'deepseek_pp_bundled_skill_enabled';
@@ -111,7 +108,9 @@ describe('builtin skill localization', () => {
   });
 
   it('does not treat first-party builtin skills as locally toggleable', async () => {
-    await expect(setSkillEnabled('shell', false)).rejects.toThrow('Skill cannot be enabled or disabled');
+    await expect(setSkillEnabled('shell', false)).rejects.toThrow(
+      'Skill cannot be enabled or disabled',
+    );
   });
 
   it('toggles multiple custom and remote skills with one storage write', async () => {
@@ -202,7 +201,9 @@ describe('builtin skill localization', () => {
         const skill = findSkill(bundledSkills, name);
         expect(skill.source).toBe('third-party');
         expect(skill.metadata?.provider).toBe('spec-driven-develop');
-        expect(skill.metadata?.homepage).toBe('https://github.com/zhu1090093659/spec_driven_develop');
+        expect(skill.metadata?.homepage).toBe(
+          'https://github.com/zhu1090093659/spec_driven_develop',
+        );
       }
     });
 

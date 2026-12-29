@@ -19,7 +19,7 @@ export const MEMORY_TOOL_PROVIDER: ToolProviderIdentity = {
 
 export const MEMORY_TOOL_NAMES = ['memory_save', 'memory_update', 'memory_delete'] as const;
 
-export type MemoryToolName = typeof MEMORY_TOOL_NAMES[number];
+export type MemoryToolName = (typeof MEMORY_TOOL_NAMES)[number];
 
 export const MEMORY_TOOL_PROVIDER_ID = 'memory' as const;
 
@@ -47,92 +47,107 @@ export function createMemoryToolDescriptors(
   locale: SupportedLocale = DEFAULT_LOCALE,
 ): ToolDescriptor[] {
   const provider = createMemoryToolProviderIdentity(locale);
-  return [{
-    id: 'local:memory:memory_save',
-    provider,
-    name: 'memory_save',
-    invocationName: 'memory_save',
-    title: translate(locale, 'tool.memory.saveTitle'),
-    description: translate(locale, 'tool.memory.saveDescription'),
-    inputSchema: {
-      type: 'object',
-      properties: {
-        type: {
-          type: 'string',
-          enum: MEMORY_TYPES,
-          description: translate(locale, 'tool.memory.typeDescription'),
+  return [
+    {
+      id: 'local:memory:memory_save',
+      provider,
+      name: 'memory_save',
+      invocationName: 'memory_save',
+      title: translate(locale, 'tool.memory.saveTitle'),
+      description: translate(locale, 'tool.memory.saveDescription'),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          type: {
+            type: 'string',
+            enum: MEMORY_TYPES,
+            description: translate(locale, 'tool.memory.typeDescription'),
+          },
+          name: { type: 'string', description: translate(locale, 'tool.memory.nameDescription') },
+          content: {
+            type: 'string',
+            description: translate(locale, 'tool.memory.contentDescription'),
+          },
+          tags: {
+            type: 'array',
+            items: { type: 'string' },
+            description: translate(locale, 'tool.memory.tagsDescription'),
+          },
         },
-        name: { type: 'string', description: translate(locale, 'tool.memory.nameDescription') },
-        content: { type: 'string', description: translate(locale, 'tool.memory.contentDescription') },
-        tags: {
-          type: 'array',
-          items: { type: 'string' },
-          description: translate(locale, 'tool.memory.tagsDescription'),
+        required: ['type', 'name', 'content', 'tags'],
+        additionalProperties: false,
+      },
+      execution: {
+        mode: 'auto',
+        enabled: true,
+        risk: 'low',
+      },
+    },
+    {
+      id: 'local:memory:memory_update',
+      provider,
+      name: 'memory_update',
+      invocationName: 'memory_update',
+      title: translate(locale, 'tool.memory.updateTitle'),
+      description: translate(locale, 'tool.memory.updateDescription'),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer', description: translate(locale, 'tool.memory.idDescription') },
+          type: {
+            type: 'string',
+            enum: MEMORY_TYPES,
+            description: translate(locale, 'tool.memory.typeDescription'),
+          },
+          name: {
+            type: 'string',
+            description: translate(locale, 'tool.memory.updatedNameDescription'),
+          },
+          content: {
+            type: 'string',
+            description: translate(locale, 'tool.memory.updatedContentDescription'),
+          },
+          tags: {
+            type: 'array',
+            items: { type: 'string' },
+            description: translate(locale, 'tool.memory.tagsDescription'),
+          },
         },
+        required: ['id', 'type', 'name', 'content', 'tags'],
+        additionalProperties: false,
       },
-      required: ['type', 'name', 'content', 'tags'],
-      additionalProperties: false,
+      execution: {
+        mode: 'auto',
+        enabled: true,
+        risk: 'medium',
+      },
     },
-    execution: {
-      mode: 'auto',
-      enabled: true,
-      risk: 'low',
-    },
-  },
-  {
-    id: 'local:memory:memory_update',
-    provider,
-    name: 'memory_update',
-    invocationName: 'memory_update',
-    title: translate(locale, 'tool.memory.updateTitle'),
-    description: translate(locale, 'tool.memory.updateDescription'),
-    inputSchema: {
-      type: 'object',
-      properties: {
-        id: { type: 'integer', description: translate(locale, 'tool.memory.idDescription') },
-        type: { type: 'string', enum: MEMORY_TYPES, description: translate(locale, 'tool.memory.typeDescription') },
-        name: { type: 'string', description: translate(locale, 'tool.memory.updatedNameDescription') },
-        content: { type: 'string', description: translate(locale, 'tool.memory.updatedContentDescription') },
-        tags: {
-          type: 'array',
-          items: { type: 'string' },
-          description: translate(locale, 'tool.memory.tagsDescription'),
+    {
+      id: 'local:memory:memory_delete',
+      provider,
+      name: 'memory_delete',
+      invocationName: 'memory_delete',
+      title: translate(locale, 'tool.memory.deleteTitle'),
+      description: translate(locale, 'tool.memory.deleteDescription'),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer', description: translate(locale, 'tool.memory.idDescription') },
         },
+        required: ['id'],
+        additionalProperties: false,
       },
-      required: ['id', 'type', 'name', 'content', 'tags'],
-      additionalProperties: false,
-    },
-    execution: {
-      mode: 'auto',
-      enabled: true,
-      risk: 'medium',
-    },
-  },
-  {
-    id: 'local:memory:memory_delete',
-    provider,
-    name: 'memory_delete',
-    invocationName: 'memory_delete',
-    title: translate(locale, 'tool.memory.deleteTitle'),
-    description: translate(locale, 'tool.memory.deleteDescription'),
-    inputSchema: {
-      type: 'object',
-      properties: {
-        id: { type: 'integer', description: translate(locale, 'tool.memory.idDescription') },
+      execution: {
+        mode: 'auto',
+        enabled: true,
+        risk: 'medium',
       },
-      required: ['id'],
-      additionalProperties: false,
     },
-    execution: {
-      mode: 'auto',
-      enabled: true,
-      risk: 'medium',
-    },
-  },
   ];
 }
 
-export const MEMORY_TOOL_DESCRIPTORS: ToolDescriptor[] = createMemoryToolDescriptors(DEFAULT_LOCALE);
+export const MEMORY_TOOL_DESCRIPTORS: ToolDescriptor[] =
+  createMemoryToolDescriptors(DEFAULT_LOCALE);
 
 export function isMemoryToolName(name: string): name is MemoryToolName {
   return (MEMORY_TOOL_NAMES as readonly string[]).includes(name);
@@ -194,13 +209,17 @@ async function saveMemory(
     );
   }
 
-  return success(call, locale, translate(locale, 'tool.memory.saved'), parsed.memory.name, { id: saved.id });
+  return success(call, locale, translate(locale, 'tool.memory.saved'), parsed.memory.name, {
+    id: saved.id,
+  });
 }
 
 function parseMemorySavePayload(
   call: ToolCall,
   locale: SupportedLocale,
-): { ok: true; memory: Pick<NewMemory, 'type' | 'name' | 'content' | 'tags'> } | { ok: false; result: ToolResult } {
+):
+  | { ok: true; memory: Pick<NewMemory, 'type' | 'name' | 'content' | 'tags'> }
+  | { ok: false; result: ToolResult } {
   const payload = call.payload;
   const type = memoryTypeValue(payload.type);
   if (!type) {
@@ -275,7 +294,14 @@ async function updateExistingMemory(
 ): Promise<ToolResult> {
   const payload = call.payload;
   const id = numberValue(payload.id);
-  if (!id) return failure(call, 'memory_invalid_id', translate(locale, 'tool.memory.invalidId'), undefined, false);
+  if (!id)
+    return failure(
+      call,
+      'memory_invalid_id',
+      translate(locale, 'tool.memory.invalidId'),
+      undefined,
+      false,
+    );
 
   const existing = await runtime.getMemoryById(id);
   if (!existing) {
@@ -307,7 +333,14 @@ async function deleteExistingMemory(
   locale: SupportedLocale,
 ): Promise<ToolResult> {
   const id = numberValue(call.payload.id);
-  if (!id) return failure(call, 'memory_invalid_id', translate(locale, 'tool.memory.invalidId'), undefined, false);
+  if (!id)
+    return failure(
+      call,
+      'memory_invalid_id',
+      translate(locale, 'tool.memory.invalidId'),
+      undefined,
+      false,
+    );
 
   await runtime.deleteMemory(id);
   return success(call, locale, translate(locale, 'tool.memory.deleted'), `#${id}`);
@@ -370,10 +403,12 @@ function numberValue(value: unknown): number {
 
 function memoryTypeValue(value: unknown): MemoryType | null {
   return typeof value === 'string' && MEMORY_TYPES.includes(value as MemoryType)
-    ? value as MemoryType
+    ? (value as MemoryType)
     : null;
 }
 
 function stringArrayValue(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
 }

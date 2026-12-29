@@ -30,7 +30,9 @@ describe('DeepSeek external protocol contract', () => {
   it('keeps one production authority for all released web and official routes', () => {
     expect(DEEPSEEK_WEB_ORIGIN).toBe(DEEPSEEK_ROUTE_CONTRACT.origin);
     expect(DEEPSEEK_WEB_ROUTES).toEqual(DEEPSEEK_ROUTE_CONTRACT.routes);
-    expect(DEEPSEEK_API_URL).toBe(`${DEEPSEEK_ROUTE_CONTRACT.origin}${DEEPSEEK_ROUTE_CONTRACT.routes.completion}`);
+    expect(DEEPSEEK_API_URL).toBe(
+      `${DEEPSEEK_ROUTE_CONTRACT.origin}${DEEPSEEK_ROUTE_CONTRACT.routes.completion}`,
+    );
     expect(DEEPSEEK_OFFICIAL_API_URL).toBe(DEEPSEEK_ROUTE_CONTRACT.officialApi);
     expect(DEEPSEEK_FILE_UPLOAD_PATH).toBe(DEEPSEEK_ROUTE_CONTRACT.routes.uploadFile);
     expect(DEEPSEEK_FILE_FETCH_PATH).toBe(DEEPSEEK_ROUTE_CONTRACT.routes.fetchFiles);
@@ -39,19 +41,25 @@ describe('DeepSeek external protocol contract', () => {
 
   it('matches released routes by exact origin, path, and method', () => {
     for (const fixture of LEGAL_DEEPSEEK_ROUTE_FIXTURES) {
-      expect(matchDeepSeekWebRoute({
-        url: fixture.url,
-        method: fixture.method,
-        ...('baseUrl' in fixture ? { baseUrl: fixture.baseUrl } : {}),
-      }), fixture.url).toBe(fixture.route);
+      expect(
+        matchDeepSeekWebRoute({
+          url: fixture.url,
+          method: fixture.method,
+          ...('baseUrl' in fixture ? { baseUrl: fixture.baseUrl } : {}),
+        }),
+        fixture.url,
+      ).toBe(fixture.route);
     }
 
     for (const fixture of REJECTED_DEEPSEEK_ROUTE_FIXTURES) {
-      expect(matchDeepSeekWebRoute({
-        url: fixture.url,
-        method: fixture.method,
-        ...('baseUrl' in fixture ? { baseUrl: fixture.baseUrl } : {}),
-      }), fixture.name).toBeNull();
+      expect(
+        matchDeepSeekWebRoute({
+          url: fixture.url,
+          method: fixture.method,
+          ...('baseUrl' in fixture ? { baseUrl: fixture.baseUrl } : {}),
+        }),
+        fixture.name,
+      ).toBeNull();
     }
   });
 
@@ -85,10 +93,13 @@ describe('DeepSeek external protocol contract', () => {
         ...decoder.push(CRLF_DEEPSEEK_SSE_FIXTURE.wire.slice(splitAt)),
         ...decoder.finish(),
       ];
-      expect(frames.map((frame) => ({
-        type: frame.event?.type,
-        parsed: frame.parsed,
-      })), `split ${splitAt}`).toEqual(CRLF_DEEPSEEK_SSE_FIXTURE.events);
+      expect(
+        frames.map((frame) => ({
+          type: frame.event?.type,
+          parsed: frame.parsed,
+        })),
+        `split ${splitAt}`,
+      ).toEqual(CRLF_DEEPSEEK_SSE_FIXTURE.events);
     }
   });
 
@@ -103,39 +114,59 @@ describe('DeepSeek external protocol contract', () => {
       });
     });
 
-    const pending = submitOfficialDeepSeekStreaming({
-      apiKey: 'contract-key',
-      messages: [{ role: 'user', content: 'cancel' }],
-      fetchImpl,
-    }, {}, controller.signal);
+    const pending = submitOfficialDeepSeekStreaming(
+      {
+        apiKey: 'contract-key',
+        messages: [{ role: 'user', content: 'cancel' }],
+        fetchImpl,
+      },
+      {},
+      controller.signal,
+    );
     await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalledTimes(1));
     controller.abort(reason);
     await expect(pending).rejects.toBe(reason);
 
-    await expect(submitOfficialDeepSeekStreaming({
-      apiKey: 'contract-key',
-      messages: [{ role: 'user', content: 'missing body' }],
-      fetchImpl: vi.fn(async () => new Response(null, { status: 200 })),
-    }, {})).rejects.toThrow('DeepSeek official API response did not include a stream body.');
+    await expect(
+      submitOfficialDeepSeekStreaming(
+        {
+          apiKey: 'contract-key',
+          messages: [{ role: 'user', content: 'missing body' }],
+          fetchImpl: vi.fn(async () => new Response(null, { status: 200 })),
+        },
+        {},
+      ),
+    ).rejects.toThrow('DeepSeek official API response did not include a stream body.');
   });
 
   it('preserves the official thinking_content response alias', async () => {
     const encoder = new TextEncoder();
-    const response = new Response(new ReadableStream({
-      start(controller) {
-        controller.enqueue(encoder.encode([
-          'data: {"choices":[{"delta":{"thinking_content":"legacy thinking"},"finish_reason":null}]}',
-          'data: [DONE]',
-        ].join('\n\n')));
-        controller.close();
-      },
-    }));
+    const response = new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              [
+                'data: {"choices":[{"delta":{"thinking_content":"legacy thinking"},"finish_reason":null}]}',
+                'data: [DONE]',
+              ].join('\n\n'),
+            ),
+          );
+          controller.close();
+        },
+      }),
+    );
 
-    await expect(submitOfficialDeepSeekStreaming({
-      apiKey: 'contract-key',
-      messages: [{ role: 'user', content: 'alias' }],
-      fetchImpl: vi.fn(async () => response),
-    }, {})).resolves.toEqual({
+    await expect(
+      submitOfficialDeepSeekStreaming(
+        {
+          apiKey: 'contract-key',
+          messages: [{ role: 'user', content: 'alias' }],
+          fetchImpl: vi.fn(async () => response),
+        },
+        {},
+      ),
+    ).resolves.toEqual({
       assistantText: '',
       reasoningText: 'legacy thinking',
       finished: true,

@@ -1,10 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import {
-  MULTIMODAL_MCP_PACKAGE_NAME,
-} from '../../../core/multimodal';
-import {
-  SHELL_HOST_PACKAGE_NAME,
-} from '../../../core/shell';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { MULTIMODAL_MCP_PACKAGE_NAME } from '../../../core/multimodal';
+import { SHELL_HOST_PACKAGE_NAME } from '../../../core/shell';
 import type { LocaleMessageKey, MessageParams, SupportedLocale } from '../../../core/i18n';
 import type {
   McpCapabilityExposureMode,
@@ -68,11 +64,23 @@ type FormState = {
 };
 
 const TRANSPORT_OPTIONS: { kind: McpTransportKind; label: string; hintKey: LocaleMessageKey }[] = [
-  { kind: 'streamable_http', label: 'Streamable HTTP', hintKey: 'sidepanel.mcpPage.transportHints.streamableHttp' },
+  {
+    kind: 'streamable_http',
+    label: 'Streamable HTTP',
+    hintKey: 'sidepanel.mcpPage.transportHints.streamableHttp',
+  },
   { kind: 'http', label: 'HTTP', hintKey: 'sidepanel.mcpPage.transportHints.http' },
   { kind: 'sse', label: 'SSE', hintKey: 'sidepanel.mcpPage.transportHints.sse' },
-  { kind: 'stdio_bridge', label: 'Stdio Bridge', hintKey: 'sidepanel.mcpPage.transportHints.stdioBridge' },
-  { kind: 'native_messaging', label: 'Native', hintKey: 'sidepanel.mcpPage.transportHints.nativeMessaging' },
+  {
+    kind: 'stdio_bridge',
+    label: 'Stdio Bridge',
+    hintKey: 'sidepanel.mcpPage.transportHints.stdioBridge',
+  },
+  {
+    kind: 'native_messaging',
+    label: 'Native',
+    hintKey: 'sidepanel.mcpPage.transportHints.nativeMessaging',
+  },
 ];
 
 const DEFAULT_FORM: FormState = {
@@ -105,7 +113,6 @@ export default function McpPage() {
     mcpHistory,
     capabilitySettings,
     selected,
-    selectedId,
     setSelectedId,
     loading,
     showForm,
@@ -142,35 +149,53 @@ export default function McpPage() {
           enabled: enabledCount,
           tools: toolCount,
         })}
-        actions={(
+        actions={
           <>
             <button
+              type="button"
               onClick={createShellPreset}
               disabled={!nativeMessagingSupported}
-              title={!nativeMessagingSupported ? t('sidepanel.mcpPage.messages.nativeMessagingUnsupported') : undefined}
+              title={
+                !nativeMessagingSupported
+                  ? t('sidepanel.mcpPage.messages.nativeMessagingUnsupported')
+                  : undefined
+              }
               className="ds-btn-secondary px-3 py-1.5 text-xs rounded-lg transition-all duration-150 disabled:opacity-50"
             >
               {t('sidepanel.mcpPage.shell')}
             </button>
             <button
+              type="button"
               onClick={createMultimodalPreset}
               disabled={!nativeMessagingSupported}
-              title={!nativeMessagingSupported ? t('sidepanel.mcpPage.messages.nativeMessagingUnsupported') : undefined}
+              title={
+                !nativeMessagingSupported
+                  ? t('sidepanel.mcpPage.messages.nativeMessagingUnsupported')
+                  : undefined
+              }
               className="ds-btn-secondary px-3 py-1.5 text-xs rounded-lg transition-all duration-150 disabled:opacity-50"
             >
               {t('sidepanel.mcpPage.multimodal')}
             </button>
             <button
+              type="button"
               onClick={startCreate}
               className="ds-btn-primary px-3 py-1.5 text-xs font-medium text-white rounded-lg transition-all duration-150 flex items-center gap-1"
             >
-              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <svg
+                aria-hidden="true"
+                className="w-3 h-3"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
               </svg>
               {t('sidepanel.mcpPage.addServer')}
             </button>
           </>
-        )}
+        }
       />
 
       {capabilitySettings && (
@@ -210,16 +235,25 @@ export default function McpPage() {
           actions={
             <>
               <button
+                type="button"
                 onClick={startCreate}
                 className="ds-btn-primary px-3 py-1.5 text-xs font-medium text-white rounded-lg transition-all duration-150 flex items-center gap-1"
               >
-                <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <svg
+                  aria-hidden="true"
+                  className="w-3 h-3"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2.5}
+                >
                   <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
                 </svg>
                 {t('sidepanel.mcpPage.emptyCreateAction')}
               </button>
               {nativeMessagingSupported && (
                 <button
+                  type="button"
                   onClick={createShellPreset}
                   className="ds-btn-secondary px-3 py-1.5 text-xs rounded-lg transition-all duration-150"
                 >
@@ -253,13 +287,17 @@ export default function McpPage() {
                     history={mcpHistory}
                     busy={busy[server.id] ?? null}
                     exposureMode={capabilitySettings?.servers[server.id]?.mode ?? 'direct'}
-                    pinnedDescriptorIds={capabilitySettings?.servers[server.id]?.pinnedDescriptorIds ?? []}
+                    pinnedDescriptorIds={
+                      capabilitySettings?.servers[server.id]?.pinnedDescriptorIds ?? []
+                    }
                     onPatch={(patch) => patchServer(server, patch)}
-                    onSetExposure={(mode) => setServerExposure(
-                      server,
-                      mode,
-                      capabilitySettings?.servers[server.id]?.pinnedDescriptorIds,
-                    )}
+                    onSetExposure={(mode) =>
+                      setServerExposure(
+                        server,
+                        mode,
+                        capabilitySettings?.servers[server.id]?.pinnedDescriptorIds,
+                      )
+                    }
                     onRequestPermission={() => requestPermission(server)}
                     onRefresh={() => refreshServer(server, 'refresh')}
                     onTest={() => refreshServer(server, 'test')}
@@ -348,14 +386,18 @@ function AdaptiveCapabilityBudget({
         </Field>
         <button
           type="button"
-          onClick={() => { void save(); }}
+          onClick={() => {
+            void save();
+          }}
           className="ds-btn-secondary px-2.5 py-1.5 text-[11px] rounded-md"
         >
           {t('sidepanel.mcpPage.detail.adaptiveBudgetApply')}
         </button>
       </div>
       {error && (
-        <div className="text-[11px]" style={{ color: 'var(--ds-danger)' }}>{error}</div>
+        <div className="text-[11px]" style={{ color: 'var(--ds-danger)' }}>
+          {error}
+        </div>
       )}
     </div>
   );
@@ -373,23 +415,31 @@ function McpServerForm({
   onCancel: () => void;
 }) {
   const { t } = useI18n();
-  const [form, setForm] = useState<FormState>(() => initial ? formFromServer(initial) : DEFAULT_FORM);
+  const [form, setForm] = useState<FormState>(() =>
+    initial ? formFromServer(initial) : DEFAULT_FORM,
+  );
   const [error, setError] = useState('');
   const supportedTransportKinds = getAllowedMcpTransportKinds(
     TRANSPORT_OPTIONS.map((item) => item.kind),
     platform,
   );
-  const transportOptions = TRANSPORT_OPTIONS.filter((item) => supportedTransportKinds.includes(item.kind));
-  const selectedTransport = transportOptions.find((item) => item.kind === form.transportKind) ?? transportOptions[0] ?? TRANSPORT_OPTIONS[0];
+  const transportOptions = TRANSPORT_OPTIONS.filter((item) =>
+    supportedTransportKinds.includes(item.kind),
+  );
+  const selectedTransport =
+    transportOptions.find((item) => item.kind === form.transportKind) ??
+    transportOptions[0] ??
+    TRANSPORT_OPTIONS[0];
 
+  const supportedTransportKindsKey = supportedTransportKinds.join('|');
   useEffect(() => {
-    if (supportedTransportKinds.includes(form.transportKind)) return;
+    if (supportedTransportKindsKey.split('|').includes(form.transportKind)) return;
     setForm((prev) => ({
       ...prev,
       transportKind: 'streamable_http',
       nativeHost: '',
     }));
-  }, [form.transportKind, supportedTransportKinds.join('|')]);
+  }, [form.transportKind, supportedTransportKindsKey]);
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -415,7 +465,9 @@ function McpServerForm({
     <div className="ds-form rounded-lg p-3 space-y-3">
       <div className="flex items-center justify-between gap-2">
         <div className="text-[13px] font-medium" style={{ color: 'var(--ds-text)' }}>
-          {initial ? t('sidepanel.mcpPage.form.editTitle') : t('sidepanel.mcpPage.form.createTitle')}
+          {initial
+            ? t('sidepanel.mcpPage.form.editTitle')
+            : t('sidepanel.mcpPage.form.createTitle')}
         </div>
         <ToggleRow
           title={t('sidepanel.mcpPage.enabled')}
@@ -425,7 +477,14 @@ function McpServerForm({
       </div>
 
       {error && (
-        <div className="rounded-lg px-3 py-2 text-xs" style={{ color: 'var(--ds-danger)', background: 'var(--ds-danger-bg)', border: '1px solid var(--ds-danger-border)' }}>
+        <div
+          className="rounded-lg px-3 py-2 text-xs"
+          style={{
+            color: 'var(--ds-danger)',
+            background: 'var(--ds-danger-bg)',
+            border: '1px solid var(--ds-danger-border)',
+          }}
+        >
           {error}
         </div>
       )}
@@ -441,16 +500,20 @@ function McpServerForm({
         </Field>
 
         <div>
-          <span className="block text-xs mb-1" style={{ color: 'var(--ds-text-secondary)' }}>{t('sidepanel.mcpPage.form.transport')}</span>
-          <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t('sidepanel.mcpPage.form.transport')}>
+          <span className="block text-xs mb-1" style={{ color: 'var(--ds-text-secondary)' }}>
+            {t('sidepanel.mcpPage.form.transport')}
+          </span>
+          <fieldset
+            className="flex flex-wrap gap-1.5 border-0 p-0 m-0"
+            aria-label={t('sidepanel.mcpPage.form.transport')}
+          >
             {transportOptions.map((item) => {
               const active = item.kind === form.transportKind;
               return (
                 <button
                   key={item.kind}
                   type="button"
-                  role="radio"
-                  aria-checked={active}
+                  aria-pressed={active}
                   onClick={() => setTransportKind(item.kind)}
                   className="px-2.5 py-1.5 text-[11px] font-medium rounded-lg border transition-all duration-150"
                   style={{
@@ -463,20 +526,34 @@ function McpServerForm({
                 </button>
               );
             })}
+          </fieldset>
+          <div className="text-[11px] mt-1.5" style={{ color: 'var(--ds-text-tertiary)' }}>
+            {t(selectedTransport.hintKey)}
           </div>
-          <div className="text-[11px] mt-1.5" style={{ color: 'var(--ds-text-tertiary)' }}>{t(selectedTransport.hintKey)}</div>
         </div>
 
         {form.transportKind !== 'native_messaging' && (
           <Field
-            label={form.transportKind === 'stdio_bridge' ? t('sidepanel.mcpPage.form.bridgeEndpointUrl') : t('sidepanel.mcpPage.form.serviceUrl')}
-            hint={form.transportKind === 'stdio_bridge' ? t('sidepanel.mcpPage.form.bridgeEndpointHint') : undefined}
+            label={
+              form.transportKind === 'stdio_bridge'
+                ? t('sidepanel.mcpPage.form.bridgeEndpointUrl')
+                : t('sidepanel.mcpPage.form.serviceUrl')
+            }
+            hint={
+              form.transportKind === 'stdio_bridge'
+                ? t('sidepanel.mcpPage.form.bridgeEndpointHint')
+                : undefined
+            }
           >
             <input
               value={form.url}
               onChange={(event) => update('url', event.target.value)}
               className="ds-input w-full rounded-lg px-3 py-2 text-sm"
-              placeholder={form.transportKind === 'stdio_bridge' ? 'http://127.0.0.1:8765/mcp' : 'https://example.com/mcp'}
+              placeholder={
+                form.transportKind === 'stdio_bridge'
+                  ? 'http://127.0.0.1:8765/mcp'
+                  : 'https://example.com/mcp'
+              }
             />
           </Field>
         )}
@@ -538,9 +615,13 @@ function McpServerForm({
           style={{ color: 'var(--ds-text-secondary)' }}
         >
           <svg
+            aria-hidden="true"
             className="w-3 h-3 transition-transform duration-200"
             style={{ transform: advancedOpen ? 'rotate(90deg)' : 'rotate(0)' }}
-            fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2.5}
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
@@ -561,14 +642,34 @@ function McpServerForm({
             )}
 
             <div className="grid grid-cols-3 gap-2">
-              <NumberField label={t('sidepanel.mcpPage.form.connectMs')} value={form.connectMs} onChange={(value) => update('connectMs', value)} />
-              <NumberField label={t('sidepanel.mcpPage.form.requestMs')} value={form.requestMs} onChange={(value) => update('requestMs', value)} />
-              <NumberField label={t('sidepanel.mcpPage.form.discoveryMs')} value={form.discoveryMs} onChange={(value) => update('discoveryMs', value)} />
+              <NumberField
+                label={t('sidepanel.mcpPage.form.connectMs')}
+                value={form.connectMs}
+                onChange={(value) => update('connectMs', value)}
+              />
+              <NumberField
+                label={t('sidepanel.mcpPage.form.requestMs')}
+                value={form.requestMs}
+                onChange={(value) => update('requestMs', value)}
+              />
+              <NumberField
+                label={t('sidepanel.mcpPage.form.discoveryMs')}
+                value={form.discoveryMs}
+                onChange={(value) => update('discoveryMs', value)}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <NumberField label={t('sidepanel.mcpPage.form.resultBytes')} value={form.maxResultBytes} onChange={(value) => update('maxResultBytes', value)} />
-              <NumberField label={t('sidepanel.mcpPage.form.toolLimit')} value={form.maxToolCount} onChange={(value) => update('maxToolCount', value)} />
+              <NumberField
+                label={t('sidepanel.mcpPage.form.resultBytes')}
+                value={form.maxResultBytes}
+                onChange={(value) => update('maxResultBytes', value)}
+              />
+              <NumberField
+                label={t('sidepanel.mcpPage.form.toolLimit')}
+                value={form.maxToolCount}
+                onChange={(value) => update('maxToolCount', value)}
+              />
             </div>
 
             <div className="ds-surface-panel rounded-lg p-3 space-y-2">
@@ -580,7 +681,9 @@ function McpServerForm({
               />
               <select
                 value={form.executionMode}
-                onChange={(event) => update('executionMode', event.target.value as ToolExecutionMode)}
+                onChange={(event) =>
+                  update('executionMode', event.target.value as ToolExecutionMode)
+                }
                 className="ds-input w-full rounded-lg px-3 py-2 text-sm"
               >
                 <option value="auto">{t('sidepanel.mcpPage.form.modeAuto')}</option>
@@ -592,10 +695,18 @@ function McpServerForm({
       </div>
 
       <div className="flex justify-end gap-2 pt-1">
-        <button onClick={onCancel} className="ds-btn-cancel px-3 py-1.5 text-xs rounded-lg transition-colors">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="ds-btn-cancel px-3 py-1.5 text-xs rounded-lg transition-colors"
+        >
           {t('common.cancel')}
         </button>
-        <button onClick={save} className="ds-btn-primary px-3 py-1.5 text-xs font-medium text-white rounded-lg transition-colors">
+        <button
+          type="button"
+          onClick={save}
+          className="ds-btn-primary px-3 py-1.5 text-xs font-medium text-white rounded-lg transition-colors"
+        >
           {t('sidepanel.mcpPage.form.save')}
         </button>
       </div>
@@ -615,18 +726,32 @@ function HeaderEditor({
   onSecretsChange: (secrets: McpSecretValue[]) => void;
 }) {
   const { t } = useI18n();
+  const headerKeysRef = useRef<string[]>([]);
+  while (headerKeysRef.current.length < headers.length) {
+    headerKeysRef.current.push(crypto.randomUUID());
+  }
+  if (headerKeysRef.current.length > headers.length) {
+    headerKeysRef.current.length = headers.length;
+  }
   const updateHeader = (index: number, patch: Partial<McpHeaderValue>) => {
-    onHeadersChange(headers.map((header, itemIndex) => itemIndex === index ? { ...header, ...patch } : header));
+    onHeadersChange(
+      headers.map((header, itemIndex) => (itemIndex === index ? { ...header, ...patch } : header)),
+    );
   };
   const updateSecret = (index: number, patch: Partial<McpSecretValue>) => {
-    onSecretsChange(secrets.map((secret, itemIndex) => itemIndex === index ? { ...secret, ...patch } : secret));
+    onSecretsChange(
+      secrets.map((secret, itemIndex) => (itemIndex === index ? { ...secret, ...patch } : secret)),
+    );
   };
 
   return (
     <div className="ds-surface-panel rounded-lg p-3 space-y-3">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium" style={{ color: 'var(--ds-text)' }}>Headers</span>
+        <span className="text-xs font-medium" style={{ color: 'var(--ds-text)' }}>
+          Headers
+        </span>
         <button
+          type="button"
           onClick={() => onHeadersChange([...headers, { name: '', value: '' }])}
           className="ds-btn-secondary px-2 py-1 text-[11px] rounded-md"
         >
@@ -634,7 +759,7 @@ function HeaderEditor({
         </button>
       </div>
       {headers.map((header, index) => (
-        <div key={index} className="grid grid-cols-[1fr_1fr_auto] gap-1.5">
+        <div key={headerKeysRef.current[index]} className="grid grid-cols-[1fr_1fr_auto] gap-1.5">
           <input
             value={header.name}
             onChange={(event) => updateHeader(index, { name: event.target.value })}
@@ -648,7 +773,11 @@ function HeaderEditor({
             placeholder={t('sidepanel.mcpPage.headers.headerValue')}
           />
           <button
-            onClick={() => onHeadersChange(headers.filter((_, itemIndex) => itemIndex !== index))}
+            type="button"
+            onClick={() => {
+              headerKeysRef.current.splice(index, 1);
+              onHeadersChange(headers.filter((_, itemIndex) => itemIndex !== index));
+            }}
             className="ds-action-btn ds-action-btn-delete w-8 rounded-lg text-xs"
           >
             ×
@@ -657,20 +786,27 @@ function HeaderEditor({
       ))}
 
       <div className="flex items-center justify-between pt-1">
-        <span className="text-xs font-medium" style={{ color: 'var(--ds-text)' }}>Secrets</span>
+        <span className="text-xs font-medium" style={{ color: 'var(--ds-text)' }}>
+          Secrets
+        </span>
         <button
-          onClick={() => onSecretsChange([...secrets, { id: crypto.randomUUID(), kind: 'bearer', value: '' }])}
+          type="button"
+          onClick={() =>
+            onSecretsChange([...secrets, { id: crypto.randomUUID(), kind: 'bearer', value: '' }])
+          }
           className="ds-btn-secondary px-2 py-1 text-[11px] rounded-md"
         >
           {t('common.add')}
         </button>
       </div>
       {secrets.map((secret, index) => (
-        <div key={index} className="space-y-1.5">
+        <div key={secret.id} className="space-y-1.5">
           <div className="grid grid-cols-[90px_1fr_auto] gap-1.5">
             <select
               value={secret.kind}
-              onChange={(event) => updateSecret(index, { kind: event.target.value as McpSecretValue['kind'] })}
+              onChange={(event) =>
+                updateSecret(index, { kind: event.target.value as McpSecretValue['kind'] })
+              }
               className="ds-input min-w-0 rounded-lg px-2 py-1.5 text-xs"
             >
               <option value="bearer">Bearer</option>
@@ -685,6 +821,7 @@ function HeaderEditor({
               type="password"
             />
             <button
+              type="button"
               onClick={() => onSecretsChange(secrets.filter((_, itemIndex) => itemIndex !== index))}
               className="ds-action-btn ds-action-btn-delete w-8 rounded-lg text-xs"
             >
@@ -731,25 +868,41 @@ function ServerRow({
 
   return (
     <div
-      className="ds-card rounded-lg p-3 cursor-pointer transition-colors"
+      className="ds-card rounded-lg p-3 transition-colors"
       style={{ borderColor: selected ? 'var(--ds-selected-border)' : undefined }}
-      onClick={onSelect}
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+        <button
+          type="button"
+          onClick={onSelect}
+          aria-expanded={expanded}
+          className="flex items-center gap-2 min-w-0 flex-1 text-left cursor-pointer"
+        >
           <svg
+            aria-hidden="true"
             className="w-3 h-3 shrink-0 transition-transform duration-200"
-            style={{ transform: expanded ? 'rotate(90deg)' : 'rotate(0)', color: 'var(--ds-text-tertiary)' }}
-            fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+            style={{
+              transform: expanded ? 'rotate(90deg)' : 'rotate(0)',
+              color: 'var(--ds-text-tertiary)',
+            }}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2.5}
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
-          <span className="text-sm font-medium truncate" style={{ color: 'var(--ds-text)' }}>{server.displayName}</span>
-          <span className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0" style={{ color: status.color, background: status.bg }}>
+          <span className="text-sm font-medium truncate" style={{ color: 'var(--ds-text)' }}>
+            {server.displayName}
+          </span>
+          <span
+            className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0"
+            style={{ color: status.color, background: status.bg }}
+          >
             {status.label}
           </span>
-        </div>
-        <div onClick={(event) => event.stopPropagation()}>
+        </button>
+        <div>
           <ToggleRow
             title={t('sidepanel.mcpPage.enabled')}
             enabled={server.enabled}
@@ -758,17 +911,31 @@ function ServerRow({
         </div>
       </div>
       <div className="flex items-center justify-between gap-2 mt-1.5 pl-5">
-        <div className="text-[11px] truncate" style={{ color: 'var(--ds-text-tertiary)' }}>
-          {transportLabel(server.transport.kind)} · {t('sidepanel.mcpPage.row.autoTools', {
+        <button
+          type="button"
+          onClick={onSelect}
+          className="text-[11px] truncate text-left flex-1 cursor-pointer"
+          style={{ color: 'var(--ds-text-tertiary)' }}
+        >
+          {transportLabel(server.transport.kind)} ·{' '}
+          {t('sidepanel.mcpPage.row.autoTools', {
             active: activeTools,
             total: cache?.descriptors.length ?? 0,
           })}
-        </div>
-        <div className="flex items-center gap-1 shrink-0" onClick={(event) => event.stopPropagation()}>
-          <button onClick={onEdit} className="ds-action-btn ds-action-btn-edit px-2 py-1 text-[11px] rounded-md">
+        </button>
+        <div className="flex items-center gap-1 shrink-0">
+          <button
+            type="button"
+            onClick={onEdit}
+            className="ds-action-btn ds-action-btn-edit px-2 py-1 text-[11px] rounded-md"
+          >
             {t('common.edit')}
           </button>
-          <button onClick={onDelete} className="ds-action-btn ds-action-btn-delete px-2 py-1 text-[11px] rounded-md">
+          <button
+            type="button"
+            onClick={onDelete}
+            className="ds-action-btn ds-action-btn-delete px-2 py-1 text-[11px] rounded-md"
+          >
             {t('common.delete')}
           </button>
         </div>
@@ -811,50 +978,86 @@ function ServerDetail({
   locale: SupportedLocale;
 }) {
   const tools = cache?.descriptors ?? [];
-  const serverHistory = history.filter((record) => record.call.provider?.id === server.id).slice(0, 5);
+  const serverHistory = history
+    .filter((record) => record.call.provider?.id === server.id)
+    .slice(0, 5);
   const [historyOpen, setHistoryOpen] = useState(false);
 
   return (
     <div className="ds-surface-panel rounded-lg p-3 space-y-3 animate-slide-down">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-[11px] truncate" style={{ color: 'var(--ds-text-tertiary)' }}>{endpointLabel(server)}</div>
+          <div className="text-[11px] truncate" style={{ color: 'var(--ds-text-tertiary)' }}>
+            {endpointLabel(server)}
+          </div>
         </div>
         <div className="flex gap-1.5">
           {mcpServerNeedsOriginPermission(server) && (
-            <button onClick={onRequestPermission} className="ds-btn-secondary px-2 py-1 text-[11px] rounded-md" disabled={busy !== null}>
+            <button
+              type="button"
+              onClick={onRequestPermission}
+              className="ds-btn-secondary px-2 py-1 text-[11px] rounded-md"
+              disabled={busy !== null}
+            >
               {t('sidepanel.mcpPage.detail.grant')}
             </button>
           )}
-          <button onClick={onTest} className="ds-btn-secondary px-2 py-1 text-[11px] rounded-md" disabled={busy !== null}>
+          <button
+            type="button"
+            onClick={onTest}
+            className="ds-btn-secondary px-2 py-1 text-[11px] rounded-md"
+            disabled={busy !== null}
+          >
             {busy === 'test' ? t('sidepanel.mcpPage.row.testing') : t('common.test')}
           </button>
-          <button onClick={onRefresh} className="ds-btn-secondary px-2 py-1 text-[11px] rounded-md" disabled={busy !== null}>
-            {busy === 'refresh' ? t('sidepanel.toolsPage.pythonRefreshing') : t('sidepanel.mcpPage.row.refreshTools')}
+          <button
+            type="button"
+            onClick={onRefresh}
+            className="ds-btn-secondary px-2 py-1 text-[11px] rounded-md"
+            disabled={busy !== null}
+          >
+            {busy === 'refresh'
+              ? t('sidepanel.toolsPage.pythonRefreshing')
+              : t('sidepanel.mcpPage.row.refreshTools')}
           </button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-2 text-[11px]">
-        <Metric label={t('sidepanel.mcpPage.detail.status')} value={statusMeta(cache?.health.status ?? server.status, t).label} />
-        <Metric label={t('sidepanel.mcpPage.detail.latency')} value={formatMs(cache?.health.latencyMs ?? null)} />
-        <Metric label={t('sidepanel.mcpPage.detail.lastConnected')} value={formatTime(server.lastConnectedAt ?? cache?.health.checkedAt ?? null, locale)} />
-        <Metric label={t('sidepanel.mcpPage.detail.transport')} value={transportLabel(server.transport.kind)} />
+        <Metric
+          label={t('sidepanel.mcpPage.detail.status')}
+          value={statusMeta(cache?.health.status ?? server.status, t).label}
+        />
+        <Metric
+          label={t('sidepanel.mcpPage.detail.latency')}
+          value={formatMs(cache?.health.latencyMs ?? null)}
+        />
+        <Metric
+          label={t('sidepanel.mcpPage.detail.lastConnected')}
+          value={formatTime(server.lastConnectedAt ?? cache?.health.checkedAt ?? null, locale)}
+        />
+        <Metric
+          label={t('sidepanel.mcpPage.detail.transport')}
+          value={transportLabel(server.transport.kind)}
+        />
       </div>
 
       {(cache?.health.error || server.lastError) && (
-        <div className="rounded-lg px-3 py-2 text-xs" style={{ color: 'var(--ds-danger)', background: 'var(--ds-danger-bg)', border: '1px solid var(--ds-danger-border)' }}>
+        <div
+          className="rounded-lg px-3 py-2 text-xs"
+          style={{
+            color: 'var(--ds-danger)',
+            background: 'var(--ds-danger-bg)',
+            border: '1px solid var(--ds-danger-border)',
+          }}
+        >
           {cache?.health.error ?? server.lastError}
         </div>
       )}
 
-      {isShellMcpServer(server) && (
-        <ShellSetupHint server={server} cache={cache} t={t} />
-      )}
+      {isShellMcpServer(server) && <ShellSetupHint server={server} cache={cache} t={t} />}
 
-      {isMultimodalMcpServer(server) && (
-        <MultimodalSetupHint server={server} cache={cache} t={t} />
-      )}
+      {isMultimodalMcpServer(server) && <MultimodalSetupHint server={server} cache={cache} t={t} />}
 
       <div className="ds-card rounded-lg p-3 space-y-2">
         <div>
@@ -867,7 +1070,9 @@ function ServerDetail({
         </div>
         <select
           value={exposureMode}
-          onChange={(event) => { void onSetExposure(event.target.value as McpCapabilityExposureMode); }}
+          onChange={(event) => {
+            void onSetExposure(event.target.value as McpCapabilityExposureMode);
+          }}
           className="ds-input w-full rounded-lg px-3 py-2 text-sm"
         >
           <option value="direct">{t('sidepanel.mcpPage.detail.exposureDirect')}</option>
@@ -876,7 +1081,9 @@ function ServerDetail({
         </select>
         {exposureMode === 'adaptive' && (
           <div className="text-[11px]" style={{ color: 'var(--ds-text-tertiary)' }}>
-            {t('sidepanel.mcpPage.detail.exposureAdaptiveHint', { count: pinnedDescriptorIds.length })}
+            {t('sidepanel.mcpPage.detail.exposureAdaptiveHint', {
+              count: pinnedDescriptorIds.length,
+            })}
           </div>
         )}
         {exposureMode === 'on_demand' && (
@@ -889,13 +1096,19 @@ function ServerDetail({
       <div className="ds-card rounded-lg p-3 space-y-2">
         <ToggleRow
           title={t('sidepanel.mcpPage.detail.executionPolicy')}
-          description={t('sidepanel.mcpPage.detail.injectionSummary', { count: countEnabledMcpTools(server, tools) })}
+          description={t('sidepanel.mcpPage.detail.injectionSummary', {
+            count: countEnabledMcpTools(server, tools),
+          })}
           enabled={server.execution.enabled}
           onToggle={(next) => onPatch({ execution: { ...server.execution, enabled: next } })}
         />
         <select
           value={server.execution.mode}
-          onChange={(event) => onPatch({ execution: { ...server.execution, mode: event.target.value as ToolExecutionMode } })}
+          onChange={(event) =>
+            onPatch({
+              execution: { ...server.execution, mode: event.target.value as ToolExecutionMode },
+            })
+          }
           className="ds-input w-full rounded-lg px-3 py-2 text-sm"
         >
           <option value="auto">{t('sidepanel.mcpPage.form.modeAuto')}</option>
@@ -945,14 +1158,28 @@ function ServerDetail({
             {serverHistory.map((record) => (
               <div key={record.id} className="ds-card rounded-lg px-3 py-2">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-medium truncate" style={{ color: 'var(--ds-text)' }}>
+                  <span
+                    className="text-xs font-medium truncate"
+                    style={{ color: 'var(--ds-text)' }}
+                  >
                     {record.call.name}
                   </span>
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-full" style={{ color: record.result.ok ? 'var(--ds-success)' : 'var(--ds-danger)', background: record.result.ok ? 'var(--ds-success-bg)' : 'var(--ds-danger-bg)' }}>
-                    {record.result.ok ? t('sidepanel.mcpPage.success') : t('sidepanel.mcpPage.failure')}
+                  <span
+                    className="text-[10px] px-1.5 py-0.5 rounded-full"
+                    style={{
+                      color: record.result.ok ? 'var(--ds-success)' : 'var(--ds-danger)',
+                      background: record.result.ok ? 'var(--ds-success-bg)' : 'var(--ds-danger-bg)',
+                    }}
+                  >
+                    {record.result.ok
+                      ? t('sidepanel.mcpPage.success')
+                      : t('sidepanel.mcpPage.failure')}
                   </span>
                 </div>
-                <div className="text-[11px] mt-1 truncate" style={{ color: 'var(--ds-text-tertiary)' }}>
+                <div
+                  className="text-[11px] mt-1 truncate"
+                  style={{ color: 'var(--ds-text-tertiary)' }}
+                >
                   {formatTime(record.createdAt, locale)} · {record.result.summary}
                 </div>
               </div>
@@ -990,16 +1217,29 @@ function CollapsibleSection({
         onClick={toggle}
         className="flex items-center justify-between w-full gap-2"
       >
-        <span className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--ds-text)' }}>
+        <span
+          className="flex items-center gap-1.5 text-xs font-medium"
+          style={{ color: 'var(--ds-text)' }}
+        >
           <svg
+            aria-hidden="true"
             className="w-3 h-3 transition-transform duration-200"
-            style={{ transform: open ? 'rotate(90deg)' : 'rotate(0)', color: 'var(--ds-text-tertiary)' }}
-            fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+            style={{
+              transform: open ? 'rotate(90deg)' : 'rotate(0)',
+              color: 'var(--ds-text-tertiary)',
+            }}
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            strokeWidth={2.5}
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
           </svg>
           {label}
-          <span className="text-[10px] px-1.5 py-0.5 rounded-full" style={{ color: 'var(--ds-text-tertiary)', background: 'var(--ds-surface)' }}>
+          <span
+            className="text-[10px] px-1.5 py-0.5 rounded-full"
+            style={{ color: 'var(--ds-text-tertiary)', background: 'var(--ds-surface)' }}
+          >
             {count}
           </span>
         </span>
@@ -1030,8 +1270,12 @@ function ToolRow({
     <div className="ds-card rounded-lg px-3 py-2">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <div className="text-xs font-medium truncate" style={{ color: 'var(--ds-text)' }}>{tool.title || tool.name}</div>
-          <div className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--ds-blue)' }}>{tool.invocationName}</div>
+          <div className="text-xs font-medium truncate" style={{ color: 'var(--ds-text)' }}>
+            {tool.title || tool.name}
+          </div>
+          <div className="text-[11px] mt-0.5 truncate" style={{ color: 'var(--ds-blue)' }}>
+            {tool.invocationName}
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <button
@@ -1043,11 +1287,13 @@ function ToolRow({
             {pinned ? t('sidepanel.mcpPage.detail.unpin') : t('sidepanel.mcpPage.detail.pin')}
           </button>
           <ToggleRow
-            title={enabled
-              ? t('sidepanel.mcpPage.auto')
-              : selected
-                ? t('sidepanel.mcpPage.selected')
-                : t('sidepanel.mcpPage.disabled')}
+            title={
+              enabled
+                ? t('sidepanel.mcpPage.auto')
+                : selected
+                  ? t('sidepanel.mcpPage.selected')
+                  : t('sidepanel.mcpPage.disabled')
+            }
             enabled={selected}
             onToggle={onToggle}
           />
@@ -1063,16 +1309,45 @@ function ToolRow({
   );
 }
 
-function EmptyState({ label, hint, actions }: { label: string; hint?: string; actions?: ReactNode }) {
+function EmptyState({
+  label,
+  hint,
+  actions,
+}: {
+  label: string;
+  hint?: string;
+  actions?: ReactNode;
+}) {
   return (
     <div className="flex flex-col items-center justify-center py-14 gap-3 text-center">
-      <div className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{ background: 'var(--ds-surface)' }}>
-        <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} style={{ color: 'var(--ds-text-tertiary)' }}>
-          <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 10.5h3a3 3 0 110 6h-3m-3-6h-3a3 3 0 100 6h3m-1.5-3h6" />
+      <div
+        className="w-12 h-12 rounded-2xl flex items-center justify-center"
+        style={{ background: 'var(--ds-surface)' }}
+      >
+        <svg
+          aria-hidden="true"
+          className="w-6 h-6"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={1.8}
+          style={{ color: 'var(--ds-text-tertiary)' }}
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M13.5 10.5h3a3 3 0 110 6h-3m-3-6h-3a3 3 0 100 6h3m-1.5-3h6"
+          />
         </svg>
       </div>
-      <p className="text-sm" style={{ color: 'var(--ds-text-tertiary)' }}>{label}</p>
-      {hint && <p className="text-[11px] -mt-1 max-w-[240px]" style={{ color: 'var(--ds-text-tertiary)' }}>{hint}</p>}
+      <p className="text-sm" style={{ color: 'var(--ds-text-tertiary)' }}>
+        {label}
+      </p>
+      {hint && (
+        <p className="text-[11px] -mt-1 max-w-[240px]" style={{ color: 'var(--ds-text-tertiary)' }}>
+          {hint}
+        </p>
+      )}
       {actions && <div className="flex flex-wrap gap-2 justify-center mt-1">{actions}</div>}
     </div>
   );
@@ -1080,15 +1355,29 @@ function EmptyState({ label, hint, actions }: { label: string; hint?: string; ac
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="block">
-      <span className="block text-xs mb-1" style={{ color: 'var(--ds-text-secondary)' }}>{label}</span>
+    <div className="block">
+      <span className="block text-xs mb-1" style={{ color: 'var(--ds-text-secondary)' }}>
+        {label}
+      </span>
       {children}
-      {hint && <span className="block text-[11px] mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>{hint}</span>}
-    </label>
+      {hint && (
+        <span className="block text-[11px] mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
+          {hint}
+        </span>
+      )}
+    </div>
   );
 }
 
-function NumberField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+function NumberField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
   return (
     <Field label={label}>
       <input
@@ -1103,9 +1392,14 @@ function NumberField({ label, value, onChange }: { label: string; value: string;
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg px-3 py-2" style={{ background: 'var(--ds-bg)', border: '1px solid var(--ds-border)' }}>
+    <div
+      className="rounded-lg px-3 py-2"
+      style={{ background: 'var(--ds-bg)', border: '1px solid var(--ds-border)' }}
+    >
       <div style={{ color: 'var(--ds-text-tertiary)' }}>{label}</div>
-      <div className="mt-0.5 truncate" style={{ color: 'var(--ds-text)' }}>{value}</div>
+      <div className="mt-0.5 truncate" style={{ color: 'var(--ds-text)' }}>
+        {value}
+      </div>
     </div>
   );
 }
@@ -1120,7 +1414,9 @@ function formFromServer(server: McpServerConfig): FormState {
     command: server.transport.command ?? '',
     args: server.transport.args?.join(' ') ?? '',
     cwd: server.transport.cwd ?? '',
-    env: Object.entries(server.transport.env ?? {}).map(([key, value]) => `${key}=${value}`).join('\n'),
+    env: Object.entries(server.transport.env ?? {})
+      .map(([key, value]) => `${key}=${value}`)
+      .join('\n'),
     headers: server.headers.length > 0 ? server.headers : [],
     secrets: server.secrets.length > 0 ? server.secrets : [],
     connectMs: String(server.timeouts.connectMs),
@@ -1150,7 +1446,8 @@ function payloadFromForm(
     maxResultBytes: positiveInt(form.maxResultBytes, t('sidepanel.mcpPage.form.resultBytes'), t),
     maxToolCount: positiveInt(form.maxToolCount, t('sidepanel.mcpPage.form.toolLimit'), t),
   };
-  const invalidNumber = Object.values(timeouts).find((value) => typeof value === 'string') ||
+  const invalidNumber =
+    Object.values(timeouts).find((value) => typeof value === 'string') ||
     Object.values(limits).find((value) => typeof value === 'string');
   if (typeof invalidNumber === 'string') return { error: invalidNumber };
 
@@ -1195,21 +1492,25 @@ function transportFromForm(
     }
     const nativeHost = form.nativeHost.trim();
     if (!nativeHost) return { error: t('sidepanel.mcpPage.validation.nativeHostRequired') };
-    if (!/^[A-Za-z0-9_.-]+$/.test(nativeHost)) return { error: t('sidepanel.mcpPage.validation.nativeHostInvalid') };
+    if (!/^[A-Za-z0-9_.-]+$/.test(nativeHost))
+      return { error: t('sidepanel.mcpPage.validation.nativeHostInvalid') };
     return { transport: { kind: 'native_messaging', nativeHost } };
   }
 
   const url = form.url.trim();
   if (!url) {
     return {
-      error: t(form.transportKind === 'stdio_bridge'
-        ? 'sidepanel.mcpPage.validation.bridgeEndpointRequired'
-        : 'sidepanel.mcpPage.validation.serviceUrlRequired'),
+      error: t(
+        form.transportKind === 'stdio_bridge'
+          ? 'sidepanel.mcpPage.validation.bridgeEndpointRequired'
+          : 'sidepanel.mcpPage.validation.serviceUrlRequired',
+      ),
     };
   }
   try {
     const parsed = new URL(url);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return { error: t('sidepanel.mcpPage.validation.serviceUrlUnsupported') };
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')
+      return { error: t('sidepanel.mcpPage.validation.serviceUrlUnsupported') };
   } catch {
     return { error: t('sidepanel.mcpPage.validation.serviceUrlInvalid') };
   }
@@ -1226,14 +1527,22 @@ function transportFromForm(
       kind: 'stdio_bridge',
       url,
       command,
-      args: command ? form.args.split(/\s+/).map((item) => item.trim()).filter(Boolean) : [],
+      args: command
+        ? form.args
+            .split(/\s+/)
+            .map((item) => item.trim())
+            .filter(Boolean)
+        : [],
       cwd: form.cwd.trim(),
       env: env.env,
     },
   };
 }
 
-function normalizeHeaders(headers: McpHeaderValue[], t: Translator): { headers: McpHeaderValue[] } | { error: string } {
+function normalizeHeaders(
+  headers: McpHeaderValue[],
+  t: Translator,
+): { headers: McpHeaderValue[] } | { error: string } {
   const normalized: McpHeaderValue[] = [];
   for (const header of headers) {
     const name = header.name.trim();
@@ -1254,7 +1563,10 @@ function normalizeHeaders(headers: McpHeaderValue[], t: Translator): { headers: 
   return { headers: normalized };
 }
 
-function normalizeSecrets(secrets: McpSecretValue[], t: Translator): { secrets: McpSecretValue[] } | { error: string } {
+function normalizeSecrets(
+  secrets: McpSecretValue[],
+  t: Translator,
+): { secrets: McpSecretValue[] } | { error: string } {
   const normalized: McpSecretValue[] = [];
   for (const secret of secrets) {
     const value = secret.value.trim();
@@ -1274,7 +1586,10 @@ function normalizeSecrets(secrets: McpSecretValue[], t: Translator): { secrets: 
   return { secrets: normalized };
 }
 
-function parseEnv(value: string, t: Translator): { env: Record<string, string> } | { error: string } {
+function parseEnv(
+  value: string,
+  t: Translator,
+): { env: Record<string, string> } | { error: string } {
   const env: Record<string, string> = {};
   for (const rawLine of value.split('\n')) {
     const line = rawLine.trim();
@@ -1311,10 +1626,29 @@ function schemaSummary(tool: ToolDescriptor, t: Translator): string {
 }
 
 function statusMeta(status: McpServerStatus, t: Translator) {
-  if (status === 'ready') return { label: t('sidepanel.mcpPage.status.ready'), color: 'var(--ds-success)', bg: 'var(--ds-success-bg)' };
-  if (status === 'error') return { label: t('sidepanel.mcpPage.status.error'), color: 'var(--ds-danger)', bg: 'var(--ds-danger-bg)' };
-  if (status === 'disabled') return { label: t('sidepanel.mcpPage.status.disabled'), color: 'var(--ds-text-tertiary)', bg: 'var(--ds-surface)' };
-  return { label: t('sidepanel.mcpPage.status.unknown'), color: 'var(--ds-text-secondary)', bg: 'var(--ds-surface)' };
+  if (status === 'ready')
+    return {
+      label: t('sidepanel.mcpPage.status.ready'),
+      color: 'var(--ds-success)',
+      bg: 'var(--ds-success-bg)',
+    };
+  if (status === 'error')
+    return {
+      label: t('sidepanel.mcpPage.status.error'),
+      color: 'var(--ds-danger)',
+      bg: 'var(--ds-danger-bg)',
+    };
+  if (status === 'disabled')
+    return {
+      label: t('sidepanel.mcpPage.status.disabled'),
+      color: 'var(--ds-text-tertiary)',
+      bg: 'var(--ds-surface)',
+    };
+  return {
+    label: t('sidepanel.mcpPage.status.unknown'),
+    color: 'var(--ds-text-secondary)',
+    bg: 'var(--ds-surface)',
+  };
 }
 
 function ShellSetupHint({
@@ -1335,39 +1669,49 @@ function ShellSetupHint({
       isError={isError}
       ready={cache?.health.status === 'ready'}
       setup={setup}
-      installSteps={(<>
-        <div style={{ color: 'var(--ds-text-tertiary)' }}>
-          {setup.mode === 'local'
-            ? t('sidepanel.mcpPage.shellSetup.localIntro')
-            : t('sidepanel.mcpPage.shellSetup.publishedIntro')}
-        </div>
-        <div className="mt-1 font-mono break-all select-all rounded px-2 py-1" style={{ color: 'var(--ds-text)', background: 'var(--ds-surface)' }}>
-          {setup.command}
-        </div>
-        {setup.fallbackCommand && (
-          <>
-            <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
-              {t('sidepanel.mcpPage.shellSetup.fallbackIntro')}
-            </div>
-            <div className="mt-1 font-mono break-all select-all rounded px-2 py-1" style={{ color: 'var(--ds-text)', background: 'var(--ds-surface)' }}>
-              {setup.fallbackCommand}
-            </div>
-          </>
-        )}
-        <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
-          {setup.usesExtensionId
-            ? t('sidepanel.mcpPage.shellSetup.detectedExtensionId', { browser: browserLabel(setup.browser) })
-            : t('sidepanel.mcpPage.shellSetup.firefoxFixedId')}
-        </div>
-        <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
-          {t('sidepanel.mcpPage.shellSetup.installNote')}
-        </div>
-        <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
-          {!server.enabled
-            ? t('sidepanel.mcpPage.shellSetup.enableAndTest')
-            : t('sidepanel.mcpPage.shellSetup.restartAndTest')}
-        </div>
-      </>)}
+      installSteps={
+        <>
+          <div style={{ color: 'var(--ds-text-tertiary)' }}>
+            {setup.mode === 'local'
+              ? t('sidepanel.mcpPage.shellSetup.localIntro')
+              : t('sidepanel.mcpPage.shellSetup.publishedIntro')}
+          </div>
+          <div
+            className="mt-1 font-mono break-all select-all rounded px-2 py-1"
+            style={{ color: 'var(--ds-text)', background: 'var(--ds-surface)' }}
+          >
+            {setup.command}
+          </div>
+          {setup.fallbackCommand && (
+            <>
+              <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
+                {t('sidepanel.mcpPage.shellSetup.fallbackIntro')}
+              </div>
+              <div
+                className="mt-1 font-mono break-all select-all rounded px-2 py-1"
+                style={{ color: 'var(--ds-text)', background: 'var(--ds-surface)' }}
+              >
+                {setup.fallbackCommand}
+              </div>
+            </>
+          )}
+          <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
+            {setup.usesExtensionId
+              ? t('sidepanel.mcpPage.shellSetup.detectedExtensionId', {
+                  browser: browserLabel(setup.browser),
+                })
+              : t('sidepanel.mcpPage.shellSetup.firefoxFixedId')}
+          </div>
+          <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
+            {t('sidepanel.mcpPage.shellSetup.installNote')}
+          </div>
+          <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
+            {!server.enabled
+              ? t('sidepanel.mcpPage.shellSetup.enableAndTest')
+              : t('sidepanel.mcpPage.shellSetup.restartAndTest')}
+          </div>
+        </>
+      }
       t={t}
     />
   );
@@ -1391,39 +1735,49 @@ function MultimodalSetupHint({
       isError={isError}
       ready={cache?.health.status === 'ready'}
       setup={setup}
-      installSteps={(<>
-        <div style={{ color: 'var(--ds-text-tertiary)' }}>
-          {setup.mode === 'local'
-            ? t('sidepanel.mcpPage.multimodalSetup.localIntro')
-            : t('sidepanel.mcpPage.multimodalSetup.publishedIntro')}
-        </div>
-        <div className="mt-1 font-mono break-all select-all rounded px-2 py-1" style={{ color: 'var(--ds-text)', background: 'var(--ds-surface)' }}>
-          {setup.command}
-        </div>
-        {setup.fallbackCommand && (
-          <>
-            <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
-              {t('sidepanel.mcpPage.multimodalSetup.fallbackIntro')}
-            </div>
-            <div className="mt-1 font-mono break-all select-all rounded px-2 py-1" style={{ color: 'var(--ds-text)', background: 'var(--ds-surface)' }}>
-              {setup.fallbackCommand}
-            </div>
-          </>
-        )}
-        <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
-          {setup.usesExtensionId
-            ? t('sidepanel.mcpPage.shellSetup.detectedExtensionId', { browser: browserLabel(setup.browser) })
-            : t('sidepanel.mcpPage.shellSetup.firefoxFixedId')}
-        </div>
-        <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
-          {t('sidepanel.mcpPage.multimodalSetup.settingsNote')}
-        </div>
-        <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
-          {!server.enabled
-            ? t('sidepanel.mcpPage.multimodalSetup.enableAndTest')
-            : t('sidepanel.mcpPage.shellSetup.restartAndTest')}
-        </div>
-      </>)}
+      installSteps={
+        <>
+          <div style={{ color: 'var(--ds-text-tertiary)' }}>
+            {setup.mode === 'local'
+              ? t('sidepanel.mcpPage.multimodalSetup.localIntro')
+              : t('sidepanel.mcpPage.multimodalSetup.publishedIntro')}
+          </div>
+          <div
+            className="mt-1 font-mono break-all select-all rounded px-2 py-1"
+            style={{ color: 'var(--ds-text)', background: 'var(--ds-surface)' }}
+          >
+            {setup.command}
+          </div>
+          {setup.fallbackCommand && (
+            <>
+              <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
+                {t('sidepanel.mcpPage.multimodalSetup.fallbackIntro')}
+              </div>
+              <div
+                className="mt-1 font-mono break-all select-all rounded px-2 py-1"
+                style={{ color: 'var(--ds-text)', background: 'var(--ds-surface)' }}
+              >
+                {setup.fallbackCommand}
+              </div>
+            </>
+          )}
+          <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
+            {setup.usesExtensionId
+              ? t('sidepanel.mcpPage.shellSetup.detectedExtensionId', {
+                  browser: browserLabel(setup.browser),
+                })
+              : t('sidepanel.mcpPage.shellSetup.firefoxFixedId')}
+          </div>
+          <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
+            {t('sidepanel.mcpPage.multimodalSetup.settingsNote')}
+          </div>
+          <div className="mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
+            {!server.enabled
+              ? t('sidepanel.mcpPage.multimodalSetup.enableAndTest')
+              : t('sidepanel.mcpPage.shellSetup.restartAndTest')}
+          </div>
+        </>
+      }
       t={t}
     />
   );
@@ -1451,7 +1805,10 @@ function NativeHostHint({
   // never reset the user's choice.
   const [open, setOpen] = useState(() => !ready);
   return (
-    <div className="ds-card rounded-lg px-3 py-2 text-[11px] leading-4" style={{ color: 'var(--ds-text-secondary)' }}>
+    <div
+      className="ds-card rounded-lg px-3 py-2 text-[11px] leading-4"
+      style={{ color: 'var(--ds-text-secondary)' }}
+    >
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
@@ -1459,18 +1816,34 @@ function NativeHostHint({
         className="flex items-center gap-1.5 w-full"
       >
         <svg
+          aria-hidden="true"
           className="w-3 h-3 transition-transform duration-200"
-          style={{ transform: open ? 'rotate(90deg)' : 'rotate(0)', color: 'var(--ds-text-tertiary)' }}
-          fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}
+          style={{
+            transform: open ? 'rotate(90deg)' : 'rotate(0)',
+            color: 'var(--ds-text-tertiary)',
+          }}
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2.5}
         >
           <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
         </svg>
-        <span className="font-medium" style={{ color: 'var(--ds-text)' }}>{title}</span>
+        <span className="font-medium" style={{ color: 'var(--ds-text)' }}>
+          {title}
+        </span>
       </button>
       {open ? (
         <>
           {isError ? (
-            <div className="rounded px-2 py-1 mt-1.5 mb-1.5" style={{ color: 'var(--ds-danger)', background: 'var(--ds-danger-bg)', border: '1px solid var(--ds-danger)' }}>
+            <div
+              className="rounded px-2 py-1 mt-1.5 mb-1.5"
+              style={{
+                color: 'var(--ds-danger)',
+                background: 'var(--ds-danger-bg)',
+                border: '1px solid var(--ds-danger)',
+              }}
+            >
               {message}
             </div>
           ) : (
@@ -1498,13 +1871,21 @@ function shellInstallCommand(): {
 } {
   const browser = currentNativeHostBrowser();
   const usesExtensionId = browser !== 'firefox';
-  const extensionArg = usesExtensionId ? ` --extension-id ${chrome.runtime.id || '<extension-id>'}` : '';
+  const extensionArg = usesExtensionId
+    ? ` --extension-id ${chrome.runtime.id || '<extension-id>'}`
+    : '';
   const installArgs = `install --browser ${browser}${extensionArg} --skip-officecli`;
   const localCommand = `npm run shell:install -- ${installArgs}`;
   const publishedCommand = `npx ${SHELL_HOST_PACKAGE_NAME} ${installArgs}`;
 
   if (isUnpackedExtension()) {
-    return { browser, command: localCommand, fallbackCommand: publishedCommand, usesExtensionId, mode: 'local' };
+    return {
+      browser,
+      command: localCommand,
+      fallbackCommand: publishedCommand,
+      usesExtensionId,
+      mode: 'local',
+    };
   }
 
   return { browser, command: publishedCommand, usesExtensionId, mode: 'published' };
@@ -1519,13 +1900,21 @@ function multimodalInstallCommand(): {
 } {
   const browser = currentNativeHostBrowser();
   const usesExtensionId = browser !== 'firefox';
-  const extensionArg = usesExtensionId ? ` --extension-id ${chrome.runtime.id || '<extension-id>'}` : '';
+  const extensionArg = usesExtensionId
+    ? ` --extension-id ${chrome.runtime.id || '<extension-id>'}`
+    : '';
   const installArgs = `install --browser ${browser}${extensionArg}`;
   const localCommand = `npm run multimodal:install -- ${installArgs}`;
   const publishedCommand = `npx ${MULTIMODAL_MCP_PACKAGE_NAME} ${installArgs}`;
 
   if (isUnpackedExtension()) {
-    return { browser, command: localCommand, fallbackCommand: publishedCommand, usesExtensionId, mode: 'local' };
+    return {
+      browser,
+      command: localCommand,
+      fallbackCommand: publishedCommand,
+      usesExtensionId,
+      mode: 'local',
+    };
   }
 
   return { browser, command: publishedCommand, usesExtensionId, mode: 'published' };
@@ -1564,12 +1953,18 @@ function nativeSetupMessage(
   t: Translator,
   kind: 'shell' | 'multimodal',
 ): { message: string; isError: boolean } {
-  const setupKey = kind === 'shell' ? 'sidepanel.mcpPage.shellSetup' : 'sidepanel.mcpPage.multimodalSetup';
+  const setupKey =
+    kind === 'shell' ? 'sidepanel.mcpPage.shellSetup' : 'sidepanel.mcpPage.multimodalSetup';
   const error = `${cache?.health.error ?? ''} ${server.lastError ?? ''}`.toLowerCase();
   if (error.includes('forbidden')) {
     return { message: t(`${setupKey}.forbidden` as LocaleMessageKey), isError: true };
   }
-  if (error.includes('native_host_unavailable') || error.includes('native messaging host not found') || error.includes('not found') || error.includes('specified native messaging host')) {
+  if (
+    error.includes('native_host_unavailable') ||
+    error.includes('native messaging host not found') ||
+    error.includes('not found') ||
+    error.includes('specified native messaging host')
+  ) {
     return { message: t(`${setupKey}.notFound` as LocaleMessageKey), isError: true };
   }
   if (error.includes('native_messaging_unavailable')) {
@@ -1584,7 +1979,10 @@ function nativeSetupMessage(
     return { message: t(`${setupKey}.cannotConnect` as LocaleMessageKey), isError: true };
   }
   if (cache?.health.status === 'ready') {
-    return { message: t(`${setupKey}.ready` as LocaleMessageKey, { count: cache.health.toolCount }), isError: false };
+    return {
+      message: t(`${setupKey}.ready` as LocaleMessageKey, { count: cache.health.toolCount }),
+      isError: false,
+    };
   }
   if (!server.enabled) {
     return { message: t(`${setupKey}.disabled` as LocaleMessageKey), isError: false };
@@ -1597,8 +1995,10 @@ function transportLabel(kind: McpTransportKind): string {
 }
 
 function endpointLabel(server: McpServerConfig): string {
-  if (server.transport.kind === 'native_messaging') return server.transport.nativeHost || 'Native Messaging';
-  if (server.transport.kind === 'stdio_bridge') return `${server.transport.url || 'Bridge URL'} · ${server.transport.command || 'command'}`;
+  if (server.transport.kind === 'native_messaging')
+    return server.transport.nativeHost || 'Native Messaging';
+  if (server.transport.kind === 'stdio_bridge')
+    return `${server.transport.url || 'Bridge URL'} · ${server.transport.command || 'command'}`;
   return server.transport.url || transportLabel(server.transport.kind);
 }
 

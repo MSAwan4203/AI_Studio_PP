@@ -17,13 +17,17 @@ export function readShellHostPackageMetadata(moduleUrl = import.meta.url) {
     try {
       value = JSON.parse(readFileSync(packagePath, 'utf8'));
     } catch (error) {
-      throw new Error(`Invalid Shell Host package metadata at ${packagePath}: ${error instanceof Error ? error.message : String(error)}`);
+      throw new Error(
+        `Invalid Shell Host package metadata at ${packagePath}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       throw new Error(`Invalid Shell Host package metadata at ${packagePath}: expected an object.`);
     }
     if (value.name !== SHELL_HOST_PACKAGE_NAME) {
-      throw new Error(`Invalid Shell Host package metadata at ${packagePath}: unexpected package name.`);
+      throw new Error(
+        `Invalid Shell Host package metadata at ${packagePath}: unexpected package name.`,
+      );
     }
     if (typeof value.version !== 'string' || value.version.trim().length === 0) {
       throw new Error(`Invalid Shell Host package metadata at ${packagePath}: version is missing.`);

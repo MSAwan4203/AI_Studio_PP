@@ -1,9 +1,4 @@
-import {
-  deleteMemory,
-  getMemoryById,
-  saveMemory,
-  updateMemory,
-} from '../../core/memory/store';
+import { deleteMemory, getMemoryById, saveMemory, updateMemory } from '../../core/memory/store';
 import { saveSkill } from '../../core/skill/registry';
 import { getProjectForConversation } from '../../core/project';
 import {
@@ -82,11 +77,8 @@ export function createProductionToolProviderRegistry(): ToolProviderRegistry {
     createLocalProvider(
       MEMORY_TOOL_PROVIDER.id,
       ({ locale }) => createMemoryToolDescriptors(locale),
-      async (call, _descriptor, { locale }) => executeMemoryToolCall(
-        await createMemoryRuntime(call),
-        call,
-        locale,
-      ),
+      async (call, _descriptor, { locale }) =>
+        executeMemoryToolCall(await createMemoryRuntime(call), call, locale),
     ),
     createLocalProvider(
       WEB_SEARCH_TOOL_PROVIDER.id,
@@ -116,7 +108,7 @@ export function createProductionToolProviderRegistry(): ToolProviderRegistry {
     createLocalProvider(
       BROWSER_CONTROL_PROVIDER.id,
       async ({ locale }) => {
-        if (!await shouldExposeBrowserControlTools()) return [];
+        if (!(await shouldExposeBrowserControlTools())) return [];
         return createBrowserControlToolDescriptors(locale);
       },
       (call, _descriptor, { locale }) => executeBrowserControlToolCall(call, locale),
@@ -129,7 +121,9 @@ export function createProductionToolProviderRegistry(): ToolProviderRegistry {
 
 function createLocalProvider(
   id: string,
-  listTools: (context: ToolProviderDescriptorContext) => ToolDescriptor[] | Promise<ToolDescriptor[]>,
+  listTools: (
+    context: ToolProviderDescriptorContext,
+  ) => ToolDescriptor[] | Promise<ToolDescriptor[]>,
   execute: (
     call: ToolCall,
     authorizedDescriptor: ToolDescriptor,
@@ -177,9 +171,7 @@ function createMcpProvider(): RuntimeToolProvider {
  * treats duplicate invocation names as fatal and would disable the whole tool
  * registry (M18); disambiguate the later duplicates deterministically instead.
  */
-function disambiguateMcpInvocationNames(
-  descriptors: readonly ToolDescriptor[],
-): ToolDescriptor[] {
+function disambiguateMcpInvocationNames(descriptors: readonly ToolDescriptor[]): ToolDescriptor[] {
   if (!Array.isArray(descriptors)) return descriptors as ToolDescriptor[];
   const seen = new Map<string, number>();
   return descriptors.map((descriptor) => {
