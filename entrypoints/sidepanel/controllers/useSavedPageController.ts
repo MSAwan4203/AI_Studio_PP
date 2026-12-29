@@ -29,9 +29,11 @@ export function useSavedPageController(t: Translator, confirm: Confirm, feedback
   feedbackRef.current = feedback;
 
   const operationError = useCallback((error: unknown) => {
-    feedbackRef.current.error(translatorRef.current('sidepanel.savedPage.operationFailed', {
-      error: getRuntimeErrorMessage(error),
-    }));
+    feedbackRef.current.error(
+      translatorRef.current('sidepanel.savedPage.operationFailed', {
+        error: getRuntimeErrorMessage(error),
+      }),
+    );
   }, []);
 
   const load = useCallback(async () => {
@@ -71,47 +73,58 @@ export function useSavedPageController(t: Translator, confirm: Confirm, feedback
     };
   }, [load, operationError]);
 
-  const save = useCallback(async (payload: SavedItemInput): Promise<boolean> => {
-    try {
-      feedback.clear();
-      await libraryController.saveSavedItem(payload);
-      feedback.success(t('sidepanel.savedPage.saved'));
-      await load();
-      return true;
-    } catch (error) {
-      operationError(error);
-      return false;
-    }
-  }, [feedback, load, operationError, t]);
+  const save = useCallback(
+    async (payload: SavedItemInput): Promise<boolean> => {
+      try {
+        feedback.clear();
+        await libraryController.saveSavedItem(payload);
+        feedback.success(t('sidepanel.savedPage.saved'));
+        await load();
+        return true;
+      } catch (error) {
+        operationError(error);
+        return false;
+      }
+    },
+    [feedback, load, operationError, t],
+  );
 
-  const remove = useCallback(async (id: string) => {
-    const approved = await confirm({
-      title: t('sidepanel.savedPage.deleteConfirm'),
-      message: t('sidepanel.savedPage.deleteConfirm'),
-      confirmLabel: t('common.delete'),
-      cancelLabel: t('common.cancel'),
-    });
-    if (!approved) return;
-    try {
-      feedback.clear();
-      await libraryController.deleteSavedItem(id);
-      await load();
-    } catch (error) {
-      operationError(error);
-    }
-  }, [confirm, feedback, load, operationError, t]);
+  const remove = useCallback(
+    async (id: string) => {
+      const approved = await confirm({
+        title: t('sidepanel.savedPage.deleteConfirm'),
+        message: t('sidepanel.savedPage.deleteConfirm'),
+        confirmLabel: t('common.delete'),
+        cancelLabel: t('common.cancel'),
+      });
+      if (!approved) return;
+      try {
+        feedback.clear();
+        await libraryController.deleteSavedItem(id);
+        await load();
+      } catch (error) {
+        operationError(error);
+      }
+    },
+    [confirm, feedback, load, operationError, t],
+  );
 
-  const insertPrompt = useCallback(async (text: string) => {
-    try {
-      feedback.clear();
-      await libraryController.insertSavedPrompt(text);
-      feedback.success(t('sidepanel.savedPage.inserted'));
-    } catch (error) {
-      feedback.error(t('sidepanel.savedPage.insertFailed', {
-        error: getRuntimeErrorMessage(error),
-      }));
-    }
-  }, [feedback, t]);
+  const insertPrompt = useCallback(
+    async (text: string) => {
+      try {
+        feedback.clear();
+        await libraryController.insertSavedPrompt(text);
+        feedback.success(t('sidepanel.savedPage.inserted'));
+      } catch (error) {
+        feedback.error(
+          t('sidepanel.savedPage.insertFailed', {
+            error: getRuntimeErrorMessage(error),
+          }),
+        );
+      }
+    },
+    [feedback, t],
+  );
 
   return { items, loading, loadFailed, save, remove, insertPrompt };
 }

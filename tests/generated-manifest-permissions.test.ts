@@ -19,13 +19,7 @@ const CHROMIUM_PERMISSIONS = [
   'sidePanel',
 ];
 
-const FIREFOX_PERMISSIONS = [
-  'storage',
-  'alarms',
-  'nativeMessaging',
-  'contextMenus',
-  'identity',
-];
+const FIREFOX_PERMISSIONS = ['storage', 'alarms', 'nativeMessaging', 'contextMenus', 'identity'];
 
 describe('generated PC browser manifest permissions', () => {
   it('keeps Chrome and Edge unchanged while granting Firefox cloud-sync identity', () => {
@@ -43,7 +37,9 @@ describe('generated PC browser manifest permissions', () => {
   it('emits sandbox keys for Chrome and Edge while omitting them for Firefox', () => {
     for (const browser of ['chrome', 'edge'] as const) {
       const manifest = createManifest(createBuildEnvironment(browser));
-      expect('sandbox' in manifest ? manifest.sandbox : undefined).toEqual({ pages: ['sandbox-runner.html'] });
+      expect('sandbox' in manifest ? manifest.sandbox : undefined).toEqual({
+        pages: ['sandbox-runner.html'],
+      });
       expect(manifest.content_security_policy.sandbox).toBeTruthy();
       expect(manifest.content_security_policy.extension_pages).toBeTruthy();
     }

@@ -41,8 +41,9 @@ export function decodeSavedItemsState(value: unknown, path = 'savedItems'): Save
   return {
     ...object,
     schemaVersion: SAVED_ITEMS_SCHEMA_VERSION,
-    items: arrayValue(object.items, `${path}.items`)
-      .map((item, index) => decodeSavedItem(item, `${path}.items[${index}]`)),
+    items: arrayValue(object.items, `${path}.items`).map((item, index) =>
+      decodeSavedItem(item, `${path}.items[${index}]`),
+    ),
   } as SavedItemsState;
 }
 

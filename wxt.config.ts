@@ -1,12 +1,6 @@
 import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
   FIREFOX_DATA_COLLECTION_REQUIRED,
@@ -52,9 +46,9 @@ function copyBundledSkillAssets(outDir: string): void {
     officecli: collectRelativeFiles(resolve('core/skill/officecli-official')).filter(
       (filePath) => /^skills\/[^/]+\/SKILL\.md$/.test(filePath) || filePath === 'styles/INDEX.md',
     ),
-    'spec-driven-develop': collectRelativeFiles(resolve('core/skill/spec-driven-develop-official')).filter(
-      (filePath) => /\.(?:md|py|sh|js)$/.test(filePath),
-    ),
+    'spec-driven-develop': collectRelativeFiles(
+      resolve('core/skill/spec-driven-develop-official'),
+    ).filter((filePath) => /\.(?:md|py|sh|js)$/.test(filePath)),
   };
   const sourceRoots: Record<string, string> = {
     officecli: resolve('core/skill/officecli-official'),
@@ -88,13 +82,7 @@ const CHROMIUM_PERMISSIONS = [
   'sidePanel',
 ];
 
-const FIREFOX_PERMISSIONS = [
-  'storage',
-  'alarms',
-  'nativeMessaging',
-  'contextMenus',
-  'identity',
-];
+const FIREFOX_PERMISSIONS = ['storage', 'alarms', 'nativeMessaging', 'contextMenus', 'identity'];
 
 const HOST_PERMISSIONS = [
   '*://aistudio.google.com/*',
@@ -139,25 +127,25 @@ export function createManifest({ browser }: { browser?: string } = {}) {
     },
     ...(isFirefox
       ? {
-        sidebar_action: {
-          default_panel: 'sidepanel.html',
-          default_title: '__MSG_extension_action_title__',
-        },
-        browser_specific_settings: {
-          gecko: {
-            id: FIREFOX_EXTENSION_ID,
-            strict_min_version: FIREFOX_STRICT_MIN_VERSION,
-            data_collection_permissions: {
-              required: [...FIREFOX_DATA_COLLECTION_REQUIRED],
+          sidebar_action: {
+            default_panel: 'sidepanel.html',
+            default_title: '__MSG_extension_action_title__',
+          },
+          browser_specific_settings: {
+            gecko: {
+              id: FIREFOX_EXTENSION_ID,
+              strict_min_version: FIREFOX_STRICT_MIN_VERSION,
+              data_collection_permissions: {
+                required: [...FIREFOX_DATA_COLLECTION_REQUIRED],
+              },
             },
           },
-        },
-      }
+        }
       : {
-        side_panel: {
-          default_path: 'sidepanel.html',
-        },
-      }),
+          side_panel: {
+            default_path: 'sidepanel.html',
+          },
+        }),
     web_accessible_resources: [
       {
         resources: ['sidepanel.html', 'icon/128.png'],
@@ -167,10 +155,10 @@ export function createManifest({ browser }: { browser?: string } = {}) {
     ...(isFirefox
       ? {}
       : {
-        sandbox: {
-          pages: ['sandbox-runner.html'],
-        },
-      }),
+          sandbox: {
+            pages: ['sandbox-runner.html'],
+          },
+        }),
     content_security_policy: {
       extension_pages: EXTENSION_CSP,
       ...(isFirefox ? {} : { sandbox: SANDBOX_CSP }),
@@ -197,7 +185,7 @@ export default defineConfig({
         generateBundle(_options: unknown, bundle: Record<string, { type: string; code?: string }>) {
           for (const item of Object.values(bundle)) {
             if (item.type === 'chunk' && typeof item.code === 'string') {
-              item.code = item.code.replace(/[^\x00-\x7f]/g, (ch) => {
+              item.code = item.code.replace(/[\u0080-\uffff]/g, (ch) => {
                 return `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`;
               });
             }

@@ -72,8 +72,8 @@ describe('McpPage server row collapse', () => {
     historyResponse = [toolHistoryRecord];
     await renderMcpPage();
 
-    const recentCalls = Array.from(container.querySelectorAll('button')).find(
-      (button) => button.textContent?.includes('最近调用'),
+    const recentCalls = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('最近调用'),
     );
     expect(recentCalls).toBeTruthy();
     await act(async () => {
@@ -102,10 +102,12 @@ describe('McpPage discovered tool switch states', () => {
   });
 
   it('labels a disabled-mode selected tool as selected, not auto or enabled', async () => {
-    serversResponse = [{
-      ...multimodalServer,
-      execution: { enabled: true, mode: 'disabled' },
-    }];
+    serversResponse = [
+      {
+        ...multimodalServer,
+        execution: { enabled: true, mode: 'disabled' },
+      },
+    ];
     await renderMcpPage();
 
     const row = findToolRow('Multimodal Status');
@@ -116,11 +118,13 @@ describe('McpPage discovered tool switch states', () => {
   });
 
   it('labels an unselected tool as disabled with the switch off', async () => {
-    serversResponse = [{
-      ...multimodalServer,
-      execution: { enabled: true, mode: 'disabled' },
-      allowlist: { mode: 'allow', toolNames: [] },
-    }];
+    serversResponse = [
+      {
+        ...multimodalServer,
+        execution: { enabled: true, mode: 'disabled' },
+        allowlist: { mode: 'allow', toolNames: [] },
+      },
+    ];
     await renderMcpPage();
 
     const row = findToolRow('Multimodal Status');

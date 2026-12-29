@@ -8,7 +8,8 @@ export const SHELL_HOST_CONTRACT = {
   browsers: ['chrome', 'chromium', 'edge', 'firefox'],
   commands: ['install', 'status', 'uninstall'],
   initializedServer: { name: 'deepseek-pp-shell' },
-  instructions: 'General-purpose shell execution host. Use shell_exec for local commands and python_exec only for short computation or validation snippets.',
+  instructions:
+    'General-purpose shell execution host. Use shell_exec for local commands and python_exec only for short computation or validation snippets.',
 } as const;
 
 export const INSTALLER_LOCATION_FIXTURES = [
@@ -19,7 +20,8 @@ export const INSTALLER_LOCATION_FIXTURES = [
       appDataRoot: '/Users/contract/Library/Application Support/DeepSeek++',
       hostInstallDir: '/Users/contract/Library/Application Support/DeepSeek++/NativeHost',
       manifestDir: '/Users/contract/Library/Application Support/Google/Chrome/NativeMessagingHosts',
-      manifestPath: '/Users/contract/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.deepseek_pp.shell.json',
+      manifestPath:
+        '/Users/contract/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.deepseek_pp.shell.json',
       registryKey: null,
     },
   },
@@ -30,7 +32,8 @@ export const INSTALLER_LOCATION_FIXTURES = [
       appDataRoot: '/Users/contract/Library/Application Support/DeepSeek++',
       hostInstallDir: '/Users/contract/Library/Application Support/DeepSeek++/NativeHost',
       manifestDir: '/Users/contract/Library/Application Support/Mozilla/NativeMessagingHosts',
-      manifestPath: '/Users/contract/Library/Application Support/Mozilla/NativeMessagingHosts/com.deepseek_pp.shell.json',
+      manifestPath:
+        '/Users/contract/Library/Application Support/Mozilla/NativeMessagingHosts/com.deepseek_pp.shell.json',
       registryKey: null,
     },
   },
@@ -41,7 +44,8 @@ export const INSTALLER_LOCATION_FIXTURES = [
       appDataRoot: '/home/contract/.local/share/deepseek-pp',
       hostInstallDir: '/home/contract/.local/share/deepseek-pp/native-host',
       manifestDir: '/home/contract/.config/microsoft-edge/NativeMessagingHosts',
-      manifestPath: '/home/contract/.config/microsoft-edge/NativeMessagingHosts/com.deepseek_pp.shell.json',
+      manifestPath:
+        '/home/contract/.config/microsoft-edge/NativeMessagingHosts/com.deepseek_pp.shell.json',
       registryKey: null,
     },
   },
@@ -52,7 +56,8 @@ export const INSTALLER_LOCATION_FIXTURES = [
       appDataRoot: '/home/contract/.local/share/deepseek-pp',
       hostInstallDir: '/home/contract/.local/share/deepseek-pp/native-host',
       manifestDir: '/home/contract/.config/chromium/NativeMessagingHosts',
-      manifestPath: '/home/contract/.config/chromium/NativeMessagingHosts/com.deepseek_pp.shell.json',
+      manifestPath:
+        '/home/contract/.config/chromium/NativeMessagingHosts/com.deepseek_pp.shell.json',
       registryKey: null,
     },
   },
@@ -68,7 +73,8 @@ export const INSTALLER_LOCATION_FIXTURES = [
       appDataRoot: 'C:\\Users\\contract\\AppData\\Local\\DeepSeek++',
       hostInstallDir: 'C:\\Users\\contract\\AppData\\Local\\DeepSeek++\\NativeHost',
       manifestDir: 'C:\\Users\\contract\\AppData\\Local\\DeepSeek++\\NativeMessagingHosts',
-      manifestPath: 'C:\\Users\\contract\\AppData\\Local\\DeepSeek++\\NativeMessagingHosts\\com.deepseek_pp.shell.chrome.json',
+      manifestPath:
+        'C:\\Users\\contract\\AppData\\Local\\DeepSeek++\\NativeMessagingHosts\\com.deepseek_pp.shell.chrome.json',
       registryKey: 'HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.deepseek_pp.shell',
     },
   },
@@ -84,7 +90,8 @@ export const INSTALLER_LOCATION_FIXTURES = [
       appDataRoot: 'C:\\Users\\contract\\AppData\\Local\\DeepSeek++',
       hostInstallDir: 'C:\\Users\\contract\\AppData\\Local\\DeepSeek++\\NativeHost',
       manifestDir: 'C:\\Users\\contract\\AppData\\Local\\DeepSeek++\\NativeMessagingHosts',
-      manifestPath: 'C:\\Users\\contract\\AppData\\Local\\DeepSeek++\\NativeMessagingHosts\\com.deepseek_pp.shell.firefox.json',
+      manifestPath:
+        'C:\\Users\\contract\\AppData\\Local\\DeepSeek++\\NativeMessagingHosts\\com.deepseek_pp.shell.firefox.json',
       registryKey: 'HKCU\\Software\\Mozilla\\NativeMessagingHosts\\com.deepseek_pp.shell',
     },
   },

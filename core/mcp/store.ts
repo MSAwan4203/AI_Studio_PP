@@ -14,7 +14,6 @@ import { MCP_DEFAULT_LIMITS, MCP_DEFAULT_TIMEOUTS } from './constants';
 import { getMcpRequestTimeoutMs } from './config';
 import { createSerialOperationQueue } from '../persistence/serial-operation-queue';
 import {
-  decodeMcpStorageState,
   encodeMcpStorageState,
   MCP_SERVER_CONFIG_VERSION,
   MCP_STORAGE_KEY,
@@ -34,7 +33,9 @@ export class McpDiscoveryConfigChangedError extends Error {
   }
 }
 
-export async function getAllMcpServers(options?: { includeSecrets?: boolean }): Promise<McpServerConfig[]> {
+export async function getAllMcpServers(options?: {
+  includeSecrets?: boolean;
+}): Promise<McpServerConfig[]> {
   return mcpStorageOperations.run(async () => {
     const state = await readStateAlreadyOwned();
     const servers = [...state.servers].sort((a, b) => b.updatedAt - a.updatedAt);
@@ -62,30 +63,33 @@ export async function createMcpServer(input: McpServerCreateInput): Promise<McpS
     // configured MCP request timeout (default 120s) becomes the fallback so a
     // single Settings change widens every un-configured server.
     const defaultRequestMs = await getMcpRequestTimeoutMs();
-    const server = normalizeServerForMutation({
-      version: MCP_SERVER_CONFIG_VERSION,
-      id: crypto.randomUUID(),
-      displayName: input.displayName,
-      enabled: input.enabled ?? true,
-      transport: input.transport,
-      headers: input.headers ?? [],
-      secrets: input.secrets ?? [],
-      timeouts: input.timeouts ?? { ...MCP_DEFAULT_TIMEOUTS, requestMs: defaultRequestMs },
-      limits: input.limits ?? MCP_DEFAULT_LIMITS,
-      allowlist: input.allowlist ?? {
-        mode: 'all',
-        toolNames: [],
+    const server = normalizeServerForMutation(
+      {
+        version: MCP_SERVER_CONFIG_VERSION,
+        id: crypto.randomUUID(),
+        displayName: input.displayName,
+        enabled: input.enabled ?? true,
+        transport: input.transport,
+        headers: input.headers ?? [],
+        secrets: input.secrets ?? [],
+        timeouts: input.timeouts ?? { ...MCP_DEFAULT_TIMEOUTS, requestMs: defaultRequestMs },
+        limits: input.limits ?? MCP_DEFAULT_LIMITS,
+        allowlist: input.allowlist ?? {
+          mode: 'all',
+          toolNames: [],
+        },
+        execution: input.execution ?? {
+          mode: 'auto',
+          enabled: true,
+        },
+        status: input.enabled === false ? 'disabled' : 'unknown',
+        lastConnectedAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
       },
-      execution: input.execution ?? {
-        mode: 'auto',
-        enabled: true,
-      },
-      status: input.enabled === false ? 'disabled' : 'unknown',
-      lastConnectedAt: null,
-      lastError: null,
-      createdAt: now,
-      updatedAt: now,
-    }, defaultRequestMs);
+      defaultRequestMs,
+    );
 
     await writeStateAlreadyOwned({
       ...state,
@@ -110,12 +114,15 @@ export async function updateMcpServer(
       const nextPatch: McpServerUpdateInput = patch.secrets
         ? { ...patch, secrets: mergeRedactedSecrets(server.secrets, patch.secrets) }
         : patch;
-      const nextServer = normalizeServerForMutation({
-        ...server,
-        ...nextPatch,
-        updatedAt: Date.now(),
-        status: resolvePatchedServerStatus(server, nextPatch),
-      }, defaultRequestMs);
+      const nextServer = normalizeServerForMutation(
+        {
+          ...server,
+          ...nextPatch,
+          updatedAt: Date.now(),
+          status: resolvePatchedServerStatus(server, nextPatch),
+        },
+        defaultRequestMs,
+      );
       if (shouldInvalidateMcpToolCache(server, nextServer)) {
         cacheInvalidations.add(server.id);
         updated = {
@@ -134,9 +141,10 @@ export async function updateMcpServer(
     await writeStateAlreadyOwned({
       ...state,
       servers,
-      toolCaches: cacheInvalidations.size > 0
-        ? state.toolCaches.filter((cache) => !cacheInvalidations.has(cache.serverId))
-        : state.toolCaches,
+      toolCaches:
+        cacheInvalidations.size > 0
+          ? state.toolCaches.filter((cache) => !cacheInvalidations.has(cache.serverId))
+          : state.toolCaches,
     });
     return sanitizeMcpServerConfig(updated);
   });
@@ -221,9 +229,7 @@ export async function saveMcpDiscoveryResult(
       if (server.id !== entry.serverId) return server;
       return applyMcpServerHealthPatch(server, {
         status: entry.health.status,
-        lastConnectedAt: entry.health.status === 'ready'
-          ? entry.health.checkedAt
-          : undefined,
+        lastConnectedAt: entry.health.status === 'ready' ? entry.health.checkedAt : undefined,
         lastError: entry.health.error,
       });
     });
@@ -270,7 +276,7 @@ export function buildMcpRequestHeaders(server: McpServerConfig): Record<string, 
 }
 
 async function readStateAlreadyOwned(): Promise<McpServerStorageState> {
-  const data = await chrome.storage.local.get(MCP_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(MCP_STORAGE_KEY)) as Record<string, unknown>;
   const migration = migrateMcpStorageState(data[MCP_STORAGE_KEY]);
   if (migration.migrated) await writeStateAlreadyOwned(migration.state);
   return migration.state;
@@ -286,7 +292,7 @@ function normalizeServerForMutation(
   raw: unknown,
   defaultRequestMs: number = MCP_DEFAULT_TIMEOUTS.requestMs,
 ): McpServerConfig {
-  const value = raw && typeof raw === 'object' ? raw as Partial<McpServerConfig> : {};
+  const value = raw && typeof raw === 'object' ? (raw as Partial<McpServerConfig>) : {};
   const now = Date.now();
   const enabled = value.enabled !== false;
   const status = normalizeServerStatus(value.status, enabled);
@@ -315,11 +321,17 @@ function normalizeServerForMutation(
       discoveryMs: positiveNumber(value.timeouts?.discoveryMs, MCP_DEFAULT_TIMEOUTS.discoveryMs),
     },
     limits: {
-      maxResultBytes: positiveNumber(value.limits?.maxResultBytes, MCP_DEFAULT_LIMITS.maxResultBytes),
+      maxResultBytes: positiveNumber(
+        value.limits?.maxResultBytes,
+        MCP_DEFAULT_LIMITS.maxResultBytes,
+      ),
       maxToolCount: positiveNumber(value.limits?.maxToolCount, MCP_DEFAULT_LIMITS.maxToolCount),
     },
     allowlist: {
-      mode: value.allowlist?.mode === 'allow' || value.allowlist?.mode === 'deny' ? value.allowlist.mode : 'all',
+      mode:
+        value.allowlist?.mode === 'allow' || value.allowlist?.mode === 'deny'
+          ? value.allowlist.mode
+          : 'all',
       toolNames: stringArrayValue(value.allowlist?.toolNames),
     },
     execution: {
@@ -360,9 +372,8 @@ function applyMcpServerHealthPatch(
   return {
     ...server,
     status: resolveMcpServerHealthStatus(server, patch),
-    lastConnectedAt: patch.lastConnectedAt === undefined
-      ? server.lastConnectedAt
-      : patch.lastConnectedAt,
+    lastConnectedAt:
+      patch.lastConnectedAt === undefined ? server.lastConnectedAt : patch.lastConnectedAt,
     lastError: patch.lastError === undefined ? server.lastError : patch.lastError,
     updatedAt: Date.now(),
   };
@@ -383,14 +394,19 @@ function redactSecret(secret: McpSecretValue): McpSecretValue {
   };
 }
 
-function mergeRedactedSecrets(previous: McpSecretValue[], next: McpSecretValue[]): McpSecretValue[] {
+function mergeRedactedSecrets(
+  previous: McpSecretValue[],
+  next: McpSecretValue[],
+): McpSecretValue[] {
   const usedPreviousIndexes = new Set<number>();
   return next.map((incoming) => {
     const secret = ensureSecretId(incoming);
     if (secret.value !== REDACTED_SECRET_VALUE) return secret;
 
     const idMatchIndex = secret.id
-      ? previous.findIndex((item, index) => item.id === secret.id && !usedPreviousIndexes.has(index))
+      ? previous.findIndex(
+          (item, index) => item.id === secret.id && !usedPreviousIndexes.has(index),
+        )
       : -1;
     const idMatch = idMatchIndex >= 0 ? previous[idMatchIndex] : undefined;
     if (idMatch) {
@@ -400,7 +416,9 @@ function mergeRedactedSecrets(previous: McpSecretValue[], next: McpSecretValue[]
 
     const metadataMatches = previous
       .map((item, index) => ({ item, index }))
-      .filter(({ item, index }) => !usedPreviousIndexes.has(index) && secretMetadataMatches(secret, item));
+      .filter(
+        ({ item, index }) => !usedPreviousIndexes.has(index) && secretMetadataMatches(secret, item),
+      );
     const metadataMatch = metadataMatches.length === 1 ? metadataMatches[0] : undefined;
     if (metadataMatch) {
       usedPreviousIndexes.add(metadataMatch.index);
@@ -419,9 +437,11 @@ function ensureSecretId(secret: McpSecretValue): McpSecretValue {
 }
 
 function secretMetadataMatches(left: McpSecretValue, right: McpSecretValue): boolean {
-  return left.kind === right.kind &&
+  return (
+    left.kind === right.kind &&
     stringValue(left.headerName) === stringValue(right.headerName) &&
-    stringValue(left.username) === stringValue(right.username);
+    stringValue(left.username) === stringValue(right.username)
+  );
 }
 
 function shouldInvalidateMcpToolCache(previous: McpServerConfig, next: McpServerConfig): boolean {
@@ -456,14 +476,16 @@ function mcpDiscoveryFingerprint(server: McpServerConfig): string {
 }
 
 function canonicalStringRecord(value: Record<string, string> | undefined): Record<string, string> {
-  return Object.fromEntries(Object.entries(value ?? {}).sort(([left], [right]) => left.localeCompare(right)));
+  return Object.fromEntries(
+    Object.entries(value ?? {}).sort(([left], [right]) => left.localeCompare(right)),
+  );
 }
 
 function headerArrayValue(value: unknown): McpHeaderValue[] {
   if (!Array.isArray(value)) return [];
   return value
     .map((item) => {
-      const header = item && typeof item === 'object' ? item as Partial<McpHeaderValue> : {};
+      const header = item && typeof item === 'object' ? (item as Partial<McpHeaderValue>) : {};
       return {
         name: stringValue(header.name),
         value: stringValue(header.value),
@@ -476,8 +498,9 @@ function secretArrayValue(value: unknown): McpSecretValue[] {
   if (!Array.isArray(value)) return [];
   return value
     .map((item) => {
-      const secret = item && typeof item === 'object' ? item as Partial<McpSecretValue> : {};
-      const kind: McpServerSecretKind = secret.kind === 'basic' || secret.kind === 'header' ? secret.kind : 'bearer';
+      const secret = item && typeof item === 'object' ? (item as Partial<McpSecretValue>) : {};
+      const kind: McpServerSecretKind =
+        secret.kind === 'basic' || secret.kind === 'header' ? secret.kind : 'bearer';
       return {
         id: stringValue(secret.id) || crypto.randomUUID(),
         kind,
@@ -494,13 +517,16 @@ function stringValue(value: unknown): string {
 }
 
 function stringArrayValue(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
 }
 
 function stringRecordValue(value: unknown): Record<string, string> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
-  const entries = Object.entries(value as Record<string, unknown>)
-    .filter((entry): entry is [string, string] => typeof entry[1] === 'string');
+  const entries = Object.entries(value as Record<string, unknown>).filter(
+    (entry): entry is [string, string] => typeof entry[1] === 'string',
+  );
   return Object.fromEntries(entries);
 }
 
