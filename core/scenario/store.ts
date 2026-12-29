@@ -7,6 +7,7 @@ import {
 import { scenarioCodec } from './codec';
 
 export const SCENARIO_STORAGE_KEY = 'scenarioConfigs';
+const SCENARIO_MAX_QUOTA_RATIO = 0.25;
 
 const BUILT_IN_SCENARIOS: ScenarioConfig[] = [
   { id: 'summarize', label: '总结', template: '请用简洁的语言总结以下内容：\n\n{text}', builtIn: true, enabled: true },
@@ -18,7 +19,10 @@ const scenarioRepository = createVersionedRepository({
   label: 'scenarios',
   createDefault: getDefaultScenarios,
   codec: scenarioCodec,
-  storage: createChromeStorageSlot(SCENARIO_STORAGE_KEY),
+  storage: createChromeStorageSlot(SCENARIO_STORAGE_KEY, {
+    maxQuotaRatio: SCENARIO_MAX_QUOTA_RATIO,
+  }),
+  lock: withSyncLocalStateLock,
 });
 
 export function getDefaultScenarios(): ScenarioConfig[] {
@@ -30,26 +34,30 @@ export async function getAllScenarios(): Promise<ScenarioConfig[]> {
 }
 
 export async function saveScenario(config: ScenarioConfig): Promise<void> {
-  await withSyncLocalStateLock(async () => {
-    const all = mergeSavedScenarios(await scenarioRepository.readAlreadyLocked());
+  await scenarioRepository.mutate((saved) => {
+    const all = mergeSavedScenarios(saved);
     const idx = all.findIndex((s) => s.id === config.id);
     if (idx >= 0) all[idx] = { ...all[idx], ...config };
     else all.push(config);
-    await scenarioRepository.writeAfterReadAlreadyLocked(all);
+    return { nextState: all, result: undefined, changed: true };
   });
 }
 
 export async function deleteScenario(id: string): Promise<void> {
   if (BUILT_IN_SCENARIOS.some((s) => s.id === id)) return; // cannot delete built-in
-  await withSyncLocalStateLock(async () => {
-    const all = mergeSavedScenarios(await scenarioRepository.readAlreadyLocked());
-    await scenarioRepository.writeAfterReadAlreadyLocked(all.filter((s) => s.id !== id));
+  await scenarioRepository.mutate((saved) => {
+    const all = mergeSavedScenarios(saved);
+    return {
+      nextState: all.filter((s) => s.id !== id),
+      result: undefined,
+      changed: true,
+    };
   });
 }
 
 export async function addCustomScenario(label: string, template: string): Promise<ScenarioConfig> {
-  return withSyncLocalStateLock(async () => {
-    const all = mergeSavedScenarios(await scenarioRepository.readAlreadyLocked());
+  return scenarioRepository.mutate((saved) => {
+    const all = mergeSavedScenarios(saved);
     const config: ScenarioConfig = {
       id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       label,
@@ -58,8 +66,7 @@ export async function addCustomScenario(label: string, template: string): Promis
       enabled: true,
     };
     all.push(config);
-    await scenarioRepository.writeAfterReadAlreadyLocked(all);
-    return config;
+    return { nextState: all, result: config, changed: true };
   });
 }
 

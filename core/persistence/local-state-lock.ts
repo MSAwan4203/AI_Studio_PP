@@ -1,7 +1,21 @@
 import { createSerialOperationQueue } from './serial-operation-queue';
 
 const localStateOperations = createSerialOperationQueue();
+const batchSealers = new Set<() => void>();
 let requiredRecovery: (() => Promise<void>) | null = null;
+
+export function registerLocalStateBatchSealer(seal: () => void): () => void {
+  batchSealers.add(seal);
+  return () => {
+    batchSealers.delete(seal);
+  };
+}
+
+function sealPendingLocalStateBatches(): void {
+  for (const seal of batchSealers) {
+    seal();
+  }
+}
 
 export function requireLocalStateRecovery(recover: () => Promise<void>): void {
   requiredRecovery = recover;
@@ -19,6 +33,14 @@ export async function recoverRequiredLocalStateAlreadyLocked(): Promise<void> {
 }
 
 export function withSyncLocalStateLock<T>(operation: () => Promise<T>): Promise<T> {
+  sealPendingLocalStateBatches();
+  return enqueueLocalStateOperation(async () => {
+    await recoverRequiredLocalStateAlreadyLocked();
+    return operation();
+  });
+}
+
+export function withSyncLocalStateLockForBatch<T>(operation: () => Promise<T>): Promise<T> {
   return enqueueLocalStateOperation(async () => {
     await recoverRequiredLocalStateAlreadyLocked();
     return operation();
@@ -26,6 +48,7 @@ export function withSyncLocalStateLock<T>(operation: () => Promise<T>): Promise<
 }
 
 export function withSyncLocalStateRecoveryLock<T>(operation: () => Promise<T>): Promise<T> {
+  sealPendingLocalStateBatches();
   return enqueueLocalStateOperation(operation);
 }
 

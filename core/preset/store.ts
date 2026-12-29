@@ -14,12 +14,15 @@ import {
 
 export const PRESETS_STORAGE_KEY = 'deepseek_pp_presets';
 export const ACTIVE_PRESET_STORAGE_KEY = 'deepseek_pp_active_preset_id';
+const PRESETS_MAX_QUOTA_RATIO = 0.25;
 
 const presetRepository = createVersionedRepository({
   label: 'presets',
   createDefault: () => [],
   codec: presetCollectionCodec,
-  storage: createChromeStorageSlot(PRESETS_STORAGE_KEY),
+  storage: createChromeStorageSlot(PRESETS_STORAGE_KEY, {
+    maxQuotaRatio: PRESETS_MAX_QUOTA_RATIO,
+  }),
 });
 const activePresetStorage = createChromeStorageSlot(ACTIVE_PRESET_STORAGE_KEY);
 
@@ -32,9 +35,8 @@ export async function getAllPresetsAlreadyLocked(): Promise<SystemPromptPreset[]
 }
 
 export async function savePreset(preset: SystemPromptPreset): Promise<void> {
-  await withSyncLocalStateLock(async () => {
+  await presetRepository.mutate((presets) => {
     const decoded = decodePreset(preset, 'preset');
-    const presets = await getAllPresetsAlreadyLocked();
     const matchingIndexes = presets
       .map((item, index) => item.id === decoded.id ? index : -1)
       .filter((index) => index >= 0);
@@ -48,7 +50,11 @@ export async function savePreset(preset: SystemPromptPreset): Promise<void> {
     } else {
       next.push(decoded);
     }
-    await presetRepository.writeAfterReadAlreadyLocked(next);
+    return {
+      nextState: next,
+      result: undefined,
+      changed: true,
+    };
   });
 }
 

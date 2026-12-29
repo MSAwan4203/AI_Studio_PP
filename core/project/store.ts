@@ -24,12 +24,16 @@ import {
 } from './codec';
 
 export const PROJECT_CONTEXT_STORAGE_KEY = 'deepseek_pp_project_context';
+const PROJECT_CONTEXT_MAX_QUOTA_RATIO = 0.25;
 
 const projectContextRepository = createVersionedRepository({
   label: 'projectContext',
   createDefault: createEmptyProjectContextState,
   codec: projectContextCodec,
-  storage: createChromeStorageSlot(PROJECT_CONTEXT_STORAGE_KEY),
+  storage: createChromeStorageSlot(PROJECT_CONTEXT_STORAGE_KEY, {
+    maxQuotaRatio: PROJECT_CONTEXT_MAX_QUOTA_RATIO,
+  }),
+  lock: withSyncLocalStateLock,
 });
 
 export async function getProjectContextState(): Promise<ProjectContextState> {
@@ -49,7 +53,7 @@ async function writeProjectContextState(state: ProjectContextState): Promise<voi
 }
 
 export async function createProjectContext(input: ProjectContextCreateInput): Promise<ProjectContext> {
-  return withProjectMutation(async (state) => {
+  return projectContextRepository.mutate((state) => {
     const now = Date.now();
     const project: ProjectContext = {
       id: crypto.randomUUID(),
@@ -59,11 +63,14 @@ export async function createProjectContext(input: ProjectContextCreateInput): Pr
       createdAt: now,
       updatedAt: now,
     };
-    await writeProjectContextState({
-      ...state,
-      projects: [...state.projects, project],
-    });
-    return project;
+    return {
+      nextState: {
+        ...state,
+        projects: [...state.projects, project],
+      },
+      result: project,
+      changed: true,
+    };
   });
 }
 
@@ -71,7 +78,7 @@ export async function updateProjectContext(
   projectId: string,
   patch: ProjectContextUpdateInput,
 ): Promise<ProjectContext> {
-  return withProjectMutation(async (state) => {
+  return projectContextRepository.mutate((state) => {
     const project = state.projects.find((item) => item.id === projectId);
     if (!project) throw new Error(`Project not found: ${projectId}`);
 
@@ -83,11 +90,14 @@ export async function updateProjectContext(
       updatedAt: Date.now(),
     };
 
-    await writeProjectContextState({
-      ...state,
-      projects: state.projects.map((item) => item.id === projectId ? nextProject : item),
-    });
-    return nextProject;
+    return {
+      nextState: {
+        ...state,
+        projects: state.projects.map((item) => item.id === projectId ? nextProject : item),
+      },
+      result: nextProject,
+      changed: true,
+    };
   });
 }
 
@@ -118,14 +128,14 @@ export async function addConversationToProject(
   projectId: string,
   input: ProjectConversationInput,
 ): Promise<ProjectConversation> {
-  return withProjectMutation((state) => addConversationToProjectState(state, projectId, input));
+  return projectContextRepository.mutate((state) => addConversationToProjectState(state, projectId, input));
 }
 
-async function addConversationToProjectState(
+function addConversationToProjectState(
   state: ProjectContextState,
   projectId: string,
   input: ProjectConversationInput,
-): Promise<ProjectConversation> {
+): { nextState: ProjectContextState; result: ProjectConversation; changed: boolean } {
   const project = state.projects.find((item) => item.id === projectId);
   if (!project) throw new Error(`Project not found: ${projectId}`);
 
@@ -141,26 +151,28 @@ async function addConversationToProjectState(
     lastSeenAt: now,
   };
 
-  await writeProjectContextState({
-    ...state,
-    projects: state.projects.map((item) => item.id === projectId ? { ...item, updatedAt: now } : item),
-    conversations: [
-      ...state.conversations.filter((item) => item.conversationId !== conversationId),
-      conversation,
-    ],
-    pendingProjectId: state.pendingProjectId === projectId ? null : state.pendingProjectId,
-  });
-
-  return conversation;
+  return {
+    nextState: {
+      ...state,
+      projects: state.projects.map((item) => item.id === projectId ? { ...item, updatedAt: now } : item),
+      conversations: [
+        ...state.conversations.filter((item) => item.conversationId !== conversationId),
+        conversation,
+      ],
+      pendingProjectId: state.pendingProjectId === projectId ? null : state.pendingProjectId,
+    },
+    result: conversation,
+    changed: true,
+  };
 }
 
 export async function refreshProjectConversation(
   input: ProjectConversationInput,
 ): Promise<ProjectConversation | null> {
-  return withProjectMutation(async (state) => {
+  return projectContextRepository.mutate((state) => {
     const conversationId = requiredTrimmed(input.conversationId, 'Conversation id');
     const existing = state.conversations.find((item) => item.conversationId === conversationId);
-    if (!existing) return null;
+    if (!existing) return { nextState: state, result: null, changed: false };
 
     const now = Date.now();
     const conversation: ProjectConversation = {
@@ -170,53 +182,59 @@ export async function refreshProjectConversation(
       lastSeenAt: now,
     };
 
-    await writeProjectContextState({
-      ...state,
-      projects: state.projects.map((item) => item.id === existing.projectId ? { ...item, updatedAt: now } : item),
-      conversations: state.conversations.map((item) => item.conversationId === conversationId ? conversation : item),
-    });
-    return conversation;
+    return {
+      nextState: {
+        ...state,
+        projects: state.projects.map((item) => item.id === existing.projectId ? { ...item, updatedAt: now } : item),
+        conversations: state.conversations.map((item) => item.conversationId === conversationId ? conversation : item),
+      },
+      result: conversation,
+      changed: true,
+    };
   });
 }
 
 export async function removeConversationFromProject(conversationId: string): Promise<void> {
-  await withProjectMutation(async (state) => {
-    await writeProjectContextState({
+  await projectContextRepository.mutate((state) => ({
+    nextState: {
       ...state,
       conversations: state.conversations.filter((item) => item.conversationId !== conversationId),
-    });
-  });
+    },
+    result: undefined,
+    changed: true,
+  }));
 }
 
 export async function setPendingProjectContext(projectId: string | null): Promise<void> {
-  await withProjectMutation(async (state) => {
+  await projectContextRepository.mutate((state) => {
     const exists = projectId === null || state.projects.some((project) => project.id === projectId);
     if (!exists) throw new Error(`Project not found: ${projectId}`);
-    await writeProjectContextState({
-      ...state,
-      pendingProjectId: projectId,
-    });
+    return {
+      nextState: {
+        ...state,
+        pendingProjectId: projectId,
+      },
+      result: undefined,
+      changed: true,
+    };
   });
 }
 
 export async function bindPendingProjectConversation(
   input: ProjectConversationInput,
 ): Promise<ProjectConversation | null> {
-  return withProjectMutation(async (state) => {
-    if (!state.pendingProjectId) return null;
+  return projectContextRepository.mutate((state) => {
+    if (!state.pendingProjectId) return { nextState: state, result: null, changed: false };
     const projectExists = state.projects.some((project) => project.id === state.pendingProjectId);
     if (!projectExists) {
-      await writeProjectContextState({ ...state, pendingProjectId: null });
-      return null;
+      return {
+        nextState: { ...state, pendingProjectId: null },
+        result: null,
+        changed: true,
+      };
     }
     return addConversationToProjectState(state, state.pendingProjectId, input);
   });
-}
-
-function withProjectMutation<T>(
-  operation: (state: ProjectContextState) => Promise<T>,
-): Promise<T> {
-  return withSyncLocalStateLock(async () => operation(await projectContextRepository.readAlreadyLocked()));
 }
 
 export async function getProjectForConversation(conversationId: string): Promise<ProjectContext | null> {

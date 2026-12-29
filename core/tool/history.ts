@@ -1,6 +1,10 @@
 import type { ToolCall, ToolCallHistoryRecord, ToolExecutionTrigger, ToolResult } from './types';
 import { decodeToolCallHistory, encodeToolCallHistory } from './history-codec';
 import { createCoalescingMutationQueue } from '../persistence/coalescing-mutation-queue';
+import {
+  getStorageKeyBudgetBytes,
+  measureStorageEntryBytes,
+} from '../persistence/storage-quota';
 
 export const TOOL_HISTORY_STORAGE_KEY = 'deepseek_pp_tool_history';
 // Lowered from 200 → 100. Each record carries detail/output snapshots, and each
@@ -9,9 +13,10 @@ export const TOOL_HISTORY_STORAGE_KEY = 'deepseek_pp_tool_history';
 // (10 MB), which then failed on every subsequent write (issue #297). 100
 // trimmed records keep the working set well under quota.
 const MAX_HISTORY = 100;
-// Reserve headroom so other storage keys (memories, skills, settings) are not
-// evicted when tool history grows. 0.75 of the per-key budget.
-const HISTORY_BUDGET_RATIO = 0.75;
+// Cap tool history to at most 50% of QUOTA_BYTES even when other keys are
+// empty; dynamic headroom from getBytesInUse() further shrinks this whenever
+// other stores occupy storage.
+const TOOL_HISTORY_MAX_QUOTA_RATIO = 0.5;
 type ToolHistoryMutation = {
   call: ToolCall;
   result: ToolResult;
@@ -33,21 +38,22 @@ export async function appendToolCallHistory(
 async function persistToolHistoryBurst(
   mutations: readonly ToolHistoryMutation[],
 ): Promise<ToolCallHistoryRecord[]> {
-  let history = orderToolCallHistory(await readToolCallHistoryAlreadyOwned());
+  const existing = orderToolCallHistory(await readToolCallHistoryAlreadyOwned());
   const results: ToolCallHistoryRecord[] = [];
-  const budgetBytes = getHistoryBudgetBytes();
   for (const { call, result, source } of mutations) {
-    const record: ToolCallHistoryRecord = {
+    results.push({
       id: crypto.randomUUID(),
       call: sanitizeCall(call),
       result: sanitizeResult(result),
       source,
       createdAt: Date.now(),
-    };
-    history = trimToFit([record, ...history.slice(0, MAX_HISTORY)], budgetBytes)
-      .slice(0, MAX_HISTORY);
-    results.push(record);
+    });
   }
+  const combined = [...[...results].reverse(), ...existing].slice(0, MAX_HISTORY);
+  const budgetBytes = await getStorageKeyBudgetBytes(TOOL_HISTORY_STORAGE_KEY, {
+    maxQuotaRatio: TOOL_HISTORY_MAX_QUOTA_RATIO,
+  });
+  const history = trimToFit(combined, budgetBytes);
   await chrome.storage.local.set({
     [TOOL_HISTORY_STORAGE_KEY]: encodeToolCallHistory(history),
   });
@@ -120,19 +126,24 @@ function truncateString(value: string | undefined, maxLength: number): string | 
  * always retained so the current execution is never lost.
  */
 function trimToFit(records: ToolCallHistoryRecord[], budgetBytes: number): ToolCallHistoryRecord[] {
-  let candidate = records;
-  while (candidate.length > 1) {
-    const serialized = JSON.stringify(candidate);
-    if (new Blob([serialized]).size <= budgetBytes) return candidate;
-    // Drop oldest (highest index after we prepended the newest at index 0).
-    candidate = candidate.slice(0, -1);
-  }
-  return candidate;
-}
+  if (records.length <= 1) return records;
+  const fits = (count: number): boolean => (
+    measureStorageEntryBytes(TOOL_HISTORY_STORAGE_KEY, encodeToolCallHistory(records.slice(0, count))) <= budgetBytes
+  );
+  if (fits(records.length)) return records;
 
-function getHistoryBudgetBytes(): number {
-  // chrome.storage.local.QUOTA_BYTES is 10 MB (10,485,760) for unpacked/packed
-  // extensions; fall back to that constant if the runtime does not expose it.
-  const quota = (chrome.storage.local.QUOTA_BYTES as number | undefined) ?? 10_485_760;
-  return Math.floor(quota * HISTORY_BUDGET_RATIO);
+  // Binary search for the largest prefix (at least 1 newest record) that fits.
+  let low = 1;
+  let high = records.length - 1;
+  let best = 1;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    if (fits(mid)) {
+      best = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
+  }
+  return records.slice(0, best);
 }

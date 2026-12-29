@@ -1,6 +1,7 @@
 import type { GitHubSkillSource, LocalSkillSource, Skill, SkillImportSource } from '../types';
 import { DEFAULT_LOCALE, type SupportedLocale } from '../i18n/background';
 import { withSyncLocalStateLock } from '../persistence/local-state-lock';
+import { assertStoragePatchWithinBudget } from '../persistence/storage-quota';
 import {
   createChromeStorageSlot,
   createVersionedRepository,
@@ -26,19 +27,25 @@ const BUNDLED_ENABLED_STORAGE_KEY = 'deepseek_pp_bundled_skill_enabled';
 const BUNDLED_SKILL_ORDER_ANCHOR = 'shell';
 
 const TOGGLEABLE_BUNDLED_SKILL_SOURCES = new Set(['third-party', 'official']);
+const SKILLS_MAX_QUOTA_RATIO = 0.25;
+const SKILL_SOURCES_MAX_QUOTA_RATIO = 0.25;
 
 const userSkillRepository = createVersionedRepository({
   label: 'skills',
   createDefault: () => [],
   codec: userSkillCollectionCodec,
-  storage: createChromeStorageSlot(SKILLS_STORAGE_KEY),
+  storage: createChromeStorageSlot(SKILLS_STORAGE_KEY, {
+    maxQuotaRatio: SKILLS_MAX_QUOTA_RATIO,
+  }),
 });
 
 const skillSourceRepository = createVersionedRepository({
   label: 'skillSources',
   createDefault: () => [],
   codec: skillSourceCollectionCodec,
-  storage: createChromeStorageSlot(SKILL_SOURCES_STORAGE_KEY),
+  storage: createChromeStorageSlot(SKILL_SOURCES_STORAGE_KEY, {
+    maxQuotaRatio: SKILL_SOURCES_MAX_QUOTA_RATIO,
+  }),
 });
 
 export interface ImportedSkillMutationResult {
@@ -111,14 +118,13 @@ export async function getUserSkillsAlreadyLocked(): Promise<Skill[]> {
 }
 
 export async function saveSkill(skill: Skill, previousName?: string): Promise<void> {
-  await withSyncLocalStateLock(async () => {
+  await userSkillRepository.mutate((userSkills) => {
     if (previousName !== undefined) requireNonEmptyString(previousName, 'Previous Skill name');
     const incomingSkill = decodeUserSkill({
       ...skill,
       source: 'custom',
       enabled: skill.enabled === undefined ? true : skill.enabled,
     }, 'skill');
-    const userSkills = await getUserSkillsAlreadyLocked();
     const custom = userSkills.filter((s) => s.source === 'custom');
     const namesToReplace = new Set<string>([incomingSkill.name]);
     if (previousName) namesToReplace.add(previousName);
@@ -144,7 +150,11 @@ export async function saveSkill(skill: Skill, previousName?: string): Promise<vo
     } else {
       next.push(savedSkill);
     }
-    await userSkillRepository.writeAfterReadAlreadyLocked([...next, ...remote]);
+    return {
+      nextState: [...next, ...remote],
+      result: undefined,
+      changed: true,
+    };
   });
 }
 
@@ -236,6 +246,7 @@ async function setSkillsEnabledUnlocked(updates: Array<{ name: string; enabled: 
     },
   };
   if (userSkillsChanged) patch[SKILLS_STORAGE_KEY] = userSkillCollectionCodec.encode(next);
+  await assertStoragePatchWithinBudget(patch, { maxQuotaRatio: SKILLS_MAX_QUOTA_RATIO });
   await chrome.storage.local.set({
     ...patch,
   });
@@ -271,16 +282,18 @@ export async function updateGitHubSkillSourceLastCheckedAt(
 ): Promise<GitHubSkillSource> {
   requireNonEmptyString(sourceId, 'Skill source id');
   if (!Number.isFinite(lastCheckedAt)) throw new Error('Skill source lastCheckedAt must be finite');
-  return withSyncLocalStateLock(async () => {
-    const sources = await getAllSkillSourcesAlreadyLocked();
+  return skillSourceRepository.mutate((sources) => {
     const source = findUniqueSourceById(sources, sourceId);
     if (!source || source.provider !== 'github') throw new Error('GitHub Skill source was not found');
     const index = sources.indexOf(source);
     const updated = decodeGitHubSkillSource({ ...source, lastCheckedAt }, 'skillSource');
     const next = [...sources];
     next[index] = updated;
-    await skillSourceRepository.writeAfterReadAlreadyLocked(next);
-    return updated;
+    return {
+      nextState: next,
+      result: updated,
+      changed: true,
+    };
   });
 }
 

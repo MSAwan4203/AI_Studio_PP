@@ -12,7 +12,8 @@ import type {
 } from './types';
 import { MCP_DEFAULT_LIMITS, MCP_DEFAULT_TIMEOUTS } from './constants';
 import { getMcpRequestTimeoutMs } from './config';
-import { createSerialOperationQueue } from '../persistence/serial-operation-queue';
+import { createCoalescingMutationQueue } from '../persistence/coalescing-mutation-queue';
+import { assertStorageEntryWithinBudget } from '../persistence/storage-quota';
 import {
   decodeMcpStorageState,
   encodeMcpStorageState,
@@ -22,7 +23,26 @@ import {
 } from './storage-codec';
 
 const REDACTED_SECRET_VALUE = '********';
-const mcpStorageOperations = createSerialOperationQueue();
+const MCP_MAX_QUOTA_RATIO = 0.25;
+
+type McpMutation = (state: McpServerStorageState) => Promise<{
+  nextState: McpServerStorageState;
+  result: unknown;
+  changed: boolean;
+}> | {
+  nextState: McpServerStorageState;
+  result: unknown;
+  changed: boolean;
+};
+
+type McpMutationOutcome =
+  | { ok: true; value: unknown }
+  | { ok: false; error: unknown };
+
+const mcpStorageOperations = createCoalescingMutationQueue<
+  McpMutation,
+  McpMutationOutcome
+>(persistMcpBurst);
 
 export class McpDiscoveryConfigChangedError extends Error {
   readonly code = 'mcp_discovery_config_changed';
@@ -35,7 +55,7 @@ export class McpDiscoveryConfigChangedError extends Error {
 }
 
 export async function getAllMcpServers(options?: { includeSecrets?: boolean }): Promise<McpServerConfig[]> {
-  return mcpStorageOperations.run(async () => {
+  return mcpStorageOperations.barrier(async () => {
     const state = await readStateAlreadyOwned();
     const servers = [...state.servers].sort((a, b) => b.updatedAt - a.updatedAt);
     return options?.includeSecrets ? servers : servers.map(sanitizeMcpServerConfig);
@@ -46,7 +66,7 @@ export async function getMcpServerById(
   id: McpServerId,
   options?: { includeSecrets?: boolean },
 ): Promise<McpServerConfig | null> {
-  return mcpStorageOperations.run(async () => {
+  return mcpStorageOperations.barrier(async () => {
     const state = await readStateAlreadyOwned();
     const server = state.servers.find((item) => item.id === id) ?? null;
     if (!server) return null;
@@ -55,8 +75,7 @@ export async function getMcpServerById(
 }
 
 export async function createMcpServer(input: McpServerCreateInput): Promise<McpServerConfig> {
-  return mcpStorageOperations.run(async () => {
-    const state = await readStateAlreadyOwned();
+  return mutateMcpState(async (state) => {
     const now = Date.now();
     // When a server does not declare its own request timeout, the globally
     // configured MCP request timeout (default 120s) becomes the fallback so a
@@ -87,12 +106,14 @@ export async function createMcpServer(input: McpServerCreateInput): Promise<McpS
       updatedAt: now,
     }, defaultRequestMs);
 
-    await writeStateAlreadyOwned({
-      ...state,
-      servers: [server, ...state.servers.filter((item) => item.id !== server.id)],
-    });
-
-    return sanitizeMcpServerConfig(server);
+    return {
+      nextState: {
+        ...state,
+        servers: [server, ...state.servers.filter((item) => item.id !== server.id)],
+      },
+      result: sanitizeMcpServerConfig(server),
+      changed: true,
+    };
   });
 }
 
@@ -100,8 +121,7 @@ export async function updateMcpServer(
   id: McpServerId,
   patch: McpServerUpdateInput,
 ): Promise<McpServerConfig | null> {
-  return mcpStorageOperations.run(async () => {
-    const state = await readStateAlreadyOwned();
+  return mutateMcpState(async (state) => {
     let updated: McpServerConfig | null = null;
     const cacheInvalidations = new Set<McpServerId>();
     const defaultRequestMs = await getMcpRequestTimeoutMs();
@@ -130,15 +150,18 @@ export async function updateMcpServer(
       return updated;
     });
 
-    if (!updated) return null;
-    await writeStateAlreadyOwned({
-      ...state,
-      servers,
-      toolCaches: cacheInvalidations.size > 0
-        ? state.toolCaches.filter((cache) => !cacheInvalidations.has(cache.serverId))
-        : state.toolCaches,
-    });
-    return sanitizeMcpServerConfig(updated);
+    if (!updated) return { nextState: state, result: null, changed: false };
+    return {
+      nextState: {
+        ...state,
+        servers,
+        toolCaches: cacheInvalidations.size > 0
+          ? state.toolCaches.filter((cache) => !cacheInvalidations.has(cache.serverId))
+          : state.toolCaches,
+      },
+      result: sanitizeMcpServerConfig(updated),
+      changed: true,
+    };
   });
 }
 
@@ -147,8 +170,7 @@ export async function updateMcpServerHealth(
   id: McpServerId,
   patch: Partial<Pick<McpServerConfig, 'status' | 'lastConnectedAt' | 'lastError'>>,
 ): Promise<McpServerConfig | null> {
-  return mcpStorageOperations.run(async () => {
-    const state = await readStateAlreadyOwned();
+  return mutateMcpState((state) => {
     let updated: McpServerConfig | null = null;
     const servers = state.servers.map((server) => {
       if (server.id !== id) return server;
@@ -156,45 +178,50 @@ export async function updateMcpServerHealth(
       return updated;
     });
 
-    if (!updated) return null;
-    await writeStateAlreadyOwned({ ...state, servers });
-    return sanitizeMcpServerConfig(updated);
+    if (!updated) return { nextState: state, result: null, changed: false };
+    return {
+      nextState: { ...state, servers },
+      result: sanitizeMcpServerConfig(updated),
+      changed: true,
+    };
   });
 }
 
 export async function deleteMcpServer(id: McpServerId): Promise<void> {
-  await mcpStorageOperations.run(async () => {
-    const state = await readStateAlreadyOwned();
-    await writeStateAlreadyOwned({
+  await mutateMcpState((state) => ({
+    nextState: {
       ...state,
       servers: state.servers.filter((server) => server.id !== id),
       toolCaches: state.toolCaches.filter((cache) => cache.serverId !== id),
-    });
-  });
+    },
+    result: undefined,
+    changed: true,
+  }));
 }
 
 export async function getMcpToolCache(serverId: McpServerId): Promise<McpToolCacheEntry | null> {
-  return mcpStorageOperations.run(async () => {
+  return mcpStorageOperations.barrier(async () => {
     const state = await readStateAlreadyOwned();
     return state.toolCaches.find((cache) => cache.serverId === serverId) ?? null;
   });
 }
 
 export async function getAllMcpToolCaches(): Promise<McpToolCacheEntry[]> {
-  return mcpStorageOperations.run(async () => {
+  return mcpStorageOperations.barrier(async () => {
     const state = await readStateAlreadyOwned();
     return [...state.toolCaches].sort((a, b) => b.refreshedAt - a.refreshedAt);
   });
 }
 
 export async function saveMcpToolCache(entry: McpToolCacheEntry): Promise<void> {
-  await mcpStorageOperations.run(async () => {
-    const state = await readStateAlreadyOwned();
-    await writeStateAlreadyOwned({
+  await mutateMcpState((state) => ({
+    nextState: {
       ...state,
       toolCaches: [entry, ...state.toolCaches.filter((cache) => cache.serverId !== entry.serverId)],
-    });
-  });
+    },
+    result: undefined,
+    changed: true,
+  }));
 }
 
 /**
@@ -207,8 +234,7 @@ export async function saveMcpDiscoveryResult(
   entry: McpToolCacheEntry,
   expectedServer: McpServerConfig,
 ): Promise<void> {
-  await mcpStorageOperations.run(async () => {
-    const state = await readStateAlreadyOwned();
+  await mutateMcpState((state) => {
     const currentServer = state.servers.find((server) => server.id === entry.serverId);
     if (!currentServer) {
       throw new Error(`MCP server not found during discovery commit: ${entry.serverId}`);
@@ -228,22 +254,27 @@ export async function saveMcpDiscoveryResult(
       });
     });
 
-    await writeStateAlreadyOwned({
-      ...state,
-      servers,
-      toolCaches: [entry, ...state.toolCaches.filter((cache) => cache.serverId !== entry.serverId)],
-    });
+    return {
+      nextState: {
+        ...state,
+        servers,
+        toolCaches: [entry, ...state.toolCaches.filter((cache) => cache.serverId !== entry.serverId)],
+      },
+      result: undefined,
+      changed: true,
+    };
   });
 }
 
 export async function clearMcpToolCache(serverId: McpServerId): Promise<void> {
-  await mcpStorageOperations.run(async () => {
-    const state = await readStateAlreadyOwned();
-    await writeStateAlreadyOwned({
+  await mutateMcpState((state) => ({
+    nextState: {
       ...state,
       toolCaches: state.toolCaches.filter((cache) => cache.serverId !== serverId),
-    });
-  });
+    },
+    result: undefined,
+    changed: true,
+  }));
 }
 
 export function sanitizeMcpServerConfig(server: McpServerConfig): McpServerConfig {
@@ -276,9 +307,53 @@ async function readStateAlreadyOwned(): Promise<McpServerStorageState> {
   return migration.state;
 }
 
+async function persistMcpBurst(
+  mutations: readonly McpMutation[],
+): Promise<McpMutationOutcome[]> {
+  let currentState = await readStateAlreadyOwned();
+  let changed = false;
+  const outcomes: McpMutationOutcome[] = [];
+
+  for (const mutation of mutations) {
+    try {
+      const outcome = await mutation(currentState);
+      currentState = outcome.nextState;
+      if (outcome.changed) changed = true;
+      outcomes.push({ ok: true, value: outcome.result });
+    } catch (error) {
+      outcomes.push({ ok: false, error });
+    }
+  }
+
+  if (changed) {
+    await writeStateAlreadyOwned(currentState);
+  }
+  return outcomes;
+}
+
+async function mutateMcpState<TResult>(
+  mutation: (state: McpServerStorageState) => Promise<{
+    nextState: McpServerStorageState;
+    result: TResult;
+    changed: boolean;
+  }> | {
+    nextState: McpServerStorageState;
+    result: TResult;
+    changed: boolean;
+  },
+): Promise<TResult> {
+  const outcome = await mcpStorageOperations.mutate(mutation);
+  if (!outcome.ok) throw outcome.error;
+  return outcome.value as TResult;
+}
+
 async function writeStateAlreadyOwned(state: McpServerStorageState): Promise<void> {
+  const encoded = encodeMcpStorageState(state);
+  await assertStorageEntryWithinBudget(MCP_STORAGE_KEY, encoded, {
+    maxQuotaRatio: MCP_MAX_QUOTA_RATIO,
+  });
   await chrome.storage.local.set({
-    [MCP_STORAGE_KEY]: encodeMcpStorageState(state),
+    [MCP_STORAGE_KEY]: encoded,
   });
 }
 

@@ -12,12 +12,16 @@ import {
 import { createEmptySavedItemsState, savedItemsCodec } from './codec';
 
 export const SAVED_ITEMS_STORAGE_KEY = 'deepseek_pp_saved_items';
+const SAVED_ITEMS_MAX_QUOTA_RATIO = 0.25;
 
 const savedItemsRepository = createVersionedRepository({
   label: 'savedItems',
   createDefault: createEmptySavedItemsState,
   codec: savedItemsCodec,
-  storage: createChromeStorageSlot(SAVED_ITEMS_STORAGE_KEY),
+  storage: createChromeStorageSlot(SAVED_ITEMS_STORAGE_KEY, {
+    maxQuotaRatio: SAVED_ITEMS_MAX_QUOTA_RATIO,
+  }),
+  lock: withSyncLocalStateLock,
 });
 
 export async function getSavedItemsState(): Promise<SavedItemsState> {
@@ -33,8 +37,7 @@ export async function getAllSavedItems(): Promise<SavedItem[]> {
 }
 
 export async function saveSavedItem(input: SavedItemInput): Promise<SavedItem> {
-  return withSyncLocalStateLock(async () => {
-    const state = await savedItemsRepository.readAlreadyLocked();
+  return savedItemsRepository.mutate((state) => {
     const now = Date.now();
     const item: SavedItem = {
       id: input.id ?? createId(),
@@ -51,28 +54,32 @@ export async function saveSavedItem(input: SavedItemInput): Promise<SavedItem> {
       ...state.items.filter((existing) => existing.id !== item.id),
       item,
     ].sort((a, b) => b.updatedAt - a.updatedAt);
-    await writeSavedItems(state, nextItems);
-    return item;
+    return {
+      nextState: {
+        ...state,
+        schemaVersion: SAVED_ITEMS_SCHEMA_VERSION,
+        items: nextItems,
+      },
+      result: item,
+      changed: true,
+    };
   });
 }
 
 export async function deleteSavedItem(id: string): Promise<void> {
-  await withSyncLocalStateLock(async () => {
-    const state = await savedItemsRepository.readAlreadyLocked();
-    await writeSavedItems(state, state.items.filter((item) => item.id !== id));
-  });
+  await savedItemsRepository.mutate((state) => ({
+    nextState: {
+      ...state,
+      schemaVersion: SAVED_ITEMS_SCHEMA_VERSION,
+      items: state.items.filter((item) => item.id !== id),
+    },
+    result: undefined,
+    changed: true,
+  }));
 }
 
 export async function replaceSavedItemsStateForSyncApply(state: SavedItemsState): Promise<void> {
   await savedItemsRepository.replaceAlreadyLocked(state);
-}
-
-async function writeSavedItems(state: SavedItemsState, items: SavedItem[]): Promise<void> {
-  await savedItemsRepository.writeAfterReadAlreadyLocked({
-    ...state,
-    schemaVersion: SAVED_ITEMS_SCHEMA_VERSION,
-    items,
-  });
 }
 
 function requireNonEmptyString(value: unknown, field: string): string {

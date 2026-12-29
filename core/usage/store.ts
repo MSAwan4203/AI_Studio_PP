@@ -11,6 +11,10 @@ import type {
 } from './types';
 import { decodeUsageRecords, encodeUsageRecords } from './codec';
 import { createCoalescingMutationQueue } from '../persistence/coalescing-mutation-queue';
+import {
+  getStorageKeyBudgetBytes,
+  measureStorageEntryBytes,
+} from '../persistence/storage-quota';
 import { normalizeUsageTurnInput } from './input-codec';
 import type { TokenMetricSource } from '../deepseek/stream-metrics';
 
@@ -18,6 +22,7 @@ export const USAGE_STORAGE_KEY = 'deepseek_pp_usage_turns_v1';
 const MAX_RECORDS = 5_000;
 const RETENTION_DAYS = 180;
 const DAY_MS = 24 * 60 * 60 * 1000;
+const USAGE_MAX_QUOTA_RATIO = 0.25;
 const usageOperations = createCoalescingMutationQueue<UsageTurnRecord, UsageTurnRecord>(
   persistUsageBurst,
 );
@@ -30,21 +35,28 @@ export async function recordUsageTurn(input: UsageTurnInput): Promise<UsageTurnR
 async function persistUsageBurst(
   incomingRecords: readonly UsageTurnRecord[],
 ): Promise<UsageTurnRecord[]> {
-  let records = await readUsageRecordsAlreadyOwned();
+  const existingRecords = await readUsageRecordsAlreadyOwned();
+  const recordsById = new Map<string, UsageTurnRecord>();
+  for (const record of existingRecords) {
+    recordsById.set(record.id, record);
+  }
+
   const results: UsageTurnRecord[] = [];
   for (const incoming of incomingRecords) {
-    const existingIndex = records.findIndex((record) => record.id === incoming.id);
-    const nextRecord = existingIndex >= 0
-      ? mergeUsageRecord(records[existingIndex], incoming)
+    const existing = recordsById.get(incoming.id);
+    const nextRecord = existing
+      ? mergeUsageRecord(existing, incoming)
       : incoming;
-
-    records = pruneUsageRecords(existingIndex >= 0
-      ? [...records.slice(0, existingIndex), nextRecord, ...records.slice(existingIndex + 1)]
-      : [...records, nextRecord]);
+    recordsById.set(nextRecord.id, nextRecord);
     results.push(nextRecord);
   }
 
-  await saveUsageRecordsAlreadyOwned(records);
+  const pruned = pruneUsageRecords([...recordsById.values()]);
+  const budgetBytes = await getStorageKeyBudgetBytes(USAGE_STORAGE_KEY, {
+    maxQuotaRatio: USAGE_MAX_QUOTA_RATIO,
+  });
+  const fitted = trimUsageRecordsToFit(pruned, budgetBytes);
+  await saveUsageRecordsAlreadyOwned(fitted);
   return results;
 }
 
@@ -111,11 +123,39 @@ function shouldPreferIncomingMetric(
 
 function pruneUsageRecords(records: readonly UsageTurnRecord[]): UsageTurnRecord[] {
   const cutoff = Date.now() - RETENTION_DAYS * DAY_MS;
-  return records
+  const retained = records
     .filter((record) => record.recordedAt >= cutoff)
-    .sort((a, b) => b.recordedAt - a.recordedAt)
-    .slice(0, MAX_RECORDS)
     .sort((a, b) => a.recordedAt - b.recordedAt);
+  return retained.length > MAX_RECORDS
+    ? retained.slice(retained.length - MAX_RECORDS)
+    : retained;
+}
+
+function trimUsageRecordsToFit(
+  records: UsageTurnRecord[],
+  budgetBytes: number,
+): UsageTurnRecord[] {
+  if (records.length <= 1) return records;
+  const fitsFrom = (startIndex: number): boolean => (
+    measureStorageEntryBytes(USAGE_STORAGE_KEY, encodeUsageRecords(records.slice(startIndex))) <= budgetBytes
+  );
+  if (fitsFrom(0)) return records;
+
+  // Binary search for the smallest number of oldest records to evict while
+  // always retaining at least the newest record.
+  let low = 1;
+  let high = records.length - 1;
+  let bestStart = records.length - 1;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    if (fitsFrom(mid)) {
+      bestStart = mid;
+      high = mid - 1;
+    } else {
+      low = mid + 1;
+    }
+  }
+  return records.slice(bestStart);
 }
 
 async function readUsageRecordsAlreadyOwned(): Promise<UsageTurnRecord[]> {

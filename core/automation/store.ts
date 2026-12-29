@@ -19,9 +19,16 @@ import {
   encodeAutomationStorageState,
   type AutomationStorageState,
 } from './storage-codec';
-import { createSerialOperationQueue } from '../persistence/serial-operation-queue';
+import { createCoalescingMutationQueue } from '../persistence/coalescing-mutation-queue';
+import {
+  getLocalStorageQuotaBytes,
+  getStorageKeyBudgetBytes,
+  measureStorageEntryBytes,
+  StorageQuotaExceededError,
+} from '../persistence/storage-quota';
 
 const DEFAULT_RUN_HISTORY_LIMIT = 100;
+const AUTOMATION_MAX_QUOTA_RATIO = 0.25;
 
 export type AutomationRunClaimResult =
   | { kind: 'claimed'; automation: Automation; run: AutomationRun }
@@ -51,17 +58,30 @@ interface ReconcileStaleRunsOptions {
   runtimePatch?: (automation: Automation, run: AutomationRun) => AutomationRuntimeUpdate;
 }
 
-const automationOperations = createSerialOperationQueue();
+type AutomationMutation = (state: AutomationStorageState) => {
+  nextState: AutomationStorageState;
+  result: unknown;
+  changed: boolean;
+};
+
+type AutomationMutationOutcome =
+  | { ok: true; value: unknown }
+  | { ok: false; error: unknown };
+
+const automationOperations = createCoalescingMutationQueue<
+  AutomationMutation,
+  AutomationMutationOutcome
+>(persistAutomationBurst);
 
 export async function getAllAutomations(): Promise<Automation[]> {
-  return automationOperations.run(async () => {
+  return automationOperations.barrier(async () => {
     const state = await readStateAlreadyOwned();
     return [...state.automations].sort((a, b) => b.updatedAt - a.updatedAt);
   });
 }
 
 export async function getAutomationById(id: AutomationId): Promise<Automation | null> {
-  return automationOperations.run(async () => {
+  return automationOperations.barrier(async () => {
     const state = await readStateAlreadyOwned();
     return state.automations.find((automation) => automation.id === id) ?? null;
   });
@@ -266,7 +286,7 @@ export async function updateAutomationRun(
 export async function getAutomationRuns(
   options: AutomationRunListOptions,
 ): Promise<AutomationRun[]> {
-  return automationOperations.run(async () => {
+  return automationOperations.barrier(async () => {
     const state = await readStateAlreadyOwned();
     const limit = options.limit ?? DEFAULT_RUN_HISTORY_LIMIT;
     return state.runs
@@ -277,7 +297,7 @@ export async function getAutomationRuns(
 }
 
 export async function getAutomationRunById(id: AutomationRunId): Promise<AutomationRun | null> {
-  return automationOperations.run(async () => {
+  return automationOperations.barrier(async () => {
     const state = await readStateAlreadyOwned();
     return state.runs.find((run) => run.id === id) ?? null;
   });
@@ -407,9 +427,37 @@ async function readStateAlreadyOwned(): Promise<AutomationStorageState> {
 }
 
 async function writeState(state: AutomationStorageState): Promise<void> {
-  await chrome.storage.local.set({
-    [AUTOMATION_STORAGE_KEY]: encodeAutomationStorageState(state),
+  const budgetBytes = await getStorageKeyBudgetBytes(AUTOMATION_STORAGE_KEY, {
+    maxQuotaRatio: AUTOMATION_MAX_QUOTA_RATIO,
   });
+  const fitted = trimAutomationStateToFit(state, budgetBytes);
+  await chrome.storage.local.set({
+    [AUTOMATION_STORAGE_KEY]: encodeAutomationStorageState(fitted),
+  });
+}
+
+async function persistAutomationBurst(
+  mutations: readonly AutomationMutation[],
+): Promise<AutomationMutationOutcome[]> {
+  let currentState = await readStateAlreadyOwned();
+  let changed = false;
+  const outcomes: AutomationMutationOutcome[] = [];
+
+  for (const mutation of mutations) {
+    try {
+      const outcome = mutation(currentState);
+      currentState = outcome.nextState;
+      if (outcome.changed) changed = true;
+      outcomes.push({ ok: true, value: outcome.result });
+    } catch (error) {
+      outcomes.push({ ok: false, error });
+    }
+  }
+
+  if (changed) {
+    await writeState(currentState);
+  }
+  return outcomes;
 }
 
 async function mutateState<TResult>(
@@ -419,12 +467,74 @@ async function mutateState<TResult>(
     changed: boolean;
   },
 ): Promise<TResult> {
-  return automationOperations.run(async () => {
-    const state = await readStateAlreadyOwned();
-    const outcome = mutation(state);
-    if (outcome.changed) await writeState(outcome.nextState);
-    return outcome.result;
-  });
+  const outcome = await automationOperations.mutate(mutation);
+  if (!outcome.ok) throw outcome.error;
+  return outcome.value as TResult;
+}
+
+function isActiveAutomationRun(run: AutomationRun): boolean {
+  return run.status === 'running' || run.status === 'queued';
+}
+
+function trimAutomationStateToFit(
+  state: AutomationStorageState,
+  budgetBytes: number,
+): AutomationStorageState {
+  const measureState = (candidate: AutomationStorageState): number => (
+    measureStorageEntryBytes(AUTOMATION_STORAGE_KEY, encodeAutomationStorageState(candidate))
+  );
+  const initialBytes = measureState(state);
+  if (initialBytes <= budgetBytes) return state;
+
+  // Evict oldest completed/terminal runs first; never drop active running or queued runs.
+  const evictableRuns = state.runs
+    .filter((run) => !isActiveAutomationRun(run))
+    .sort((a, b) => (
+      (a.completedAt ?? a.updatedAt ?? a.createdAt)
+      - (b.completedAt ?? b.updatedAt ?? b.createdAt)
+    ));
+
+  if (evictableRuns.length === 0) {
+    throw new StorageQuotaExceededError(
+      AUTOMATION_STORAGE_KEY,
+      initialBytes,
+      budgetBytes,
+      getLocalStorageQuotaBytes(),
+    );
+  }
+
+  const buildCandidate = (dropCount: number): AutomationStorageState => {
+    const evictedIds = new Set(evictableRuns.slice(0, dropCount).map((run) => run.id));
+    return {
+      ...state,
+      runs: state.runs.filter((run) => !evictedIds.has(run.id)),
+    };
+  };
+
+  const minimalCandidate = buildCandidate(evictableRuns.length);
+  const minimalBytes = measureState(minimalCandidate);
+  if (minimalBytes > budgetBytes) {
+    throw new StorageQuotaExceededError(
+      AUTOMATION_STORAGE_KEY,
+      minimalBytes,
+      budgetBytes,
+      getLocalStorageQuotaBytes(),
+    );
+  }
+
+  let low = 1;
+  let high = evictableRuns.length;
+  let bestDropCount = evictableRuns.length;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    if (measureState(buildCandidate(mid)) <= budgetBytes) {
+      bestDropCount = mid;
+      high = mid - 1;
+    } else {
+      low = mid + 1;
+    }
+  }
+  return buildCandidate(bestDropCount);
 }
 
 function pruneRunHistory(runs: AutomationRun[]): AutomationRun[] {
