@@ -15,15 +15,9 @@ import {
   takeExternalizedToolPayloadText,
 } from '../core/tool/externalized-payload';
 import { clearToolCallHistory, getToolCallHistory } from '../core/tool/history';
-import {
-  ToolProviderRegistry,
-  type RuntimeToolProvider,
-} from '../core/tool/provider-registry';
-import {
-  createInvalidToolCallResult,
-  createRuntimeToolRuntime,
-} from '../core/tool/runtime';
-import type { ToolCall, ToolDescriptor, ToolResult } from '../core/tool/types';
+import { ToolProviderRegistry, type RuntimeToolProvider } from '../core/tool/provider-registry';
+import { createInvalidToolCallResult, createRuntimeToolRuntime } from '../core/tool/runtime';
+import type { ToolCall, ToolDescriptor } from '../core/tool/types';
 import {
   createToolExecutionRuntimeHandlers,
   type ToolExecutionRuntimeHandlerDependencies,
@@ -65,13 +59,19 @@ beforeEach(() => {
   localStorage = {};
   vi.stubGlobal('chrome', {
     storage: {
-      session: createStorageArea(() => sessionStorage, (value) => {
-        sessionStorage = value;
-      }),
+      session: createStorageArea(
+        () => sessionStorage,
+        (value) => {
+          sessionStorage = value;
+        },
+      ),
       local: {
-        ...createStorageArea(() => localStorage, (value) => {
-          localStorage = value;
-        }),
+        ...createStorageArea(
+          () => localStorage,
+          (value) => {
+            localStorage = value;
+          },
+        ),
         QUOTA_BYTES: 10_485_760,
       },
     },
@@ -148,7 +148,7 @@ describe('R4.2 real tool authorization handler composition', () => {
     };
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    const grant = await dispatch(handlers, {
+    const grant = (await dispatch(handlers, {
       type: 'CREATE_TOOL_AUTHORIZATION',
       payload: {
         requestId: 'request-1',
@@ -156,17 +156,20 @@ describe('R4.2 real tool authorization handler composition', () => {
         chatSessionId: 'chat-1',
         descriptorIds: [descriptor.id],
       },
-    }) as { id: string };
+    })) as { id: string };
     activeGrantId = grant.id;
     expect(grant.id).toBeTruthy();
 
-    await expect(dispatch(handlers, appendMessage(grant.id, 'call-1')))
-      .resolves.toEqual({ ok: true });
+    await expect(dispatch(handlers, appendMessage(grant.id, 'call-1'))).resolves.toEqual({
+      ok: true,
+    });
     const executionCall = createExternalizedCall('call-1');
-    await expect(dispatch(handlers, {
-      type: 'EXECUTE_TOOL_CALL',
-      payload: { ...executionCall, authorizationId: grant.id },
-    })).resolves.toMatchObject({
+    await expect(
+      dispatch(handlers, {
+        type: 'EXECUTE_TOOL_CALL',
+        payload: { ...executionCall, authorizationId: grant.id },
+      }),
+    ).resolves.toMatchObject({
       ok: true,
       summary: 'provider completed',
       output: { observed: 'approved' },
@@ -180,29 +183,29 @@ describe('R4.2 real tool authorization handler composition', () => {
     });
     expect(readStoredCallState(grant.id, 'call-1')).toBe('consumed');
 
-    await expect(dispatch(handlers, appendMessage(grant.id, 'call-1')))
-      .resolves.toMatchObject({
-        ok: false,
-        error: { code: 'tool_call_replayed', retryable: false },
-      });
-    expect(provider.execute).toHaveBeenCalledTimes(1);
-
-    await expect(dispatch(handlers, {
-      type: 'EXECUTE_TOOL_CALL',
-      payload: { ...executionCall, authorizationId: grant.id },
-    })).resolves.toMatchObject({
+    await expect(dispatch(handlers, appendMessage(grant.id, 'call-1'))).resolves.toMatchObject({
       ok: false,
       error: { code: 'tool_call_replayed', retryable: false },
     });
     expect(provider.execute).toHaveBeenCalledTimes(1);
 
-    await expect(dispatch(handlers, appendMessage(grant.id, 'call-2')))
-      .resolves.toEqual({ ok: true });
-    expect(takeExternalizedToolPayloadText(
-      'call-2',
-      descriptor.invocationName,
-      grant.id,
-    )).toBe('{"value":"approved"}');
+    await expect(
+      dispatch(handlers, {
+        type: 'EXECUTE_TOOL_CALL',
+        payload: { ...executionCall, authorizationId: grant.id },
+      }),
+    ).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'tool_call_replayed', retryable: false },
+    });
+    expect(provider.execute).toHaveBeenCalledTimes(1);
+
+    await expect(dispatch(handlers, appendMessage(grant.id, 'call-2'))).resolves.toEqual({
+      ok: true,
+    });
+    expect(takeExternalizedToolPayloadText('call-2', descriptor.invocationName, grant.id)).toBe(
+      '{"value":"approved"}',
+    );
     appendExternalizedToolPayloadChunk(
       'call-2',
       descriptor.invocationName,
@@ -210,22 +213,21 @@ describe('R4.2 real tool authorization handler composition', () => {
       grant.id,
     );
 
-    await expect(dispatch(handlers, {
-      type: 'CLOSE_TOOL_AUTHORIZATION',
-      payload: { authorizationId: grant.id },
-    })).resolves.toEqual({ ok: true });
+    await expect(
+      dispatch(handlers, {
+        type: 'CLOSE_TOOL_AUTHORIZATION',
+        payload: { authorizationId: grant.id },
+      }),
+    ).resolves.toEqual({ ok: true });
     expect(readStoredGrant(grant.id)).toBeUndefined();
-    expect(takeExternalizedToolPayloadText(
-      'call-2',
-      descriptor.invocationName,
-      grant.id,
-    )).toBeNull();
+    expect(
+      takeExternalizedToolPayloadText('call-2', descriptor.invocationName, grant.id),
+    ).toBeNull();
 
-    await expect(dispatch(handlers, appendMessage(grant.id, 'call-2')))
-      .resolves.toMatchObject({
-        ok: false,
-        error: { code: 'tool_authorization_missing', retryable: false },
-      });
+    await expect(dispatch(handlers, appendMessage(grant.id, 'call-2'))).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'tool_authorization_missing', retryable: false },
+    });
     expect(provider.execute).toHaveBeenCalledTimes(1);
   });
 });
@@ -247,7 +249,10 @@ function createExternalizedCall(callId: string): ToolCall {
   };
 }
 
-function appendMessage(authorizationId: string, callId: string): {
+function appendMessage(
+  authorizationId: string,
+  callId: string,
+): {
   type: string;
   payload: Record<string, unknown>;
 } {

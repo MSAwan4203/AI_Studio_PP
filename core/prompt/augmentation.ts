@@ -2,14 +2,18 @@ import { SHELL_TOOL_NAMES } from '../shell/contracts';
 import type { Memory, ToolDescriptor } from '../types';
 import { DEFAULT_LOCALE, translate, type SupportedLocale } from '../i18n/background';
 import {
-  DEFAULT_TOOL_DESCRIPTORS,
   createDefaultToolDescriptors,
   createToolInvocationCatalog,
   getPreferredToolInvocationName,
   getToolInvocationNames,
   type ToolInvocationCatalog,
 } from '../tool';
-import { estimateTokens, formatMemoriesBlock, getMemoryBudget, selectMemories } from '../memory/selector';
+import {
+  estimateTokens,
+  formatMemoriesBlock,
+  getMemoryBudget,
+  selectMemories,
+} from '../memory/selector';
 import { markVisibleUserPrompt, markVisibleUserPromptMetadata } from './visibility';
 
 export interface PromptAugmentationOptions {
@@ -53,9 +57,10 @@ export function buildPromptAugmentation(
     forceResponseLanguage = null,
   } = options ?? {};
   const toolDescriptors = options?.toolDescriptors ?? createDefaultToolDescriptors(locale);
-  const visiblePromptMetadata = options?.visibleUserPrompt === undefined
-    ? ''
-    : `${markVisibleUserPromptMetadata(options.visibleUserPrompt)}\n`;
+  const visiblePromptMetadata =
+    options?.visibleUserPrompt === undefined
+      ? ''
+      : `${markVisibleUserPromptMetadata(options.visibleUserPrompt)}\n`;
 
   const promptTokens = estimateTokens(originalPrompt);
   const budget = getMemoryBudget(promptTokens);
@@ -67,15 +72,15 @@ export function buildPromptAugmentation(
     : translate(locale, 'prompt.memoryDisabled');
   const toolsBlock = systemPromptEnabled ? renderToolSchemas(toolDescriptors, locale) : '';
   const baseSystem = systemPromptEnabled
-    ? translate(
-      locale,
-      thinkingEnabled ? 'prompt.systemThinking' : 'prompt.systemChat',
-      { memories: memBlock, tools: toolsBlock },
-    )
+    ? translate(locale, thinkingEnabled ? 'prompt.systemThinking' : 'prompt.systemChat', {
+        memories: memBlock,
+        tools: toolsBlock,
+      })
     : '';
-  const standaloneMemories = !systemPromptEnabled && memoryEnabled
-    ? translate(locale, 'prompt.standaloneMemories', { memories: memBlock })
-    : '';
+  const standaloneMemories =
+    !systemPromptEnabled && memoryEnabled
+      ? translate(locale, 'prompt.standaloneMemories', { memories: memBlock })
+      : '';
   const system = [
     baseSystem,
     skillSystemContext ? renderSkillSystemContext(skillSystemContext, locale) : '',
@@ -83,13 +88,20 @@ export function buildPromptAugmentation(
     renderProjectContext(projectContext),
     systemPromptEnabled ? renderWebSearchGuidance(toolDescriptors, locale) : '',
     renderForcedResponseLanguage(forceResponseLanguage, locale),
-  ].filter(Boolean).join('\n\n');
+  ]
+    .filter(Boolean)
+    .join('\n\n');
   const presetPrefix = presetContent ? `${presetContent}\n\n---\n\n` : '';
   const toolReminder = systemPromptEnabled ? renderToolFormatReminder(toolDescriptors, locale) : '';
   const systemPrefix = system ? `${system}\n\n` : '';
 
   return {
-    augmented: presetPrefix + systemPrefix + visiblePromptMetadata + markVisibleUserPrompt(originalPrompt) + toolReminder,
+    augmented:
+      presetPrefix +
+      systemPrefix +
+      visiblePromptMetadata +
+      markVisibleUserPrompt(originalPrompt) +
+      toolReminder,
     usedMemoryIds: selected.map((memory) => memory.id!).filter(Boolean),
     renderedToolCount: systemPromptEnabled ? toolDescriptors.length : 0,
   };
@@ -105,9 +117,10 @@ function renderForcedResponseLanguage(
   locale: SupportedLocale,
 ): string {
   if (!forceResponseLanguage) return '';
-  const language = forceResponseLanguage === 'en'
-    ? translate(locale, 'prompt.responseLanguageEnglish')
-    : translate(locale, 'prompt.responseLanguageChinese');
+  const language =
+    forceResponseLanguage === 'en'
+      ? translate(locale, 'prompt.responseLanguageEnglish')
+      : translate(locale, 'prompt.responseLanguageChinese');
   return translate(locale, 'prompt.forceResponseLanguage', { language });
 }
 
@@ -154,15 +167,13 @@ function renderPythonMcpHint(
 
   return [
     translate(locale, 'prompt.pythonHintTitle'),
-    execName
-      ? translate(locale, 'prompt.pythonHintExec', { execName })
-      : '',
-    statusName
-      ? translate(locale, 'prompt.pythonHintStatus', { statusName })
-      : '',
+    execName ? translate(locale, 'prompt.pythonHintExec', { execName }) : '',
+    statusName ? translate(locale, 'prompt.pythonHintStatus', { statusName }) : '',
     translate(locale, 'prompt.pythonHintAvailability'),
     translate(locale, 'prompt.pythonHintSafety'),
-  ].filter(Boolean).join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 function renderToolSchema(descriptor: ToolDescriptor, catalog: ToolInvocationCatalog): string {
@@ -200,13 +211,13 @@ function renderShellMcpHint(
     translate(locale, 'prompt.shellHintTitle'),
     translate(locale, 'prompt.shellHintConnected'),
     translate(locale, 'prompt.shellHintExec', { execName }),
-    statusName
-      ? translate(locale, 'prompt.shellHintStatus', { statusName })
-      : '',
+    statusName ? translate(locale, 'prompt.shellHintStatus', { statusName }) : '',
     translate(locale, 'prompt.shellHintWindows'),
     translate(locale, 'prompt.shellHintSession'),
     translate(locale, 'prompt.shellHintNames', { names: SHELL_TOOL_NAMES.join(', ') }),
-  ].filter(Boolean).join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 export function renderToolFormatReminder(
@@ -250,7 +261,10 @@ function exampleValue(schema: unknown): unknown {
     case 'string':
     default: {
       const desc = typeof value.description === 'string' ? value.description.toLowerCase() : '';
-      if (type === 'string' && (desc.includes('file path') || desc.includes('file_path') || desc.includes('filepath'))) {
+      if (
+        type === 'string' &&
+        (desc.includes('file path') || desc.includes('file_path') || desc.includes('filepath'))
+      ) {
         if (desc.includes('.pptx')) return './example.pptx';
         if (desc.includes('.docx')) return './example.docx';
         if (desc.includes('.xlsx')) return './example.xlsx';

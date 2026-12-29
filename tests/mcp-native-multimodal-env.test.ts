@@ -86,12 +86,15 @@ describe('multimodal native messaging env', () => {
     const controller = new AbortController();
     const reason = new Error('automation cancelled during env read');
     const { createMcpNativeMessagingTransport } = await import('../core/mcp/transports/native');
-    const pending = createMcpNativeMessagingTransport(createServer({})).request({
-      jsonrpc: '2.0',
-      id: 'cancel-before-native-dispatch',
-      method: 'tools/call',
-      params: { name: 'vision_status', arguments: {} },
-    }, { signal: controller.signal });
+    const pending = createMcpNativeMessagingTransport(createServer({})).request(
+      {
+        jsonrpc: '2.0',
+        id: 'cancel-before-native-dispatch',
+        method: 'tools/call',
+        params: { name: 'vision_status', arguments: {} },
+      },
+      { signal: controller.signal },
+    );
 
     controller.abort(reason);
     releaseSettings({});
@@ -114,18 +117,20 @@ describe('native messaging payload limits', () => {
     const server = createServer({}, 'com.deepseek_pp.shell');
 
     const { createMcpNativeMessagingTransport } = await import('../core/mcp/transports/native');
-    await expect(createMcpNativeMessagingTransport(server).request({
-      jsonrpc: '2.0',
-      id: 'write-big-file',
-      method: 'tools/call',
-      params: {
-        name: 'local_file_write',
-        arguments: {
-          path: '/tmp/big.txt',
-          content: 'x'.repeat(2_000_001),
+    await expect(
+      createMcpNativeMessagingTransport(server).request({
+        jsonrpc: '2.0',
+        id: 'write-big-file',
+        method: 'tools/call',
+        params: {
+          name: 'local_file_write',
+          arguments: {
+            path: '/tmp/big.txt',
+            content: 'x'.repeat(2_000_001),
+          },
         },
-      },
-    })).rejects.toMatchObject({
+      }),
+    ).rejects.toMatchObject({
       code: 'mcp_native_payload_too_large',
       retryable: false,
     });
@@ -148,18 +153,20 @@ describe('native messaging payload limits', () => {
     const server = createServer({}, 'com.deepseek_pp.shell');
 
     const { createMcpNativeMessagingTransport } = await import('../core/mcp/transports/native');
-    await expect(createMcpNativeMessagingTransport(server).request({
-      jsonrpc: '2.0',
-      id: 'write-over-cap',
-      method: 'tools/call',
-      params: {
-        name: 'local_file_write',
-        arguments: {
-          path: '/tmp/over.txt',
-          content: 'x'.repeat(900_001),
+    await expect(
+      createMcpNativeMessagingTransport(server).request({
+        jsonrpc: '2.0',
+        id: 'write-over-cap',
+        method: 'tools/call',
+        params: {
+          name: 'local_file_write',
+          arguments: {
+            path: '/tmp/over.txt',
+            content: 'x'.repeat(900_001),
+          },
         },
-      },
-    })).rejects.toMatchObject({
+      }),
+    ).rejects.toMatchObject({
       code: 'mcp_native_payload_too_large',
       retryable: false,
     });
@@ -172,13 +179,19 @@ describe('native messaging payload limits', () => {
       runtime: {
         connectNative: vi.fn(() => ({
           postMessage: vi.fn(),
-          onMessage: { addListener: vi.fn((handler: (msg: unknown) => void) => {
-            setTimeout(() => handler({
-              jsonrpc: '2.0',
-              id: 'analyze-big',
-              result: { content: [{ type: 'text', text: 'ok' }] },
-            }), 0);
-          }) },
+          onMessage: {
+            addListener: vi.fn((handler: (msg: unknown) => void) => {
+              setTimeout(
+                () =>
+                  handler({
+                    jsonrpc: '2.0',
+                    id: 'analyze-big',
+                    result: { content: [{ type: 'text', text: 'ok' }] },
+                  }),
+                0,
+              );
+            }),
+          },
           onDisconnect: { addListener: vi.fn() },
         })),
       },
@@ -193,18 +206,27 @@ describe('native messaging payload limits', () => {
     const largeImage = 'x'.repeat(10 * 1024 * 1024);
 
     const { createMcpNativeMessagingTransport } = await import('../core/mcp/transports/native');
-    const result = await createMcpNativeMessagingTransport(server).request({
-      jsonrpc: '2.0',
-      id: 'analyze-big',
-      method: 'tools/call',
-      params: {
-        name: 'analyze_images',
-        arguments: {
-          prompt: 'describe',
-          images: [{ type: 'input_image', image_url: `data:image/png;base64,${largeImage}`, detail: 'auto' }],
+    const result = await createMcpNativeMessagingTransport(server).request(
+      {
+        jsonrpc: '2.0',
+        id: 'analyze-big',
+        method: 'tools/call',
+        params: {
+          name: 'analyze_images',
+          arguments: {
+            prompt: 'describe',
+            images: [
+              {
+                type: 'input_image',
+                image_url: `data:image/png;base64,${largeImage}`,
+                detail: 'auto',
+              },
+            ],
+          },
         },
       },
-    }, { timeoutMs: 5_000 });
+      { timeoutMs: 5_000 },
+    );
 
     expect(result).toBeDefined();
   });
@@ -218,15 +240,17 @@ describe('native messaging payload limits', () => {
     const server = createServer({}, 'com.deepseek_pp.shell');
     const { createMcpNativeMessagingTransport } = await import('../core/mcp/transports/native');
 
-    await expect(createMcpNativeMessagingTransport(server).request({
-      jsonrpc: '2.0',
-      id: 'big-shell-call',
-      method: 'tools/call',
-      params: {
-        name: 'shell_exec',
-        arguments: { command: 'x'.repeat(10 * 1024 * 1024) },
-      },
-    })).rejects.toMatchObject({
+    await expect(
+      createMcpNativeMessagingTransport(server).request({
+        jsonrpc: '2.0',
+        id: 'big-shell-call',
+        method: 'tools/call',
+        params: {
+          name: 'shell_exec',
+          arguments: { command: 'x'.repeat(10 * 1024 * 1024) },
+        },
+      }),
+    ).rejects.toMatchObject({
       code: 'mcp_native_payload_too_large',
       retryable: false,
     });
@@ -239,7 +263,9 @@ describe('native messaging payload limits', () => {
     vi.stubGlobal('chrome', {
       runtime: {
         connectNative: vi.fn(() => ({
-          postMessage: vi.fn((value: unknown) => { postedEnvelopes.push(value); }),
+          postMessage: vi.fn((value: unknown) => {
+            postedEnvelopes.push(value);
+          }),
           onMessage: { addListener: vi.fn() },
           onDisconnect: { addListener: vi.fn() },
         })),
@@ -258,7 +284,10 @@ describe('native messaging payload limits', () => {
   });
 });
 
-function createServer(env: Record<string, string>, nativeHost = MULTIMODAL_MCP_NATIVE_HOST): McpServerConfig {
+function createServer(
+  env: Record<string, string>,
+  nativeHost = MULTIMODAL_MCP_NATIVE_HOST,
+): McpServerConfig {
   return {
     version: 1,
     id: 'multimodal',
