@@ -1,4 +1,9 @@
-import type { McpJsonRpcError, McpJsonRpcRequest, McpJsonRpcResponse, McpServerConfig } from '../types';
+import type {
+  McpJsonRpcError,
+  McpJsonRpcRequest,
+  McpJsonRpcResponse,
+  McpServerConfig,
+} from '../types';
 import { createAbortScope } from '../../network/abort';
 
 export class McpTransportError extends Error {
@@ -16,7 +21,9 @@ export class McpTransportError extends Error {
 export function getMcpEndpointUrl(server: McpServerConfig): URL {
   const url = server.transport.url;
   if (!url) {
-    throw new McpTransportError('mcp_endpoint_missing', 'MCP server URL is missing.', { retryable: false });
+    throw new McpTransportError('mcp_endpoint_missing', 'MCP server URL is missing.', {
+      retryable: false,
+    });
   }
   try {
     const parsed = new URL(url);
@@ -25,7 +32,9 @@ export function getMcpEndpointUrl(server: McpServerConfig): URL {
     }
     return parsed;
   } catch {
-    throw new McpTransportError('mcp_endpoint_invalid', `Invalid MCP server URL: ${url}`, { retryable: false });
+    throw new McpTransportError('mcp_endpoint_invalid', `Invalid MCP server URL: ${url}`, {
+      retryable: false,
+    });
   }
 }
 
@@ -92,7 +101,8 @@ export async function fetchWithTimeout(
       throw new McpTransportError('mcp_transport_timeout', `MCP request exceeded ${timeoutMs} ms.`);
     }
     if (err instanceof TypeError) {
-      const endpoint = typeof input === 'string' || input instanceof URL ? String(input) : 'configured endpoint';
+      const endpoint =
+        typeof input === 'string' || input instanceof URL ? String(input) : 'configured endpoint';
       throw new McpTransportError(
         'mcp_network_error',
         `Cannot reach MCP server at ${endpoint}. Start the local provider, verify the URL, then retry.`,
@@ -149,11 +159,9 @@ export async function readJsonRpcResponse<TResult>(
   options: { maxBytes?: number; timeoutMs?: number } = {},
 ): Promise<McpJsonRpcResponse<TResult>> {
   if (!response.ok) {
-    throw new McpTransportError(
-      'mcp_http_error',
-      `MCP server returned HTTP ${response.status}.`,
-      { retryable: response.status >= 500 },
-    );
+    throw new McpTransportError('mcp_http_error', `MCP server returned HTTP ${response.status}.`, {
+      retryable: response.status >= 500,
+    });
   }
 
   const contentType = response.headers.get('content-type') || '';
@@ -204,7 +212,10 @@ export async function readSseJsonRpcResponse<TResult>(
     }
   }
 
-  throw new McpTransportError('mcp_sse_response_missing', 'MCP SSE stream ended without a matching response.');
+  throw new McpTransportError(
+    'mcp_sse_response_missing',
+    'MCP SSE stream ended without a matching response.',
+  );
 }
 
 export async function readResponseTextWithLimit(
@@ -256,10 +267,12 @@ export async function readChunkWithDeadline(
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
       void reader.cancel().catch(() => undefined);
-      reject(new McpTransportError(
-        'mcp_transport_timeout',
-        'MCP response timed out while reading the body.',
-      ));
+      reject(
+        new McpTransportError(
+          'mcp_transport_timeout',
+          'MCP response timed out while reading the body.',
+        ),
+      );
     }, remaining);
   });
   try {
@@ -296,9 +309,12 @@ export function drainSseEvents(buffer: string): { events: SseEvent[]; remainder:
   const events: SseEvent[] = [];
   const boundaryPattern = /(?:\r\n|\r(?!\n)|\n)(?:\r\n|\r(?!\n)|\n)/g;
   let blockStart = 0;
-  let boundary: RegExpExecArray | null;
 
-  while ((boundary = boundaryPattern.exec(buffer)) !== null) {
+  for (
+    let boundary = boundaryPattern.exec(buffer);
+    boundary !== null;
+    boundary = boundaryPattern.exec(buffer)
+  ) {
     const event = parseSseEvent(buffer.slice(blockStart, boundary.index));
     if (event) events.push(event);
     blockStart = boundary.index + boundary[0].length;
@@ -337,7 +353,9 @@ export function normalizeJsonRpcResponse<TResult>(
     };
   }
   if (!isMcpJsonRpcError(raw.error)) {
-    throw invalidMcpResponse('MCP response error must contain an integer numeric code and string message.');
+    throw invalidMcpResponse(
+      'MCP response error must contain an integer numeric code and string message.',
+    );
   }
   return {
     jsonrpc: '2.0',
@@ -374,14 +392,20 @@ function invalidMcpResponse(message: string): McpTransportError {
 }
 
 function isMcpResponseId(value: unknown): value is string | number | null {
-  return value === null || typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
+  return (
+    value === null ||
+    typeof value === 'string' ||
+    (typeof value === 'number' && Number.isFinite(value))
+  );
 }
 
 function isMcpJsonRpcError(value: unknown): value is McpJsonRpcError {
-  return isPlainRecord(value) &&
+  return (
+    isPlainRecord(value) &&
     typeof value.code === 'number' &&
     Number.isInteger(value.code) &&
-    typeof value.message === 'string';
+    typeof value.message === 'string'
+  );
 }
 
 function assertJsonRpcServerMessage(raw: Record<string, unknown>): void {
@@ -391,8 +415,7 @@ function assertJsonRpcServerMessage(raw: Record<string, unknown>): void {
   if (typeof raw.method !== 'string') {
     throw invalidMcpResponse('MCP server message method must be a string.');
   }
-  if (Object.hasOwn(raw, 'result') ||
-      Object.hasOwn(raw, 'error')) {
+  if (Object.hasOwn(raw, 'result') || Object.hasOwn(raw, 'error')) {
     throw invalidMcpResponse('MCP server request or notification cannot contain result or error.');
   }
   if (Object.hasOwn(raw, 'id') && !isMcpResponseId(raw.id)) {

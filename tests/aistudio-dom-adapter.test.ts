@@ -13,10 +13,7 @@ import {
   readAiStudioSessionId,
   submitAiStudioPrompt,
 } from '../core/aistudio/dom-adapter';
-import {
-  AiStudioPageAutoLoop,
-  parseAiStudioToolCalls,
-} from '../core/aistudio/page-auto-loop';
+import { AiStudioPageAutoLoop, parseAiStudioToolCalls } from '../core/aistudio/page-auto-loop';
 import { executeSkillCreatorToolCall } from '../core/skill/creator-tool';
 import type { ToolDescriptor } from '../core/types';
 
@@ -25,7 +22,9 @@ describe('Google AI Studio DOM Adapter', () => {
     expect(isAiStudioUrl('https://aistudio.google.com/prompts/new_chat')).toBe(true);
     expect(isAiStudioUrl('https://chat.deepseek.com/a/chat/s/123')).toBe(false);
     expect(readAiStudioSessionId('https://aistudio.google.com/prompts/abc-123')).toBe('abc-123');
-    expect(readAiStudioSessionId('https://aistudio.google.com/app/prompts/xyz-789')).toBe('xyz-789');
+    expect(readAiStudioSessionId('https://aistudio.google.com/app/prompts/xyz-789')).toBe(
+      'xyz-789',
+    );
   });
 
   it('finds prompt textarea and dispatches Angular-compatible input events', () => {
@@ -79,10 +78,14 @@ describe('Google AI Studio DOM Adapter', () => {
 
     // If user typed their own System Instructions (no marker), auto-sync skips without overwriting
     sysInput.value = 'My custom persona instructions';
-    const skipped = injectSystemContextIntoAiStudio('# User Memories\n- Should not overwrite', document, {
-      systemInstructionsOnly: true,
-      skipIfUserAuthored: true,
-    });
+    const skipped = injectSystemContextIntoAiStudio(
+      '# User Memories\n- Should not overwrite',
+      document,
+      {
+        systemInstructionsOnly: true,
+        skipIfUserAuthored: true,
+      },
+    );
     expect(skipped.ok).toBe(true);
     if (skipped.ok) {
       expect(skipped.insertedLength).toBe(0);
@@ -228,7 +231,8 @@ describe('Google AI Studio DOM Adapter', () => {
         payload: {
           name: 'PR Security Review',
           description: 'Review pull requests for auth and injection flaws',
-          instructions: 'Inspect diffs for auth bypasses, input validation, path confinement, and secret leaks.',
+          instructions:
+            'Inspect diffs for auth bypasses, input validation, path confinement, and secret leaks.',
         },
         raw: '<tool_call name="skill_draft_create">{}</tool_call>',
       },
@@ -245,4 +249,3 @@ describe('Google AI Studio DOM Adapter', () => {
     expect(saved[0]!.name).toBe('pr-security-review');
   });
 });
-

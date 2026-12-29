@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { detectAiStudioTheme } from '../core/aistudio/dom-adapter';
-import {
-  clearDocumentThemeClasses,
-  syncDocumentThemeClass,
-} from '../core/ui/injected-theme';
+import { clearDocumentThemeClasses, syncDocumentThemeClass } from '../core/ui/injected-theme';
 import { initSkillPopup, stopSkillPopup } from '../core/ui/skill-popup';
 
 describe('Skill popup lifecycle', () => {
@@ -62,9 +59,10 @@ describe('Skill popup lifecycle', () => {
 
     const css = document.getElementById('dpp-skill-popup-css')?.textContent ?? '';
     const darkClassBlock = css.match(/body\.dpp-theme-dark\s*\{([^}]*)\}/)?.[1] ?? '';
-    const mediaDarkBlock = css.match(
-      /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*body:not\(\.dpp-theme-light\)\s*\{([^}]*)\}\s*\}/,
-    )?.[1] ?? '';
+    const mediaDarkBlock =
+      css.match(
+        /@media\s*\(prefers-color-scheme:\s*dark\)\s*\{\s*body:not\(\.dpp-theme-light\)\s*\{([^}]*)\}\s*\}/,
+      )?.[1] ?? '';
 
     expect(darkClassBlock.length).toBeGreaterThan(0);
     expect(mediaDarkBlock.length).toBeGreaterThan(0);

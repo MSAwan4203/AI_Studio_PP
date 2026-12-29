@@ -40,11 +40,9 @@ beforeEach(() => {
   vi.stubGlobal('chrome', {
     storage: {
       local: {
-        get: vi.fn(async (key: string) => (
-          Object.prototype.hasOwnProperty.call(storage, key)
-            ? { [key]: storage[key] }
-            : {}
-        )),
+        get: vi.fn(async (key: string) =>
+          Object.prototype.hasOwnProperty.call(storage, key) ? { [key]: storage[key] } : {},
+        ),
         set: vi.fn(async (values: Record<string, unknown>) => Object.assign(storage, values)),
         remove: storageRemove,
       },
@@ -77,8 +75,9 @@ describe('Artifact historical IndexedDB compatibility', () => {
 
     const rawRows = await artifacts.toArray();
     expect(rawRows).toHaveLength(2);
-    expect(rawRows.find((row) => (row as { id: string }).id === ADDITIVE_LEGACY_ARTIFACT_RECORD.id))
-      .toEqual(ADDITIVE_LEGACY_ARTIFACT_RECORD);
+    expect(
+      rawRows.find((row) => (row as { id: string }).id === ADDITIVE_LEGACY_ARTIFACT_RECORD.id),
+    ).toEqual(ADDITIVE_LEGACY_ARTIFACT_RECORD);
 
     store.db.close();
     await store.db.open();
@@ -136,7 +135,9 @@ describe('Artifact historical IndexedDB compatibility', () => {
     storage[LEGACY_KEY] = LEGACY_ARTIFACTS_OVER_RETENTION_LIMIT;
     const store = await loadStore();
 
-    await expect(store.getArtifacts()).resolves.toHaveLength(ARTIFACT_PERSISTENCE_CONTRACT.maxRecords);
+    await expect(store.getArtifacts()).resolves.toHaveLength(
+      ARTIFACT_PERSISTENCE_CONTRACT.maxRecords,
+    );
     const rawRows = await store.db.table(ARTIFACT_TABLE_NAME).toArray();
     expect(rawRows).toHaveLength(LEGACY_ARTIFACTS_OVER_RETENTION_LIMIT.length);
     expect(rawRows.map((row) => (row as { id: string }).id).sort()).toEqual(
@@ -148,25 +149,30 @@ describe('Artifact historical IndexedDB compatibility', () => {
   it('preserves a future database and legacy input when the released version cannot open it', async () => {
     const futureRow = ADDITIVE_LEGACY_ARTIFACT_RECORD;
     await createArtifactDatabase(2);
-    await addIndexedDbRecords(ARTIFACT_PERSISTENCE_CONTRACT.databaseName, ARTIFACT_TABLE_NAME, [futureRow]);
+    await addIndexedDbRecords(ARTIFACT_PERSISTENCE_CONTRACT.databaseName, ARTIFACT_TABLE_NAME, [
+      futureRow,
+    ]);
     storage[LEGACY_KEY] = LEGAL_LEGACY_ARTIFACT_STORAGE;
     const store = await loadStore();
 
     await expect(store.getArtifacts()).rejects.toThrow(
       'Artifact database version 2 is not supported by version 1',
     );
-    await expect(store.saveArtifact({
-      kind: 'file',
-      filename: 'must-not-write.md',
-      mimeType: 'text/markdown',
-      content: '# Future database remains untouched',
-    })).rejects.toThrow('Artifact database version 2 is not supported by version 1');
+    await expect(
+      store.saveArtifact({
+        kind: 'file',
+        filename: 'must-not-write.md',
+        mimeType: 'text/markdown',
+        content: '# Future database remains untouched',
+      }),
+    ).rejects.toThrow('Artifact database version 2 is not supported by version 1');
     expect(storage[LEGACY_KEY]).toBe(LEGAL_LEGACY_ARTIFACT_STORAGE);
     expect(storageRemove).not.toHaveBeenCalled();
     store.db.close();
 
-    expect(await readIndexedDbRecords(ARTIFACT_PERSISTENCE_CONTRACT.databaseName, ARTIFACT_TABLE_NAME))
-      .toEqual([futureRow]);
+    expect(
+      await readIndexedDbRecords(ARTIFACT_PERSISTENCE_CONTRACT.databaseName, ARTIFACT_TABLE_NAME),
+    ).toEqual([futureRow]);
   });
 
   it('rejects corrupt IndexedDB rows without filtering or overwriting them', async () => {
@@ -179,9 +185,10 @@ describe('Artifact historical IndexedDB compatibility', () => {
     };
     await store.db.table(ARTIFACT_TABLE_NAME).add(corruptRow as never);
 
-    await expect(store.getArtifacts()).rejects.toThrow('artifactDatabase[0].content must be a string');
-    await expect(store.db.table(ARTIFACT_TABLE_NAME).toArray())
-      .resolves.toEqual([corruptRow]);
+    await expect(store.getArtifacts()).rejects.toThrow(
+      'artifactDatabase[0].content must be a string',
+    );
+    await expect(store.db.table(ARTIFACT_TABLE_NAME).toArray()).resolves.toEqual([corruptRow]);
   });
 
   it('rejects conflicting legacy and IndexedDB rows without overwriting either side', async () => {
@@ -190,7 +197,9 @@ describe('Artifact historical IndexedDB compatibility', () => {
       content: '# IndexedDB remains authoritative',
     };
     await createArtifactDatabase(1);
-    await addIndexedDbRecords(ARTIFACT_PERSISTENCE_CONTRACT.databaseName, ARTIFACT_TABLE_NAME, [currentRow]);
+    await addIndexedDbRecords(ARTIFACT_PERSISTENCE_CONTRACT.databaseName, ARTIFACT_TABLE_NAME, [
+      currentRow,
+    ]);
     storage[LEGACY_KEY] = [LEGACY_ARTIFACT_RECORD];
     const store = await loadStore();
 
@@ -209,7 +218,9 @@ describe('Artifact historical IndexedDB compatibility', () => {
     };
     const legacyRow = JSON.parse(JSON.stringify(indexedDbRow));
     await createArtifactDatabase(1);
-    await addIndexedDbRecords(ARTIFACT_PERSISTENCE_CONTRACT.databaseName, ARTIFACT_TABLE_NAME, [indexedDbRow]);
+    await addIndexedDbRecords(ARTIFACT_PERSISTENCE_CONTRACT.databaseName, ARTIFACT_TABLE_NAME, [
+      indexedDbRow,
+    ]);
     storage[LEGACY_KEY] = [legacyRow];
     const store = await loadStore();
 
@@ -221,13 +232,15 @@ describe('Artifact historical IndexedDB compatibility', () => {
   it('rejects an invalid repository input before it can poison the authoritative database', async () => {
     const store = await loadStore();
 
-    await expect(store.saveArtifact({
-      kind: 'file',
-      filename: '',
-      mimeType: '',
-      content: 'invalid',
-      view: { previewMode: 'broken', language: 'text' } as never,
-    })).rejects.toThrow('artifactInput.filename must be a non-empty string');
+    await expect(
+      store.saveArtifact({
+        kind: 'file',
+        filename: '',
+        mimeType: '',
+        content: 'invalid',
+        view: { previewMode: 'broken', language: 'text' } as never,
+      }),
+    ).rejects.toThrow('artifactInput.filename must be a non-empty string');
     await expect(store.db.table(ARTIFACT_TABLE_NAME).toArray()).resolves.toEqual([]);
     await expect(store.getArtifacts()).resolves.toEqual([]);
   });
@@ -242,7 +255,11 @@ describe('Artifact historical IndexedDB compatibility', () => {
       }),
     );
     await createArtifactDatabase(1);
-    await addIndexedDbRecords(ARTIFACT_PERSISTENCE_CONTRACT.databaseName, ARTIFACT_TABLE_NAME, futureRows);
+    await addIndexedDbRecords(
+      ARTIFACT_PERSISTENCE_CONTRACT.databaseName,
+      ARTIFACT_TABLE_NAME,
+      futureRows,
+    );
     vi.spyOn(Date, 'now').mockReturnValue(1);
     const store = await loadStore();
 
@@ -253,8 +270,9 @@ describe('Artifact historical IndexedDB compatibility', () => {
       content: 'must remain readable',
     });
 
-    await expect(store.db.table(ARTIFACT_TABLE_NAME).count())
-      .resolves.toBe(ARTIFACT_PERSISTENCE_CONTRACT.maxRecords);
+    await expect(store.db.table(ARTIFACT_TABLE_NAME).count()).resolves.toBe(
+      ARTIFACT_PERSISTENCE_CONTRACT.maxRecords,
+    );
     await expect(store.getArtifact(saved.id)).resolves.toEqual(saved);
   });
 
@@ -282,17 +300,11 @@ function installIndexedDb(factory: IDBFactory): void {
 }
 
 async function createArtifactDatabase(version: 1 | 2): Promise<void> {
-  await createIndexedDbAtVersion(
-    ARTIFACT_PERSISTENCE_CONTRACT.databaseName,
-    version * 10,
-    (db) => {
-      createStore(db, ARTIFACT_TABLE_NAME, {
-        keyPath: 'id',
-        autoIncrement: false,
-        indexes: ['createdAt'],
-      });
-    },
-  );
+  await createIndexedDbAtVersion(ARTIFACT_PERSISTENCE_CONTRACT.databaseName, version * 10, (db) => {
+    createStore(db, ARTIFACT_TABLE_NAME, {
+      keyPath: 'id',
+      autoIncrement: false,
+      indexes: ['createdAt'],
+    });
+  });
 }
-
-

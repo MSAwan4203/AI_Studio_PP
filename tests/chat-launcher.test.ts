@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { startChatLauncher, type ChatLauncherController } from '../entrypoints/content/adapters/chat-launcher';
+import {
+  startChatLauncher,
+  type ChatLauncherController,
+} from '../entrypoints/content/adapters/chat-launcher';
 
 let controller: ChatLauncherController | null;
 

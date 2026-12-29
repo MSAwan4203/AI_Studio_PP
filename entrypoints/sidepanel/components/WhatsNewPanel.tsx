@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { dismissWhatsNew, getWhatsNewState, WHATS_NEW_ITEMS, type WhatsNewState } from '../../../core/whats-new';
+import {
+  dismissWhatsNew,
+  getWhatsNewState,
+  WHATS_NEW_ITEMS,
+  type WhatsNewState,
+} from '../../../core/whats-new';
 import { decodeRuntimeAckResponse } from '../../../core/messaging/bootstrap-client';
 import { useI18n } from '../i18n';
 import { sidepanelRuntimeClient } from '../runtime-client';
@@ -25,12 +30,16 @@ export default function WhatsNewPanel() {
     dismissRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setState((current) => current ? { ...current, visible: false, pendingUpdate: false } : current);
+        setState((current) =>
+          current ? { ...current, visible: false, pendingUpdate: false } : current,
+        );
         void dismissWhatsNew()
-          .then(() => sidepanelRuntimeClient.request(
-            { type: 'WHATS_NEW_DISMISSED' },
-            { decode: decodeRuntimeAckResponse },
-          ))
+          .then(() =>
+            sidepanelRuntimeClient.request(
+              { type: 'WHATS_NEW_DISMISSED' },
+              { decode: decodeRuntimeAckResponse },
+            ),
+          )
           .catch((error) => console.error('Failed to dismiss whats-new panel', error));
       }
     };
@@ -41,12 +50,16 @@ export default function WhatsNewPanel() {
   if (!state?.visible) return null;
 
   const handleDismiss = () => {
-    setState((current) => current ? { ...current, visible: false, pendingUpdate: false } : current);
+    setState((current) =>
+      current ? { ...current, visible: false, pendingUpdate: false } : current,
+    );
     dismissWhatsNew()
-      .then(() => sidepanelRuntimeClient.request(
-        { type: 'WHATS_NEW_DISMISSED' },
-        { decode: decodeRuntimeAckResponse },
-      ))
+      .then(() =>
+        sidepanelRuntimeClient.request(
+          { type: 'WHATS_NEW_DISMISSED' },
+          { decode: decodeRuntimeAckResponse },
+        ),
+      )
       .catch((error) => {
         console.error('Failed to dismiss whats-new panel', error);
       });
@@ -68,9 +81,7 @@ export default function WhatsNewPanel() {
             <h2 id="ds-whats-new-title" className="ds-whats-new-title">
               {t('sidepanel.whatsNew.title')}
             </h2>
-            <p className="ds-whats-new-subtitle">
-              {t('sidepanel.whatsNew.subtitle')}
-            </p>
+            <p className="ds-whats-new-subtitle">{t('sidepanel.whatsNew.subtitle')}</p>
           </div>
         </div>
         <ul className="ds-whats-new-list">

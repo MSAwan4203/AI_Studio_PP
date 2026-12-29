@@ -121,14 +121,10 @@ describe('remaining cross-key local-state recovery', () => {
 });
 
 function createCoordinator() {
-  return createSyncLocalApplyCoordinator(
-    browserSyncLocalStatePort,
-    new MemoryJournal(),
-    {
-      now: () => 1_700_000_000_000,
-      createOperationId: () => crypto.randomUUID(),
-    },
-  );
+  return createSyncLocalApplyCoordinator(browserSyncLocalStatePort, new MemoryJournal(), {
+    now: () => 1_700_000_000_000,
+    createOperationId: () => crypto.randomUUID(),
+  });
 }
 
 class MemoryJournal implements SyncLocalApplyJournalPort {
