@@ -20,6 +20,7 @@ const POLICY = {
   runtimeId: 'runtime-contract',
   extensionOrigin: 'chrome-extension://runtime-contract/',
   deepSeekOrigin: 'https://chat.deepseek.com',
+  aistudioOrigin: 'https://aistudio.google.com',
 } as const;
 
 const EXTENSION_SENDER: RuntimeMessageSenderLike = {
@@ -40,6 +41,19 @@ const DEEPSEEK_SENDER: RuntimeMessageSenderLike = {
   tab: {
     id: 17,
     url: 'https://chat.deepseek.com/a/chat/s/session-contract',
+  },
+};
+
+const AISTUDIO_SENDER: RuntimeMessageSenderLike = {
+  id: POLICY.runtimeId,
+  url: 'https://aistudio.google.com/prompts/aistudio-session-1',
+  origin: 'https://aistudio.google.com',
+  frameId: 0,
+  documentId: 'aistudio-document-1',
+  documentLifecycle: 'active',
+  tab: {
+    id: 17,
+    url: 'https://aistudio.google.com/prompts/aistudio-session-1',
   },
 };
 
@@ -121,6 +135,84 @@ describe('runtime sender and envelope boundary', () => {
       documentSessionId: 'deepseek-document-1',
       chatSessionId: 'new-session',
     });
+  });
+
+  it('creates an AI Studio content context from an aistudio.google.com top-frame sender', () => {
+    const context = createRuntimeMessageContext(AISTUDIO_SENDER, POLICY);
+
+    expect(context).toMatchObject({
+      runtimeId: POLICY.runtimeId,
+      surface: 'aistudio_content',
+      senderUrl: 'https://aistudio.google.com/prompts/aistudio-session-1',
+      senderOrigin: 'https://aistudio.google.com',
+      tabId: 17,
+      tabUrl: 'https://aistudio.google.com/prompts/aistudio-session-1',
+      frameId: 0,
+      documentId: 'aistudio-document-1',
+      documentLifecycle: 'active',
+      documentSessionId: 'aistudio-document-1',
+      chatSessionId: 'aistudio-session-1',
+    });
+  });
+
+  it('derives the AI Studio session id from the browser-owned tab URL', () => {
+    const context = createRuntimeMessageContext(
+      {
+        ...AISTUDIO_SENDER,
+        url: 'https://aistudio.google.com/',
+        tab: {
+          id: 17,
+          url: 'https://aistudio.google.com/prompts/tab-session-2',
+        },
+      },
+      POLICY,
+    );
+
+    expect(context.surface).toBe('aistudio_content');
+    expect(context.chatSessionId).toBe('tab-session-2');
+    expect(context.tabUrl).toBe('https://aistudio.google.com/prompts/tab-session-2');
+  });
+
+  it('rejects an AI Studio sender with a missing or non-matching tab URL', () => {
+    expect(() =>
+      createRuntimeMessageContext({ ...AISTUDIO_SENDER, tab: { id: 17 } }, POLICY),
+    ).toThrow();
+    expect(() =>
+      createRuntimeMessageContext(
+        {
+          ...AISTUDIO_SENDER,
+          tab: { id: 17, url: 'https://example.test/prompts/x' },
+        },
+        POLICY,
+      ),
+    ).toThrow();
+  });
+
+  it('rejects an AI Studio sender from another origin even with aistudio path', () => {
+    expect(() =>
+      createRuntimeMessageContext(
+        {
+          ...AISTUDIO_SENDER,
+          origin: 'https://example.test',
+          url: 'https://example.test/prompts/aistudio-session-1',
+        },
+        POLICY,
+      ),
+    ).toThrow();
+  });
+
+  it('authorizes COMPOSE_AISTUDIO_CONTEXT from an AI Studio content context', () => {
+    const context = createRuntimeMessageContext(AISTUDIO_SENDER, POLICY);
+    expect(() =>
+      authorizeRuntimeMessage({ type: 'COMPOSE_AISTUDIO_CONTEXT' }, context),
+    ).not.toThrow();
+  });
+
+  it('rejects unauthorized commands from an AI Studio content context', () => {
+    const context = createRuntimeMessageContext(AISTUDIO_SENDER, POLICY);
+    expect(() => authorizeRuntimeMessage({ type: 'GET_SYNC_CONFIG' }, context)).toThrow(
+      'not authorized for DeepSeek content',
+    );
   });
 
   it('refreshes a stale sender tab snapshot from the current browser tab before grant binding', () => {

@@ -34,7 +34,8 @@ export interface RuntimeBrowserTabLike {
   url?: string;
 }
 
-export type RuntimeMessageSurface = 'extension_context' | 'deepseek_content' | 'content_crash_only';
+export type RuntimeMessageSurface =
+  'extension_context' | 'deepseek_content' | 'aistudio_content' | 'content_crash_only';
 
 export interface RuntimeMessageContext {
   runtimeId: string;
@@ -54,6 +55,7 @@ export interface RuntimeTrustPolicy {
   runtimeId: string;
   extensionOrigin: string;
   deepSeekOrigin?: string;
+  aistudioOrigin?: string;
 }
 
 export const DEEPSEEK_CONTENT_RUNTIME_COMMANDS: ReadonlySet<string> = new Set([
@@ -151,42 +153,81 @@ export function createRuntimeMessageContext(
     };
   }
 
-  if (!policy.deepSeekOrigin) {
-    throwUnauthorized('Runtime sender is not an extension context.');
-  }
-  const deepSeekOrigin = normalizeOrigin(policy.deepSeekOrigin);
-  const tabId = validTabId(sender.tab?.id);
-  const frameId = validOptionalFrameId(sender.frameId);
-  if (
-    senderOrigin !== deepSeekOrigin ||
-    tabId === undefined ||
-    (frameId !== undefined && frameId !== 0)
-  ) {
-    throwUnauthorized('Runtime content sender is not the DeepSeek top-level frame.');
-  }
-  if (tabUrl && readUrlOrigin(tabUrl) !== deepSeekOrigin) {
-    throwUnauthorized('Runtime sender tab is not a DeepSeek top-level document.');
-  }
-  if (frameId === undefined && tabUrl === undefined) {
-    throwUnauthorized('Runtime content sender has no top-level frame evidence.');
+  if (policy.deepSeekOrigin) {
+    const deepSeekOrigin = normalizeOrigin(policy.deepSeekOrigin);
+    if (senderOrigin === deepSeekOrigin) {
+      const tabId = validTabId(sender.tab?.id);
+      const frameId = validOptionalFrameId(sender.frameId);
+      if (tabId === undefined || (frameId !== undefined && frameId !== 0)) {
+        throwUnauthorized('Runtime content sender is not the DeepSeek top-level frame.');
+      }
+      if (tabUrl && readUrlOrigin(tabUrl) !== deepSeekOrigin) {
+        throwUnauthorized('Runtime sender tab is not a DeepSeek top-level document.');
+      }
+      if (frameId === undefined && tabUrl === undefined) {
+        throwUnauthorized('Runtime content sender has no top-level frame evidence.');
+      }
+
+      return {
+        runtimeId: policy.runtimeId,
+        surface: 'deepseek_content',
+        senderUrl,
+        senderOrigin,
+        tabId,
+        tabUrl,
+        frameId: frameId ?? 0,
+        documentId: validDocumentId(sender.documentId),
+        documentLifecycle: sender.documentLifecycle,
+        documentSessionId: createDocumentSessionId(
+          'deepseek_content',
+          sender,
+          senderUrl,
+          frameId ?? 0,
+        ),
+        // sender.url identifies the content document and may retain the initial
+        // URL across SPA navigation. The browser-owned tab URL is the current
+        // page route after the origin check above, so it owns chat binding.
+        chatSessionId: resolvePageSessionId(tabUrl ?? senderUrl),
+      };
+    }
   }
 
-  return {
-    runtimeId: policy.runtimeId,
-    surface: 'deepseek_content',
-    senderUrl,
-    senderOrigin,
-    tabId,
-    tabUrl,
-    frameId: frameId ?? 0,
-    documentId: validDocumentId(sender.documentId),
-    documentLifecycle: sender.documentLifecycle,
-    documentSessionId: createDocumentSessionId('deepseek_content', sender, senderUrl, frameId ?? 0),
-    // sender.url identifies the content document and may retain the initial
-    // URL across SPA navigation. The browser-owned tab URL is the current
-    // page route after the origin check above, so it owns chat binding.
-    chatSessionId: resolvePageSessionId(tabUrl ?? senderUrl),
-  };
+  if (policy.aistudioOrigin) {
+    const aistudioOrigin = normalizeOrigin(policy.aistudioOrigin);
+    if (senderOrigin === aistudioOrigin) {
+      const tabId = validTabId(sender.tab?.id);
+      const frameId = validOptionalFrameId(sender.frameId);
+      const aistudioTabUrl = sender.tab?.url ? requiredUrl(sender.tab.url) : undefined;
+      if (
+        tabId === undefined ||
+        !aistudioTabUrl ||
+        readUrlOrigin(aistudioTabUrl) !== aistudioOrigin ||
+        (frameId !== undefined && frameId !== 0)
+      ) {
+        throwUnauthorized('Runtime content sender is not the AI Studio top-level frame.');
+      }
+      return {
+        runtimeId: policy.runtimeId,
+        surface: 'aistudio_content',
+        senderUrl,
+        senderOrigin,
+        tabId,
+        tabUrl: aistudioTabUrl,
+        frameId: frameId ?? 0,
+        documentId: validDocumentId(sender.documentId),
+        documentLifecycle: sender.documentLifecycle,
+        documentSessionId: createDocumentSessionId(
+          'aistudio_content',
+          sender,
+          senderUrl,
+          frameId ?? 0,
+        ),
+        chatSessionId: resolvePageSessionId(aistudioTabUrl ?? senderUrl),
+      };
+    }
+  }
+
+  throwUnauthorized('Runtime sender is not an extension context.');
 }
 
 /**
