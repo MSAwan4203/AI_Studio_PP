@@ -1,16 +1,21 @@
-# Chrome Web Store Listing Draft
+# AI Studio++ Shared Store Listing Copy
 
-## Package
+This document is the shared versioned listing copy for Chrome Web Store, Firefox Add-ons (AMO), and Microsoft Edge Add-ons. Channel-specific metadata and asset requirements live under `docs/stores/chrome/`, `docs/stores/firefox-amo/`, and `docs/stores/edge-addons/`.
+
+## Package Metadata
 
 - Current version: `1.14.0`
-- Upload package: `dist/aistudio-plus-plus-1.14.0-chrome.zip`
+- Release packages:
+  - Chrome Web Store: `dist/aistudio-plus-plus-1.14.0-chrome.zip`
+  - Firefox AMO: `dist/aistudio-plus-plus-1.14.0-firefox.zip` + `dist/aistudio-plus-plus-1.14.0-sources.zip`
+  - Microsoft Edge Add-ons: `dist/aistudio-plus-plus-1.14.0-edge.zip`
 - Category: Productivity
 - Default language: English (United States)
 - Homepage URL: `<your-github-repo-url>`
 - Support URL: `<your-github-repo-url>/issues`
-- Privacy policy URL: publish `docs/chrome-web-store/privacy-policy.md` and use its public URL.
+- Privacy policy URL: publish `docs/stores/shared/privacy-policy.md` and use its public URL.
 
-## Store Listing
+## Store Listing (English)
 
 ### Name
 
@@ -36,7 +41,7 @@ Key features:
 - Floating AI Studio++ Chat launcher on regular webpages (toggleable in Appearance settings).
 - Project context, saved snippets, bookmarks, and Markdown/JSON export.
 - Built-in web search, page fetch, and isolated browser sandbox execution.
-- Optional Browser Control for a user-selected tab via text Accessibility Tree snapshots.
+- Optional Browser Control for a user-selected tab via text Accessibility Tree snapshots (Chrome and Edge).
 - Private Google Drive `appDataFolder` sync (secrets and API tokens stay local and are never uploaded).
 
 AI Studio++ does not operate a hosted backend service. User configuration and extension data stay local in your browser and local companion workspace unless you explicitly enable cloud sync or connect external MCP endpoints.
@@ -59,11 +64,10 @@ AI Studio++ 为 Google AI Studio（`aistudio.google.com`）提供长期记忆、
 
 AI Studio++ 不运营云端收集服务。除非用户主动启用云同步或连接外部 MCP 服务，否则所有配置与数据均保存在浏览器与本机环境中。
 
-## Assets
+## Shared Visual Assets
 
-Prepared store assets in this repository:
-
-- Extension icon: `assets/chrome-web-store-icon-128.png` (`128x128`)
-- Small promotional image: `assets/chrome-web-store-promo-small-440x280.png` (`440x280`) and `docs/chrome-web-store/assets/small-promo.png`
-- Top promotional image: `assets/chrome-web-store-promo-top-1400x560.png` (`1400x560`)
-- README header banner: `assets/readme-header.png` (`1400x520`)
+- Extension icon (`128x128`): `assets/chrome-web-store-icon-128.png` and `docs/stores/firefox-amo/assets/icon-128.png`
+- Small promotional tile (`440x280`): `assets/chrome-web-store-promo-small-440x280.png`, `docs/stores/chrome/assets/small-promo.png`, and `docs/stores/edge-addons/assets/small-promo-440x280.png`
+- Top promotional banner (`1400x560`): `assets/chrome-web-store-promo-top-1400x560.png`
+- Edge Add-ons store logo (`300x300`): `docs/stores/edge-addons/assets/logo-300x300.png`
+- README header banner (`1400x520`): `assets/readme-header.png`

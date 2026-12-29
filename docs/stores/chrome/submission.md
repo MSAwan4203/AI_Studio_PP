@@ -1,8 +1,8 @@
 # Chrome Web Store Submission Runbook
 
-Last updated: 2026-08-08
+Last updated: 2026-12-28
 
-This runbook covers the parts that can be prepared from the repository and the parts that must be confirmed in the Chrome Web Store Developer Dashboard.
+This runbook covers the Chrome Web Store submission materials prepared in this repository and the manual steps required in the Chrome Web Store Developer Dashboard.
 
 Official references:
 
@@ -14,38 +14,34 @@ Official references:
 
 ## Current Status
 
-- Chrome MV3 package exists at `dist/aistudio-plus-plus-1.14.0-chrome.zip`.
+- Chrome MV3 package: `dist/aistudio-plus-plus-1.14.0-chrome.zip` (built via `npm run zip:chrome`).
 - Package root contains `manifest.json`.
-- Package size is below the Chrome Web Store package limit.
-- Required icon exists at `assets/chrome-web-store-icon-128.png`.
-- Required small promo image exists at `assets/chrome-web-store-promo-small-440x280.png`.
-- Optional top promo image exists at `assets/chrome-web-store-promo-top-1400x560.png`.
-- Required screenshot exists at `docs/chrome-web-store/assets/screenshot-inline-tools-1280x800.png`.
-- Remote worker execution has been removed from the PoW path; the extension now uses packaged local code for PoW solving.
+- Required icon (`128x128`): `assets/chrome-web-store-icon-128.png`.
+- Required small promo image (`440x280`): `assets/chrome-web-store-promo-small-440x280.png` and `docs/stores/chrome/assets/small-promo.png`.
+- Optional top promo image (`1400x560`): `assets/chrome-web-store-promo-top-1400x560.png`.
+- Remote worker execution has been removed from the PoW path; the extension uses packaged local code for PoW solving.
 
 ## Manual Dashboard Requirements
 
-These cannot be fully automated for the first listing:
+These cannot be automated for the initial listing:
 
 1. Sign in to the Chrome Web Store Developer Dashboard with the publisher account.
 2. Ensure the Google account has 2-step verification enabled.
 3. Complete developer account registration and contact details.
-4. Upload the Chrome zip as a new item.
+4. Upload `dist/aistudio-plus-plus-1.14.0-chrome.zip` as a new item.
 5. Fill Store Listing, Privacy, Distribution, and Test Instructions tabs.
 6. Confirm the privacy/data-use certification.
 7. Click Submit for Review.
 
-The Chrome Web Store API can upload and publish updates after the first item exists, but the initial listing still requires dashboard setup.
+The Chrome Web Store API uploads and publishes subsequent updates after the first item exists.
 
 ## Upload Package
-
-Use:
 
 ```bash
 npm run zip:chrome
 ```
 
-Upload:
+Package output:
 
 ```text
 dist/aistudio-plus-plus-1.14.0-chrome.zip
@@ -53,12 +49,12 @@ dist/aistudio-plus-plus-1.14.0-chrome.zip
 
 ## Store Listing Fields
 
-Use `docs/chrome-web-store/listing.md` for:
+Use `docs/stores/shared/listing.md` for:
 
 - Name
 - Short description
 - Detailed description
-- zh-CN localization draft
+- `zh-CN` localization draft
 - Homepage and support URLs
 - Asset paths
 
@@ -165,7 +161,7 @@ Shows an optional AI Studio++ Chat floating launcher on normal web pages so user
 #### Host permission: `http://127.0.0.1/*` and `http://localhost/*`
 
 ```text
-Allows side-panel chat to send user-entered prompts to the official Google AI Studio API when the user configures their own Gemini API Key. The extension stores the API Key locally and does not use this host unless the user enables the API-key path.
+Allows side-panel chat and the extension to communicate with the user's local companion backend or configured local endpoints. The extension does not expose credentials externally.
 ```
 
 #### Host permissions: `*://cn.bing.com/*`, `*://www.bing.com/*`
@@ -194,7 +190,7 @@ Allows users to connect to their own WebDAV or MCP endpoints. The extension requ
 
 ### Data Use Certification
 
-Use the privacy policy in `docs/chrome-web-store/privacy-policy.md`. The policy states that AI Studio++:
+Use the privacy policy in `docs/stores/shared/privacy-policy.md`. The policy states that AI Studio++:
 
 - Does not sell user data.
 - Does not use user data for advertising.
@@ -235,22 +231,13 @@ CHROME_CLIENT_SECRET
 CHROME_REFRESH_TOKEN
 ```
 
-Then run the `Chrome Web Store` workflow manually.
+Trigger the unified **Store Publish** workflow (`.github/workflows/store-publish.yml`) with `channels=chrome` (or `channels=all`). `.github/workflows/chrome-web-store.yml` remains available as a thin compatibility wrapper that delegates to `store-publish.yml` with `channels=chrome`.
 
-Recommended first workflow run:
+Recommended workflow inputs:
 
-- `dry_run`: `true`
-- `submit_review`: `false`
-
-Upload without review:
-
-- `dry_run`: `false`
-- `submit_review`: `false`
-
-Upload and submit for review:
-
-- `dry_run`: `false`
-- `submit_review`: `true`
+- Dry run (default): `channels: chrome`, `dry_run: true`, `submit_review: false`
+- Upload without review: `channels: chrome`, `dry_run: false`, `submit_review: false`
+- Upload and submit for review: `channels: chrome`, `dry_run: false`, `submit_review: true`
 
 Local equivalents:
 

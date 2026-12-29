@@ -1,0 +1,284 @@
+name: Store Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      channels:
+        description: 'Target store channels to publish'
+        required: true
+        type: choice
+        default: all
+        options:
+          - all
+          - chrome
+          - firefox
+          - edge
+      dry_run:
+        description: 'Validate credentials and packages without uploading'
+        required: true
+        type: boolean
+        default: true
+      submit_review:
+        description: 'Submit uploaded packages for store review (Chrome and Edge; Firefox AMO listed uploads enter review automatically)'
+        required: true
+        type: boolean
+        default: false
+  workflow_call:
+    inputs:
+      channels:
+        description: 'Target store channels to publish (all, chrome, firefox, edge)'
+        required: false
+        type: string
+        default: all
+      dry_run:
+        description: 'Validate credentials and packages without uploading'
+        required: false
+        type: boolean
+        default: true
+      submit_review:
+        description: 'Submit uploaded packages for store review'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-verify:
+    name: Build and verify packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      channels: ${{ steps.plan.outputs.channels }}
+      version: ${{ steps.plan.outputs.version }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Go for actionlint
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Install actionlint
+        run: |
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run quality and store readiness gates
+        run: npm run ci:quality
+
+      - name: Resolve channels and release version
+        id: plan
+        shell: bash
+        env:
+          INPUT_CHANNELS: ${{ inputs.channels }}
+        run: |
+          case "$INPUT_CHANNELS" in
+            all)
+              CHANNELS_JSON='["chrome","firefox","edge"]'
+              ;;
+            chrome|firefox|edge)
+              CHANNELS_JSON="[\"${INPUT_CHANNELS}\"]"
+              ;;
+            *)
+              echo "Unsupported channels input: $INPUT_CHANNELS" >&2
+              exit 1
+              ;;
+          esac
+
+          VERSION="$(node -p "require('./package.json').version")"
+          echo "channels=${CHANNELS_JSON}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload built store packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: store-packages-${{ steps.plan.outputs.version }}
+          if-no-files-found: error
+          retention-days: 1
+          path: |
+            dist/aistudio-plus-plus-${{ steps.plan.outputs.version }}-chrome.zip
+            dist/aistudio-plus-plus-${{ steps.plan.outputs.version }}-firefox.zip
+            dist/aistudio-plus-plus-${{ steps.plan.outputs.version }}-edge.zip
+            dist/aistudio-plus-plus-${{ steps.plan.outputs.version }}-sources.zip
+
+  publish:
+    name: Publish (${{ matrix.channel }})
+    needs: build-and-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ${{ fromJson(needs.build-and-verify.outputs.channels) }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download built store packages
+        uses: actions/download-artifact@v4
+        with:
+          name: store-packages-${{ needs.build-and-verify.outputs.version }}
+          path: dist
+
+      - name: Submit to Chrome Web Store
+        if: matrix.channel == 'chrome'
+        shell: bash
+        env:
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+          VERSION: ${{ needs.build-and-verify.outputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          SUBMIT_REVIEW: ${{ inputs.submit_review }}
+        run: |
+          missing=0
+          for name in CHROME_EXTENSION_ID CHROME_CLIENT_ID CHROME_CLIENT_SECRET CHROME_REFRESH_TOKEN; do
+            if [ -z "${!name}" ]; then
+              echo "$name secret is required" >&2
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+          CHROME_ZIP="dist/aistudio-plus-plus-${VERSION}-chrome.zip"
+          if [ ! -f "$CHROME_ZIP" ]; then
+            echo "Chrome zip not found: $CHROME_ZIP" >&2
+            exit 1
+          fi
+
+          args=(--chrome-zip "$CHROME_ZIP")
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          if [ "$SUBMIT_REVIEW" != "true" ]; then
+            args+=(--chrome-skip-submit-review)
+          else
+            args+=(--chrome-publish-target default)
+          fi
+
+          npx wxt submit "${args[@]}"
+
+      - name: Submit to Firefox AMO
+        if: matrix.channel == 'firefox'
+        shell: bash
+        env:
+          AMO_JWT_ISSUER: ${{ secrets.AMO_JWT_ISSUER }}
+          AMO_JWT_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          FIREFOX_EXTENSION_ID: ${{ secrets.FIREFOX_EXTENSION_ID }}
+          VERSION: ${{ needs.build-and-verify.outputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          missing=0
+          for name in AMO_JWT_ISSUER AMO_JWT_SECRET; do
+            if [ -z "${!name}" ]; then
+              echo "$name secret is required" >&2
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+          FIREFOX_ZIP="dist/aistudio-plus-plus-${VERSION}-firefox.zip"
+          SOURCES_ZIP="dist/aistudio-plus-plus-${VERSION}-sources.zip"
+          if [ ! -f "$FIREFOX_ZIP" ]; then
+            echo "Firefox zip not found: $FIREFOX_ZIP" >&2
+            exit 1
+          fi
+          if [ ! -f "$SOURCES_ZIP" ]; then
+            echo "Firefox sources zip not found: $SOURCES_ZIP" >&2
+            exit 1
+          fi
+
+          EXTENSION_ID="$FIREFOX_EXTENSION_ID"
+          if [ -z "$EXTENSION_ID" ]; then
+            EXTENSION_ID="$(unzip -p "$FIREFOX_ZIP" manifest.json | node -e "const fs = require('fs'); const m = JSON.parse(fs.readFileSync(0, 'utf8')); process.stdout.write(m.browser_specific_settings?.gecko?.id ?? '');")"
+          fi
+          if [ -z "$EXTENSION_ID" ]; then
+            echo "FIREFOX_EXTENSION_ID secret or manifest browser_specific_settings.gecko.id is required" >&2
+            exit 1
+          fi
+
+          args=(
+            --firefox-zip "$FIREFOX_ZIP"
+            --firefox-sources-zip "$SOURCES_ZIP"
+            --firefox-extension-id "$EXTENSION_ID"
+            --firefox-jwt-issuer "$AMO_JWT_ISSUER"
+            --firefox-jwt-secret "$AMO_JWT_SECRET"
+            --firefox-channel listed
+          )
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+
+          npx wxt submit "${args[@]}"
+
+      - name: Submit to Microsoft Edge Add-ons
+        if: matrix.channel == 'edge'
+        shell: bash
+        env:
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          VERSION: ${{ needs.build-and-verify.outputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          SUBMIT_REVIEW: ${{ inputs.submit_review }}
+        run: |
+          missing=0
+          for name in EDGE_PRODUCT_ID EDGE_CLIENT_ID EDGE_API_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "$name secret is required" >&2
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+          EDGE_ZIP="dist/aistudio-plus-plus-${VERSION}-edge.zip"
+          if [ ! -f "$EDGE_ZIP" ]; then
+            echo "Edge zip not found: $EDGE_ZIP" >&2
+            exit 1
+          fi
+
+          args=(--edge-zip "$EDGE_ZIP")
+          if [ "$DRY_RUN" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          if [ "$SUBMIT_REVIEW" != "true" ]; then
+            args+=(--edge-skip-submit-review)
+          fi
+
+          npx wxt submit "${args[@]}"

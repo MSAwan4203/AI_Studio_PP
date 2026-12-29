@@ -14,8 +14,8 @@ await fs.mkdir(tempDir, { recursive: true });
 // README header is curated from the original logo artwork; do not regenerate it
 // from synthetic UI panels when refreshing product screenshots.
 const outputs = [
-  ['docs/chrome-web-store/assets/small-promo.png', promoSvg()],
-  ['docs/chrome-web-store/assets/screenshot-inline-tools-1280x800.png', storeScreenshotSvg()],
+  ['docs/stores/chrome/assets/small-promo.png', promoSvg()],
+  ['docs/stores/chrome/assets/screenshot-inline-tools-1280x800.png', storeScreenshotSvg()],
   ['assets/screenshot-inline-tools.png', inlineToolsSvg()],
   ['assets/screenshot-sidepanel-memory.png', sidepanelSvg({
     activeTab: '资料',
@@ -40,7 +40,7 @@ const outputs = [
     filters: ['片段', '书签', 'Markdown', 'JSON'],
     cards: [
       ['片段', '发布说明骨架', '这次版本的主线是：把 DeepSeek 网页从单次聊天扩展成带记忆、项目、工具和自动化的工作台。', ['release', 'README'], false],
-      ['书签', 'Chrome Web Store 提交流程', 'docs/chrome-web-store/submission.md', ['store', 'checklist'], false],
+      ['书签', 'Chrome Web Store 提交流程', 'docs/stores/chrome/submission.md', ['store', 'checklist'], false],
       ['片段', '宏观日报提示词', '先列事实源和最新日期，再判断风险灯号增强、维持、缓解或失效，最后输出纪律影响。', ['prompt', 'macro'], false],
     ],
   })],
@@ -143,7 +143,7 @@ for (const [relativePath, svg] of outputs) {
 }
 
 await fs.copyFile(
-  path.join(root, 'docs/chrome-web-store/assets/screenshot-inline-tools-1280x800.png'),
+  path.join(root, 'docs/stores/chrome/assets/screenshot-inline-tools-1280x800.png'),
   path.join(root, 'assets/screenshot-inline-tools.png'),
 );
 

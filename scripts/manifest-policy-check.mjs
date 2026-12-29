@@ -130,8 +130,8 @@ const browserControlConnection = readText('core/browser-control/cdp.ts');
 const browserControlService = readText('core/browser-control/service.ts');
 const syncIdentityPort = readText('core/sync/identity-port.ts');
 const wxtConfig = readText('wxt.config.ts');
-const privacyPolicy = readText('docs/chrome-web-store/privacy-policy.md');
-const submission = readText('docs/chrome-web-store/submission.md');
+const privacyPolicy = readText('docs/stores/shared/privacy-policy.md');
+const submission = readText('docs/stores/chrome/submission.md');
 
 assertIncludes(background, 'chrome.alarms.create', 'alarms permission must create a Chrome alarm');
 assertIncludes(background, 'chrome.alarms.onAlarm.addListener', 'alarms permission must listen for alarm wakeups');

@@ -1,7 +1,8 @@
 # AI Studio++ CI/CD
 
 This repository uses a gated GitHub Actions pipeline for extension quality,
-release packaging, and Chrome Web Store uploads.
+release packaging, and multi-store publishing across Chrome Web Store, Firefox
+AMO, and Microsoft Edge Add-ons.
 
 ## Required Checks
 
@@ -14,8 +15,9 @@ before merge. The job runs:
 - TypeScript compile.
 - Automation, MCP, shell host, MCP mock, and extension smoke checks.
 - Chrome, Edge, and Firefox builds.
-- Manifest policy checks for permissions and Web Store documentation alignment.
-- Chrome, Edge, Firefox, and source zip packaging with release asset validation.
+- Manifest policy checks for permissions and store documentation alignment.
+- Chrome, Edge, Firefox, and source zip packaging with release asset and store image dimension validation (`scripts/release-assets-check.mjs`).
+- Firefox AMO linting via `addons-linter` (`npm run verify:firefox-amo`).
 
 ## Release Flow
 
@@ -26,20 +28,25 @@ before merge. The job runs:
    Chrome zip, Edge zip, Firefox zip, and source zip.
 5. Confirm the remote GitHub Release and assets before treating the release as closed.
 
-## Chrome Web Store Flow
+## Multi-Store Publish Flow
 
-`.github/workflows/chrome-web-store.yml` is manual by design. It runs the same
-quality gates before calling `wxt submit`.
+`.github/workflows/store-publish.yml` is manual by design (`workflow_dispatch`)
+with inputs for `channels` (`all`, `chrome`, `firefox`, `edge`), `dry_run`
+(default `true`), and `submit_review` (default `false`). It runs one shared
+`npm run ci:quality` build/verification job and fans out into per-store matrix
+jobs (`fail-fast: false`) backed by `wxt submit`.
 
-Required repository secrets:
+`.github/workflows/chrome-web-store.yml` is retained as a thin compatibility
+wrapper that delegates to `store-publish.yml` with `channels: chrome`.
 
-- `CHROME_EXTENSION_ID`
-- `CHROME_CLIENT_ID`
-- `CHROME_CLIENT_SECRET`
-- `CHROME_REFRESH_TOKEN`
+Required repository secrets by channel:
 
-Use dry run first. Submit for review only after the generated Chrome package and
-manifest policy checks are green.
+- **Chrome Web Store**: `CHROME_EXTENSION_ID`, `CHROME_CLIENT_ID`, `CHROME_CLIENT_SECRET`, `CHROME_REFRESH_TOKEN`
+- **Firefox AMO**: `AMO_JWT_ISSUER`, `AMO_JWT_SECRET` (optional `FIREFOX_EXTENSION_ID`, defaults to manifest `browser_specific_settings.gecko.id`)
+- **Microsoft Edge Add-ons (Publish API v1.1)**: `EDGE_PRODUCT_ID`, `EDGE_CLIENT_ID`, `EDGE_API_KEY`
+
+Use `dry_run=true` first to verify credentials, packages, and source archives.
+See `docs/stores/README.md` for full per-store runbooks and listing assets.
 
 ## Local Gate
 

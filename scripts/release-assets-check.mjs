@@ -93,6 +93,8 @@ if (existsSync(sourceZip)) {
   console.log(`Pyodide source payload count: ${sourcePyodidePayloads.length}`);
 }
 
+verifyStoreReleaseMaterials();
+
 if (failures.length > 0) {
   console.error('Release asset check failed:');
   for (const failure of failures) console.error(`- ${failure}`);
@@ -406,4 +408,70 @@ function assertExactEntries(actual, expected, label) {
 
 function sha256(contents) {
   return createHash('sha256').update(contents).digest('hex');
+}
+
+function verifyStoreReleaseMaterials() {
+  const requiredDocs = [
+    { path: 'docs/stores/README.md', label: 'multi-store overview doc' },
+    { path: 'docs/stores/shared/listing.md', label: 'shared store listing doc' },
+    { path: 'docs/stores/shared/privacy-policy.md', label: 'shared privacy policy doc' },
+    { path: 'docs/stores/chrome/submission.md', label: 'Chrome Web Store submission runbook' },
+    { path: 'docs/stores/firefox-amo/submission.md', label: 'Firefox AMO submission runbook' },
+    { path: 'docs/stores/edge-addons/listing.md', label: 'Edge Add-ons listing metadata doc' },
+    { path: 'docs/stores/edge-addons/submission.md', label: 'Edge Add-ons submission runbook' },
+  ];
+
+  for (const doc of requiredDocs) {
+    const absPath = resolve(root, doc.path);
+    assertFile(absPath, `${doc.label} (${doc.path})`);
+  }
+
+  const firefoxSubmissionPath = resolve(root, 'docs/stores/firefox-amo/submission.md');
+  if (existsSync(firefoxSubmissionPath)) {
+    const firefoxDoc = readFileSync(firefoxSubmissionPath, 'utf8');
+    for (const marker of ['zip:sources', 'npm ci', 'npm run build:firefox', 'npm run zip:firefox']) {
+      if (!firefoxDoc.includes(marker)) {
+        failures.push(
+          `docs/stores/firefox-amo/submission.md must include reproducible source-archive build instruction "${marker}"`,
+        );
+      }
+    }
+  }
+
+  const requiredImages = [
+    { path: 'assets/chrome-web-store-icon-128.png', width: 128, height: 128, label: 'Chrome Web Store icon' },
+    { path: 'assets/chrome-web-store-promo-small-440x280.png', width: 440, height: 280, label: 'Chrome Web Store small promo' },
+    { path: 'assets/chrome-web-store-promo-top-1400x560.png', width: 1400, height: 560, label: 'Chrome Web Store top promo' },
+    { path: 'docs/stores/chrome/assets/small-promo.png', width: 440, height: 280, label: 'Chrome channel small promo' },
+    { path: 'docs/stores/firefox-amo/assets/icon-128.png', width: 128, height: 128, label: 'Firefox AMO store icon' },
+    { path: 'docs/stores/edge-addons/assets/logo-300x300.png', width: 300, height: 300, label: 'Edge Add-ons 300x300 logo' },
+    { path: 'docs/stores/edge-addons/assets/small-promo-440x280.png', width: 440, height: 280, label: 'Edge Add-ons small promo tile' },
+  ];
+
+  for (const image of requiredImages) {
+    assertPngDimensions(image.path, image.width, image.height, image.label);
+  }
+
+  console.log(`[store-assets] docs=${requiredDocs.length} images=${requiredImages.length}`);
+}
+
+function assertPngDimensions(relativePath, expectedWidth, expectedHeight, label) {
+  const absPath = resolve(root, relativePath);
+  if (!existsSync(absPath)) {
+    failures.push(`${label} is missing: ${relativePath}`);
+    return;
+  }
+  const buffer = readFileSync(absPath);
+  const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  if (buffer.byteLength < 24 || !buffer.subarray(0, 8).equals(pngSignature)) {
+    failures.push(`${label} is not a valid PNG file: ${relativePath}`);
+    return;
+  }
+  const width = buffer.readUInt32BE(16);
+  const height = buffer.readUInt32BE(20);
+  if (width !== expectedWidth || height !== expectedHeight) {
+    failures.push(
+      `${label} (${relativePath}) dimensions ${width}x${height} do not match required ${expectedWidth}x${expectedHeight}`,
+    );
+  }
 }
