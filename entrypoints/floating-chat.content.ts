@@ -28,7 +28,10 @@ export default defineContentScript({
     crashCaptureHandle = installGlobalCrashCapture({
       runtime: 'floating-chat',
       filterToExtensionOrigin: true,
-      extensionOrigin: typeof chrome !== 'undefined' && chrome.runtime?.getURL ? chrome.runtime.getURL('/') : undefined,
+      extensionOrigin:
+        typeof chrome !== 'undefined' && chrome.runtime?.getURL
+          ? chrome.runtime.getURL('/')
+          : undefined,
       onCrash: sendCrashReportViaRuntime,
     });
     startChatLauncherPageLifecycle();

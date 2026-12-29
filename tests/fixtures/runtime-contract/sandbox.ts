@@ -6,7 +6,12 @@ export const SANDBOX_NORMALIZATION_CASES = [
   },
   {
     name: 'typescript lower timeout clamp',
-    input: { language: 'typescript', code: 'const answer: number = 42;', input: 'contract', timeoutMs: 500 },
+    input: {
+      language: 'typescript',
+      code: 'const answer: number = 42;',
+      input: 'contract',
+      timeoutMs: 500,
+    },
     output: {
       language: 'typescript',
       code: 'const answer: number = 42;',
@@ -33,10 +38,26 @@ export const SANDBOX_REJECTED_REQUESTS: ReadonlyArray<{
 }> = [
   { name: 'null request', input: null, error: 'sandbox payload must be an object' },
   { name: 'array request', input: [], error: 'sandbox payload must be an object' },
-  { name: 'unsupported language', input: { language: 'ruby', code: 'puts 42' }, error: 'language must be javascript, typescript, python, or html' },
-  { name: 'missing code', input: { language: 'javascript' }, error: 'code must be a non-empty string' },
-  { name: 'empty code', input: { language: 'javascript', code: '   ' }, error: 'code must be a non-empty string' },
-  { name: 'over 30000 UTF-8 bytes', input: { language: 'javascript', code: '界'.repeat(10_001) }, error: 'code is too large; max 30000 bytes' },
+  {
+    name: 'unsupported language',
+    input: { language: 'ruby', code: 'puts 42' },
+    error: 'language must be javascript, typescript, python, or html',
+  },
+  {
+    name: 'missing code',
+    input: { language: 'javascript' },
+    error: 'code must be a non-empty string',
+  },
+  {
+    name: 'empty code',
+    input: { language: 'javascript', code: '   ' },
+    error: 'code must be a non-empty string',
+  },
+  {
+    name: 'over 30000 UTF-8 bytes',
+    input: { language: 'javascript', code: '界'.repeat(10_001) },
+    error: 'code is too large; max 30000 bytes',
+  },
 ];
 
 export const SANDBOX_EXECUTION_RESULT = {
@@ -155,7 +176,10 @@ export const SANDBOX_BOUNDARY_REGRESSION_CASES = [
   },
   {
     name: 'RUN_ARTIFACT_CODE shares the core 30000-byte limit',
-    input: { type: 'RUN_ARTIFACT_CODE', payload: { language: 'javascript', code: 'x'.repeat(30_001), timeoutMs: 5_000 } },
+    input: {
+      type: 'RUN_ARTIFACT_CODE',
+      payload: { language: 'javascript', code: 'x'.repeat(30_001), timeoutMs: 5_000 },
+    },
     target: 'shared-sandbox-boundary-at-T2.1',
   },
   {

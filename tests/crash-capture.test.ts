@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   buildCrashReportFromError,
   createCrashRateLimiter,
@@ -76,7 +76,10 @@ describe('crash capture sanitization, rate limiting, and intake', () => {
 
   it('caps message, stack, and details length well within diagnosticLogBuffer limits', () => {
     const hugeError = new Error('A'.repeat(2000));
-    hugeError.stack = Array.from({ length: 40 }, (_, i) => `    at fn${i} (chrome-extension://ext/chunk.js:${i}:1?secret=xyz)`).join('\n');
+    hugeError.stack = Array.from(
+      { length: 40 },
+      (_, i) => `    at fn${i} (chrome-extension://ext/chunk.js:${i}:1?secret=xyz)`,
+    ).join('\n');
 
     const report = buildCrashReportFromError({
       runtime: 'sidepanel',
@@ -127,7 +130,9 @@ describe('crash capture sanitization, rate limiting, and intake', () => {
     expect(limiter.allow({ ...base, message: 'Fourth failure within window' })).toBe(false);
 
     // Another runtime source has an independent rate bucket.
-    expect(limiter.allow({ ...base, runtime: 'background', message: 'Background failure' })).toBe(true);
+    expect(limiter.allow({ ...base, runtime: 'background', message: 'Background failure' })).toBe(
+      true,
+    );
 
     // After rate window elapses, content runtime can report again.
     now += 61_000;
@@ -137,23 +142,39 @@ describe('crash capture sanitization, rate limiting, and intake', () => {
   it('filters content-script crash events to extension-owned origins only', () => {
     const extOrigin = 'chrome-extension://abcdef123456/';
 
-    expect(isExtensionOwnedCrashEvent({
-      filename: 'https://thirdparty.example.com/analytics.js',
-      error: Object.assign(new Error('Host page boom'), {
-        stack: 'Error: Host page boom\n    at https://thirdparty.example.com/analytics.js:12:4',
-      }),
-    }, extOrigin)).toBe(false);
+    expect(
+      isExtensionOwnedCrashEvent(
+        {
+          filename: 'https://thirdparty.example.com/analytics.js',
+          error: Object.assign(new Error('Host page boom'), {
+            stack: 'Error: Host page boom\n    at https://thirdparty.example.com/analytics.js:12:4',
+          }),
+        },
+        extOrigin,
+      ),
+    ).toBe(false);
 
-    expect(isExtensionOwnedCrashEvent({
-      filename: 'chrome-extension://abcdef123456/content-scripts/content.js',
-      error: new Error('Extension error'),
-    }, extOrigin)).toBe(true);
+    expect(
+      isExtensionOwnedCrashEvent(
+        {
+          filename: 'chrome-extension://abcdef123456/content-scripts/content.js',
+          error: new Error('Extension error'),
+        },
+        extOrigin,
+      ),
+    ).toBe(true);
 
-    expect(isExtensionOwnedCrashEvent({
-      reason: Object.assign(new Error('Async chain error'), {
-        stack: 'Error: Async chain error\n    at chrome-extension://abcdef123456/chunks/shared.js:42:9',
-      }),
-    }, extOrigin)).toBe(true);
+    expect(
+      isExtensionOwnedCrashEvent(
+        {
+          reason: Object.assign(new Error('Async chain error'), {
+            stack:
+              'Error: Async chain error\n    at chrome-extension://abcdef123456/chunks/shared.js:42:9',
+          }),
+        },
+        extOrigin,
+      ),
+    ).toBe(true);
   });
 
   it('registers and disposes global error and unhandledrejection listeners cleanly', () => {
@@ -184,7 +205,8 @@ describe('crash capture sanitization, rate limiting, and intake', () => {
       filename: 'chrome-extension://myext/content-scripts/floating-chat.js?v=1',
       message: 'Launcher failed',
       error: Object.assign(new TypeError('Launcher failed'), {
-        stack: 'TypeError: Launcher failed\n    at chrome-extension://myext/content-scripts/floating-chat.js:10:2',
+        stack:
+          'TypeError: Launcher failed\n    at chrome-extension://myext/content-scripts/floating-chat.js:10:2',
       }),
     });
     expect(captured).toHaveLength(1);
@@ -225,10 +247,15 @@ describe('crash capture sanitization, rate limiting, and intake', () => {
     const exportHandler = handlers.find((h) => h.type === 'EXPORT_DIAGNOSTIC_LOGS')!;
 
     // Rejects malformed payloads.
-    await expect(reportHandler.handle(
-      { type: 'REPORT_RUNTIME_CRASH', payload: { runtime: 'invalid', kind: 'error', name: 'E', message: 'm' } },
-      MOCK_CONTEXT,
-    )).rejects.toThrow('valid sanitized crash payload');
+    await expect(
+      reportHandler.handle(
+        {
+          type: 'REPORT_RUNTIME_CRASH',
+          payload: { runtime: 'invalid', kind: 'error', name: 'E', message: 'm' },
+        },
+        MOCK_CONTEXT,
+      ),
+    ).rejects.toThrow('valid sanitized crash payload');
 
     // Accepts valid crash reports from all 6 runtimes and sanitizes them.
     const runtimes = [
@@ -257,7 +284,10 @@ describe('crash capture sanitization, rate limiting, and intake', () => {
       expect(ack).toEqual({ ok: true });
     }
 
-    const exported = await exportHandler.handle({ type: 'EXPORT_DIAGNOSTIC_LOGS' }, MOCK_CONTEXT) as {
+    const exported = (await exportHandler.handle(
+      { type: 'EXPORT_DIAGNOSTIC_LOGS' },
+      MOCK_CONTEXT,
+    )) as {
       exportedAt: string;
       extensionVersion: string;
       entries: Array<{ level: string; source: string; message: string; details?: string }>;
@@ -276,8 +306,12 @@ describe('crash capture sanitization, rate limiting, and intake', () => {
 
   it('decodes and sanitizes valid reports while rejecting invalid structures', () => {
     expect(decodeRuntimeCrashReport(null)).toBeNull();
-    expect(decodeRuntimeCrashReport({ runtime: 'sidepanel', kind: 'error', name: '', message: 'x' })).toBeNull();
-    expect(decodeRuntimeCrashReport({ runtime: 'sidepanel', kind: 'unknown', name: 'E', message: 'x' })).toBeNull();
+    expect(
+      decodeRuntimeCrashReport({ runtime: 'sidepanel', kind: 'error', name: '', message: 'x' }),
+    ).toBeNull();
+    expect(
+      decodeRuntimeCrashReport({ runtime: 'sidepanel', kind: 'unknown', name: 'E', message: 'x' }),
+    ).toBeNull();
 
     const decoded = decodeRuntimeCrashReport({
       runtime: 'sandbox-runner',

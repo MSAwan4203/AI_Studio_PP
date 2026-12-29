@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { appendToolCallHistory, clearToolCallHistory, getToolCallHistory } from '../core/tool/history';
+import {
+  appendToolCallHistory,
+  clearToolCallHistory,
+  getToolCallHistory,
+} from '../core/tool/history';
 import type { ToolCall, ToolResult } from '../core/tool/types';
 
 // Regression tests for issue #297: a growing tool history must not make every
@@ -23,7 +27,9 @@ beforeEach(() => {
           setCalls.push(Object.values(values)[0] as unknown[]);
           Object.assign(storage, values);
         }),
-        remove: vi.fn(async (key: string) => { delete storage[key]; }),
+        remove: vi.fn(async (key: string) => {
+          delete storage[key];
+        }),
       },
     },
   });

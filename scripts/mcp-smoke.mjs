@@ -72,8 +72,13 @@ try {
   );
   assert.equal(descriptors.length, 2);
 
-  const injectable = descriptors.filter((tool) => tool.execution.enabled && tool.execution.mode === 'auto');
-  assert.deepEqual(injectable.map((tool) => tool.name), ['echo']);
+  const injectable = descriptors.filter(
+    (tool) => tool.execution.enabled && tool.execution.mode === 'auto',
+  );
+  assert.deepEqual(
+    injectable.map((tool) => tool.name),
+    ['echo'],
+  );
 
   const rendered = renderToolSchemas(injectable);
   assert.match(rendered, /Accepted tag names: mcp_mock_echo, echo/);
@@ -106,7 +111,8 @@ try {
   assert.equal(badPathCalls.length, 1);
   assert.equal(badPathCalls[0].parseError.code, 'tool_call_json_invalid');
 
-  const genericWrapperText = '<tool_call>{"name":"mcp_mock_echo","arguments":{"text":"hello"}}</tool_call>';
+  const genericWrapperText =
+    '<tool_call>{"name":"mcp_mock_echo","arguments":{"text":"hello"}}</tool_call>';
   assert.equal(extractToolCalls(genericWrapperText, injectable).length, 0);
   const invokeWrapperText = '<invoke name="mcp_mock_echo">{"text":"hello"}</invoke>';
   assert.equal(extractToolCalls(invokeWrapperText, injectable).length, 0);
@@ -122,21 +128,25 @@ try {
     '<custom_lookup>{"query":"hello"}</custom_lookup>',
   ].join('\n');
   const genericCalls = extractToolCalls(multiToolText, genericTools);
-  assert.deepEqual(genericCalls.map((call) => call.provider.displayName), [
-    'DeepSeek++ Memory',
-    'Mock MCP',
-    'Custom Tool Provider',
-  ]);
+  assert.deepEqual(
+    genericCalls.map((call) => call.provider.displayName),
+    ['DeepSeek++ Memory', 'Mock MCP', 'Custom Tool Provider'],
+  );
   assert.equal(stripToolCalls(multiToolText, genericTools).trim(), '');
-  assert.match(renderToolBlockSnapshot(genericCalls.map((call) => ({
-    name: call.name,
-    provider: call.provider,
-    result: {
-      ok: true,
-      summary: 'executed',
-      output: { tool: call.name },
-    },
-  }))), /Custom Tool Provider \/ custom_lookup/);
+  assert.match(
+    renderToolBlockSnapshot(
+      genericCalls.map((call) => ({
+        name: call.name,
+        provider: call.provider,
+        result: {
+          ok: true,
+          summary: 'executed',
+          output: { tool: call.name },
+        },
+      })),
+    ),
+    /Custom Tool Provider \/ custom_lookup/,
+  );
 
   const callResult = await callMcpTool(serverConfig, calls[0]);
   assert.equal(callResult.ok, true);
@@ -170,11 +180,13 @@ function startMockMcpServer() {
 
     const result = routeJsonRpc(message);
     response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({
-      jsonrpc: '2.0',
-      id: message.id,
-      result,
-    }));
+    response.end(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: message.id,
+        result,
+      }),
+    );
   });
 
   return new Promise((resolve) => {
@@ -209,19 +221,23 @@ function routeJsonRpc(message) {
 }
 
 async function requestJsonRpc(config, method, params, options = {}) {
-  const response = await fetchWithTimeout(config.transport.url, {
-    method: 'POST',
-    headers: {
-      accept: 'application/json',
-      'content-type': 'application/json',
+  const response = await fetchWithTimeout(
+    config.transport.url,
+    {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: crypto.randomUUID(),
+        method,
+        ...(params ? { params } : {}),
+      }),
     },
-    body: JSON.stringify({
-      jsonrpc: '2.0',
-      id: crypto.randomUUID(),
-      method,
-      ...(params ? { params } : {}),
-    }),
-  }, options.timeoutMs ?? config.timeouts.requestMs);
+    options.timeoutMs ?? config.timeouts.requestMs,
+  );
 
   if (!response.ok) {
     const error = new Error(`HTTP ${response.status}`);
@@ -333,17 +349,22 @@ function applyMcpToolPolicy(tools, config) {
   const names = new Set(config.allowlist.toolNames);
   return tools.map((tool) => {
     const selected = names.has(tool.name) || names.has(tool.invocationName);
-    const allowed = config.allowlist.mode === 'all'
-      ? true
-      : config.allowlist.mode === 'allow'
-        ? selected
-        : !selected;
+    const allowed =
+      config.allowlist.mode === 'all'
+        ? true
+        : config.allowlist.mode === 'allow'
+          ? selected
+          : !selected;
     return {
       ...tool,
       execution: {
         ...tool.execution,
         mode: config.execution.mode,
-        enabled: config.enabled && config.execution.enabled && config.execution.mode !== 'disabled' && allowed,
+        enabled:
+          config.enabled &&
+          config.execution.enabled &&
+          config.execution.mode !== 'disabled' &&
+          allowed,
       },
     };
   });
@@ -351,23 +372,30 @@ function applyMcpToolPolicy(tools, config) {
 
 function renderToolSchemas(descriptors) {
   const catalog = createToolInvocationCatalog(descriptors);
-  return descriptors.map((descriptor) => {
-    const names = catalog.namesById.get(descriptor.id) ?? [descriptor.invocationName];
-    const trimmedName = descriptor.name.trim();
-    const preferred = (trimmedName && names.includes(trimmedName)) ? trimmedName : (names[0] ?? descriptor.invocationName);
-    return [
-      `### Tool ${preferred}`,
-      `Title: ${descriptor.title}`,
-      `Description: ${descriptor.description}`,
-      names.length > 1 ? `Accepted tag names: ${names.join(', ')}` : '',
-      `Valid call format for ${preferred}:`,
-      `<${preferred}>`,
-      JSON.stringify(createExamplePayload(descriptor), null, 2),
-      `</${preferred}>`,
-      `Invalid formats: <invoke name="${preferred}">...</invoke>, <tool_call>...</tool_call>`,
-      `Parameters JSON Schema: ${JSON.stringify(descriptor.inputSchema)}`,
-    ].filter(Boolean).join('\n');
-  }).join('\n\n');
+  return descriptors
+    .map((descriptor) => {
+      const names = catalog.namesById.get(descriptor.id) ?? [descriptor.invocationName];
+      const trimmedName = descriptor.name.trim();
+      const preferred =
+        trimmedName && names.includes(trimmedName)
+          ? trimmedName
+          : (names[0] ?? descriptor.invocationName);
+      return [
+        `### Tool ${preferred}`,
+        `Title: ${descriptor.title}`,
+        `Description: ${descriptor.description}`,
+        names.length > 1 ? `Accepted tag names: ${names.join(', ')}` : '',
+        `Valid call format for ${preferred}:`,
+        `<${preferred}>`,
+        JSON.stringify(createExamplePayload(descriptor), null, 2),
+        `</${preferred}>`,
+        `Invalid formats: <invoke name="${preferred}">...</invoke>, <tool_call>...</tool_call>`,
+        `Parameters JSON Schema: ${JSON.stringify(descriptor.inputSchema)}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    })
+    .join('\n\n');
 }
 
 function createExamplePayload(descriptor) {
@@ -402,8 +430,7 @@ function extractToolCalls(text, descriptors) {
   const names = [...catalog.byName.keys()].map(escapeRegExp).join('|');
   const regex = new RegExp(`<(${names})>\\s*([\\s\\S]*?)\\s*<\\/\\1>`, 'g');
   const calls = [];
-  let match;
-  while ((match = regex.exec(text))) {
+  for (let match = regex.exec(text); match !== null; match = regex.exec(text)) {
     const descriptor = catalog.byName.get(match[1]);
     const body = match[2].trim();
     let payload = {};
@@ -411,11 +438,19 @@ function extractToolCalls(text, descriptors) {
     try {
       payload = body.length === 0 ? {} : JSON.parse(body);
       if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-        parseError = { code: 'tool_call_payload_invalid', message: 'Tool call body must be a JSON object.', retryable: false };
+        parseError = {
+          code: 'tool_call_payload_invalid',
+          message: 'Tool call body must be a JSON object.',
+          retryable: false,
+        };
         payload = {};
       }
     } catch (error) {
-      parseError = { code: 'tool_call_json_invalid', message: error instanceof Error ? error.message : String(error), retryable: false };
+      parseError = {
+        code: 'tool_call_json_invalid',
+        message: error instanceof Error ? error.message : String(error),
+        retryable: false,
+      };
     }
     calls.push({
       descriptorId: descriptor.id,
@@ -442,9 +477,10 @@ function renderToolBlockSnapshot(executions) {
       const name = execution.provider?.displayName
         ? `${execution.provider.displayName} / ${execution.name}`
         : execution.name;
-      const output = execution.result.output === undefined
-        ? ''
-        : JSON.stringify(execution.result.output, null, 2);
+      const output =
+        execution.result.output === undefined
+          ? ''
+          : JSON.stringify(execution.result.output, null, 2);
       return `${name}\n${execution.result.summary}\n${output}`;
     }),
   ].join('\n---\n');
@@ -468,11 +504,7 @@ function createToolInvocationCatalog(descriptors) {
     const name = descriptor.name.trim();
     const accepted = [];
     addAcceptedName(byName, accepted, invocationName, descriptor);
-    if (
-      name !== invocationName &&
-      isValidToolTagName(name) &&
-      toolNameCounts.get(name) === 1
-    ) {
+    if (name !== invocationName && isValidToolTagName(name) && toolNameCounts.get(name) === 1) {
       addAcceptedName(byName, accepted, name, descriptor);
     }
     namesById.set(descriptor.id, accepted);
@@ -491,7 +523,10 @@ function isValidToolTagName(value) {
 }
 
 function sanitizeName(value) {
-  const normalized = value.trim().replace(/[^A-Za-z0-9_]+/g, '_').replace(/^_+|_+$/g, '');
+  const normalized = value
+    .trim()
+    .replace(/[^A-Za-z0-9_]+/g, '_')
+    .replace(/^_+|_+$/g, '');
   const safe = normalized || 'tool';
   return /^[A-Za-z_]/.test(safe) ? safe : `t_${safe}`;
 }

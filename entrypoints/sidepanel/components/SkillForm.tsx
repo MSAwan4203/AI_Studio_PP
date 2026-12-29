@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { Skill } from '../../../core/types';
 import { ToggleRow } from './settings/primitives';
 import { useI18n } from '../i18n';
@@ -11,12 +11,18 @@ interface Props {
 
 export default function SkillForm({ initialSkill, onSave, onCancel }: Props) {
   const { t } = useI18n();
+  const instructionsId = useId();
   const [name, setName] = useState(initialSkill?.name ?? '');
   const [description, setDescription] = useState(initialSkill?.description ?? '');
   const [instructions, setInstructions] = useState(initialSkill?.instructions ?? '');
   const [memoryEnabled, setMemoryEnabled] = useState(initialSkill?.memoryEnabled ?? false);
 
-  const normalizedName = name.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  const normalizedName = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
   const isEditing = Boolean(initialSkill);
 
   useEffect(() => {
@@ -51,7 +57,10 @@ export default function SkillForm({ initialSkill, onSave, onCancel }: Props) {
         />
         {normalizedName && (
           <p className="text-[11px] mt-1" style={{ color: 'var(--ds-text-tertiary)' }}>
-            {t('sidepanel.skill.form.triggerCommand')} <code className="font-mono" style={{ color: 'var(--ds-blue)' }}>/{normalizedName}</code>
+            {t('sidepanel.skill.form.triggerCommand')}{' '}
+            <code className="font-mono" style={{ color: 'var(--ds-blue)' }}>
+              /{normalizedName}
+            </code>
           </p>
         )}
       </div>
@@ -65,10 +74,15 @@ export default function SkillForm({ initialSkill, onSave, onCancel }: Props) {
       />
 
       <div>
-        <label className="text-[11px] mb-1.5 block font-medium" style={{ color: 'var(--ds-text-tertiary)' }}>
+        <label
+          htmlFor={instructionsId}
+          className="text-[11px] mb-1.5 block font-medium"
+          style={{ color: 'var(--ds-text-tertiary)' }}
+        >
           {t('sidepanel.skill.form.instructionsLabel')}
         </label>
         <textarea
+          id={instructionsId}
           rows={6}
           placeholder={t('sidepanel.skill.form.instructionsPlaceholder')}
           value={instructions}

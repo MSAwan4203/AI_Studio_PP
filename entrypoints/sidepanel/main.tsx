@@ -14,8 +14,9 @@ import './style.css';
 
 type DeepSeekTheme = 'light' | 'dark';
 
-const isFloatingChat = typeof window !== 'undefined'
-  && new URLSearchParams(window.location.search).get('surface') === 'floating-chat';
+const isFloatingChat =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('surface') === 'floating-chat';
 
 installGlobalCrashCapture({
   runtime: 'sidepanel',
@@ -54,7 +55,8 @@ function applyStoredTheme() {
 
   const requestFence = createRequestGenerationFence();
   const generation = requestFence.begin();
-  sidepanelRuntimeClient.request({ type: 'GET_DEEPSEEK_THEME' })
+  sidepanelRuntimeClient
+    .request({ type: 'GET_DEEPSEEK_THEME' })
     .then((theme) => {
       if (requestFence.isCurrent(generation)) applyTheme(theme);
     })

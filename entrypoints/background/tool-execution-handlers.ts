@@ -5,9 +5,7 @@ import {
 } from '../../core/messaging/runtime-command-registry';
 import type { PlatformEnvironment } from '../../core/platform/capabilities';
 import type { SandboxRunRequest } from '../../core/sandbox/types';
-import type {
-  CreateToolAuthorizationInput,
-} from '../../core/tool/authorization';
+import type { CreateToolAuthorizationInput } from '../../core/tool/authorization';
 import { ToolAuthorizationError } from '../../core/tool/authorization';
 import type {
   RuntimeToolAuthorizationContext,
@@ -43,16 +41,17 @@ export interface ToolExecutionRuntimeHandlerDependencies {
   getPromptToolDescriptors(locale: SupportedLocale, intent: string): Promise<ToolDescriptor[]>;
   getAuthorizationDescriptors(locale: SupportedLocale): Promise<ToolDescriptor[]>;
   refreshToolDescriptors(locale: SupportedLocale): Promise<ToolDescriptor[]>;
-  createToolAuthorization(input: CreateToolAuthorizationInput): Promise<ToolAuthorizationGrantSummary>;
+  createToolAuthorization(
+    input: CreateToolAuthorizationInput,
+  ): Promise<ToolAuthorizationGrantSummary>;
   /** Background validation: whether a given directory belongs to an imported local skill (Review #2). */
   validateLocalSkillDirectory(dir: string): Promise<boolean>;
-  closeToolAuthorization(
-    authorizationId: string,
-    subject: ToolAuthorizationSubject,
-  ): Promise<void>;
-  authorizeExternalToolPayloadChunk(input: ExternalPayloadAuthorizationBinding & {
-    currentDescriptors: readonly ToolDescriptor[];
-  }): Promise<{ namespace: string; expiresAt: number }>;
+  closeToolAuthorization(authorizationId: string, subject: ToolAuthorizationSubject): Promise<void>;
+  authorizeExternalToolPayloadChunk(
+    input: ExternalPayloadAuthorizationBinding & {
+      currentDescriptors: readonly ToolDescriptor[];
+    },
+  ): Promise<{ namespace: string; expiresAt: number }>;
   createToolAuthorizationResult(error: ToolAuthorizationError): ToolResult;
   createInvalidToolCallResult(value: unknown, locale: SupportedLocale): ToolResult;
   externalPayloadAuthorizationCache: ExternalPayloadAuthorizationCachePort;
@@ -84,56 +83,60 @@ export function createToolExecutionRuntimeHandlers(
   dependencies: ToolExecutionRuntimeHandlerDependencies,
 ): readonly RuntimeCommandHandler[] {
   return Object.freeze([
-    definePayloadlessRuntimeCommandHandler('GET_TOOL_DESCRIPTORS', () => (
-      dependencies.getToolDescriptors(dependencies.getLocale())
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_TOOL_DESCRIPTORS', () =>
+      dependencies.getToolDescriptors(dependencies.getLocale()),
+    ),
     definePayloadlessRuntimeCommandHandler('REFRESH_TOOL_DESCRIPTORS', async (context) => {
       const tools = await dependencies.refreshToolDescriptors(dependencies.getLocale());
       await dependencies.broadcastToolDescriptorsUpdate(context.tabId);
       await dependencies.broadcastMcpServersUpdate(context.tabId);
       return tools;
     }),
-    defineToolPayloadRuntimeCommandHandler('CREATE_TOOL_AUTHORIZATION', async (decoded, context) => {
-      if (context.surface !== 'deepseek_content') {
-        return { ok: false as const, error: 'tool_authorization_requires_content_runtime' };
-      }
-      if (decoded.ok === false) {
-        return { ok: false as const, error: decoded.error };
-      }
+    defineToolPayloadRuntimeCommandHandler(
+      'CREATE_TOOL_AUTHORIZATION',
+      async (decoded, context) => {
+        if (context.surface !== 'deepseek_content') {
+          return { ok: false as const, error: 'tool_authorization_requires_content_runtime' };
+        }
+        if (decoded.ok === false) {
+          return { ok: false as const, error: decoded.error };
+        }
 
-      const payload = decoded.payload;
-      const locale = dependencies.getLocale();
-      const currentDescriptors = payload.descriptorIds
-        ? await dependencies.getToolDescriptors(locale)
-        : await dependencies.getPromptToolDescriptors(locale, payload.toolIntent ?? '');
-      const requestedDescriptorIds = payload.descriptorIds
-        ? new Set(payload.descriptorIds)
-        : null;
-      const descriptors = requestedDescriptorIds
-        ? currentDescriptors.filter((descriptor) => requestedDescriptorIds.has(descriptor.id))
-        : currentDescriptors;
-      if (requestedDescriptorIds && descriptors.length !== requestedDescriptorIds.size) {
-        return { ok: false as const, error: 'unknown_tool_authorization_descriptor' };
-      }
+        const payload = decoded.payload;
+        const locale = dependencies.getLocale();
+        const currentDescriptors = payload.descriptorIds
+          ? await dependencies.getToolDescriptors(locale)
+          : await dependencies.getPromptToolDescriptors(locale, payload.toolIntent ?? '');
+        const requestedDescriptorIds = payload.descriptorIds
+          ? new Set(payload.descriptorIds)
+          : null;
+        const descriptors = requestedDescriptorIds
+          ? currentDescriptors.filter((descriptor) => requestedDescriptorIds.has(descriptor.id))
+          : currentDescriptors;
+        if (requestedDescriptorIds && descriptors.length !== requestedDescriptorIds.size) {
+          return { ok: false as const, error: 'unknown_tool_authorization_descriptor' };
+        }
 
-      // Review #2: the page/model-supplied localSkillDir is untrusted; write it
-      // to the grant only when background confirms it belongs to an imported
-      // local-skill directory, otherwise do not force cwd.
-      const requestedLocalSkillDir = payload.localSkillDir;
-      const validatedLocalSkillDir =
-        requestedLocalSkillDir && await dependencies.validateLocalSkillDirectory(requestedLocalSkillDir)
-          ? requestedLocalSkillDir
-          : undefined;
-      return dependencies.createToolAuthorization({
-        requestId: payload.requestId,
-        trigger: payload.trigger,
-        chatSessionId: payload.chatSessionId,
-        runId: payload.runId,
-        subject: createToolAuthorizationSubject(context),
-        descriptors,
-        localSkillDir: validatedLocalSkillDir,
-      });
-    }),
+        // Review #2: the page/model-supplied localSkillDir is untrusted; write it
+        // to the grant only when background confirms it belongs to an imported
+        // local-skill directory, otherwise do not force cwd.
+        const requestedLocalSkillDir = payload.localSkillDir;
+        const validatedLocalSkillDir =
+          requestedLocalSkillDir &&
+          (await dependencies.validateLocalSkillDirectory(requestedLocalSkillDir))
+            ? requestedLocalSkillDir
+            : undefined;
+        return dependencies.createToolAuthorization({
+          requestId: payload.requestId,
+          trigger: payload.trigger,
+          chatSessionId: payload.chatSessionId,
+          runId: payload.runId,
+          subject: createToolAuthorizationSubject(context),
+          descriptors,
+          localSkillDir: validatedLocalSkillDir,
+        });
+      },
+    ),
     defineToolPayloadRuntimeCommandHandler('CLOSE_TOOL_AUTHORIZATION', async (decoded, context) => {
       if (decoded.ok === false) {
         return { ok: false as const, error: decoded.error };
@@ -195,22 +198,15 @@ export function createToolExecutionRuntimeHandlers(
       if (authorizationId && call.id) {
         dependencies.externalPayloadAuthorizationCache.deleteCall(authorizationId, call.id);
       }
-      const authorization: RuntimeToolAuthorizationContext = context.surface === 'deepseek_content'
-        ? {
-          kind: 'grant',
-          grantId: authorizationId ?? '',
-          subject: createToolAuthorizationSubject(context),
-        }
-        : createTrustedToolExecutionContext(
-          call,
-          'manual_chat',
-          dependencies.createRequestId,
-        );
-      const result = await dependencies.executeToolCall(
-        call,
-        authorization,
-        locale,
-      );
+      const authorization: RuntimeToolAuthorizationContext =
+        context.surface === 'deepseek_content'
+          ? {
+              kind: 'grant',
+              grantId: authorizationId ?? '',
+              subject: createToolAuthorizationSubject(context),
+            }
+          : createTrustedToolExecutionContext(call, 'manual_chat', dependencies.createRequestId);
+      const result = await dependencies.executeToolCall(call, authorization, locale);
       await dependencies.broadcastToolCallHistoryUpdate(context.tabId);
       return result;
     }),
@@ -232,17 +228,17 @@ export function createToolExecutionRuntimeHandlers(
         truncated: false,
       };
     }),
-    defineToolPayloadRuntimeCommandHandler('GET_TOOL_CALL_HISTORY', (payload) => (
-      dependencies.getToolCallHistory(payload?.limit)
-    )),
+    defineToolPayloadRuntimeCommandHandler('GET_TOOL_CALL_HISTORY', (payload) =>
+      dependencies.getToolCallHistory(payload?.limit),
+    ),
     definePayloadlessRuntimeCommandHandler('CLEAR_TOOL_CALL_HISTORY', async (context) => {
       await dependencies.clearToolCallHistory();
       await dependencies.broadcastToolCallHistoryUpdate(context.tabId);
       return { ok: true as const };
     }),
-    definePayloadlessRuntimeCommandHandler('GET_PLATFORM_CAPABILITIES', () => (
-      dependencies.getPlatformEnvironment()
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_PLATFORM_CAPABILITIES', () =>
+      dependencies.getPlatformEnvironment(),
+    ),
   ]);
 }
 
@@ -276,10 +272,11 @@ export function createTrustedToolExecutionContext(
   return {
     kind: 'trusted',
     trigger,
-    requestId: call.source?.requestId
-      ?? call.source?.automationRunId
-      ?? call.source?.runId
-      ?? createRequestId(),
+    requestId:
+      call.source?.requestId ??
+      call.source?.automationRunId ??
+      call.source?.runId ??
+      createRequestId(),
     capabilityScopeId,
     chatSessionId: call.source?.chatSessionId ?? null,
     taskId: call.source?.taskId,

@@ -5,13 +5,14 @@ export const MIN_BACKGROUND_OPACITY = 0.05;
 export const MAX_BACKGROUND_OPACITY = 1;
 
 export function clampBackgroundOpacity(value: unknown): number {
-  const numeric = typeof value === 'number' && Number.isFinite(value)
-    ? value
-    : DEFAULT_BACKGROUND_OPACITY;
+  const numeric =
+    typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_BACKGROUND_OPACITY;
   return Math.min(MAX_BACKGROUND_OPACITY, Math.max(MIN_BACKGROUND_OPACITY, numeric));
 }
 
-export function normalizeBackgroundConfig(config: Partial<BackgroundConfig> | null | undefined): BackgroundConfig | null {
+export function normalizeBackgroundConfig(
+  config: Partial<BackgroundConfig> | null | undefined,
+): BackgroundConfig | null {
   if (!config) return null;
 
   return {

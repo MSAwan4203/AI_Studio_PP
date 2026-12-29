@@ -12,9 +12,9 @@ import {
 
 function stubChromeStorageLocal(initial: Record<string, unknown> = {}) {
   let data = { ...initial };
-  const get = vi.fn(async (key: string) => (
-    Object.prototype.hasOwnProperty.call(data, key) ? { [key]: data[key] } : {}
-  ));
+  const get = vi.fn(async (key: string) =>
+    Object.prototype.hasOwnProperty.call(data, key) ? { [key]: data[key] } : {},
+  );
   const set = vi.fn(async (values: Record<string, unknown>) => {
     data = { ...data, ...values };
   });
@@ -44,7 +44,9 @@ describe('clampMcpRequestTimeout', () => {
   it('clamps into the [MIN, MAX] range', () => {
     expect(clampMcpRequestTimeout(0)).toBe(MIN_MCP_REQUEST_TIMEOUT_MS);
     expect(clampMcpRequestTimeout(MIN_MCP_REQUEST_TIMEOUT_MS - 1)).toBe(MIN_MCP_REQUEST_TIMEOUT_MS);
-    expect(clampMcpRequestTimeout(MAX_MCP_REQUEST_TIMEOUT_MS + 100_000)).toBe(MAX_MCP_REQUEST_TIMEOUT_MS);
+    expect(clampMcpRequestTimeout(MAX_MCP_REQUEST_TIMEOUT_MS + 100_000)).toBe(
+      MAX_MCP_REQUEST_TIMEOUT_MS,
+    );
     // Non-finite values fall back to the default rather than the clamp bounds.
     expect(clampMcpRequestTimeout(Number.POSITIVE_INFINITY)).toBe(DEFAULT_MCP_REQUEST_TIMEOUT_MS);
   });

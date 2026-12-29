@@ -11,11 +11,7 @@ export const CRASH_RUNTIME_SOURCES = [
 
 export type CrashRuntimeSource = (typeof CRASH_RUNTIME_SOURCES)[number];
 
-export const CRASH_KINDS = [
-  'error',
-  'unhandledrejection',
-  'react-error-boundary',
-] as const;
+export const CRASH_KINDS = ['error', 'unhandledrejection', 'react-error-boundary'] as const;
 
 export type CrashKind = (typeof CRASH_KINDS)[number];
 
@@ -83,14 +79,23 @@ const SECRET_PATTERNS: ReadonlyArray<{ pattern: RegExp; replacement: string }> =
   // Strip credentials embedded in URLs: https://user:pass@host -> https://host
   { pattern: /\b([a-z][a-z0-9+.-]*:\/\/)([^/\s@]+)@/gi, replacement: '$1' },
   // Strip URL query parameters and fragments while keeping scheme/host/path
-  { pattern: /\b((?:https?|wss?|chrome-extension|moz-extension):\/\/[^\s?#)'"`<>]+)[?#][^\s)'"`<>]*/gi, replacement: '$1' },
+  {
+    pattern:
+      /\b((?:https?|wss?|chrome-extension|moz-extension):\/\/[^\s?#)'"`<>]+)[?#][^\s)'"`<>]*/gi,
+    replacement: '$1',
+  },
   // Bearer / Basic auth tokens
   { pattern: /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi, replacement: '$1 [REDACTED]' },
   // Common provider API keys (OpenAI/DeepSeek sk-..., Google AIza..., GitHub ghp_/gho_/github_pat_, Slack xox...)
-  { pattern: /\b(?:sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{16,}|gh[pou]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g, replacement: '[REDACTED_KEY]' },
+  {
+    pattern:
+      /\b(?:sk-[A-Za-z0-9_-]{8,}|AIza[0-9A-Za-z_-]{16,}|gh[pou]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{16,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/g,
+    replacement: '[REDACTED_KEY]',
+  },
   // Key/value secret assignments in error strings or JSON
   {
-    pattern: /(["']?(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|authorization|secret|password|passwd|session[_-]?token|cookie)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;}\]]+)/gi,
+    pattern:
+      /(["']?(?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|authorization|secret|password|passwd|session[_-]?token|cookie)["']?\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;}\]]+)/gi,
     replacement: '$1[REDACTED]',
   },
 ];
@@ -103,7 +108,9 @@ export function createCrashReportId(): string {
   } catch {
     // Fall back to timestamp + random suffix.
   }
-  const suffix = Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
+  const suffix = Math.floor(Math.random() * 0xffffffff)
+    .toString(16)
+    .padStart(8, '0');
   return `cr_${suffix}`;
 }
 
@@ -133,11 +140,17 @@ export function sanitizeCrashStack(value: unknown): string | undefined {
 
 export function sanitizeCrashReport(report: RuntimeCrashReport): RuntimeCrashReport {
   const name = sanitizeCrashText(report.name || 'Error', MAX_NAME_CHARS) || 'Error';
-  const message = sanitizeCrashText(report.message || 'Unhandled error', MAX_MESSAGE_CHARS) || 'Unhandled error';
+  const message =
+    sanitizeCrashText(report.message || 'Unhandled error', MAX_MESSAGE_CHARS) || 'Unhandled error';
   const stack = sanitizeCrashStack(report.stack);
-  const context = report.context ? sanitizeCrashText(report.context, MAX_CONTEXT_CHARS) || undefined : undefined;
-  const reportId = sanitizeCrashText(report.reportId || createCrashReportId(), MAX_REPORT_ID_CHARS)
-    .replace(/[^A-Za-z0-9_-]/g, '') || createCrashReportId();
+  const context = report.context
+    ? sanitizeCrashText(report.context, MAX_CONTEXT_CHARS) || undefined
+    : undefined;
+  const reportId =
+    sanitizeCrashText(report.reportId || createCrashReportId(), MAX_REPORT_ID_CHARS).replace(
+      /[^A-Za-z0-9_-]/g,
+      '',
+    ) || createCrashReportId();
 
   return {
     runtime: report.runtime,
@@ -200,10 +213,7 @@ export function formatCrashDiagnosticEntry(
   report: RuntimeCrashReport,
 ): Omit<DiagnosticLogEntry, 'ts'> {
   const sanitized = sanitizeCrashReport(report);
-  const detailParts: string[] = [
-    `reportId=${sanitized.reportId}`,
-    `kind=${sanitized.kind}`,
-  ];
+  const detailParts: string[] = [`reportId=${sanitized.reportId}`, `kind=${sanitized.kind}`];
   if (sanitized.context) {
     detailParts.push(`context=${sanitized.context}`);
   }
@@ -310,8 +320,14 @@ export function isExtensionOwnedCrashEvent(
 export function installGlobalCrashCapture(
   options: GlobalCrashCaptureOptions,
 ): GlobalCrashCaptureHandle {
-  const target = options.target ?? (typeof globalThis !== 'undefined' ? (globalThis as unknown as CrashEventTargetLike) : null);
-  if (!target || typeof target.addEventListener !== 'function' || typeof target.removeEventListener !== 'function') {
+  const target =
+    options.target ??
+    (typeof globalThis !== 'undefined' ? (globalThis as unknown as CrashEventTargetLike) : null);
+  if (
+    !target ||
+    typeof target.addEventListener !== 'function' ||
+    typeof target.removeEventListener !== 'function'
+  ) {
     return { dispose() {} };
   }
 
@@ -329,16 +345,21 @@ export function installGlobalCrashCapture(
   };
 
   const onError = (event: unknown) => {
-    if (options.filterToExtensionOrigin && !isExtensionOwnedCrashEvent(event, options.extensionOrigin)) {
+    if (
+      options.filterToExtensionOrigin &&
+      !isExtensionOwnedCrashEvent(event, options.extensionOrigin)
+    ) {
       return;
     }
     const record = (event && typeof event === 'object' ? event : {}) as Record<string, unknown>;
-    const fallbackMessage = typeof record.message === 'string' && record.message.trim()
-      ? record.message
-      : 'Uncaught runtime error';
-    const filename = typeof record.filename === 'string' && record.filename.trim()
-      ? sanitizeCrashText(record.filename, 120)
-      : undefined;
+    const fallbackMessage =
+      typeof record.message === 'string' && record.message.trim()
+        ? record.message
+        : 'Uncaught runtime error';
+    const filename =
+      typeof record.filename === 'string' && record.filename.trim()
+        ? sanitizeCrashText(record.filename, 120)
+        : undefined;
     const report = buildCrashReportFromError({
       runtime: options.runtime,
       kind: 'error',
@@ -350,7 +371,10 @@ export function installGlobalCrashCapture(
   };
 
   const onUnhandledRejection = (event: unknown) => {
-    if (options.filterToExtensionOrigin && !isExtensionOwnedCrashEvent(event, options.extensionOrigin)) {
+    if (
+      options.filterToExtensionOrigin &&
+      !isExtensionOwnedCrashEvent(event, options.extensionOrigin)
+    ) {
       return;
     }
     const record = (event && typeof event === 'object' ? event : {}) as Record<string, unknown>;
@@ -411,9 +435,10 @@ function extractErrorFields(
   if (value && typeof value === 'object') {
     const record = value as Record<string, unknown>;
     const name = typeof record.name === 'string' && record.name.trim() ? record.name : 'Error';
-    const message = typeof record.message === 'string' && record.message.trim()
-      ? record.message
-      : fallbackMessage;
+    const message =
+      typeof record.message === 'string' && record.message.trim()
+        ? record.message
+        : fallbackMessage;
     const stack = typeof record.stack === 'string' ? record.stack : undefined;
     return { name, message, stack };
   }

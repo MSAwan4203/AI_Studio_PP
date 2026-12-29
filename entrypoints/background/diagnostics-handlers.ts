@@ -13,10 +13,7 @@ import {
   recordCrashToBuffer,
   type CrashRateLimiter,
 } from '../../core/diagnostics/crash-capture';
-import {
-  diagnosticLogBuffer,
-  type DiagnosticLogBuffer,
-} from '../../core/diagnostics/log-buffer';
+import { diagnosticLogBuffer, type DiagnosticLogBuffer } from '../../core/diagnostics/log-buffer';
 
 export interface DiagnosticsRuntimeHandlerDependencies {
   getVersion(): string;

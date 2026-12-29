@@ -12,11 +12,7 @@ import {
   PROJECT_CONTEXT_STORAGE_KEY,
   saveProjectContextStateForSyncApply,
 } from '../core/project/store';
-import {
-  getSavedItemsState,
-  saveSavedItem,
-  type SavedItemsState,
-} from '../core/saved-items';
+import { getSavedItemsState, saveSavedItem, type SavedItemsState } from '../core/saved-items';
 import {
   replaceSavedItemsStateForSyncApply,
   SAVED_ITEMS_STORAGE_KEY,
@@ -67,11 +63,11 @@ beforeEach(() => {
   vi.stubGlobal('chrome', {
     storage: {
       local: {
-        get: vi.fn(async (key: string) => (
+        get: vi.fn(async (key: string) =>
           Object.prototype.hasOwnProperty.call(storage, key)
             ? { [key]: structuredClone(storage[key]) }
-            : {}
-        )),
+            : {},
+        ),
         set: storageSet,
       },
     },
@@ -105,18 +101,24 @@ describe('versioned browser repositories', () => {
     const syncSchema = readFileSync('core/sync/schema.ts', 'utf8');
     expect(syncSchema).not.toContain('validateProjectContextState');
     expect(syncSchema).not.toContain('validateSavedItemsState');
-    expect(readFileSync('entrypoints/background/sync-runtime-service.ts', 'utf8'))
-      .toContain('decodeProjectContextState');
-    expect(readFileSync('entrypoints/background/sync-runtime-service.ts', 'utf8'))
-      .toContain('decodeSavedItemsState');
+    expect(readFileSync('entrypoints/background/sync-runtime-service.ts', 'utf8')).toContain(
+      'decodeProjectContextState',
+    );
+    expect(readFileSync('entrypoints/background/sync-runtime-service.ts', 'utf8')).toContain(
+      'decodeSavedItemsState',
+    );
 
     const background = readFileSync('entrypoints/background.ts', 'utf8');
     const contextMenuFunction = background.slice(
       background.indexOf('async function createContextMenus()'),
       background.indexOf('chrome.contextMenus.onClicked.addListener'),
     );
-    const scenarioReadIndex = contextMenuFunction.indexOf('const scenarios = await getAllScenarios()');
-    const destructiveRebuilds = [...contextMenuFunction.matchAll(/await chrome\.contextMenus\.removeAll\(\)/g)];
+    const scenarioReadIndex = contextMenuFunction.indexOf(
+      'const scenarios = await getAllScenarios()',
+    );
+    const destructiveRebuilds = [
+      ...contextMenuFunction.matchAll(/await chrome\.contextMenus\.removeAll\(\)/g),
+    ];
     expect(destructiveRebuilds).toHaveLength(2);
     expect(scenarioReadIndex).toBeGreaterThan(0);
     expect(scenarioReadIndex).toBeLessThan(destructiveRebuilds[1].index!);
@@ -155,21 +157,25 @@ describe('versioned browser repositories', () => {
     expect(storageSet).toHaveBeenCalledOnce();
     expect(storage[PROJECT_CONTEXT_STORAGE_KEY]).toEqual({
       ...PROJECT_V1_MIGRATED_STATE,
-      projects: [{
-        ...PROJECT_V1_MIGRATED_STATE.projects[0],
-        description: 'Updated description',
-        updatedAt: 900,
-      }],
+      projects: [
+        {
+          ...PROJECT_V1_MIGRATED_STATE.projects[0],
+          description: 'Updated description',
+          updatedAt: 900,
+        },
+      ],
     });
   });
 
   it('removes intentionally deleted Project v1 legacy fields without leaving orphan files', async () => {
     storage[PROJECT_CONTEXT_STORAGE_KEY] = PROJECT_V1_STATE;
 
-    await expect(withSyncLocalStateLock(async () => {
-      const operation = await stageDeleteProjectContextAndMemoriesAlreadyLocked('project-v1');
-      return operation();
-    })).resolves.toBe(0);
+    await expect(
+      withSyncLocalStateLock(async () => {
+        const operation = await stageDeleteProjectContextAndMemoriesAlreadyLocked('project-v1');
+        return operation();
+      }),
+    ).resolves.toBe(0);
 
     expect(storage[PROJECT_CONTEXT_STORAGE_KEY]).toEqual({
       ...PROJECT_V1_MIGRATED_STATE,
@@ -188,9 +194,11 @@ describe('versioned browser repositories', () => {
     await updateProjectContext('project-empty-source', { description: 'Updated' });
 
     const persisted = storage[PROJECT_CONTEXT_STORAGE_KEY] as ProjectContextState & {
-      projects: Array<ProjectContextState['projects'][number] & {
-        source: Record<string, unknown>;
-      }>;
+      projects: Array<
+        ProjectContextState['projects'][number] & {
+          source: Record<string, unknown>;
+        }
+      >;
     };
     expect(persisted.projects[0].source).toMatchObject({
       url: '',
@@ -213,9 +221,7 @@ describe('versioned browser repositories', () => {
       additiveStateField: { preserve: true },
     };
     vi.spyOn(Date, 'now').mockReturnValue(1_000);
-    randomUUID
-      .mockReturnValueOnce('new-item-id')
-      .mockReturnValueOnce('new-sync-id');
+    randomUUID.mockReturnValueOnce('new-item-id').mockReturnValueOnce('new-sync-id');
 
     await saveSavedItem({
       kind: 'snippet',
@@ -248,8 +254,10 @@ describe('versioned browser repositories', () => {
       enabled: true,
     });
 
-    expect((storage[SCENARIO_STORAGE_KEY] as Record<string, unknown>[])[0])
-      .toMatchObject({ additiveField: { preserve: true }, enabled: true });
+    expect((storage[SCENARIO_STORAGE_KEY] as Record<string, unknown>[])[0]).toMatchObject({
+      additiveField: { preserve: true },
+      enabled: true,
+    });
 
     await saveScenario({
       id: 'custom_contract',
@@ -258,9 +266,11 @@ describe('versioned browser repositories', () => {
       builtIn: false,
       enabled: false,
     });
-    expect((storage[SCENARIO_STORAGE_KEY] as Record<string, unknown>[])
-      .find((scenario) => scenario.id === 'custom_contract'))
-      .toMatchObject({ additiveField: { preserve: 'custom' }, label: 'Updated contract' });
+    expect(
+      (storage[SCENARIO_STORAGE_KEY] as Record<string, unknown>[]).find(
+        (scenario) => scenario.id === 'custom_contract',
+      ),
+    ).toMatchObject({ additiveField: { preserve: 'custom' }, label: 'Updated contract' });
   });
 
   it('fails mutations before clocks, identifiers, or writes can touch future/corrupt state', async () => {
@@ -277,12 +287,14 @@ describe('versioned browser repositories', () => {
 
     for (const raw of Object.values(SAVED_ITEMS_REJECTED_STATES)) {
       storage[SAVED_ITEMS_STORAGE_KEY] = raw;
-      await expect(saveSavedItem({
-        kind: 'snippet',
-        title: 'Blocked',
-        content: 'Blocked',
-        tags: [],
-      })).rejects.toThrow();
+      await expect(
+        saveSavedItem({
+          kind: 'snippet',
+          title: 'Blocked',
+          content: 'Blocked',
+          tags: [],
+        }),
+      ).rejects.toThrow();
       expect(storage[SAVED_ITEMS_STORAGE_KEY]).toBe(raw);
     }
     expect(randomUUID).not.toHaveBeenCalled();
@@ -300,15 +312,23 @@ describe('versioned browser repositories', () => {
 
   it('guards sync replacements against overwriting local future state', async () => {
     storage[PROJECT_CONTEXT_STORAGE_KEY] = PROJECT_REJECTED_STATES.future;
-    await expect(withSyncLocalStateLock(() => saveProjectContextStateForSyncApply(
-      structuredClone(PROJECT_V2_STATE) as unknown as ProjectContextState,
-    ))).rejects.toThrow('projectContext.schemaVersion is not supported');
+    await expect(
+      withSyncLocalStateLock(() =>
+        saveProjectContextStateForSyncApply(
+          structuredClone(PROJECT_V2_STATE) as unknown as ProjectContextState,
+        ),
+      ),
+    ).rejects.toThrow('projectContext.schemaVersion is not supported');
     expect(storage[PROJECT_CONTEXT_STORAGE_KEY]).toBe(PROJECT_REJECTED_STATES.future);
 
     storage[SAVED_ITEMS_STORAGE_KEY] = SAVED_ITEMS_REJECTED_STATES.future;
-    await expect(withSyncLocalStateLock(() => replaceSavedItemsStateForSyncApply(
-      structuredClone(SAVED_ITEMS_V1_STATE) as unknown as SavedItemsState,
-    ))).rejects.toThrow('savedItems.schemaVersion is not supported');
+    await expect(
+      withSyncLocalStateLock(() =>
+        replaceSavedItemsStateForSyncApply(
+          structuredClone(SAVED_ITEMS_V1_STATE) as unknown as SavedItemsState,
+        ),
+      ),
+    ).rejects.toThrow('savedItems.schemaVersion is not supported');
     expect(storage[SAVED_ITEMS_STORAGE_KEY]).toBe(SAVED_ITEMS_REJECTED_STATES.future);
     expect(storageSet).not.toHaveBeenCalled();
   });
@@ -320,9 +340,11 @@ describe('versioned browser repositories', () => {
       additiveSyncField: { preserve: true },
     };
 
-    await withSyncLocalStateLock(() => replaceSavedItemsStateForSyncApply(
-      structuredClone(remoteState) as unknown as SavedItemsState,
-    ));
+    await withSyncLocalStateLock(() =>
+      replaceSavedItemsStateForSyncApply(
+        structuredClone(remoteState) as unknown as SavedItemsState,
+      ),
+    );
 
     expect(storage[SAVED_ITEMS_STORAGE_KEY]).toEqual(remoteState);
   });
@@ -336,9 +358,7 @@ describe('versioned browser repositories', () => {
       .mockReturnValueOnce('saved-b')
       .mockReturnValueOnce('sync-b');
     vi.spyOn(Date, 'now').mockReturnValue(2_000);
-    vi.spyOn(Math, 'random')
-      .mockReturnValueOnce(0.1)
-      .mockReturnValueOnce(0.2);
+    vi.spyOn(Math, 'random').mockReturnValueOnce(0.1).mockReturnValueOnce(0.2);
 
     await Promise.all([
       createProjectContext({ name: 'Project A' }),

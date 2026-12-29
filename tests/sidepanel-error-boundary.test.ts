@@ -36,6 +36,49 @@ function Bomb({
   return React.createElement('div', { 'data-testid': 'healthy-view' }, 'Recovered content');
 }
 
+function ShellHarness({
+  getFailSettings,
+  onReportCrash,
+  onExportDiagnostics,
+}: {
+  getFailSettings: () => boolean;
+  onReportCrash: (report: RuntimeCrashReport) => void;
+  onExportDiagnostics: () => Promise<void>;
+}) {
+  const [tab, setTab] = useState<'settings' | 'chat'>('settings');
+  return React.createElement(
+    'div',
+    null,
+    React.createElement(
+      'nav',
+      { 'aria-label': 'Primary' },
+      React.createElement('button', { type: 'button', onClick: () => setTab('chat') }, 'Chat'),
+      React.createElement(
+        'button',
+        { type: 'button', onClick: () => setTab('settings') },
+        'Settings',
+      ),
+    ),
+    React.createElement(
+      ErrorBoundary,
+      {
+        key: tab,
+        scope: 'route',
+        viewName: tab === 'settings' ? 'Settings' : 'Chat',
+        routePath: `/sidepanel/${tab}`,
+        onReportCrash,
+        onExportDiagnostics,
+      },
+      tab === 'settings'
+        ? React.createElement(Bomb, {
+            shouldThrow: getFailSettings,
+            message: 'SETTINGS_HYDRATION_FAILED with sk-live1234567890abcdef',
+          })
+        : React.createElement('div', { 'data-testid': 'chat-view' }, 'Chat works'),
+    ),
+  );
+}
+
 describe('Layered ErrorBoundary recovery and diagnostics', () => {
   it('isolates a route crash, keeps sibling navigation interactive, and resets on Retry or tab switch', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -43,39 +86,14 @@ describe('Layered ErrorBoundary recovery and diagnostics', () => {
     const exportSpy = vi.fn().mockResolvedValue(undefined);
     let failSettings = true;
 
-    function ShellHarness() {
-      const [tab, setTab] = useState<'settings' | 'chat'>('settings');
-      return React.createElement(
-        'div',
-        null,
-        React.createElement(
-          'nav',
-          { 'aria-label': 'Primary' },
-          React.createElement('button', { type: 'button', onClick: () => setTab('chat') }, 'Chat'),
-          React.createElement('button', { type: 'button', onClick: () => setTab('settings') }, 'Settings'),
-        ),
-        React.createElement(
-          ErrorBoundary,
-          {
-            key: tab,
-            scope: 'route',
-            viewName: tab === 'settings' ? 'Settings' : 'Chat',
-            routePath: `/sidepanel/${tab}`,
-            onReportCrash: (report) => reported.push(report),
-            onExportDiagnostics: exportSpy,
-            children: tab === 'settings'
-              ? React.createElement(Bomb, {
-                shouldThrow: () => failSettings,
-                message: 'SETTINGS_HYDRATION_FAILED with sk-live1234567890abcdef',
-              })
-              : React.createElement('div', { 'data-testid': 'chat-view' }, 'Chat works'),
-          },
-        ),
-      );
-    }
-
     await act(async () => {
-      root?.render(React.createElement(ShellHarness));
+      root?.render(
+        React.createElement(ShellHarness, {
+          getFailSettings: () => failSettings,
+          onReportCrash: (report) => reported.push(report),
+          onExportDiagnostics: exportSpy,
+        }),
+      );
     });
 
     // Recovery card is displayed with localized copy and technical details collapsed by default.
@@ -86,7 +104,9 @@ describe('Layered ErrorBoundary recovery and diagnostics', () => {
     expect(reported[0]?.message).toContain('[REDACTED_KEY]');
 
     // Expand technical details.
-    const detailsToggle = container.querySelector<HTMLButtonElement>('.ds-error-boundary-details-toggle');
+    const detailsToggle = container.querySelector<HTMLButtonElement>(
+      '.ds-error-boundary-details-toggle',
+    );
     expect(detailsToggle?.getAttribute('aria-expanded')).toBe('false');
     await act(async () => {
       detailsToggle?.click();
@@ -96,34 +116,42 @@ describe('Layered ErrorBoundary recovery and diagnostics', () => {
     expect(container.textContent).toContain(reported[0]!.reportId);
 
     // Export Diagnostics button triggers export handler.
-    const exportBtn = container.querySelector<HTMLButtonElement>('[data-error-boundary-action="export"]');
+    const exportBtn = container.querySelector<HTMLButtonElement>(
+      '[data-error-boundary-action="export"]',
+    );
     await act(async () => {
       exportBtn?.click();
     });
     expect(exportSpy).toHaveBeenCalledTimes(1);
 
     // Switching to another tab keeps nav interactive and mounts healthy view.
-    const chatTabBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('nav button'))
-      .find((b) => b.textContent === 'Chat');
+    const chatTabBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('nav button')).find(
+      (b) => b.textContent === 'Chat',
+    );
     await act(async () => {
       chatTabBtn?.click();
     });
     expect(container.querySelector('[data-testid="chat-view"]')?.textContent).toBe('Chat works');
 
     // Switch back to Settings (still failing), then fix and click Retry.
-    const settingsTabBtn = Array.from(container.querySelectorAll<HTMLButtonElement>('nav button'))
-      .find((b) => b.textContent === 'Settings');
+    const settingsTabBtn = Array.from(
+      container.querySelectorAll<HTMLButtonElement>('nav button'),
+    ).find((b) => b.textContent === 'Settings');
     await act(async () => {
       settingsTabBtn?.click();
     });
     expect(container.querySelector('[data-error-boundary-scope="route"]')).not.toBeNull();
 
     failSettings = false;
-    const retryBtn = container.querySelector<HTMLButtonElement>('[data-error-boundary-action="retry"]');
+    const retryBtn = container.querySelector<HTMLButtonElement>(
+      '[data-error-boundary-action="retry"]',
+    );
     await act(async () => {
       retryBtn?.click();
     });
-    expect(container.querySelector('[data-testid="healthy-view"]')?.textContent).toBe('Recovered content');
+    expect(container.querySelector('[data-testid="healthy-view"]')?.textContent).toBe(
+      'Recovered content',
+    );
   });
 
   it('renders root-level recovery view with Reload Panel and Export Diagnostics even without I18nProvider', async () => {
@@ -133,29 +161,36 @@ describe('Layered ErrorBoundary recovery and diagnostics', () => {
 
     await act(async () => {
       root?.render(
-        React.createElement(ErrorBoundary, {
-          scope: 'root',
-          routePath: '/floating-chat',
-          compact: true,
-          onReload: reloadSpy,
-          onExportDiagnostics: exportSpy,
-          onReportCrash: () => {},
-          children: React.createElement(Bomb, { shouldThrow: true, message: 'Provider boot failed' }),
-        }),
+        React.createElement(
+          ErrorBoundary,
+          {
+            scope: 'root',
+            routePath: '/floating-chat',
+            compact: true,
+            onReload: reloadSpy,
+            onExportDiagnostics: exportSpy,
+            onReportCrash: () => {},
+          },
+          React.createElement(Bomb, { shouldThrow: true, message: 'Provider boot failed' }),
+        ),
       );
     });
 
     const shell = container.querySelector('[data-error-boundary-scope="root"]');
     expect(shell?.getAttribute('data-error-boundary-compact')).toBe('true');
 
-    const reloadBtn = container.querySelector<HTMLButtonElement>('[data-error-boundary-action="reload"]');
+    const reloadBtn = container.querySelector<HTMLButtonElement>(
+      '[data-error-boundary-action="reload"]',
+    );
     expect(reloadBtn).not.toBeNull();
     await act(async () => {
       reloadBtn?.click();
     });
     expect(reloadSpy).toHaveBeenCalledTimes(1);
 
-    const exportBtn = container.querySelector<HTMLButtonElement>('[data-error-boundary-action="export"]');
+    const exportBtn = container.querySelector<HTMLButtonElement>(
+      '[data-error-boundary-action="export"]',
+    );
     expect(exportBtn).not.toBeNull();
     await act(async () => {
       exportBtn?.click();
@@ -169,19 +204,23 @@ describe('Layered ErrorBoundary recovery and diagnostics', () => {
 
     await act(async () => {
       root?.render(
-        React.createElement(RichMessageErrorBoundary, {
-          text: 'Sensitive user assistant message payload DO_NOT_LEAK',
-          onReportCrash: (report) => reported.push(report),
-          children: React.createElement(Bomb, {
+        React.createElement(
+          RichMessageErrorBoundary,
+          {
+            text: 'Sensitive user assistant message payload DO_NOT_LEAK',
+            onReportCrash: (report) => reported.push(report),
+          },
+          React.createElement(Bomb, {
             shouldThrow: true,
             message: 'Markdown parse crash Bearer secret_token_value',
           }),
-        }),
+        ),
       );
     });
 
-    expect(container.querySelector('[data-rich-message-fallback="plain-text"]')?.textContent)
-      .toBe('Sensitive user assistant message payload DO_NOT_LEAK');
+    expect(container.querySelector('[data-rich-message-fallback="plain-text"]')?.textContent).toBe(
+      'Sensitive user assistant message payload DO_NOT_LEAK',
+    );
     expect(reported).toHaveLength(1);
     expect(reported[0]?.context).toBe('rich-message-markdown');
     expect(reported[0]?.message).not.toContain('secret_token_value');

@@ -1,10 +1,4 @@
-import {
-  Component,
-  useId,
-  useState,
-  type ErrorInfo,
-  type ReactNode,
-} from 'react';
+import { Component, useId, useState, type ErrorInfo, type ReactNode } from 'react';
 import type { LocaleMessageKey, MessageParams } from '../../../core/i18n';
 import {
   buildCrashReportFromError,
@@ -18,7 +12,7 @@ import { sidepanelRuntimeClient } from '../runtime-client';
 export type ErrorBoundaryScope = 'root' | 'route' | 'subpage';
 
 export interface ErrorBoundaryProps {
-  children: ReactNode;
+  children?: ReactNode;
   scope: ErrorBoundaryScope;
   /** Localized display name of the failed route/subpage (e.g. "Settings"). */
   viewName?: string;
@@ -42,10 +36,14 @@ interface ErrorBoundaryState {
 const ENGLISH_FALLBACK_COPY = {
   routeTitle: 'This view ran into a problem',
   rootTitle: 'Something went wrong',
-  routeDescription: '{view} could not load. Your other tabs still work, and a sanitized crash report was saved.',
-  subpageDescription: '{view} could not load. Other settings tabs still work, and a sanitized crash report was saved.',
-  rootDescription: 'The panel encountered an unexpected error. Reload to restore it, or export diagnostics for troubleshooting.',
-  floatingChatDescription: 'Floating chat ran into a problem. Reload the panel to restore chat, or export diagnostics.',
+  routeDescription:
+    '{view} could not load. Your other tabs still work, and a sanitized crash report was saved.',
+  subpageDescription:
+    '{view} could not load. Other settings tabs still work, and a sanitized crash report was saved.',
+  rootDescription:
+    'The panel encountered an unexpected error. Reload to restore it, or export diagnostics for troubleshooting.',
+  floatingChatDescription:
+    'Floating chat ran into a problem. Reload the panel to restore chat, or export diagnostics.',
   defaultViewName: 'This view',
   retry: 'Retry',
   reloadPanel: 'Reload Panel',
@@ -131,7 +129,11 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
       );
     }
 
-    return <div key={this.state.retryCount} className="ds-error-boundary-slot">{this.props.children}</div>;
+    return (
+      <div key={this.state.retryCount} className="ds-error-boundary-slot">
+        {this.props.children}
+      </div>
+    );
   }
 }
 
@@ -163,11 +165,7 @@ function ErrorRecoveryFallback({
   const headingId = useId();
   const detailsPanelId = useId();
 
-  const safeT = (
-    key: LocaleMessageKey,
-    fallback: string,
-    params?: MessageParams,
-  ): string => {
+  const safeT = (key: LocaleMessageKey, fallback: string, params?: MessageParams): string => {
     try {
       const value = t(key, params);
       if (typeof value === 'string' && value.length > 0 && value !== key) {
@@ -177,26 +175,37 @@ function ErrorRecoveryFallback({
       // Fall back to safe English copy if i18n fails.
     }
     if (!params) return fallback;
-    return fallback.replace(/\{(\w+)\}/g, (_match, name: string) => (
-      name in params ? String(params[name]) : `{${name}}`
-    ));
+    return fallback.replace(/\{(\w+)\}/g, (_match, name: string) =>
+      name in params ? String(params[name]) : `{${name}}`,
+    );
   };
 
-  const resolvedViewName = viewName?.trim()
-    || safeT('app.errorBoundary.defaultViewName', ENGLISH_FALLBACK_COPY.defaultViewName);
+  const resolvedViewName =
+    viewName?.trim() ||
+    safeT('app.errorBoundary.defaultViewName', ENGLISH_FALLBACK_COPY.defaultViewName);
 
   const isRoot = scope === 'root';
   const title = isRoot
     ? safeT('app.errorBoundary.rootTitle', ENGLISH_FALLBACK_COPY.rootTitle)
     : safeT('app.errorBoundary.routeTitle', ENGLISH_FALLBACK_COPY.routeTitle);
 
-  const description = compact && isRoot
-    ? safeT('app.errorBoundary.floatingChatDescription', ENGLISH_FALLBACK_COPY.floatingChatDescription)
-    : isRoot
-      ? safeT('app.errorBoundary.rootDescription', ENGLISH_FALLBACK_COPY.rootDescription)
-      : scope === 'subpage'
-        ? safeT('app.errorBoundary.subpageDescription', ENGLISH_FALLBACK_COPY.subpageDescription, { view: resolvedViewName })
-        : safeT('app.errorBoundary.routeDescription', ENGLISH_FALLBACK_COPY.routeDescription, { view: resolvedViewName });
+  const description =
+    compact && isRoot
+      ? safeT(
+          'app.errorBoundary.floatingChatDescription',
+          ENGLISH_FALLBACK_COPY.floatingChatDescription,
+        )
+      : isRoot
+        ? safeT('app.errorBoundary.rootDescription', ENGLISH_FALLBACK_COPY.rootDescription)
+        : scope === 'subpage'
+          ? safeT(
+              'app.errorBoundary.subpageDescription',
+              ENGLISH_FALLBACK_COPY.subpageDescription,
+              { view: resolvedViewName },
+            )
+          : safeT('app.errorBoundary.routeDescription', ENGLISH_FALLBACK_COPY.routeDescription, {
+              view: resolvedViewName,
+            });
 
   const handleExport = async () => {
     if (exporting) return;
@@ -209,9 +218,7 @@ function ErrorRecoveryFallback({
         await downloadDiagnosticsBundle(crashReport);
       }
     } catch {
-      setExportError(
-        safeT('app.errorBoundary.exportFailed', ENGLISH_FALLBACK_COPY.exportFailed),
-      );
+      setExportError(safeT('app.errorBoundary.exportFailed', ENGLISH_FALLBACK_COPY.exportFailed));
     } finally {
       setExporting(false);
     }
@@ -225,7 +232,17 @@ function ErrorRecoveryFallback({
     >
       <section aria-labelledby={headingId} className="ds-error-boundary-card" role="alert">
         <div className="ds-error-boundary-icon" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg
+            aria-hidden="true"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
             <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
             <line x1="12" y1="9" x2="12" y2="13" />
             <line x1="12" y1="17" x2="12.01" y2="17" />
@@ -235,9 +252,7 @@ function ErrorRecoveryFallback({
         <h2 id={headingId} className="ds-error-boundary-title">
           {title}
         </h2>
-        <p className="ds-error-boundary-desc">
-          {description}
-        </p>
+        <p className="ds-error-boundary-desc">{description}</p>
 
         <div className="ds-error-boundary-actions">
           {isRoot ? (
@@ -269,7 +284,10 @@ function ErrorRecoveryFallback({
           >
             {exporting
               ? safeT('app.errorBoundary.exporting', ENGLISH_FALLBACK_COPY.exporting)
-              : safeT('app.errorBoundary.exportDiagnostics', ENGLISH_FALLBACK_COPY.exportDiagnostics)}
+              : safeT(
+                  'app.errorBoundary.exportDiagnostics',
+                  ENGLISH_FALLBACK_COPY.exportDiagnostics,
+                )}
           </button>
         </div>
 
@@ -300,7 +318,9 @@ function ErrorRecoveryFallback({
             aria-controls={detailsPanelId}
             onClick={() => setDetailsOpen((open) => !open)}
           >
-            <span>{safeT('app.errorBoundary.technicalDetails', ENGLISH_FALLBACK_COPY.technicalDetails)}</span>
+            <span>
+              {safeT('app.errorBoundary.technicalDetails', ENGLISH_FALLBACK_COPY.technicalDetails)}
+            </span>
             <svg
               className={`ds-error-boundary-chevron${detailsOpen ? ' ds-error-boundary-chevron-open' : ''}`}
               width="16"
@@ -320,11 +340,14 @@ function ErrorRecoveryFallback({
           {detailsOpen && (
             <div id={detailsPanelId} className="ds-error-boundary-details-panel">
               <p className="ds-error-boundary-details-code">
-                {safeT('app.errorBoundary.errorLabel', ENGLISH_FALLBACK_COPY.errorLabel)}: {crashReport.name}: {crashReport.message}
+                {safeT('app.errorBoundary.errorLabel', ENGLISH_FALLBACK_COPY.errorLabel)}:{' '}
+                {crashReport.name}: {crashReport.message}
                 <br />
-                {safeT('app.errorBoundary.routeLabel', ENGLISH_FALLBACK_COPY.routeLabel)}: {routePath}
+                {safeT('app.errorBoundary.routeLabel', ENGLISH_FALLBACK_COPY.routeLabel)}:{' '}
+                {routePath}
                 <br />
-                {safeT('app.errorBoundary.reportIdLabel', ENGLISH_FALLBACK_COPY.reportIdLabel)}: {crashReport.reportId}
+                {safeT('app.errorBoundary.reportIdLabel', ENGLISH_FALLBACK_COPY.reportIdLabel)}:{' '}
+                {crashReport.reportId}
               </p>
             </div>
           )}
