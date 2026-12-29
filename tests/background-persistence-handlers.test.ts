@@ -343,6 +343,7 @@ describe('Skill and library handlers', () => {
       systemPromptEnabled: true,
       presetCadence: 'default',
       forceResponseLanguage: 'auto',
+      staleMemoryRetentionDays: 90,
     });
     await expect(dispatch(handlers, {
       type: 'SAVE_VOICE_SETTINGS',
@@ -524,12 +525,16 @@ function createLibraryDependencies(): LibraryRuntimeHandlerDependencies {
       systemPromptEnabled: true,
       presetCadence: 'default' as const,
       forceResponseLanguage: 'auto' as const,
+      staleMemoryRetentionDays: 90,
     })),
     savePromptInjectionSettings: vi.fn(async (settings) => ({
       memoryEnabled: settings.memoryEnabled !== false,
       systemPromptEnabled: settings.systemPromptEnabled !== false,
       presetCadence: settings.presetCadence ?? ('default' as const),
       forceResponseLanguage: settings.forceResponseLanguage ?? ('auto' as const),
+      staleMemoryRetentionDays: settings.staleMemoryRetentionDays === undefined
+        ? 90
+        : settings.staleMemoryRetentionDays,
     })),
     getSkillAutoActivationSettings: vi.fn(async () => ({ firstMessage: true, everyMessage: false })),
     saveSkillAutoActivationSettings: vi.fn(async () => ({ firstMessage: true, everyMessage: false })),

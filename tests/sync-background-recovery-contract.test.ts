@@ -26,7 +26,7 @@ const persistenceMutations = readFileSync(
 describe('background sync recovery integration', () => {
   it('establishes the recovery barrier before startup mutation and runtime dispatch', () => {
     const startup = background.indexOf('void syncLocalRecoveryBarrier.ensureReady()');
-    const archive = background.indexOf('.then(() => archiveStaleMemories()');
+    const archive = background.indexOf('.then(() => runStartupStaleMemoryArchival()');
     const runtimeDispatch = background.indexOf('.then(() => handleMessage(envelope, currentContext))');
     const automationScan = background.indexOf('.then(() => scanDueAutomationsFromWake()');
 

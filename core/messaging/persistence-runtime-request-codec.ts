@@ -222,6 +222,19 @@ export const PERSISTENCE_RUNTIME_PAYLOAD_DECODERS: PersistenceRuntimePayloadDeco
         'SAVE_PROMPT_INJECTION_SETTINGS.payload.forceResponseLanguage is not supported',
       );
     }
+    if (
+      payload.staleMemoryRetentionDays !== undefined
+      && payload.staleMemoryRetentionDays !== null
+      && (
+        !Number.isSafeInteger(payload.staleMemoryRetentionDays)
+        || (payload.staleMemoryRetentionDays as number) < 1
+        || (payload.staleMemoryRetentionDays as number) > 3650
+      )
+    ) {
+      throw new Error(
+        'SAVE_PROMPT_INJECTION_SETTINGS.payload.staleMemoryRetentionDays must be a positive integer (1-3650) or null',
+      );
+    }
     return typedPayload<'SAVE_PROMPT_INJECTION_SETTINGS'>(payload);
   },
   SAVE_SKILL_AUTO_ACTIVATION_SETTINGS(value) {

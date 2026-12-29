@@ -120,6 +120,27 @@ export default function PromptControlPanel() {
           </select>
         </label>
 
+        <label className="block space-y-1">
+          <span className="text-[11px]" style={{ color: 'var(--ds-text-secondary)' }}>
+            {t('sidepanel.promptControls.staleRetention')}
+          </span>
+          <select
+            value={settings.staleMemoryRetentionDays === null ? 'disabled' : String(settings.staleMemoryRetentionDays)}
+            onChange={(event) => {
+              const raw = event.target.value;
+              save({ staleMemoryRetentionDays: raw === 'disabled' ? null : Number(raw) });
+            }}
+            className="w-full px-3 py-2 text-xs rounded-lg border outline-none"
+            style={{ background: 'var(--ds-bg)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
+          >
+            <option value="30">{t('sidepanel.promptControls.staleRetention30')}</option>
+            <option value="60">{t('sidepanel.promptControls.staleRetention60')}</option>
+            <option value="90">{t('sidepanel.promptControls.staleRetention90')}</option>
+            <option value="180">{t('sidepanel.promptControls.staleRetention180')}</option>
+            <option value="disabled">{t('sidepanel.promptControls.staleRetentionDisabled')}</option>
+          </select>
+        </label>
+
         {statusMessage && (
           <div className="text-[11px] rounded-lg px-2 py-1.5" style={{ color: 'var(--ds-text-secondary)', background: 'var(--ds-surface)' }}>
             {statusMessage}

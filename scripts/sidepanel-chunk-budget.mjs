@@ -101,8 +101,12 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // Refreshed after PR #9 (07847cc, shared codec-primitives.ts refactor):
 // rolldown's shared-module wrapper added +44 raw / +10 gzip to initialShell
 // across chrome/edge/firefox (409132 raw / 124822 gzip under Node 22).
+// Refreshed for memory access tracking & soft-archival UI: adds en/zh-CN i18n
+// keys for Archived memory tab, Restore/Permanent Delete actions, and stale
+// retention settings to the shared resource tree (+1231 raw / +336 gzip under
+// Node 22: 410363 raw / 125158 gzip).
 const BASELINE = Object.freeze({
-  initialShell: { raw: 409_132, gzip: 124_822 },
+  initialShell: { raw: 410_363, gzip: 125_158 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },

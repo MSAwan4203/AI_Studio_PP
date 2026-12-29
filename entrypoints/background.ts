@@ -8,6 +8,7 @@ import {
   touchMemories,
   archiveStaleMemories,
 } from '../core/memory/store';
+import { createMemoryAccessTracker } from '../core/memory/access-tracker';
 import { filterMemoriesByProjectScope } from '../core/memory/scope';
 import {
   getAllSkillSources,
@@ -756,6 +757,22 @@ type ActionApi = {
   setBadgeBackgroundColor?: (details: { color: string }) => Promise<void> | void;
 };
 
+const memoryAccessTracker = createMemoryAccessTracker({
+  touchMemories,
+  onError: (error) => reportBackgroundStartupError('memory_access_track_failed', error),
+});
+
+async function runStartupStaleMemoryArchival(): Promise<number> {
+  const promptSettings = await getPromptInjectionSettings();
+  const archivedCount = await archiveStaleMemories({
+    retentionDays: promptSettings.staleMemoryRetentionDays,
+  });
+  if (archivedCount > 0) {
+    await notifyCommittedStateUpdate();
+  }
+  return archivedCount;
+}
+
 export default defineBackground(() => {
   void syncLocalRecoveryBarrier.ensureReady().catch(acknowledgeReportedSyncRecoveryFailure);
   enableSidePanelActionClick();
@@ -776,7 +793,7 @@ export default defineBackground(() => {
   });
 
   syncLocalRecoveryBarrier.ensureReady()
-    .then(() => archiveStaleMemories()
+    .then(() => runStartupStaleMemoryArchival()
       .catch((error) => reportBackgroundStartupError('archive_stale_memories_failed', error)))
     .catch(acknowledgeReportedSyncRecoveryFailure);
   ensureBuiltInMcpPresets().catch((error) => reportBackgroundStartupError('builtin_mcp_presets_failed', error));
@@ -1579,6 +1596,7 @@ async function executeAutomationWithContext(
     ),
     clientHeaders,
     execution,
+    onMemoriesUsed: (ids) => memoryAccessTracker.record(ids),
   });
 }
 
@@ -1620,8 +1638,8 @@ async function buildSidepanelPrompt(request: ChatPromptBuildRequest): Promise<{
   // stays intact so residual artifact XML from in-flight sessions is still
   // parsed and executed instead of leaking into the displayed markdown.
   const modelFacingDescriptors = filterRetiredModelFacingTools(enabledDescriptors);
-  const { augmented } = buildPromptAugmentation(request.prompt, {
-    memories: memories.filter((memory) => memory.scope !== 'project'),
+  const { augmented, usedMemoryIds } = buildPromptAugmentation(request.prompt, {
+    memories: memories.filter((memory) => memory.scope !== 'project' && memory.archivedAt === undefined),
     presetContent: shouldInjectPreset ? activePreset?.content ?? null : null,
     toolDescriptors: modelFacingDescriptors,
     thinkingEnabled: false,
@@ -1630,6 +1648,9 @@ async function buildSidepanelPrompt(request: ChatPromptBuildRequest): Promise<{
     systemPromptEnabled: promptSettings.systemPromptEnabled,
     forceResponseLanguage: promptSettings.forceResponseLanguage === 'auto' ? null : promptSettings.forceResponseLanguage,
   });
+  if (usedMemoryIds.length > 0) {
+    memoryAccessTracker.record(usedMemoryIds);
+  }
 
   return { augmented, enabledDescriptors };
 }
@@ -1649,10 +1670,19 @@ async function composeAiStudioContext(): Promise<string> {
     sections.push(`# Active Preset: ${activePreset.name}\n${activePreset.content.trim()}`);
   }
 
-  const globalMemories = memories.filter((memory) => memory.scope !== 'project' && memory.content.trim());
+  const globalMemories = memories.filter(
+    (memory) => memory.scope !== 'project' && memory.archivedAt === undefined && memory.content.trim(),
+  );
   if (promptSettings.memoryEnabled && globalMemories.length > 0) {
-    const lines = globalMemories.slice(0, 40).map((memory) => `- [${memory.type}] ${memory.content.trim()}`);
+    const injectedMemories = globalMemories.slice(0, 40);
+    const lines = injectedMemories.map((memory) => `- [${memory.type}] ${memory.content.trim()}`);
     sections.push(`# User Memories\n${lines.join('\n')}`);
+    const injectedIds = injectedMemories
+      .map((memory) => memory.id)
+      .filter((id): id is number => id !== undefined);
+    if (injectedIds.length > 0) {
+      memoryAccessTracker.record(injectedIds);
+    }
   }
 
   const enabledSkills = skills.filter((skill) => skill.enabled !== false && skill.instructions?.trim());
@@ -1721,10 +1751,19 @@ async function buildLocalBackendSystemInstruction(request: ChatPromptBuildReques
     sections.push(`# Active Preset: ${activePreset.name}\n${activePreset.content.trim()}`);
   }
 
-  const globalMemories = memories.filter((memory) => memory.scope !== 'project' && memory.content.trim());
+  const globalMemories = memories.filter(
+    (memory) => memory.scope !== 'project' && memory.archivedAt === undefined && memory.content.trim(),
+  );
   if (promptSettings.memoryEnabled && globalMemories.length > 0) {
-    const lines = globalMemories.slice(0, 40).map((memory) => `- [${memory.type}] ${memory.content.trim()}`);
+    const injectedMemories = globalMemories.slice(0, 40);
+    const lines = injectedMemories.map((memory) => `- [${memory.type}] ${memory.content.trim()}`);
     sections.push(`# User Memories\n${lines.join('\n')}`);
+    const injectedIds = injectedMemories
+      .map((memory) => memory.id)
+      .filter((id): id is number => id !== undefined);
+    if (injectedIds.length > 0) {
+      memoryAccessTracker.record(injectedIds);
+    }
   }
 
   const enabledSkills = skills.filter((skill) => skill.enabled !== false && skill.instructions?.trim());

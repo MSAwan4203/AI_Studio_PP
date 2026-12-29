@@ -335,6 +335,64 @@ describe('automation runner execution context', () => {
     );
     expect(adapterMocks.submitPrompt).toHaveBeenCalledTimes(2);
   });
+
+  it('reports active injected memory IDs through onMemoriesUsed and excludes archived memories', async () => {
+    const now = Date.now();
+    const onMemoriesUsed = vi.fn();
+    adapterMocks.submitPrompt.mockImplementationOnce(async (_input, context) => {
+      context.onDispatch?.();
+      return modelTurn('Done', 201);
+    });
+
+    const result = await runAutomation(
+      createRequest({
+        promptContext: {
+          toolDescriptors: [MCP_ECHO_DESCRIPTOR],
+          memories: [
+            {
+              id: 11,
+              syncId: 'sync-11',
+              scope: 'global',
+              type: 'user',
+              name: 'Active memory',
+              content: 'Keep responses concise',
+              description: '',
+              tags: [],
+              pinned: false,
+              createdAt: now,
+              updatedAt: now,
+              accessCount: 0,
+              lastAccessedAt: now,
+            },
+            {
+              id: 12,
+              syncId: 'sync-12',
+              scope: 'global',
+              type: 'user',
+              name: 'Archived memory',
+              content: 'Do not inject archived memory',
+              description: '',
+              tags: [],
+              pinned: true,
+              createdAt: now,
+              updatedAt: now,
+              accessCount: 0,
+              lastAccessedAt: now,
+              archivedAt: now - 1000,
+            },
+          ],
+        },
+      }),
+      { onMemoriesUsed },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(onMemoriesUsed).toHaveBeenCalledTimes(1);
+    expect(onMemoriesUsed).toHaveBeenCalledWith([11]);
+    const submittedPrompt = adapterMocks.submitPrompt.mock.calls[0]?.[0]?.prompt as string;
+    expect(submittedPrompt).toContain('Keep responses concise');
+    expect(submittedPrompt).not.toContain('Do not inject archived memory');
+  });
 });
 
 function createExecution(controller: AbortController) {

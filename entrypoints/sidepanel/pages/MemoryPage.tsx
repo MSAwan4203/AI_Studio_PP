@@ -10,7 +10,7 @@ import { useI18n } from '../i18n';
 
 export default function MemoryPage() {
   const { t } = useI18n();
-  const [filter, setFilter] = useState<MemoryType | 'all'>('all');
+  const [filter, setFilter] = useState<MemoryType | 'all' | 'archived'>('all');
   const banner = useBanner();
   const { confirm, node: confirmNode } = useConfirm();
   const {
@@ -23,6 +23,7 @@ export default function MemoryPage() {
     edit,
     cancelEdit,
     remove,
+    restore,
     save,
     togglePin,
   } = useMemoryPageController(t, confirm, {
@@ -30,13 +31,25 @@ export default function MemoryPage() {
     error: (message) => banner.show('error', message),
   });
 
-  const filtered = filter === 'all' ? memories : memories.filter((m) => m.type === filter);
+  const activeMemories = memories.filter((m) => m.archivedAt === undefined);
+  const archivedMemories = memories.filter((m) => m.archivedAt !== undefined);
+  const filtered = filter === 'archived'
+    ? archivedMemories
+    : filter === 'all'
+      ? activeMemories
+      : activeMemories.filter((m) => m.type === filter);
   const filterTypes = [
     { key: 'all' as const, label: t('common.all') },
     ...MEMORY_TYPE_CONFIG.map((typeConfig) => ({
       key: typeConfig.key,
       label: t(typeConfig.labelKey),
     })),
+    {
+      key: 'archived' as const,
+      label: archivedMemories.length > 0
+        ? `${t('sidepanel.memoryPage.archivedTab')} (${archivedMemories.length})`
+        : t('sidepanel.memoryPage.archivedTab'),
+    },
   ];
 
   return (
@@ -44,10 +57,10 @@ export default function MemoryPage() {
       <PageIntro
         title={t('sidepanel.memoryPage.title')}
         description={t('sidepanel.memoryPage.description')}
-        meta={t('sidepanel.memoryPage.count', { count: memories.length })}
+        meta={t('sidepanel.memoryPage.count', { count: activeMemories.length })}
       />
 
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <SegmentedControl
           options={filterTypes}
           value={filter}
@@ -89,9 +102,13 @@ export default function MemoryPage() {
             </svg>
           </div>
           <div className="ds-empty-state-title">
-            {memories.length === 0 ? t('sidepanel.memoryPage.emptyAll') : t('sidepanel.memoryPage.emptyFiltered')}
+            {filter === 'archived'
+              ? t('sidepanel.memoryPage.emptyArchived')
+              : activeMemories.length === 0
+                ? t('sidepanel.memoryPage.emptyAll')
+                : t('sidepanel.memoryPage.emptyFiltered')}
           </div>
-          {memories.length === 0 && (
+          {filter !== 'archived' && activeMemories.length === 0 && (
             <div className="ds-empty-state-description">
               {t('sidepanel.memoryPage.emptyHelp')}
             </div>
@@ -103,9 +120,10 @@ export default function MemoryPage() {
             <MemoryCard
               key={m.id}
               memory={m}
-              onDelete={() => remove(m.id!)}
+              onDelete={() => remove(m.id!, { permanent: m.archivedAt !== undefined })}
               onEdit={() => edit(m)}
               onTogglePin={() => togglePin(m)}
+              onRestore={m.archivedAt !== undefined ? () => restore(m) : undefined}
             />
           ))}
         </div>

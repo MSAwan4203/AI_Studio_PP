@@ -3,12 +3,17 @@ import { isSupportedLocale, type SupportedLocale } from '../i18n/background';
 
 export type PromptPresetCadence = 'default' | 'first_message' | 'every_message' | 'off';
 export type ForcedResponseLanguage = 'auto' | SupportedLocale;
+export type StaleMemoryRetentionDays = number | null;
+
+export const DEFAULT_STALE_MEMORY_RETENTION_DAYS = 90;
+export const MAX_STALE_MEMORY_RETENTION_DAYS = 3650;
 
 export interface PromptInjectionSettings {
   memoryEnabled: boolean;
   systemPromptEnabled: boolean;
   presetCadence: PromptPresetCadence;
   forceResponseLanguage: ForcedResponseLanguage;
+  staleMemoryRetentionDays: StaleMemoryRetentionDays;
 }
 
 export const DEFAULT_PROMPT_INJECTION_SETTINGS: PromptInjectionSettings = {
@@ -16,6 +21,7 @@ export const DEFAULT_PROMPT_INJECTION_SETTINGS: PromptInjectionSettings = {
   systemPromptEnabled: true,
   presetCadence: 'default',
   forceResponseLanguage: 'auto',
+  staleMemoryRetentionDays: DEFAULT_STALE_MEMORY_RETENTION_DAYS,
 };
 
 const STORAGE_KEY = 'deepseek_pp_prompt_injection_settings';
@@ -43,6 +49,7 @@ export function normalizePromptInjectionSettings(value: unknown): PromptInjectio
     systemPromptEnabled: object.systemPromptEnabled !== false,
     presetCadence: normalizePresetCadence(object.presetCadence),
     forceResponseLanguage: normalizeForcedLanguage(object.forceResponseLanguage),
+    staleMemoryRetentionDays: normalizeStaleMemoryRetentionDays(object.staleMemoryRetentionDays),
   };
 }
 
@@ -78,4 +85,17 @@ function normalizePresetCadence(value: unknown): PromptPresetCadence {
 function normalizeForcedLanguage(value: unknown): ForcedResponseLanguage {
   if (value === 'auto') return 'auto';
   return isSupportedLocale(value) ? value : DEFAULT_PROMPT_INJECTION_SETTINGS.forceResponseLanguage;
+}
+
+function normalizeStaleMemoryRetentionDays(value: unknown): StaleMemoryRetentionDays {
+  if (value === null || value === 0) return null;
+  if (
+    typeof value === 'number'
+    && Number.isSafeInteger(value)
+    && value >= 1
+    && value <= MAX_STALE_MEMORY_RETENTION_DAYS
+  ) {
+    return value;
+  }
+  return DEFAULT_PROMPT_INJECTION_SETTINGS.staleMemoryRetentionDays;
 }

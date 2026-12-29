@@ -195,6 +195,7 @@ describe('P1 interactive tool contracts', () => {
       systemPromptEnabled: true,
       presetCadence: 'every_message',
       forceResponseLanguage: 'en',
+      staleMemoryRetentionDays: 90,
     });
     expect(await getPromptInjectionSettings()).toEqual(saved);
   });

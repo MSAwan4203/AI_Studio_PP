@@ -235,11 +235,12 @@ export interface Memory {
   updatedAt: number;
   accessCount: number;
   lastAccessedAt: number;
+  archivedAt?: number;
 }
 
 export type NewMemory = Omit<
   Memory,
-  'id' | 'syncId' | 'scope' | 'projectId' | 'createdAt' | 'updatedAt' | 'accessCount' | 'lastAccessedAt'
+  'id' | 'syncId' | 'scope' | 'projectId' | 'createdAt' | 'updatedAt' | 'accessCount' | 'lastAccessedAt' | 'archivedAt'
 > & {
   syncId?: string;
   scope?: MemoryScope;

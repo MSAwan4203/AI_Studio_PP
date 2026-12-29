@@ -30,7 +30,7 @@ export function decodeStoredMemory(
 ): Omit<Memory, 'id'> {
   const object = objectValue(value, path);
   const scope = memoryScope(object.scope, `${path}.scope`);
-  const { id: _id, projectId: _projectId, ...additiveFields } = object;
+  const { id: _id, projectId: _projectId, archivedAt: _archivedAt, ...additiveFields } = object;
   return {
     ...additiveFields,
     syncId: nonEmptyString(object.syncId, `${path}.syncId`),
@@ -48,6 +48,9 @@ export function decodeStoredMemory(
     updatedAt: finiteNumber(object.updatedAt, `${path}.updatedAt`),
     accessCount: finiteNumber(object.accessCount, `${path}.accessCount`),
     lastAccessedAt: finiteNumber(object.lastAccessedAt, `${path}.lastAccessedAt`),
+    ...(object.archivedAt !== undefined
+      ? { archivedAt: finiteNumber(object.archivedAt, `${path}.archivedAt`) }
+      : {}),
   } as Omit<Memory, 'id'>;
 }
 

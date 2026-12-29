@@ -85,13 +85,14 @@ export function selectMemories(
   allMemories: Memory[],
   options?: SelectOptions,
 ): Memory[] {
-  if (allMemories.length === 0) return [];
+  const activeMemories = allMemories.filter((m) => m.archivedAt === undefined);
+  if (activeMemories.length === 0) return [];
 
   const { budget = MEMORY_TOKEN_BUDGET, identityOnly = false } = options ?? {};
 
   const candidates = identityOnly
-    ? allMemories.filter((m) => m.type === 'user' || m.type === 'feedback' || m.pinned)
-    : allMemories;
+    ? activeMemories.filter((m) => m.type === 'user' || m.type === 'feedback' || m.pinned)
+    : activeMemories;
 
   if (candidates.length === 0) return [];
 

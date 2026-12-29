@@ -80,11 +80,18 @@ export function useMemoryPageController(t: Translator, confirm: Confirm, feedbac
     };
   }, [load]);
 
-  const remove = useCallback(async (id: number) => {
+  const remove = useCallback(async (id: number, options?: { permanent?: boolean }) => {
+    const isPermanent = options?.permanent === true;
     const approved = await confirm({
-      title: t('sidepanel.memoryPage.deleteConfirm'),
-      message: t('sidepanel.memoryPage.deleteConfirm'),
-      confirmLabel: t('common.delete'),
+      title: isPermanent
+        ? t('sidepanel.memoryPage.permanentDeleteConfirmTitle')
+        : t('sidepanel.memoryPage.deleteConfirm'),
+      message: isPermanent
+        ? t('sidepanel.memoryPage.permanentDeleteConfirm')
+        : t('sidepanel.memoryPage.deleteConfirm'),
+      confirmLabel: isPermanent
+        ? t('sidepanel.memory.actions.permanentDelete')
+        : t('common.delete'),
       cancelLabel: t('common.cancel'),
     });
     if (!approved) return;
@@ -96,6 +103,22 @@ export function useMemoryPageController(t: Translator, confirm: Confirm, feedbac
       showOperationError(error);
     }
   }, [confirm, feedback, load, showOperationError, t]);
+
+  const restore = useCallback(async (memory: Memory) => {
+    try {
+      feedback.clear();
+      const { archivedAt: _archivedAt, ...rest } = memory;
+      const now = Date.now();
+      await libraryController.updateMemory({
+        ...rest,
+        lastAccessedAt: now,
+        updatedAt: now,
+      });
+      await load();
+    } catch (error) {
+      showOperationError(error);
+    }
+  }, [feedback, load, showOperationError]);
 
   const save = useCallback(async (memory: NewMemory) => {
     try {
@@ -146,6 +169,7 @@ export function useMemoryPageController(t: Translator, confirm: Confirm, feedbac
       setEditingMemory(null);
     },
     remove,
+    restore,
     save,
     togglePin,
   };

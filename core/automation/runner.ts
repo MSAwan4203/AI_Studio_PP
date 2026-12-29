@@ -48,6 +48,7 @@ export interface AutomationRunnerOptions {
   ) => Promise<ToolResult>;
   clientHeaders?: Record<string, string>;
   execution?: AutomationExecutionContext;
+  onMemoriesUsed?: (ids: number[]) => void;
 }
 
 export async function runDeepSeekAutomation(
@@ -74,7 +75,7 @@ export async function runDeepSeekAutomation(
       chatSessionId = await deepSeekClient.createChatSession(clientHeaders, requestContext);
       options.execution?.assertActive();
     }
-    const { augmented: prompt } = buildPromptAugmentation(request.prompt, {
+    const { augmented: prompt, usedMemoryIds } = buildPromptAugmentation(request.prompt, {
       memories: request.promptContext?.memories ?? [],
       presetContent: request.promptContext?.presetContent ?? null,
       projectContext: request.promptContext?.projectContext ?? null,
@@ -82,6 +83,13 @@ export async function runDeepSeekAutomation(
       toolDescriptors: request.promptContext?.toolDescriptors ?? DEFAULT_TOOL_DESCRIPTORS,
       locale,
     });
+    if (usedMemoryIds.length > 0 && options.onMemoriesUsed) {
+      try {
+        options.onMemoriesUsed(usedMemoryIds);
+      } catch {
+        // Access tracking is best-effort and must never fail an automation run.
+      }
+    }
     let stream = await submitAutomationPrompt(
       request,
       chatSessionId,

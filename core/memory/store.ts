@@ -144,8 +144,9 @@ export async function updateMemory(mem: Memory): Promise<void> {
   if (id === undefined) throw new Error('Memory id is required');
   await assertCurrentMemoryDatabaseVersion();
   await withSyncLocalStateLock(() => db.transaction('rw', memories, async (tx) => {
-    await readValidatedMemoryRecords(tx);
-    await tx.table(MEMORY_TABLE_NAME).update(id, { ...validated, updatedAt: Date.now() });
+    const current = await readValidatedMemoryRecords(tx);
+    if (!current.some((record) => record.id === id)) return;
+    await tx.table(MEMORY_TABLE_NAME).put({ ...validated, updatedAt: Date.now() });
   }));
 }
 
@@ -178,6 +179,7 @@ export async function assertMemoryRecordsValidAlreadyLocked(): Promise<void> {
 }
 
 export async function touchMemories(ids: number[]): Promise<void> {
+  if (ids.length === 0) return;
   await assertCurrentMemoryDatabaseVersion();
   await withSyncLocalStateLock(async () => {
     await db.transaction('rw', memories, async (tx) => {
@@ -231,26 +233,45 @@ export async function restoreRawMemoryRecordsForSyncRecovery(
   });
 }
 
-const STALE_THRESHOLD_DAYS = 90;
+export const DEFAULT_STALE_MEMORY_RETENTION_DAYS = 90;
 const MIN_ACCESS_FOR_RETENTION = 3;
 
-export async function archiveStaleMemories(): Promise<number> {
+export interface ArchiveStaleMemoriesOptions {
+  /** Number of days of inactivity before an unpinned low-access memory is soft-archived. `null` or `<= 0` disables automatic archival. */
+  retentionDays?: number | null;
+}
+
+export async function archiveStaleMemories(
+  options?: ArchiveStaleMemoriesOptions,
+): Promise<number> {
+  const retentionDays = options?.retentionDays === undefined
+    ? DEFAULT_STALE_MEMORY_RETENTION_DAYS
+    : options.retentionDays;
+  if (retentionDays === null || !Number.isFinite(retentionDays) || retentionDays <= 0) {
+    return 0;
+  }
   await assertCurrentMemoryDatabaseVersion();
   return withSyncLocalStateLock(async () => {
     return db.transaction('rw', memories, async (tx) => {
-      const threshold = Date.now() - STALE_THRESHOLD_DAYS * 86_400_000;
+      const now = Date.now();
+      const threshold = now - retentionDays * 86_400_000;
       const current = await readValidatedMemoryRecords(tx);
-      const ids = current
+      const stale = current
         .filter((memory) => (
-          memory.lastAccessedAt < threshold
+          memory.id !== undefined
+          && memory.archivedAt === undefined
+          && memory.lastAccessedAt < threshold
           && !memory.pinned
           && memory.accessCount < MIN_ACCESS_FOR_RETENTION
         ))
-        .map((memory) => memory.id)
-        .filter((id): id is number => id !== undefined);
+        .map((memory) => ({
+          ...memory,
+          archivedAt: now,
+          updatedAt: now,
+        }));
 
-      if (ids.length > 0) await tx.table(MEMORY_TABLE_NAME).bulkDelete(ids);
-      return ids.length;
+      if (stale.length > 0) await tx.table(MEMORY_TABLE_NAME).bulkPut(stale);
+      return stale.length;
     });
   });
 }
