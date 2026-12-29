@@ -7,10 +7,7 @@ import { getMcpRequestTimeoutMs } from '../../../core/mcp/config';
 import { decodeMcpCapabilitySettings } from '../../../core/mcp/capability-settings';
 import { decodeMcpStorageState, MCP_STORAGE_VERSION } from '../../../core/mcp/storage-codec';
 import { getMcpOriginPattern } from '../../../core/mcp/transports';
-import {
-  getSupportedMcpTransportKinds,
-  isShellNativeHostSupported,
-} from '../../../core/platform';
+import { getSupportedMcpTransportKinds, isShellNativeHostSupported } from '../../../core/platform';
 import {
   SHELL_MCP_NATIVE_HOST,
   SHELL_MCP_SERVER_NAME,
@@ -32,10 +29,7 @@ import type {
   ToolCallHistoryRecord,
   ToolDescriptor,
 } from '../../../core/types';
-import {
-  sidepanelRuntimeClient,
-  type SidepanelRuntimeClient,
-} from '../runtime-client';
+import { sidepanelRuntimeClient, type SidepanelRuntimeClient } from '../runtime-client';
 
 export type McpPresetKind = 'shell' | 'multimodal';
 export type McpConnectionAction = 'refresh' | 'test';
@@ -59,7 +53,10 @@ export interface McpToolsController {
   loadMcpServerState(): Promise<Pick<McpSnapshot, 'servers' | 'platform'>>;
   getToolCache(server: McpServerConfig): Promise<McpToolCacheEntry | null>;
   createServer(payload: McpServerCreateInput): Promise<McpServerConfig>;
-  updateServer(server: McpServerConfig, patch: Partial<McpServerConfig>): Promise<McpServerConfig | null>;
+  updateServer(
+    server: McpServerConfig,
+    patch: Partial<McpServerConfig>,
+  ): Promise<McpServerConfig | null>;
   deleteServer(id: string): Promise<void>;
   updateCapabilitySettings(patch: McpCapabilitySettingsPatch): Promise<McpCapabilitySettings>;
   setServerExposure(input: {
@@ -71,12 +68,17 @@ export interface McpToolsController {
   connectServer(server: McpServerConfig, action: McpConnectionAction): Promise<McpToolCacheEntry>;
   getWebToolSettings(): Promise<WebToolSettings>;
   setWebToolEnabled(name: WebSearchToolName, enabled: boolean): Promise<void>;
-  diagnoseWebSearch(query: string): Promise<Record<string, {
-    status: number;
-    length: number;
-    error?: string;
-    preview?: string;
-  }>>;
+  diagnoseWebSearch(query: string): Promise<
+    Record<
+      string,
+      {
+        status: number;
+        length: number;
+        error?: string;
+        preview?: string;
+      }
+    >
+  >;
   requestHostPermission(origins: string[]): Promise<boolean>;
 }
 
@@ -90,10 +92,7 @@ export function createMcpToolsController(
 ): McpToolsController {
   const loadMcpServerState = async () => {
     const [servers, platform] = await Promise.all([
-      runtimeClient.request(
-        { type: 'GET_MCP_SERVERS' },
-        { decode: decodeMcpServers },
-      ),
+      runtimeClient.request({ type: 'GET_MCP_SERVERS' }, { decode: decodeMcpServers }),
       runtimeClient.request(
         { type: 'GET_PLATFORM_CAPABILITIES' },
         { decode: decodePlatformEnvironment },
@@ -102,14 +101,13 @@ export function createMcpToolsController(
     return { servers, platform };
   };
 
-  const getToolCache = (server: McpServerConfig) => runtimeClient.request(
-    { type: 'GET_MCP_TOOL_CACHE', payload: { serverId: server.id } },
-    { decode: (value) => decodeMcpToolCache(value, server) },
-  );
+  const getToolCache = (server: McpServerConfig) =>
+    runtimeClient.request(
+      { type: 'GET_MCP_TOOL_CACHE', payload: { serverId: server.id } },
+      { decode: (value) => decodeMcpToolCache(value, server) },
+    );
 
-  const requestServerPermission = async (
-    server: McpServerConfig,
-  ): Promise<McpPermissionResult> => {
+  const requestServerPermission = async (server: McpServerConfig): Promise<McpPermissionResult> => {
     if (!mcpServerNeedsOriginPermission(server)) return { ok: true, origin: null };
     const origin = getMcpOriginPattern(server);
     try {
@@ -130,9 +128,9 @@ export function createMcpToolsController(
     async loadMcpSnapshot() {
       const { servers, platform } = await loadMcpServerState();
       const [cacheEntries, history, capabilitySettings] = await Promise.all([
-        Promise.all(servers.map(async (server) => (
-          [server.id, await getToolCache(server)] as const
-        ))),
+        Promise.all(
+          servers.map(async (server) => [server.id, await getToolCache(server)] as const),
+        ),
         runtimeClient.request(
           { type: 'GET_TOOL_CALL_HISTORY', payload: { limit: 12 } },
           { decode: (value) => decodeToolCallHistory(value, 'GET_TOOL_CALL_HISTORY response') },
@@ -152,37 +150,38 @@ export function createMcpToolsController(
     },
     loadMcpServerState,
     getToolCache,
-    createServer: (payload) => runtimeClient.request(
-      { type: 'CREATE_MCP_SERVER', payload },
-      { decode: decodeMcpServer },
-    ),
-    updateServer: (server, patch) => runtimeClient.request(
-      { type: 'UPDATE_MCP_SERVER', payload: { id: server.id, patch } },
-      { decode: (value) => value === null ? null : decodeMcpServer(value) },
-    ),
+    createServer: (payload) =>
+      runtimeClient.request({ type: 'CREATE_MCP_SERVER', payload }, { decode: decodeMcpServer }),
+    updateServer: (server, patch) =>
+      runtimeClient.request(
+        { type: 'UPDATE_MCP_SERVER', payload: { id: server.id, patch } },
+        { decode: (value) => (value === null ? null : decodeMcpServer(value)) },
+      ),
     async deleteServer(id) {
       await runtimeClient.request(
         { type: 'DELETE_MCP_SERVER', payload: { id } },
         { decode: decodeAck },
       );
     },
-    updateCapabilitySettings: (patch) => runtimeClient.request(
-      { type: 'UPDATE_MCP_CAPABILITY_SETTINGS', payload: patch },
-      { decode: decodeMcpCapabilitySettings },
-    ),
-    setServerExposure: ({ serverId, mode, pinnedDescriptorIds }) => runtimeClient.request(
-      {
-        type: 'SET_MCP_CAPABILITY_SERVER_EXPOSURE',
-        payload: {
-          serverId,
-          mode,
-          ...(pinnedDescriptorIds === undefined
-            ? {}
-            : { pinnedDescriptorIds: [...pinnedDescriptorIds] }),
+    updateCapabilitySettings: (patch) =>
+      runtimeClient.request(
+        { type: 'UPDATE_MCP_CAPABILITY_SETTINGS', payload: patch },
+        { decode: decodeMcpCapabilitySettings },
+      ),
+    setServerExposure: ({ serverId, mode, pinnedDescriptorIds }) =>
+      runtimeClient.request(
+        {
+          type: 'SET_MCP_CAPABILITY_SERVER_EXPOSURE',
+          payload: {
+            serverId,
+            mode,
+            ...(pinnedDescriptorIds === undefined
+              ? {}
+              : { pinnedDescriptorIds: [...pinnedDescriptorIds] }),
+          },
         },
-      },
-      { decode: decodeMcpCapabilitySettings },
-    ),
+        { decode: decodeMcpCapabilitySettings },
+      ),
     requestServerPermission,
     async connectServer(server, action) {
       if (mcpServerNeedsOriginPermission(server)) {
@@ -205,20 +204,19 @@ export function createMcpToolsController(
         },
       );
     },
-    getWebToolSettings: () => runtimeClient.request(
-      { type: 'GET_WEB_TOOL_SETTINGS' },
-      { decode: decodeWebToolSettings },
-    ),
+    getWebToolSettings: () =>
+      runtimeClient.request({ type: 'GET_WEB_TOOL_SETTINGS' }, { decode: decodeWebToolSettings }),
     async setWebToolEnabled(name, enabled) {
       await runtimeClient.request(
         { type: 'SET_WEB_TOOL_SETTING', payload: { name, enabled } },
         { decode: decodeAck },
       );
     },
-    diagnoseWebSearch: (query) => runtimeClient.request(
-      { type: 'DIAGNOSE_WEB_SEARCH', payload: { query } },
-      { decode: decodeWebSearchDiagnostics },
-    ),
+    diagnoseWebSearch: (query) =>
+      runtimeClient.request(
+        { type: 'DIAGNOSE_WEB_SEARCH', payload: { query } },
+        { decode: decodeWebSearchDiagnostics },
+      ),
     requestHostPermission(origins) {
       // chrome.permissions.request must be called synchronously from the
       // sidepanel click handler to preserve Chrome's required user gesture.
@@ -261,19 +259,25 @@ export function findMcpPreset(
   servers: readonly McpServerConfig[],
   kind: McpPresetKind,
 ): McpServerConfig | null {
-  return servers.find((server) => kind === 'shell'
-    ? isShellMcpServer(server)
-    : isMultimodalMcpServer(server)) ?? null;
+  return (
+    servers.find((server) =>
+      kind === 'shell' ? isShellMcpServer(server) : isMultimodalMcpServer(server),
+    ) ?? null
+  );
 }
 
 export function isShellMcpServer(server: McpServerConfig): boolean {
-  return server.displayName === SHELL_MCP_SERVER_NAME
-    || server.transport.nativeHost === SHELL_MCP_NATIVE_HOST;
+  return (
+    server.displayName === SHELL_MCP_SERVER_NAME ||
+    server.transport.nativeHost === SHELL_MCP_NATIVE_HOST
+  );
 }
 
 export function isMultimodalMcpServer(server: McpServerConfig): boolean {
-  return server.displayName === MULTIMODAL_MCP_SERVER_NAME
-    || server.transport.nativeHost === MULTIMODAL_MCP_NATIVE_HOST;
+  return (
+    server.displayName === MULTIMODAL_MCP_SERVER_NAME ||
+    server.transport.nativeHost === MULTIMODAL_MCP_NATIVE_HOST
+  );
 }
 
 export function isMcpNativeMessagingSupported(
@@ -294,15 +298,17 @@ export function getAllowedMcpTransportKinds(
 }
 
 export function isMcpToolSelected(server: McpServerConfig, tool: ToolDescriptor): boolean {
-  const selected = server.allowlist.toolNames.includes(tool.name)
-    || server.allowlist.toolNames.includes(tool.invocationName);
+  const selected =
+    server.allowlist.toolNames.includes(tool.name) ||
+    server.allowlist.toolNames.includes(tool.invocationName);
   if (server.allowlist.mode === 'allow') return selected;
   if (server.allowlist.mode === 'deny') return !selected;
   return true;
 }
 
 export function isMcpToolEnabled(server: McpServerConfig, tool: ToolDescriptor): boolean {
-  if (!server.enabled || !server.execution.enabled || server.execution.mode === 'disabled') return false;
+  if (!server.enabled || !server.execution.enabled || server.execution.mode === 'disabled')
+    return false;
   return isMcpToolSelected(server, tool);
 }
 
@@ -374,18 +380,12 @@ function decodeMcpServer(value: unknown): McpServerConfig {
   return servers[0]!;
 }
 
-function decodeMcpToolCache(
-  value: unknown,
-  server: McpServerConfig,
-): McpToolCacheEntry | null {
+function decodeMcpToolCache(value: unknown, server: McpServerConfig): McpToolCacheEntry | null {
   if (value === null) return null;
   return decodeRequiredMcpToolCache(value, server);
 }
 
-function decodeRequiredMcpToolCache(
-  value: unknown,
-  server: McpServerConfig,
-): McpToolCacheEntry {
+function decodeRequiredMcpToolCache(value: unknown, server: McpServerConfig): McpToolCacheEntry {
   const caches = decodeMcpStorageState({
     version: MCP_STORAGE_VERSION,
     servers: [server],
@@ -394,10 +394,7 @@ function decodeRequiredMcpToolCache(
   return caches[0]!;
 }
 
-function decodeMcpConnectionResponse(
-  value: unknown,
-  server: McpServerConfig,
-): McpToolCacheEntry {
+function decodeMcpConnectionResponse(value: unknown, server: McpServerConfig): McpToolCacheEntry {
   const record = requireRecord(value, 'TEST_MCP_SERVER_CONNECTION response');
   if (typeof record.ok !== 'boolean') {
     throw new Error('TEST_MCP_SERVER_CONNECTION response.ok must be a boolean.');
@@ -411,8 +408,10 @@ function decodePlatformEnvironment(value: unknown): PlatformEnvironment {
     record.capabilities,
     'GET_PLATFORM_CAPABILITIES response.capabilities',
   );
-  if ((record.kind !== 'browser_extension' && record.kind !== 'unknown')
-    || typeof record.name !== 'string') {
+  if (
+    (record.kind !== 'browser_extension' && record.kind !== 'unknown') ||
+    typeof record.name !== 'string'
+  ) {
     throw new Error('Invalid GET_PLATFORM_CAPABILITIES response.');
   }
   for (const [name, supported] of Object.entries(capabilities)) {
@@ -431,31 +430,39 @@ function decodeWebToolSettings(value: unknown): WebToolSettings {
   return { web_search: record.web_search, web_fetch: record.web_fetch };
 }
 
-function decodeWebSearchDiagnostics(value: unknown): Record<string, {
-  status: number;
-  length: number;
-  error?: string;
-  preview?: string;
-}> {
-  const record = requireRecord(value, 'DIAGNOSE_WEB_SEARCH response');
-  return Object.fromEntries(Object.entries(record).map(([domain, raw]) => {
-    const diagnostic = requireRecord(raw, `DIAGNOSE_WEB_SEARCH response.${domain}`);
-    if (!Number.isFinite(diagnostic.status) || !Number.isFinite(diagnostic.length)) {
-      throw new Error(`Invalid DIAGNOSE_WEB_SEARCH response for ${domain}.`);
-    }
-    if (diagnostic.error !== undefined && typeof diagnostic.error !== 'string') {
-      throw new Error(`Invalid DIAGNOSE_WEB_SEARCH error for ${domain}.`);
-    }
-    if (diagnostic.preview !== undefined && typeof diagnostic.preview !== 'string') {
-      throw new Error(`Invalid DIAGNOSE_WEB_SEARCH preview for ${domain}.`);
-    }
-    return [domain, diagnostic] as const;
-  })) as Record<string, {
+function decodeWebSearchDiagnostics(value: unknown): Record<
+  string,
+  {
     status: number;
     length: number;
     error?: string;
     preview?: string;
-  }>;
+  }
+> {
+  const record = requireRecord(value, 'DIAGNOSE_WEB_SEARCH response');
+  return Object.fromEntries(
+    Object.entries(record).map(([domain, raw]) => {
+      const diagnostic = requireRecord(raw, `DIAGNOSE_WEB_SEARCH response.${domain}`);
+      if (!Number.isFinite(diagnostic.status) || !Number.isFinite(diagnostic.length)) {
+        throw new Error(`Invalid DIAGNOSE_WEB_SEARCH response for ${domain}.`);
+      }
+      if (diagnostic.error !== undefined && typeof diagnostic.error !== 'string') {
+        throw new Error(`Invalid DIAGNOSE_WEB_SEARCH error for ${domain}.`);
+      }
+      if (diagnostic.preview !== undefined && typeof diagnostic.preview !== 'string') {
+        throw new Error(`Invalid DIAGNOSE_WEB_SEARCH preview for ${domain}.`);
+      }
+      return [domain, diagnostic] as const;
+    }),
+  ) as Record<
+    string,
+    {
+      status: number;
+      length: number;
+      error?: string;
+      preview?: string;
+    }
+  >;
 }
 
 function decodeAck(value: unknown): void {

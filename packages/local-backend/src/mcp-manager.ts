@@ -1,6 +1,18 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import {
+  MCP_DEFAULT_MAX_RETRY_ATTEMPTS,
+  McpTransportError,
+  computeRetryDelayMs,
+  isAmbiguousRetryAllowed,
+  isRetryableHttpStatus,
+  isSessionExpiredHttpStatus,
+  parseRetryAfterMs,
+  readResponseTextWithLimit,
+  sleepWithAbort,
+  throwIfAborted,
+} from '../../../core/mcp/transports/retry';
 import { resolveConfinedPath, sanitizeChildEnv, validateHttpMcpUrl } from './security';
 import type { LocalToolDefinition, LocalToolExecutionResult } from './shell-service';
 
@@ -63,7 +75,8 @@ export const MCP_READONLY_PRESETS: readonly McpReadOnlyPreset[] = [
     requireApproval: false,
     url: 'https://api.githubcopilot.com/mcp/',
     headerPlaceholder: 'Authorization: Bearer ghp_your_readonly_token',
-    description: 'Inspect repos, PRs, issues, code search, and commits. All write/merge/push tools are blocked.',
+    description:
+      'Inspect repos, PRs, issues, code search, and commits. All write/merge/push tools are blocked.',
   },
   {
     id: 'sentry-readonly',
@@ -74,7 +87,8 @@ export const MCP_READONLY_PRESETS: readonly McpReadOnlyPreset[] = [
     requireApproval: false,
     url: 'https://mcp.sentry.dev/mcp',
     headerPlaceholder: 'Authorization: Bearer sntrys_your_readonly_token',
-    description: 'Query Sentry issues, stack traces, events, and projects. All resolve/mutate tools are blocked.',
+    description:
+      'Query Sentry issues, stack traces, events, and projects. All resolve/mutate tools are blocked.',
   },
   {
     id: 'cloudflare-readonly',
@@ -85,7 +99,8 @@ export const MCP_READONLY_PRESETS: readonly McpReadOnlyPreset[] = [
     requireApproval: false,
     url: 'https://docs.mcp.cloudflare.com/mcp',
     headerPlaceholder: 'Authorization: Bearer cf_readonly_token (optional for docs)',
-    description: 'Search Cloudflare docs or attach Cloudflare Observability / Workers MCP strictly read-only.',
+    description:
+      'Search Cloudflare docs or attach Cloudflare Observability / Workers MCP strictly read-only.',
   },
   {
     id: 'custom-readonly',
@@ -96,31 +111,172 @@ export const MCP_READONLY_PRESETS: readonly McpReadOnlyPreset[] = [
     requireApproval: false,
     url: 'http://127.0.0.1:8080/mcp',
     headerPlaceholder: 'Authorization: Bearer your_token (optional)',
-    description: 'Connect any custom HTTP or stdio MCP server with automatic fail-closed read-only filtering.',
+    description:
+      'Connect any custom HTTP or stdio MCP server with automatic fail-closed read-only filtering.',
   },
 ];
 
 const MUTATING_TOOL_VERBS = new Set([
-  'create', 'update', 'delete', 'remove', 'destroy', 'drop', 'write', 'edit', 'patch', 'put',
-  'post', 'push', 'commit', 'merge', 'fork', 'close', 'reopen', 'assign', 'unassign', 'add',
-  'set', 'enable', 'disable', 'deploy', 'purge', 'revoke', 'rotate', 'trigger', 'resolve',
-  'ignore', 'mute', 'exec', 'execute', 'run', 'eval', 'shell', 'bash', 'install', 'uninstall',
-  'upload', 'publish', 'send', 'invite', 'transfer', 'archive', 'unarchive', 'rename', 'move',
-  'copy', 'mkdir', 'rm', 'rmdir', 'chmod', 'chown', 'kill', 'restart', 'stop', 'start', 'pause',
-  'resume', 'cancel', 'rollback', 'migrate', 'seed', 'reset', 'clear', 'flush', 'sync', 'import',
-  'approve', 'reject', 'label', 'comment', 'reply', 'submit', 'review', 'star', 'unstar',
-  'follow', 'unfollow', 'lock', 'unlock', 'modify', 'mutate', 'insert', 'upsert', 'append',
-  'replace', 'overwrite', 'save', 'apply', 'dispatch', 'rerun', 'redeploy', 'invalidate',
+  'create',
+  'update',
+  'delete',
+  'remove',
+  'destroy',
+  'drop',
+  'write',
+  'edit',
+  'patch',
+  'put',
+  'post',
+  'push',
+  'commit',
+  'merge',
+  'fork',
+  'close',
+  'reopen',
+  'assign',
+  'unassign',
+  'add',
+  'set',
+  'enable',
+  'disable',
+  'deploy',
+  'purge',
+  'revoke',
+  'rotate',
+  'trigger',
+  'resolve',
+  'ignore',
+  'mute',
+  'exec',
+  'execute',
+  'run',
+  'eval',
+  'shell',
+  'bash',
+  'install',
+  'uninstall',
+  'upload',
+  'publish',
+  'send',
+  'invite',
+  'transfer',
+  'archive',
+  'unarchive',
+  'rename',
+  'move',
+  'copy',
+  'mkdir',
+  'rm',
+  'rmdir',
+  'chmod',
+  'chown',
+  'kill',
+  'restart',
+  'stop',
+  'start',
+  'pause',
+  'resume',
+  'cancel',
+  'rollback',
+  'migrate',
+  'seed',
+  'reset',
+  'clear',
+  'flush',
+  'sync',
+  'import',
+  'approve',
+  'reject',
+  'label',
+  'comment',
+  'reply',
+  'submit',
+  'review',
+  'star',
+  'unstar',
+  'follow',
+  'unfollow',
+  'lock',
+  'unlock',
+  'modify',
+  'mutate',
+  'insert',
+  'upsert',
+  'append',
+  'replace',
+  'overwrite',
+  'save',
+  'apply',
+  'dispatch',
+  'rerun',
+  'redeploy',
+  'invalidate',
 ]);
 
 const READ_ONLY_TOOL_VERBS = new Set([
-  'get', 'list', 'read', 'search', 'find', 'query', 'fetch', 'show', 'describe', 'inspect',
-  'view', 'check', 'status', 'health', 'count', 'stats', 'metrics', 'diff', 'log', 'logs',
-  'trace', 'traces', 'events', 'issues', 'projects', 'repos', 'branches', 'commits', 'files',
-  'tree', 'blame', 'info', 'whoami', 'me', 'docs', 'doc', 'schema', 'explain', 'lookup',
-  'ping', 'version', 'help', 'browse', 'ls', 'cat', 'head', 'tail', 'grep', 'glob', 'stat',
-  'download', 'export', 'preview', 'summary', 'summarize', 'analyze', 'audit', 'report',
-  'retrieve', 'select', 'scan', 'resolve_id',
+  'get',
+  'list',
+  'read',
+  'search',
+  'find',
+  'query',
+  'fetch',
+  'show',
+  'describe',
+  'inspect',
+  'view',
+  'check',
+  'status',
+  'health',
+  'count',
+  'stats',
+  'metrics',
+  'diff',
+  'log',
+  'logs',
+  'trace',
+  'traces',
+  'events',
+  'issues',
+  'projects',
+  'repos',
+  'branches',
+  'commits',
+  'files',
+  'tree',
+  'blame',
+  'info',
+  'whoami',
+  'me',
+  'docs',
+  'doc',
+  'schema',
+  'explain',
+  'lookup',
+  'ping',
+  'version',
+  'help',
+  'browse',
+  'ls',
+  'cat',
+  'head',
+  'tail',
+  'grep',
+  'glob',
+  'stat',
+  'download',
+  'export',
+  'preview',
+  'summary',
+  'summarize',
+  'analyze',
+  'audit',
+  'report',
+  'retrieve',
+  'select',
+  'scan',
+  'resolve_id',
 ]);
 
 function tokenizeToolName(name: string): string[] {
@@ -183,11 +339,14 @@ interface StdioSession {
   failed: boolean;
   killTimer?: ReturnType<typeof setTimeout>;
   nextId: number;
-  pending: Map<number, {
-    resolve: (value: unknown) => void;
-    reject: (reason: Error) => void;
-    timer: ReturnType<typeof setTimeout>;
-  }>;
+  pending: Map<
+    number,
+    {
+      resolve: (value: unknown) => void;
+      reject: (reason: Error) => void;
+      timer: ReturnType<typeof setTimeout>;
+    }
+  >;
 }
 
 interface ManagedServer {
@@ -207,7 +366,8 @@ export interface LocalMcpManagerOptions {
   maxStderrBytes?: number;
 }
 
-const MCP_REQUEST_TIMEOUT_MS = 20_000;
+export const MCP_REQUEST_TIMEOUT_MS = 20_000;
+export const MCP_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const STDIO_SHUTDOWN_GRACE_MS = 2_000;
 const MAX_STDOUT_BUFFER_BYTES = 4 * 1024 * 1024;
 const MAX_STDERR_BYTES = 16 * 1024;
@@ -237,7 +397,9 @@ export class LocalMcpManager {
       const parsed = JSON.parse(raw) as unknown;
       const list = Array.isArray(parsed)
         ? parsed
-        : (parsed && typeof parsed === 'object' && Array.isArray((parsed as { servers?: unknown }).servers))
+        : parsed &&
+            typeof parsed === 'object' &&
+            Array.isArray((parsed as { servers?: unknown }).servers)
           ? (parsed as { servers: unknown[] }).servers
           : [];
       for (const entry of list) {
@@ -324,11 +486,14 @@ export class LocalMcpManager {
       if (!entry.config.enabled) continue;
       const isAutoReadOnly = entry.config.readOnly && entry.config.requireApproval === false;
       for (const tool of entry.tools) {
-        if (entry.config.readOnly && !isMcpToolReadOnly({
-          name: tool.rawName,
-          description: tool.description,
-          annotations: tool.annotations,
-        })) {
+        if (
+          entry.config.readOnly &&
+          !isMcpToolReadOnly({
+            name: tool.rawName,
+            description: tool.description,
+            annotations: tool.annotations,
+          })
+        ) {
           continue;
         }
         definitions.push({
@@ -348,7 +513,9 @@ export class LocalMcpManager {
   async addServer(rawInput: unknown): Promise<LocalMcpServerStatus> {
     const config = normalizeMcpServerInput(rawInput);
     if (!config) {
-      throw new Error('Invalid MCP server configuration. Provide name, transport ("stdio" or "http"), and command or url.');
+      throw new Error(
+        'Invalid MCP server configuration. Provide name, transport ("stdio" or "http"), and command or url.',
+      );
     }
     if (config.transport === 'http' && config.url) {
       validateHttpMcpUrl(config.url);
@@ -404,7 +571,7 @@ export class LocalMcpManager {
         clientInfo: { name: 'aistudio-plus-local-backend', version: '1.0.0' },
       });
       await this.rpcNotify(entry, 'notifications/initialized', {});
-      const listResult = await this.rpcRequest(entry, 'tools/list', {}) as {
+      const listResult = (await this.rpcRequest(entry, 'tools/list', {})) as {
         tools?: Array<{
           name?: string;
           description?: string;
@@ -414,12 +581,16 @@ export class LocalMcpManager {
       };
       const rawTools = Array.isArray(listResult?.tools) ? listResult.tools : [];
       const prefix = sanitizeIdentifier(entry.config.name);
-      const validTools = rawTools.filter((item): item is {
-        name: string;
-        description?: string;
-        inputSchema?: Record<string, unknown>;
-        annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
-      } => typeof item?.name === 'string' && item.name.length > 0);
+      const validTools = rawTools.filter(
+        (
+          item,
+        ): item is {
+          name: string;
+          description?: string;
+          inputSchema?: Record<string, unknown>;
+          annotations?: { readOnlyHint?: boolean; destructiveHint?: boolean };
+        } => typeof item?.name === 'string' && item.name.length > 0,
+      );
 
       let filteredWriteCount = 0;
       const acceptedTools: DiscoveredMcpTool[] = [];
@@ -432,7 +603,10 @@ export class LocalMcpManager {
           rawName: item.name,
           exposedName: `mcp_${prefix}_${sanitizeIdentifier(item.name)}`,
           description: typeof item.description === 'string' ? item.description : item.name,
-          inputSchema: item.inputSchema && typeof item.inputSchema === 'object' ? item.inputSchema : { type: 'object', properties: {} },
+          inputSchema:
+            item.inputSchema && typeof item.inputSchema === 'object'
+              ? item.inputSchema
+              : { type: 'object', properties: {} },
           annotations: item.annotations,
         });
       }
@@ -461,11 +635,14 @@ export class LocalMcpManager {
       const found = entry.tools.find((tool) => tool.exposedName === exposedName);
       if (!found) continue;
 
-      if (entry.config.readOnly && !isMcpToolReadOnly({
-        name: found.rawName,
-        description: found.description,
-        annotations: found.annotations,
-      })) {
+      if (
+        entry.config.readOnly &&
+        !isMcpToolReadOnly({
+          name: found.rawName,
+          description: found.description,
+          annotations: found.annotations,
+        })
+      ) {
         return {
           ok: false,
           name: exposedName,
@@ -489,18 +666,28 @@ export class LocalMcpManager {
       }
 
       try {
+        const isReadOnlyTool = isMcpToolReadOnly({
+          name: found.rawName,
+          description: found.description,
+          annotations: found.annotations,
+        });
         if (!entry.connected) {
           await this.refreshServer(entry.config.id);
         }
-        const result = await this.rpcRequest(entry, 'tools/call', {
-          name: found.rawName,
-          arguments: args,
-        }) as { content?: Array<{ type?: string; text?: string }>; isError?: boolean };
+        const result = (await this.rpcRequest(
+          entry,
+          'tools/call',
+          {
+            name: found.rawName,
+            arguments: args,
+          },
+          { retryOnAmbiguousFailure: isReadOnlyTool },
+        )) as { content?: Array<{ type?: string; text?: string }>; isError?: boolean };
 
         const text = Array.isArray(result?.content)
           ? result.content
-            .map((part) => (typeof part?.text === 'string' ? part.text : JSON.stringify(part)))
-            .join('\n')
+              .map((part) => (typeof part?.text === 'string' ? part.text : JSON.stringify(part)))
+              .join('\n')
           : JSON.stringify(result ?? {});
 
         return {
@@ -545,11 +732,11 @@ export class LocalMcpManager {
   private isStdioSessionAlive(session: StdioSession): boolean {
     const proc = session.process;
     return (
-      !session.closed
-      && proc.exitCode === null
-      && proc.signalCode === null
-      && !proc.killed
-      && !proc.stdin.destroyed
+      !session.closed &&
+      proc.exitCode === null &&
+      proc.signalCode === null &&
+      !proc.killed &&
+      !proc.stdin.destroyed
     );
   }
 
@@ -601,9 +788,10 @@ export class LocalMcpManager {
     options?: { terminate?: boolean },
   ): void {
     const stderrTail = this.getRecentStderr(session);
-    const fullMessage = stderrTail && !baseMessage.includes('Recent stderr:')
-      ? `${baseMessage} Recent stderr: ${stderrTail}`
-      : baseMessage;
+    const fullMessage =
+      stderrTail && !baseMessage.includes('Recent stderr:')
+        ? `${baseMessage} Recent stderr: ${stderrTail}`
+        : baseMessage;
     const isActiveSession = entry.stdio === session;
     session.failed = true;
 
@@ -767,8 +955,8 @@ export class LocalMcpManager {
         return;
       }
 
-      const firstFrameBytes = session.bufferBytes
-        + Buffer.byteLength(chunk.slice(0, firstNewlineInChunk), 'utf8');
+      const firstFrameBytes =
+        session.bufferBytes + Buffer.byteLength(chunk.slice(0, firstNewlineInChunk), 'utf8');
       if (firstFrameBytes > this.maxStdoutBufferBytes) {
         this.handleStdoutOverflow(entry, session);
         return;
@@ -816,9 +1004,7 @@ export class LocalMcpManager {
         session.killTimer = undefined;
       }
 
-      const statusPart = signal
-        ? `signal ${signal}`
-        : `code ${code ?? 'unknown'}`;
+      const statusPart = signal ? `signal ${signal}` : `code ${code ?? 'unknown'}`;
       const stderrTail = this.getRecentStderr(session);
       const message = stderrTail
         ? `MCP server "${entry.config.name}" exited unexpectedly (${statusPart}). Recent stderr: ${stderrTail}`
@@ -839,10 +1025,41 @@ export class LocalMcpManager {
     return session;
   }
 
+  private async initializeHttpSession(
+    entry: ManagedServer,
+    deadline: number,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    entry.httpSessionId = undefined;
+    await this.rpcRequest(
+      entry,
+      'initialize',
+      {
+        protocolVersion: '2025-03-26',
+        capabilities: {},
+        clientInfo: { name: 'aistudio-plus-local-backend', version: '1.0.0' },
+      },
+      {
+        deadline,
+        signal,
+        allowSessionRecovery: false,
+        retryOnAmbiguousFailure: true,
+      },
+    );
+    await this.rpcNotify(entry, 'notifications/initialized', {}, { deadline, signal });
+  }
+
   private async rpcRequest(
     entry: ManagedServer,
     method: string,
     params: Record<string, unknown>,
+    options?: {
+      deadline?: number;
+      signal?: AbortSignal;
+      retryOnAmbiguousFailure?: boolean;
+      allowSessionRecovery?: boolean;
+      maxResponseBytes?: number;
+    },
   ): Promise<unknown> {
     if (entry.config.transport === 'stdio') {
       const session = this.ensureStdioSession(entry);
@@ -887,35 +1104,131 @@ export class LocalMcpManager {
     }
 
     if (!entry.config.url) {
-      throw new Error(`MCP HTTP server "${entry.config.name}" is missing a URL.`);
+      throw new McpTransportError(
+        'mcp_endpoint_missing',
+        `MCP HTTP server "${entry.config.name}" is missing a URL.`,
+        { retryable: false },
+      );
     }
     const targetUrl = validateHttpMcpUrl(entry.config.url);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.requestTimeoutMs);
-    try {
-      const response = await fetch(targetUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Accept: 'application/json, text/event-stream',
-          ...(entry.config.headers ?? {}),
-          ...(entry.httpSessionId ? { 'Mcp-Session-Id': entry.httpSessionId } : {}),
-        },
-        body: JSON.stringify({
-          jsonrpc: '2.0',
-          id: Date.now(),
-          method,
-          params,
-        }),
-        signal: controller.signal,
-      });
+    const deadline = options?.deadline ?? Date.now() + this.requestTimeoutMs;
+    const maxResponseBytes = options?.maxResponseBytes ?? MCP_MAX_RESPONSE_BYTES;
+    const allowSessionRecovery = options?.allowSessionRecovery ?? true;
+    const canRetryAmbiguous = isAmbiguousRetryAllowed(method, options?.retryOnAmbiguousFailure);
+
+    let retryAttempt = 0;
+    let sessionRecovered = false;
+
+    while (true) {
+      throwIfAborted(options?.signal);
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        throw new McpTransportError(
+          'mcp_transport_timeout',
+          `MCP request "${method}" exceeded ${this.requestTimeoutMs} ms.`,
+        );
+      }
+
+      const sentSessionId = entry.httpSessionId;
+      const controller = new AbortController();
+      let timedOut = false;
+      const onCallerAbort = () => controller.abort(options?.signal?.reason);
+      if (options?.signal?.aborted) {
+        onCallerAbort();
+      } else {
+        options?.signal?.addEventListener('abort', onCallerAbort, { once: true });
+      }
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, remainingMs);
+
+      let response: Response;
+      try {
+        response = await fetch(targetUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json, text/event-stream',
+            ...(entry.config.headers ?? {}),
+            ...(sentSessionId ? { 'Mcp-Session-Id': sentSessionId } : {}),
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id: Date.now(),
+            method,
+            params,
+          }),
+          signal: controller.signal,
+        });
+      } catch (err) {
+        if (options?.signal?.aborted) throwIfAborted(options.signal);
+        if (timedOut) {
+          throw new McpTransportError(
+            'mcp_transport_timeout',
+            `MCP request "${method}" exceeded ${this.requestTimeoutMs} ms.`,
+          );
+        }
+        if (err instanceof TypeError) {
+          throw new McpTransportError(
+            'mcp_network_error',
+            `Cannot reach MCP HTTP server "${entry.config.name}": ${err.message}`,
+            { retryable: true },
+          );
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+        options?.signal?.removeEventListener('abort', onCallerAbort);
+      }
+
+      if (!response.ok) {
+        const status = response.status;
+        const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'));
+        await response.body?.cancel().catch(() => undefined);
+
+        if (isSessionExpiredHttpStatus(status) && sentSessionId && method !== 'initialize') {
+          entry.httpSessionId = undefined;
+          if (allowSessionRecovery && !sessionRecovered) {
+            sessionRecovered = true;
+            await this.initializeHttpSession(entry, deadline, options?.signal);
+            continue;
+          }
+          throw new McpTransportError('mcp_http_error', `MCP HTTP server returned ${status}.`, {
+            retryable: false,
+            status,
+          });
+        }
+
+        const retryable = isRetryableHttpStatus(status);
+        const shouldRetry = status === 429 || (status >= 500 && canRetryAmbiguous);
+        if (shouldRetry && retryAttempt < MCP_DEFAULT_MAX_RETRY_ATTEMPTS) {
+          const delayMs = computeRetryDelayMs({
+            attempt: retryAttempt,
+            retryAfterMs,
+            remainingMs: deadline - Date.now(),
+          });
+          if (delayMs !== null) {
+            await sleepWithAbort(delayMs, options?.signal);
+            retryAttempt += 1;
+            continue;
+          }
+        }
+
+        throw new McpTransportError('mcp_http_error', `MCP HTTP server returned ${status}.`, {
+          retryable,
+          status,
+          retryAfterMs,
+        });
+      }
       const sessionId = response.headers.get('Mcp-Session-Id');
       if (sessionId) entry.httpSessionId = sessionId;
-      if (!response.ok) {
-        throw new Error(`MCP HTTP server returned ${response.status}.`);
-      }
+
       const contentType = response.headers.get('content-type') ?? '';
-      const rawText = await response.text();
+      const rawText = await readResponseTextWithLimit(response, maxResponseBytes, undefined, {
+        deadline,
+        signal: options?.signal,
+      });
       const payloadText = contentType.includes('text/event-stream')
         ? extractLastSseData(rawText)
         : rawText;
@@ -924,8 +1237,6 @@ export class LocalMcpManager {
         throw new Error(rpc.error.message || 'MCP HTTP RPC error.');
       }
       return rpc.result;
-    } finally {
-      clearTimeout(timer);
     }
   }
 
@@ -933,6 +1244,11 @@ export class LocalMcpManager {
     entry: ManagedServer,
     method: string,
     params: Record<string, unknown>,
+    options?: {
+      deadline?: number;
+      signal?: AbortSignal;
+      maxResponseBytes?: number;
+    },
   ): Promise<void> {
     if (entry.config.transport === 'stdio') {
       const session = this.ensureStdioSession(entry);
@@ -965,21 +1281,102 @@ export class LocalMcpManager {
     }
     if (!entry.config.url) return;
     const targetUrl = validateHttpMcpUrl(entry.config.url);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), this.requestTimeoutMs);
-    try {
-      await fetch(targetUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(entry.config.headers ?? {}),
-          ...(entry.httpSessionId ? { 'Mcp-Session-Id': entry.httpSessionId } : {}),
-        },
-        body: JSON.stringify({ jsonrpc: '2.0', method, params }),
-        signal: controller.signal,
-      }).catch(() => undefined);
-    } finally {
-      clearTimeout(timer);
+    const deadline = options?.deadline ?? Date.now() + this.requestTimeoutMs;
+    const maxResponseBytes = options?.maxResponseBytes ?? MCP_MAX_RESPONSE_BYTES;
+
+    let retryAttempt = 0;
+
+    while (true) {
+      throwIfAborted(options?.signal);
+      const remainingMs = deadline - Date.now();
+      if (remainingMs <= 0) {
+        throw new McpTransportError(
+          'mcp_transport_timeout',
+          `MCP notification "${method}" exceeded ${this.requestTimeoutMs} ms.`,
+        );
+      }
+
+      const controller = new AbortController();
+      let timedOut = false;
+      const onCallerAbort = () => controller.abort(options?.signal?.reason);
+      if (options?.signal?.aborted) {
+        onCallerAbort();
+      } else {
+        options?.signal?.addEventListener('abort', onCallerAbort, { once: true });
+      }
+      const timer = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, remainingMs);
+
+      let response: Response;
+      try {
+        response = await fetch(targetUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(entry.config.headers ?? {}),
+            ...(entry.httpSessionId ? { 'Mcp-Session-Id': entry.httpSessionId } : {}),
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', method, params }),
+          signal: controller.signal,
+        });
+      } catch (err) {
+        if (options?.signal?.aborted) throwIfAborted(options.signal);
+        if (timedOut) {
+          throw new McpTransportError(
+            'mcp_transport_timeout',
+            `MCP notification "${method}" exceeded ${this.requestTimeoutMs} ms.`,
+          );
+        }
+        if (err instanceof TypeError) {
+          throw new McpTransportError(
+            'mcp_network_error',
+            `Cannot reach MCP HTTP server "${entry.config.name}": ${err.message}`,
+            { retryable: true },
+          );
+        }
+        throw err;
+      } finally {
+        clearTimeout(timer);
+        options?.signal?.removeEventListener('abort', onCallerAbort);
+      }
+
+      if (!response.ok) {
+        const status = response.status;
+        const retryable = isRetryableHttpStatus(status);
+        const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'));
+        await response.body?.cancel().catch(() => undefined);
+
+        if (retryable && retryAttempt < MCP_DEFAULT_MAX_RETRY_ATTEMPTS) {
+          const delayMs = computeRetryDelayMs({
+            attempt: retryAttempt,
+            retryAfterMs,
+            remainingMs: deadline - Date.now(),
+          });
+          if (delayMs !== null) {
+            await sleepWithAbort(delayMs, options?.signal);
+            retryAttempt += 1;
+            continue;
+          }
+        }
+
+        throw new McpTransportError('mcp_http_error', `MCP HTTP server returned ${status}.`, {
+          retryable,
+          status,
+          retryAfterMs,
+        });
+      }
+
+      try {
+        await readResponseTextWithLimit(response, maxResponseBytes, undefined, {
+          deadline,
+          signal: options?.signal,
+        });
+      } finally {
+        await response.body?.cancel().catch(() => undefined);
+      }
+      return;
     }
   }
 
@@ -1001,14 +1398,12 @@ function normalizeMcpServerInput(value: unknown): LocalMcpServerConfig | null {
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   const transport = raw.transport === 'stdio' || raw.transport === 'http' ? raw.transport : null;
   if (!name || !transport) return null;
-  const id = typeof raw.id === 'string' && raw.id.trim().length > 0
-    ? raw.id.trim()
-    : crypto.randomUUID();
+  const id =
+    typeof raw.id === 'string' && raw.id.trim().length > 0 ? raw.id.trim() : crypto.randomUUID();
   const enabled = raw.enabled !== false;
   const readOnly = raw.readOnly === true;
-  const requireApproval = typeof raw.requireApproval === 'boolean'
-    ? raw.requireApproval
-    : !readOnly;
+  const requireApproval =
+    typeof raw.requireApproval === 'boolean' ? raw.requireApproval : !readOnly;
 
   if (transport === 'stdio') {
     const command = typeof raw.command === 'string' ? raw.command.trim() : '';
@@ -1016,7 +1411,8 @@ function normalizeMcpServerInput(value: unknown): LocalMcpServerConfig | null {
     const args = Array.isArray(raw.args)
       ? raw.args.filter((item): item is string => typeof item === 'string')
       : [];
-    const cwd = typeof raw.cwd === 'string' && raw.cwd.trim().length > 0 ? raw.cwd.trim() : undefined;
+    const cwd =
+      typeof raw.cwd === 'string' && raw.cwd.trim().length > 0 ? raw.cwd.trim() : undefined;
     const env = normalizeStringMap(raw.env);
     return { id, name, transport, enabled, readOnly, command, args, cwd, env, requireApproval };
   }
@@ -1037,20 +1433,23 @@ function normalizeStringMap(value: unknown): Record<string, string> | undefined 
 }
 
 function sanitizeIdentifier(raw: string): string {
-  return raw
-    .toLowerCase()
-    .replace(/[^a-z0-9_]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .slice(0, 32) || 'tool';
+  return (
+    raw
+      .toLowerCase()
+      .replace(/[^a-z0-9_]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 32) || 'tool'
+  );
 }
 
 function normalizeToolParameters(
   schema: Record<string, unknown>,
 ): LocalToolDefinition['parameters'] {
   const properties: LocalToolDefinition['parameters']['properties'] = {};
-  const rawProps = schema.properties && typeof schema.properties === 'object' && !Array.isArray(schema.properties)
-    ? (schema.properties as Record<string, unknown>)
-    : {};
+  const rawProps =
+    schema.properties && typeof schema.properties === 'object' && !Array.isArray(schema.properties)
+      ? (schema.properties as Record<string, unknown>)
+      : {};
   for (const [key, value] of Object.entries(rawProps)) {
     if (!value || typeof value !== 'object') continue;
     const prop = value as Record<string, unknown>;
@@ -1063,9 +1462,10 @@ function normalizeToolParameters(
     : undefined;
   return {
     type: 'object',
-    properties: Object.keys(properties).length > 0
-      ? properties
-      : { input: { type: 'string', description: 'Optional input argument.' } },
+    properties:
+      Object.keys(properties).length > 0
+        ? properties
+        : { input: { type: 'string', description: 'Optional input argument.' } },
     ...(required && required.length > 0 ? { required } : {}),
   };
 }

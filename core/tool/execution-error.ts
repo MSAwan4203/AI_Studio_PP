@@ -8,8 +8,8 @@ export class ToolPostEffectPersistenceError extends Error {
   constructor(readonly originalError: unknown) {
     const detail = originalError instanceof Error ? originalError.message : String(originalError);
     super(
-      'The tool provider may have completed, but execution history could not be persisted. '
-      + `Do not retry automatically: ${detail}`,
+      'The tool provider may have completed, but execution history could not be persisted. ' +
+        `Do not retry automatically: ${detail}`,
     );
     this.name = 'ToolPostEffectPersistenceError';
   }

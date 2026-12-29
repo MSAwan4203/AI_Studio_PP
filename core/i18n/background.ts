@@ -122,7 +122,10 @@ export function resolveMessage(
   return resolveMessageIn(backgroundLocaleResources, localeInput, key, params);
 }
 
-export function resolveMessageArray(localeInput: unknown, key: LocaleArrayKey): ResolvedMessageArray {
+export function resolveMessageArray(
+  localeInput: unknown,
+  key: LocaleArrayKey,
+): ResolvedMessageArray {
   return resolveMessageArrayIn(backgroundLocaleResources, localeInput, key);
 }
 

@@ -14,10 +14,9 @@ afterEach(() => {
 describe('pending chat text storage truth', () => {
   it('uses one typed key for write, read, change observation, and clear', async () => {
     let value: unknown;
-    const listeners: Array<(
-      changes: Record<string, { newValue?: unknown }>,
-      areaName: string,
-    ) => void> = [];
+    const listeners: Array<
+      (changes: Record<string, { newValue?: unknown }>, areaName: string) => void
+    > = [];
     vi.stubGlobal('chrome', {
       storage: {
         local: {
@@ -48,12 +47,18 @@ describe('pending chat text storage truth', () => {
       (text) => observed.push(text),
       (error) => errors.push(error),
     );
-    listeners[0]?.({
-      [PENDING_CHAT_TEXT_STORAGE_KEY]: { newValue: 'Updated selection' },
-    }, 'local');
-    listeners[0]?.({
-      [PENDING_CHAT_TEXT_STORAGE_KEY]: { newValue: { corrupt: true } },
-    }, 'local');
+    listeners[0]?.(
+      {
+        [PENDING_CHAT_TEXT_STORAGE_KEY]: { newValue: 'Updated selection' },
+      },
+      'local',
+    );
+    listeners[0]?.(
+      {
+        [PENDING_CHAT_TEXT_STORAGE_KEY]: { newValue: { corrupt: true } },
+      },
+      'local',
+    );
 
     expect(observed).toEqual(['Updated selection']);
     expect(errors).toHaveLength(1);
@@ -76,7 +81,9 @@ describe('pending chat text storage truth', () => {
       clear,
       subscribe(next) {
         subscription.listener = next;
-        return () => { delete subscription.listener; };
+        return () => {
+          delete subscription.listener;
+        };
       },
     };
     const received: string[] = [];
@@ -104,7 +111,9 @@ describe('pending chat text storage truth', () => {
     const store: PendingChatTextStore = {
       read: async () => 'pending text',
       write: vi.fn(async () => undefined),
-      clear: vi.fn(async () => { throw clearError; }),
+      clear: vi.fn(async () => {
+        throw clearError;
+      }),
       subscribe: () => () => undefined,
     };
     const received: string[] = [];

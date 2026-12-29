@@ -2,17 +2,17 @@ import { isToolCallHistoryRecord } from '../messaging/tool-record-codec';
 import type { ToolCallHistoryRecord } from './types';
 
 export class ToolHistoryStorageContractError extends Error {
-  constructor(readonly path: string, message: string) {
+  constructor(
+    readonly path: string,
+    message: string,
+  ) {
     super(`${path}: ${message}`);
     this.name = 'ToolHistoryStorageContractError';
   }
 }
 
 /** Strict decoder for the released bare-array Tool History contract. */
-export function decodeToolCallHistory(
-  raw: unknown,
-  path = 'toolHistory',
-): ToolCallHistoryRecord[] {
+export function decodeToolCallHistory(raw: unknown, path = 'toolHistory'): ToolCallHistoryRecord[] {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) fail(path, 'Expected the released tool history array.');
 

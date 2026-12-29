@@ -1,7 +1,4 @@
-import {
-  BROWSER_CONTROL_STORAGE_KEY,
-  type BrowserControlSettings,
-} from './types';
+import { BROWSER_CONTROL_STORAGE_KEY, type BrowserControlSettings } from './types';
 
 export const DEFAULT_BROWSER_CONTROL_SETTINGS: BrowserControlSettings = {
   enabled: false,
@@ -24,9 +21,10 @@ export function normalizeBrowserControlSettings(input: unknown): BrowserControlS
   const partial = input as Partial<BrowserControlSettings>;
   return {
     enabled: partial.enabled === true,
-    targetTabId: typeof partial.targetTabId === 'number' && Number.isInteger(partial.targetTabId)
-      ? partial.targetTabId
-      : null,
+    targetTabId:
+      typeof partial.targetTabId === 'number' && Number.isInteger(partial.targetTabId)
+        ? partial.targetTabId
+        : null,
     includeSnapshotAfterActions: partial.includeSnapshotAfterActions !== false,
     maxSnapshotNodes: clampInteger(
       partial.maxSnapshotNodes,
@@ -44,7 +42,10 @@ export function normalizeBrowserControlSettings(input: unknown): BrowserControlS
 }
 
 export async function getBrowserControlSettings(): Promise<BrowserControlSettings> {
-  const data = await chrome.storage.local.get(BROWSER_CONTROL_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(BROWSER_CONTROL_STORAGE_KEY)) as Record<
+    string,
+    unknown
+  >;
   return normalizeBrowserControlSettings(data[BROWSER_CONTROL_STORAGE_KEY]);
 }
 
@@ -61,12 +62,7 @@ export async function setBrowserControlEnabled(enabled: boolean): Promise<Browse
   return saveBrowserControlSettings({ enabled });
 }
 
-function clampInteger(
-  value: unknown,
-  fallback: number,
-  min: number,
-  max: number,
-): number {
+function clampInteger(value: unknown, fallback: number, min: number, max: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   return Math.min(max, Math.max(min, Math.floor(value)));
 }

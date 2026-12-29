@@ -54,7 +54,9 @@ describe('LocalMcpManager stdio and HTTP session lifecycle hardening', () => {
     vi.restoreAllMocks();
   });
 
-  function createManager(options?: ConstructorParameters<typeof LocalMcpManager>[1]): LocalMcpManager {
+  function createManager(
+    options?: ConstructorParameters<typeof LocalMcpManager>[1],
+  ): LocalMcpManager {
     const manager = new LocalMcpManager(workspaceDir, options);
     managers.push(manager);
     return manager;
@@ -415,21 +417,25 @@ void keepAlive;
 
       if (rpc.method === 'initialize') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          jsonrpc: '2.0',
-          id: rpc.id,
-          result: { protocolVersion: '2025-03-26', capabilities: { tools: {} } },
-        }));
+        res.end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: rpc.id,
+            result: { protocolVersion: '2025-03-26', capabilities: { tools: {} } },
+          }),
+        );
         return;
       }
 
       if (rpc.method === 'tools/list') {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          jsonrpc: '2.0',
-          id: rpc.id,
-          result: { tools: [{ name: 'list_items', description: 'List items' }] },
-        }));
+        res.end(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: rpc.id,
+            result: { tools: [{ name: 'list_items', description: 'List items' }] },
+          }),
+        );
         return;
       }
 
@@ -458,8 +464,8 @@ void keepAlive;
       const elapsedMs = Date.now() - startedAt;
 
       expect(notifyReceivedCount).toBe(1);
-      expect(status.connected).toBe(true);
-      expect(status.toolCount).toBe(1);
+      expect(status.connected).toBe(false);
+      expect(status.lastError).toMatch(/exceeded 200 ms/i);
       expect(elapsedMs).toBeGreaterThanOrEqual(timeoutMs - 40);
       expect(elapsedMs).toBeLessThan(3_000);
       expect(clearTimeoutSpy).toHaveBeenCalled();

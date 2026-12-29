@@ -7,17 +7,11 @@ export const GEMINI_BACKEND_MODELS = [
   'gemini-4-carbon',
 ] as const;
 
-export type GeminiBackendModel = typeof GEMINI_BACKEND_MODELS[number];
+export type GeminiBackendModel = (typeof GEMINI_BACKEND_MODELS)[number];
 
-export const GEMINI_THINKING_LEVELS = [
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-] as const;
+export const GEMINI_THINKING_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh'] as const;
 
-export type GeminiThinkingLevel = typeof GEMINI_THINKING_LEVELS[number];
+export type GeminiThinkingLevel = (typeof GEMINI_THINKING_LEVELS)[number];
 
 export interface LocalBackendClientConfig {
   baseUrl: string;
@@ -69,13 +63,16 @@ export function normalizeLocalBackendConfig(value: unknown): LocalBackendClientC
     return { ...DEFAULT_LOCAL_BACKEND_CONFIG };
   }
   const obj = value as Record<string, unknown>;
-  const model = typeof obj.model === 'string' && (GEMINI_BACKEND_MODELS as readonly string[]).includes(obj.model)
-    ? (obj.model as GeminiBackendModel)
-    : DEFAULT_LOCAL_BACKEND_CONFIG.model;
-  const thinkingLevel = typeof obj.thinkingLevel === 'string'
-    && (GEMINI_THINKING_LEVELS as readonly string[]).includes(obj.thinkingLevel)
-    ? (obj.thinkingLevel as GeminiThinkingLevel)
-    : DEFAULT_LOCAL_BACKEND_CONFIG.thinkingLevel;
+  const model =
+    typeof obj.model === 'string' &&
+    (GEMINI_BACKEND_MODELS as readonly string[]).includes(obj.model)
+      ? (obj.model as GeminiBackendModel)
+      : DEFAULT_LOCAL_BACKEND_CONFIG.model;
+  const thinkingLevel =
+    typeof obj.thinkingLevel === 'string' &&
+    (GEMINI_THINKING_LEVELS as readonly string[]).includes(obj.thinkingLevel)
+      ? (obj.thinkingLevel as GeminiThinkingLevel)
+      : DEFAULT_LOCAL_BACKEND_CONFIG.thinkingLevel;
 
   return {
     baseUrl: normalizeLoopbackBaseUrl(obj.baseUrl),
@@ -87,7 +84,10 @@ export function normalizeLocalBackendConfig(value: unknown): LocalBackendClientC
 }
 
 export async function getLocalBackendConfig(): Promise<LocalBackendClientConfig> {
-  const data = await chrome.storage.local.get(LOCAL_BACKEND_CONFIG_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(LOCAL_BACKEND_CONFIG_STORAGE_KEY)) as Record<
+    string,
+    unknown
+  >;
   return normalizeLocalBackendConfig(data[LOCAL_BACKEND_CONFIG_STORAGE_KEY]);
 }
 

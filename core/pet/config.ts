@@ -16,16 +16,12 @@ export const DEFAULT_PET_CONFIG: PetConfig = {
 };
 
 export function clampPetSize(value: unknown): number {
-  const numeric = typeof value === 'number' && Number.isFinite(value)
-    ? value
-    : DEFAULT_PET_SIZE;
+  const numeric = typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_PET_SIZE;
   return Math.min(MAX_PET_SIZE, Math.max(MIN_PET_SIZE, Math.round(numeric)));
 }
 
 export function clampPetOpacity(value: unknown): number {
-  const numeric = typeof value === 'number' && Number.isFinite(value)
-    ? value
-    : DEFAULT_PET_OPACITY;
+  const numeric = typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_PET_OPACITY;
   return Math.min(MAX_PET_OPACITY, Math.max(MIN_PET_OPACITY, numeric));
 }
 
