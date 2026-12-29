@@ -12,14 +12,8 @@ import {
 } from './runtime';
 import {
   DEFAULT_LOCALE,
-  DEFAULT_LOCALE_PREFERENCE,
-  LOCALE_PREFERENCES,
-  SUPPORTED_LOCALES,
   type ArrayLeafPaths,
-  type LocalePreference,
   type MessageParams,
-  type ResolvedLocale,
-  type ResolvedLocaleState,
   type ResolvedMessage,
   type ResolvedMessageArray,
   type StringLeafPaths,
@@ -93,7 +87,10 @@ export function resolveMessage(
   return resolveMessageIn(localeResources, localeInput, key, params);
 }
 
-export function resolveMessageArray(localeInput: unknown, key: LocaleArrayKey): ResolvedMessageArray {
+export function resolveMessageArray(
+  localeInput: unknown,
+  key: LocaleArrayKey,
+): ResolvedMessageArray {
   return resolveMessageArrayIn(localeResources, localeInput, key);
 }
 

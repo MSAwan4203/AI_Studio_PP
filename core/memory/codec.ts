@@ -12,10 +12,7 @@ const { stringArray } = createCodecPrimitives(undefined, { wholeStringArrayError
 
 const MEMORY_TYPES: readonly MemoryType[] = ['user', 'feedback', 'topic', 'reference'];
 
-export function decodePersistedMemoryRecord(
-  value: unknown,
-  path = 'memory',
-): Memory {
+export function decodePersistedMemoryRecord(value: unknown, path = 'memory'): Memory {
   const object = objectValue(value, path);
   const id = positiveSafeInteger(object.id, `${path}.id`);
   return {
@@ -24,10 +21,7 @@ export function decodePersistedMemoryRecord(
   };
 }
 
-export function decodeStoredMemory(
-  value: unknown,
-  path = 'memory',
-): Omit<Memory, 'id'> {
+export function decodeStoredMemory(value: unknown, path = 'memory'): Omit<Memory, 'id'> {
   const object = objectValue(value, path);
   const scope = memoryScope(object.scope, `${path}.scope`);
   const { id: _id, projectId: _projectId, ...additiveFields } = object;
@@ -51,34 +45,27 @@ export function decodeStoredMemory(
   } as Omit<Memory, 'id'>;
 }
 
-export function decodeSyncMemory(
-  value: unknown,
-  path = 'memory',
-): Omit<Memory, 'id'> {
+export function decodeSyncMemory(value: unknown, path = 'memory'): Omit<Memory, 'id'> {
   const object = objectValue(value, path);
   const { id: _id, ...memory } = object;
-  return decodeStoredMemory({
-    ...memory,
-    scope: memory.scope ?? 'global',
-  }, path);
+  return decodeStoredMemory(
+    {
+      ...memory,
+      scope: memory.scope ?? 'global',
+    },
+    path,
+  );
 }
 
-export function decodeImportedMemory(
-  value: unknown,
-  path = 'memory',
-): NewMemory {
+export function decodeImportedMemory(value: unknown, path = 'memory'): NewMemory {
   const object = objectValue(value, path);
-  const scope = object.scope === undefined
-    ? 'global'
-    : memoryScope(object.scope, `${path}.scope`);
+  const scope = object.scope === undefined ? 'global' : memoryScope(object.scope, `${path}.scope`);
   return {
-    syncId: object.syncId === undefined
-      ? undefined
-      : nonEmptyString(object.syncId, `${path}.syncId`),
+    syncId:
+      object.syncId === undefined ? undefined : nonEmptyString(object.syncId, `${path}.syncId`),
     scope,
-    projectId: scope === 'project'
-      ? nonEmptyString(object.projectId, `${path}.projectId`)
-      : undefined,
+    projectId:
+      scope === 'project' ? nonEmptyString(object.projectId, `${path}.projectId`) : undefined,
     type: enumValue(object.type, MEMORY_TYPES, `${path}.type`),
     name: nonEmptyString(object.name, `${path}.name`),
     content: nonEmptyString(object.content, `${path}.content`),

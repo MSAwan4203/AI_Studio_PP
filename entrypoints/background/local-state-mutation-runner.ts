@@ -11,7 +11,6 @@ export interface TrackedLocalStateMutationDependencies {
 export function createTrackedLocalStateMutationRunner(
   dependencies: TrackedLocalStateMutationDependencies,
 ): LocalStateMutationRunner['runLocalStateMutation'] {
-  return <T>(stage: LocalStateMutationStage<T>) => (
-    dependencies.trackApply(dependencies.runWithRecovery(stage))
-  );
+  return <T>(stage: LocalStateMutationStage<T>) =>
+    dependencies.trackApply(dependencies.runWithRecovery(stage));
 }

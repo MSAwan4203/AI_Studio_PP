@@ -19,9 +19,9 @@ beforeEach(() => {
   clearResponse = { ok: true };
   vi.stubGlobal('chrome', {
     runtime: {
-      sendMessage: vi.fn(async (message: { type?: string }) => (
-        message.type === 'CLEAR_USAGE_STATS' ? clearResponse : usageResponse
-      )),
+      sendMessage: vi.fn(async (message: { type?: string }) =>
+        message.type === 'CLEAR_USAGE_STATS' ? clearResponse : usageResponse,
+      ),
     },
   });
 });
@@ -235,30 +235,36 @@ function makeUsageSummary(rangeDays: 7 | 30 = 30, totalTokens = 321): UsageSumma
       sessionCount: 1,
       share: 1,
     },
-    days: [{
-      day: '2026-07-14',
-      timestamp: Date.now(),
-      tokens: totalTokens,
-      messageCount: 2,
-      sessionCount: 1,
-      turnCount: 1,
-      models: [{ modelKey: 'vision', modelLabel: 'DeepSeek Vision', tokens: totalTokens }],
-    }],
-    heatmap: [{
-      day: '2026-07-14',
-      timestamp: Date.now(),
-      tokens: totalTokens,
-      level: 5,
-    }],
-    modelUsage: [{
-      modelKey: 'vision',
-      modelLabel: 'DeepSeek Vision',
-      totalTokens,
-      turnCount: 1,
-      messageCount: 2,
-      sessionCount: 1,
-      share: 1,
-    }],
+    days: [
+      {
+        day: '2026-07-14',
+        timestamp: Date.now(),
+        tokens: totalTokens,
+        messageCount: 2,
+        sessionCount: 1,
+        turnCount: 1,
+        models: [{ modelKey: 'vision', modelLabel: 'DeepSeek Vision', tokens: totalTokens }],
+      },
+    ],
+    heatmap: [
+      {
+        day: '2026-07-14',
+        timestamp: Date.now(),
+        tokens: totalTokens,
+        level: 5,
+      },
+    ],
+    modelUsage: [
+      {
+        modelKey: 'vision',
+        modelLabel: 'DeepSeek Vision',
+        totalTokens,
+        turnCount: 1,
+        messageCount: 2,
+        sessionCount: 1,
+        share: 1,
+      },
+    ],
   };
 }
 
