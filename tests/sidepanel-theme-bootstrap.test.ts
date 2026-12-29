@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeepSeekTheme } from '../core/types';
 import { applyStoredTheme, applyTheme } from '../entrypoints/sidepanel/theme-bootstrap';
 
@@ -12,16 +12,38 @@ function createDeferred<T>() {
   return { promise, resolve, reject };
 }
 
-async function flushMicrotasks(turns = 4): Promise<void> {
+async function flushMicrotasks(turns = 6): Promise<void> {
   for (let i = 0; i < turns; i += 1) {
     await Promise.resolve();
   }
+}
+
+function stubChromeRuntime(options: {
+  sendMessage?: (message: unknown) => Promise<unknown>;
+  addListener?: (listener: (message: unknown) => void) => void;
+}) {
+  const sendMessage = vi.fn(options.sendMessage ?? (async () => null));
+  const addListener = vi.fn(options.addListener ?? (() => undefined));
+  vi.stubGlobal('chrome', {
+    runtime: {
+      sendMessage,
+      onMessage: {
+        addListener,
+      },
+    },
+  });
+  return { sendMessage, addListener };
 }
 
 describe('sidepanel theme bootstrap', () => {
   beforeEach(() => {
     document.documentElement.removeAttribute('data-theme');
     document.documentElement.style.removeProperty('color-scheme');
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('applies light and dark themes and clears attributes for null or undefined', () => {
@@ -39,19 +61,16 @@ describe('sidepanel theme bootstrap', () => {
   });
 
   it('fetches initial stored theme and applies it to documentElement', async () => {
-    const requestTheme = vi.fn(async (): Promise<DeepSeekTheme | null> => 'dark');
-    const addMessageListener = vi.fn();
-
-    applyStoredTheme({
-      hasRuntimeTransport: () => true,
-      requestTheme,
-      addMessageListener,
-      onError: vi.fn(),
+    const { sendMessage, addListener } = stubChromeRuntime({
+      sendMessage: async (): Promise<DeepSeekTheme | null> => 'dark',
     });
+
+    applyStoredTheme();
     await flushMicrotasks();
 
-    expect(requestTheme).toHaveBeenCalledTimes(1);
-    expect(addMessageListener).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(sendMessage).toHaveBeenCalledWith({ type: 'GET_DEEPSEEK_THEME' });
+    expect(addListener).toHaveBeenCalledTimes(1);
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(document.documentElement.style.colorScheme).toBe('dark');
   });
@@ -60,14 +79,14 @@ describe('sidepanel theme bootstrap', () => {
     const initial = createDeferred<DeepSeekTheme | null>();
     let messageListener: ((message: unknown) => void) | undefined;
 
-    applyStoredTheme({
-      hasRuntimeTransport: () => true,
-      requestTheme: () => initial.promise,
-      addMessageListener: (listener) => {
+    stubChromeRuntime({
+      sendMessage: () => initial.promise,
+      addListener: (listener) => {
         messageListener = listener;
       },
-      onError: vi.fn(),
     });
+
+    applyStoredTheme();
 
     messageListener?.({ type: 'THEME_UPDATED', theme: 'light' });
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
@@ -82,61 +101,56 @@ describe('sidepanel theme bootstrap', () => {
 
   it('falls back to clearing theme on current request error, but ignores stale errors after THEME_UPDATED', async () => {
     document.documentElement.setAttribute('data-theme', 'dark');
-    const onError = vi.fn();
-    const failure = new Error('runtime disconnected');
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
-    applyStoredTheme({
-      hasRuntimeTransport: () => true,
-      requestTheme: () => Promise.reject(failure),
-      addMessageListener: vi.fn(),
-      onError,
+    stubChromeRuntime({
+      sendMessage: () => Promise.reject(new Error('runtime disconnected')),
     });
+
+    applyStoredTheme();
     await flushMicrotasks();
 
-    expect(onError).toHaveBeenCalledWith(failure);
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Failed to load DeepSeek theme',
+      expect.objectContaining({ message: 'runtime disconnected' }),
+    );
     expect(document.documentElement.getAttribute('data-theme')).toBeNull();
 
+    errorSpy.mockClear();
     const staleFailure = createDeferred<DeepSeekTheme | null>();
-    const staleOnError = vi.fn();
     let listener: ((message: unknown) => void) | undefined;
 
-    applyStoredTheme({
-      hasRuntimeTransport: () => true,
-      requestTheme: () => staleFailure.promise,
-      addMessageListener: (cb) => {
+    stubChromeRuntime({
+      sendMessage: () => staleFailure.promise,
+      addListener: (cb) => {
         listener = cb;
       },
-      onError: staleOnError,
     });
+
+    applyStoredTheme();
 
     listener?.({ type: 'THEME_UPDATED', theme: 'dark' });
     staleFailure.reject(new Error('stale error'));
     await flushMicrotasks();
 
-    expect(staleOnError).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
   });
 
   it('ignores malformed or unrelated runtime messages and skips bootstrap when runtime transport is absent', () => {
-    const requestTheme = vi.fn(async () => 'dark' as const);
-    const addMessageListener = vi.fn();
-
-    applyStoredTheme({
-      hasRuntimeTransport: () => false,
-      requestTheme,
-      addMessageListener,
-    });
-    expect(requestTheme).not.toHaveBeenCalled();
-    expect(addMessageListener).not.toHaveBeenCalled();
+    vi.stubGlobal('chrome', undefined);
+    expect(() => applyStoredTheme()).not.toThrow();
+    expect(document.documentElement.getAttribute('data-theme')).toBeNull();
 
     let listener: ((message: unknown) => void) | undefined;
-    applyStoredTheme({
-      hasRuntimeTransport: () => true,
-      requestTheme: () => new Promise(() => undefined),
-      addMessageListener: (cb) => {
+    stubChromeRuntime({
+      sendMessage: () => new Promise(() => undefined),
+      addListener: (cb) => {
         listener = cb;
       },
     });
+
+    applyStoredTheme();
 
     listener?.({ type: 'THEME_UPDATED', theme: 'system' });
     listener?.({ type: 'OTHER_EVENT', theme: 'dark' });
