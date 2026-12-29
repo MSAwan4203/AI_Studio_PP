@@ -61,7 +61,9 @@ export function buildHealthPayload(authorized: boolean): Record<string, unknown>
     service: 'aistudio-plus-local-backend',
     version: '1.0.0',
     authorized,
-    geminiApiKeyConfigured: authorized ? Boolean((process.env.GEMINI_API_KEY ?? '').trim()) : undefined,
+    geminiApiKeyConfigured: authorized
+      ? Boolean((process.env.GEMINI_API_KEY ?? '').trim())
+      : undefined,
   };
 }
 
@@ -113,9 +115,10 @@ export async function handleAuthenticatedApiRoute(
   if (req.method === 'POST' && pathname === '/api/tools/execute') {
     const body = await readJsonBody(req);
     const name = typeof body.name === 'string' ? body.name.trim() : '';
-    const args = (body.arguments && typeof body.arguments === 'object' && !Array.isArray(body.arguments))
-      ? (body.arguments as Record<string, unknown>)
-      : {};
+    const args =
+      body.arguments && typeof body.arguments === 'object' && !Array.isArray(body.arguments)
+        ? (body.arguments as Record<string, unknown>)
+        : {};
     const approved = body.approved === true;
     if (!name) {
       sendJson(res, 400, { ok: false, error: 'Tool "name" is required.' }, jsonHeaders);
@@ -123,13 +126,10 @@ export async function handleAuthenticatedApiRoute(
     }
     const controller = new AbortController();
     req.on('close', () => controller.abort());
-    const result = await executeUnifiedLocalTool(
-      config.shellRoot,
-      mcpManager,
-      name,
-      args,
-      { approved, signal: controller.signal },
-    );
+    const result = await executeUnifiedLocalTool(config.shellRoot, mcpManager, name, args, {
+      approved,
+      signal: controller.signal,
+    });
     sendJson(res, 200, { ok: true, result }, jsonHeaders);
     return true;
   }
@@ -160,7 +160,12 @@ export async function handleAuthenticatedApiRoute(
     const body = await readJsonBody(req);
     const rawServers = Array.isArray(body.mcpServers) ? body.mcpServers.slice(0, 50) : null;
     if (!rawServers) {
-      sendJson(res, 400, { ok: false, error: 'Snapshot must include an "mcpServers" array.' }, jsonHeaders);
+      sendJson(
+        res,
+        400,
+        { ok: false, error: 'Snapshot must include an "mcpServers" array.' },
+        jsonHeaders,
+      );
       return true;
     }
     let restoredCount = 0;
@@ -233,22 +238,25 @@ export async function handleAuthenticatedApiRoute(
 
   if (req.method === 'POST' && pathname === '/api/chat/stream') {
     const body = await readJsonBody(req);
-    const requestId = typeof body.requestId === 'string' && body.requestId.trim()
-      ? body.requestId.trim()
-      : `req_${Date.now()}`;
+    const requestId =
+      typeof body.requestId === 'string' && body.requestId.trim()
+        ? body.requestId.trim()
+        : `req_${Date.now()}`;
     const messages = Array.isArray(body.messages)
-      ? body.messages
-        .filter((item): item is { role: 'user' | 'assistant'; content: string } => (
-          Boolean(item)
-          && typeof item === 'object'
-          && ((item as { role?: unknown }).role === 'user' || (item as { role?: unknown }).role === 'assistant')
-          && typeof (item as { content?: unknown }).content === 'string'
-        ))
+      ? body.messages.filter(
+          (item): item is { role: 'user' | 'assistant'; content: string } =>
+            Boolean(item) &&
+            typeof item === 'object' &&
+            ((item as { role?: unknown }).role === 'user' ||
+              (item as { role?: unknown }).role === 'assistant') &&
+            typeof (item as { content?: unknown }).content === 'string',
+        )
       : [];
 
     const streamRequest: GeminiStreamRequest = {
       messages,
-      systemInstruction: typeof body.systemInstruction === 'string' ? body.systemInstruction : undefined,
+      systemInstruction:
+        typeof body.systemInstruction === 'string' ? body.systemInstruction : undefined,
       model: typeof body.model === 'string' ? body.model : undefined,
       thinkingLevel: typeof body.thinkingLevel === 'string' ? body.thinkingLevel : undefined,
       enableLocalTools: body.enableLocalTools !== false,

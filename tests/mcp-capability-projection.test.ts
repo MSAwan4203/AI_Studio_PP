@@ -30,9 +30,9 @@ beforeEach(() => {
   vi.stubGlobal('chrome', {
     storage: {
       local: {
-        get: vi.fn(async (key: string) => (
-          Object.hasOwn(storage, key) ? { [key]: storage[key] } : {}
-        )),
+        get: vi.fn(async (key: string) =>
+          Object.hasOwn(storage, key) ? { [key]: storage[key] } : {},
+        ),
         set: storageSet,
       },
     },
@@ -61,8 +61,11 @@ describe('MCP capability projection', () => {
       hiddenDescriptorIds: [],
       usesCatalog: false,
     });
-    expect(projection.descriptors.map((descriptor) => descriptor.id))
-      .toEqual([local.id, alpha.id, beta.id]);
+    expect(projection.descriptors.map((descriptor) => descriptor.id)).toEqual([
+      local.id,
+      alpha.id,
+      beta.id,
+    ]);
   });
 
   it('uses deterministic adaptive selection, honors pins, and exposes the closed catalog controls', () => {
@@ -87,8 +90,13 @@ describe('MCP capability projection', () => {
       hiddenDescriptorIds: [alpha.id],
       usesCatalog: true,
     });
-    expect(projection.descriptors.map((descriptor) => descriptor.invocationName))
-      .toEqual(['local_status', 'beta_write', 'mcp_discover', 'mcp_describe', 'mcp_invoke']);
+    expect(projection.descriptors.map((descriptor) => descriptor.invocationName)).toEqual([
+      'local_status',
+      'beta_write',
+      'mcp_discover',
+      'mcp_describe',
+      'mcp_invoke',
+    ]);
   });
 
   it('hides all configured on-demand schemas but leaves no raw target-name proxy', () => {
@@ -108,7 +116,9 @@ describe('MCP capability projection', () => {
 
     expect(projection.directDescriptorIds).toEqual([]);
     expect(projection.hiddenDescriptorIds).toEqual([alpha.id, beta.id]);
-    const invoke = projection.descriptors.find((descriptor) => descriptor.invocationName === 'mcp_invoke');
+    const invoke = projection.descriptors.find(
+      (descriptor) => descriptor.invocationName === 'mcp_invoke',
+    );
     expect(invoke?.inputSchema).toMatchObject({
       properties: { capability: { type: 'string' }, arguments: { type: 'object' } },
       required: ['capability', 'arguments'],
@@ -137,9 +147,11 @@ describe('MCP capability projection', () => {
     const beta = createMcpDescriptor('server-1', 'beta');
     const alpha = createMcpDescriptor('server-1', 'alpha');
 
-    expect(rankMcpCapabilityDescriptors([beta, alpha], 'no matching terms')
-      .map((descriptor) => descriptor.name))
-      .toEqual(['alpha', 'beta']);
+    expect(
+      rankMcpCapabilityDescriptors([beta, alpha], 'no matching terms').map(
+        (descriptor) => descriptor.name,
+      ),
+    ).toEqual(['alpha', 'beta']);
   });
 
   it('budgets enough bytes for the rendered schema and generated example payload', () => {
@@ -147,16 +159,20 @@ describe('MCP capability projection', () => {
       ...createMcpDescriptor('server-1', 'many_required_values'),
       inputSchema: {
         type: 'object',
-        properties: Object.fromEntries(Array.from({ length: 80 }, (_, index) => [
-          `field_${index}`,
-          { type: 'string', description: `Required field ${index}` },
-        ])),
+        properties: Object.fromEntries(
+          Array.from({ length: 80 }, (_, index) => [
+            `field_${index}`,
+            { type: 'string', description: `Required field ${index}` },
+          ]),
+        ),
         required: Array.from({ length: 80 }, (_, index) => `field_${index}`),
         additionalProperties: false,
       },
     };
 
-    const renderedBytes = new TextEncoder().encode(renderToolSchemas([descriptor], 'en')).byteLength;
+    const renderedBytes = new TextEncoder().encode(
+      renderToolSchemas([descriptor], 'en'),
+    ).byteLength;
     expect(estimateMcpCapabilityPromptBytes(descriptor)).toBeGreaterThanOrEqual(renderedBytes);
   });
 });
@@ -166,7 +182,9 @@ describe('MCP capability settings storage', () => {
     await expect(getMcpCapabilitySettings()).resolves.toEqual(DEFAULT_MCP_CAPABILITY_SETTINGS);
     expect(storageSet).not.toHaveBeenCalled();
 
-    await expect(updateMcpCapabilitySettings({ adaptiveMaxDirectTools: 12 })).resolves.toMatchObject({
+    await expect(
+      updateMcpCapabilitySettings({ adaptiveMaxDirectTools: 12 }),
+    ).resolves.toMatchObject({
       adaptiveMaxDirectTools: 12,
       adaptiveMaxPromptBytes: DEFAULT_MCP_CAPABILITY_SETTINGS.adaptiveMaxPromptBytes,
     });
@@ -185,17 +203,18 @@ describe('MCP capability settings storage', () => {
     };
     const original = structuredClone(storage[MCP_CAPABILITY_SETTINGS_STORAGE_KEY]);
 
-    await expect(updateMcpCapabilitySettings({ adaptiveMaxDirectTools: 12 }))
-      .rejects.toMatchObject({
+    await expect(updateMcpCapabilitySettings({ adaptiveMaxDirectTools: 12 })).rejects.toMatchObject(
+      {
         name: 'McpCapabilitySettingsError',
         code: 'mcp_capability_settings_version_unsupported',
-      } satisfies Partial<McpCapabilitySettingsError>);
+      } satisfies Partial<McpCapabilitySettingsError>,
+    );
     expect(storage[MCP_CAPABILITY_SETTINGS_STORAGE_KEY]).toEqual(original);
     expect(storageSet).not.toHaveBeenCalled();
-    expect(() => decodeMcpCapabilitySettings({ version: 1, servers: {} }))
-      .toThrow(McpCapabilitySettingsError);
-    expect(() => decodeMcpCapabilitySettings(new Date(0)))
-      .toThrow(McpCapabilitySettingsError);
+    expect(() => decodeMcpCapabilitySettings({ version: 1, servers: {} })).toThrow(
+      McpCapabilitySettingsError,
+    );
+    expect(() => decodeMcpCapabilitySettings(new Date(0))).toThrow(McpCapabilitySettingsError);
   });
 });
 

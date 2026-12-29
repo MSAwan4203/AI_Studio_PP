@@ -47,9 +47,7 @@ export function resolveNativeHostLocations({ os, browser, home, localAppData }) 
   // Windows registers every supported browser from one shared app-data directory.
   // Each browser needs its own manifest because Chromium and Firefox use
   // incompatible authorization fields in that file.
-  const manifestFileName = os === 'win32'
-    ? `${HOST_NAME}.${browser}.json`
-    : `${HOST_NAME}.json`;
+  const manifestFileName = os === 'win32' ? `${HOST_NAME}.${browser}.json` : `${HOST_NAME}.json`;
   return {
     appDataRoot,
     hostInstallDir,
@@ -98,10 +96,15 @@ export function createNativeHostManifest(args, wrapperPath) {
 
 function getWindowsRegistryKey(browser) {
   switch (browser) {
-    case 'chrome': return `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${HOST_NAME}`;
-    case 'edge': return `HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\${HOST_NAME}`;
-    case 'chromium': return `HKCU\\Software\\Chromium\\NativeMessagingHosts\\${HOST_NAME}`;
-    case 'firefox': return `HKCU\\Software\\Mozilla\\NativeMessagingHosts\\${HOST_NAME}`;
-    default: return null;
+    case 'chrome':
+      return `HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\${HOST_NAME}`;
+    case 'edge':
+      return `HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\${HOST_NAME}`;
+    case 'chromium':
+      return `HKCU\\Software\\Chromium\\NativeMessagingHosts\\${HOST_NAME}`;
+    case 'firefox':
+      return `HKCU\\Software\\Mozilla\\NativeMessagingHosts\\${HOST_NAME}`;
+    default:
+      return null;
   }
 }

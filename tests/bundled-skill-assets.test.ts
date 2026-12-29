@@ -29,10 +29,12 @@ describe('bundled Skill asset boundary', () => {
       fetch,
     });
 
-    await expect(Promise.all([
-      store.read('spec-driven-develop', 'deep-discuss/SKILL.md'),
-      store.read('spec-driven-develop', 'deep-discuss/SKILL.md'),
-    ])).resolves.toEqual(['Deep Discuss', 'Deep Discuss']);
+    await expect(
+      Promise.all([
+        store.read('spec-driven-develop', 'deep-discuss/SKILL.md'),
+        store.read('spec-driven-develop', 'deep-discuss/SKILL.md'),
+      ]),
+    ).resolves.toEqual(['Deep Discuss', 'Deep Discuss']);
     expect(fetch).toHaveBeenCalledTimes(2);
     await store.read('spec-driven-develop', 'deep-discuss/SKILL.md');
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -45,15 +47,18 @@ describe('bundled Skill asset boundary', () => {
       fetch,
     });
 
-    await expect(store.read('officecli', '../secret'))
-      .rejects.toThrow('Invalid bundled Skill asset path');
-    await expect(store.read('officecli', 'skills/missing/SKILL.md'))
-      .rejects.toThrow('Bundled Skill asset is not registered');
+    await expect(store.read('officecli', '../secret')).rejects.toThrow(
+      'Invalid bundled Skill asset path',
+    );
+    await expect(store.read('officecli', 'skills/missing/SKILL.md')).rejects.toThrow(
+      'Bundled Skill asset is not registered',
+    );
     expect(fetch).toHaveBeenCalledOnce();
   });
 
   it('fails visibly on corrupt catalogs and retries after transient fetch failure', async () => {
-    const fetch = vi.fn()
+    const fetch = vi
+      .fn()
       .mockResolvedValueOnce(response('', 503))
       .mockResolvedValueOnce(response('{"schemaVersion":2,"groups":{}}'))
       .mockResolvedValueOnce(response(catalog));

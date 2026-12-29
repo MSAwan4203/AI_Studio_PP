@@ -5,9 +5,7 @@ describe('Usage progress write coordinator', () => {
   it('deduplicates a confirmed signature and releases it after failure for retry', async () => {
     const coordinator = createUsageProgressWriteCoordinator();
     const failure = new Error('storage rejected the turn');
-    const write = vi.fn()
-      .mockRejectedValueOnce(failure)
-      .mockResolvedValue(undefined);
+    const write = vi.fn().mockRejectedValueOnce(failure).mockResolvedValue(undefined);
 
     await expect(coordinator.persist('request-1', 'signature-a', write)).rejects.toBe(failure);
     await expect(coordinator.persist('request-1', 'signature-a', write)).resolves.toBe(true);
@@ -24,20 +22,16 @@ describe('Usage progress write coordinator', () => {
     const failure = new Error('old write failed');
 
     const old = coordinator.persist('request-1', 'signature-old', () => oldWrite);
-    await expect(coordinator.persist(
-      'request-1',
-      'signature-new',
-      async () => undefined,
-    )).resolves.toBe(true);
+    await expect(
+      coordinator.persist('request-1', 'signature-new', async () => undefined),
+    ).resolves.toBe(true);
     rejectOld(failure);
     await expect(old).rejects.toBe(failure);
 
     const duplicateWrite = vi.fn(async () => undefined);
-    await expect(coordinator.persist(
-      'request-1',
-      'signature-new',
-      duplicateWrite,
-    )).resolves.toBe(false);
+    await expect(coordinator.persist('request-1', 'signature-new', duplicateWrite)).resolves.toBe(
+      false,
+    );
     expect(duplicateWrite).not.toHaveBeenCalled();
   });
 });

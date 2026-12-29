@@ -2,11 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
-import {
-  buildHealthPayload,
-  handleAuthenticatedApiRoute,
-  sendJson,
-} from './api-routes';
+import { buildHealthPayload, handleAuthenticatedApiRoute, sendJson } from './api-routes';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
@@ -22,10 +18,10 @@ export const DEFAULT_PREVIEW_PORT = 3000;
 export function isLoopbackHost(host: string): boolean {
   const normalized = host.trim().toLowerCase();
   return (
-    normalized === '127.0.0.1'
-    || normalized === 'localhost'
-    || normalized === '::1'
-    || normalized === '[::1]'
+    normalized === '127.0.0.1' ||
+    normalized === 'localhost' ||
+    normalized === '::1' ||
+    normalized === '[::1]'
   );
 }
 
@@ -96,9 +92,8 @@ function isAuthorizedRequest(
   if (!previewSessionToken) {
     return false;
   }
-  const headerToken = typeof req.headers['x-preview-token'] === 'string'
-    ? req.headers['x-preview-token'].trim()
-    : '';
+  const headerToken =
+    typeof req.headers['x-preview-token'] === 'string' ? req.headers['x-preview-token'].trim() : '';
   if (headerToken && isSameOriginRequest(req) && safeEqual(headerToken, previewSessionToken)) {
     return true;
   }
@@ -2627,9 +2622,8 @@ export async function startPreviewServer(
   const cwd = options?.cwd ?? process.cwd();
   const baseConfig = loadLocalBackendConfig(cwd);
   const rawPort = Number.parseInt(process.env.PORT ?? '', 10);
-  const envPort = Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535
-    ? rawPort
-    : DEFAULT_PREVIEW_PORT;
+  const envPort =
+    Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535 ? rawPort : DEFAULT_PREVIEW_PORT;
   const requestedPort = options?.port !== undefined ? options.port : envPort;
   const host = (options?.host ?? process.env.HOST ?? '').trim() || DEFAULT_PREVIEW_HOST;
 
@@ -2691,21 +2685,28 @@ export async function startPreviewServer(
   console.log('AI Studio++ Local Workspace Console running');
   console.log(`  URL:            ${serverUrl}`);
   console.log(`  Workspace root: ${config.shellRoot}`);
-  console.log(`  Gemini API key: ${config.geminiApiKeyConfigured ? 'loaded from GEMINI_API_KEY' : 'NOT SET (set GEMINI_API_KEY in .env)'}`);
-  console.log(`  Pairing token:  ${config.authToken}${config.authTokenGenerated ? ' (generated for this session)' : ' (from AISTUDIO_BACKEND_TOKEN)'}`);
+  console.log(
+    `  Gemini API key: ${config.geminiApiKeyConfigured ? 'loaded from GEMINI_API_KEY' : 'NOT SET (set GEMINI_API_KEY in .env)'}`,
+  );
+  console.log(
+    `  Pairing token:  ${config.authToken}${config.authTokenGenerated ? ' (generated for this session)' : ' (from AISTUDIO_BACKEND_TOKEN)'}`,
+  );
   if (!loopback) {
-    console.warn(`  WARNING:        Bound to non-loopback host (${host}). Embedded PREVIEW_TOKEN is disabled; authenticate API requests with Authorization: Bearer <Pairing token>.`);
+    console.warn(
+      `  WARNING:        Bound to non-loopback host (${host}). Embedded PREVIEW_TOKEN is disabled; authenticate API requests with Authorization: Bearer <Pairing token>.`,
+    );
   }
   console.log('');
 
-  const close = () => new Promise<void>((resolve) => {
-    for (const controller of activeStreams.values()) {
-      controller.abort();
-    }
-    activeStreams.clear();
-    mcpManager.shutdownAll();
-    server.close(() => resolve());
-  });
+  const close = () =>
+    new Promise<void>((resolve) => {
+      for (const controller of activeStreams.values()) {
+        controller.abort();
+      }
+      activeStreams.clear();
+      mcpManager.shutdownAll();
+      server.close(() => resolve());
+    });
 
   return {
     server,
@@ -2814,7 +2815,12 @@ async function handleRequest(
   });
   if (handled) return;
 
-  sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` }, PREVIEW_JSON_HEADERS);
+  sendJson(
+    res,
+    404,
+    { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` },
+    PREVIEW_JSON_HEADERS,
+  );
 }
 
 const isMainModule = isMainModuleUrl(import.meta.url, process.argv[1]);

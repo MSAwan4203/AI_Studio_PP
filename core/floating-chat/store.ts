@@ -6,7 +6,7 @@
 const STORAGE_KEY = 'deepseek_pp_floating_chat_enabled';
 
 export async function getFloatingChatEnabled(): Promise<boolean> {
-  const data = await chrome.storage.local.get(STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(STORAGE_KEY)) as Record<string, unknown>;
   // Absent key => default ON.
   return data[STORAGE_KEY] !== false;
 }

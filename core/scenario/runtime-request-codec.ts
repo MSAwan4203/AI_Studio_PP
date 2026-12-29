@@ -5,10 +5,7 @@ import {
   defaultCodecPrimitiveMessage,
 } from '../persistence/codec-primitives';
 
-const {
-  plainRecordValue: recordValue,
-  nonEmptyString,
-} = createCodecPrimitives(undefined, {
+const { plainRecordValue: recordValue, nonEmptyString } = createCodecPrimitives(undefined, {
   trimReturnValue: true,
   formatMessage: (kind, path, context) => `${defaultCodecPrimitiveMessage(kind, path, context)}.`,
 });

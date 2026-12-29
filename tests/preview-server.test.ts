@@ -93,7 +93,7 @@ describe('AI Studio++ Preview Server (Workspace Console)', () => {
       for (const healthPath of ['/health', '/api/health']) {
         const healthRes = await fetch(`${baseUrl}${healthPath}`);
         expect(healthRes.status).toBe(200);
-        const healthData = await healthRes.json() as Record<string, unknown>;
+        const healthData = (await healthRes.json()) as Record<string, unknown>;
         expect(healthData.ok).toBe(true);
         expect(healthData.authorized).toBe(false);
         expect(healthData.geminiApiKeyConfigured).toBeUndefined();
@@ -104,7 +104,9 @@ describe('AI Studio++ Preview Server (Workspace Console)', () => {
       expect(htmlRes.status).toBe(200);
       expect(htmlRes.headers.get('cache-control')).toBe('no-store');
       const html = await htmlRes.text();
-      expect(html).toContain(`const PREVIEW_TOKEN = ${JSON.stringify(running.previewSessionToken)};`);
+      expect(html).toContain(
+        `const PREVIEW_TOKEN = ${JSON.stringify(running.previewSessionToken)};`,
+      );
       expect(html).toContain(`http://127.0.0.1:${addr.port}`);
 
       // Same-origin X-Preview-Token authorizes GET /api/status on loopback
@@ -114,7 +116,7 @@ describe('AI Studio++ Preview Server (Workspace Console)', () => {
         },
       });
       expect(statusRes.status).toBe(200);
-      const statusData = await statusRes.json() as Record<string, unknown>;
+      const statusData = (await statusRes.json()) as Record<string, unknown>;
       expect(statusData.ok).toBe(true);
       expect(statusData.host).toBe('127.0.0.1');
       expect(statusData.port).toBe(addr.port);
@@ -128,7 +130,7 @@ describe('AI Studio++ Preview Server (Workspace Console)', () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       expect(manifestRes.status).toBe(200);
-      const manifestData = await manifestRes.json() as Record<string, unknown>;
+      const manifestData = (await manifestRes.json()) as Record<string, unknown>;
       expect(manifestData.ok).toBe(true);
       expect(manifestData.manifest).toBeNull();
 
@@ -136,7 +138,7 @@ describe('AI Studio++ Preview Server (Workspace Console)', () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       expect(gdriveRes.status).toBe(200);
-      const gdriveData = await gdriveRes.json() as Record<string, unknown>;
+      const gdriveData = (await gdriveRes.json()) as Record<string, unknown>;
       expect(gdriveData.ok).toBe(true);
       expect(gdriveData.configured).toBe(false);
       expect(gdriveData.scope).toBe('https://www.googleapis.com/auth/drive.appdata');
@@ -202,7 +204,7 @@ describe('AI Studio++ Preview Server (Workspace Console)', () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       expect(statusRes.status).toBe(200);
-      const statusData = await statusRes.json() as Record<string, unknown>;
+      const statusData = (await statusRes.json()) as Record<string, unknown>;
       expect(statusData.ok).toBe(true);
       expect(statusData.host).toBe('0.0.0.0');
       expect(statusData.port).toBe(running.port);
