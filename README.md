@@ -39,13 +39,21 @@ In `.env`:
 
 ### 2. Start the local companion backend
 
-```bash
-npm run backend
-```
+Choose one of the two local server modes:
 
-Keep this terminal running in the background. On startup it prints your **Local Backend URL** (default `http://127.0.0.1:3456`) and your **Pairing Token**.
+- **Headless backend** (default `http://127.0.0.1:3456`):
 
-> Prefer a visual dashboard for managing MCP servers and testing tools? Run `npm run dev` instead to open the local Workspace Console at `http://localhost:3000`.
+  ```bash
+  npm run backend
+  ```
+
+- **Local Workspace Console + backend** (default `http://127.0.0.1:3000`, with a visual dashboard for managing MCP servers and testing tools):
+
+  ```bash
+  npm run dev
+  ```
+
+Keep this terminal running in the background. Both commands bind to `127.0.0.1` by default and print your active **URL** and **Pairing token** on startup.
 
 ### 3. Build & load the browser extension
 
@@ -65,8 +73,11 @@ npm run build:chrome
 ### 4. Pair once
 
 1. In the AI Studio++ Side Panel, open **Settings → Local Backend**.
-2. Paste the **Pairing Token** from your backend terminal (and confirm the Backend URL, default `http://127.0.0.1:3456`).
-3. Click **Save & Connect**.
+2. Set **Backend URL** to match the command you started in Step 2:
+   - `http://127.0.0.1:3456` if you ran `npm run backend`
+   - `http://127.0.0.1:3000` if you ran `npm run dev`
+3. Paste the **Pairing token** printed in your backend terminal.
+4. Click **Save & Connect**.
 
 That's it — you don't need to repeat setup for future chats.
 
@@ -181,13 +192,13 @@ You can also pre-populate `.aistudio-mcp-servers.json` directly:
 AI Studio++ stores backups in a **private Google Drive app data folder** — it cannot see, edit, or delete your personal Drive files.
 
 - **Extension Side Panel (Memories, Skills, Presets, Projects & Saved Items):** Open **Settings → Data**, choose **Google Drive**, authorize your account, and leave **Auto-Sync to Google Drive** enabled. Any time a memory, skill, rule/preset, or project changes, AI Studio++ automatically backs it up in the background (and checks every 15 minutes).
-- **Local Workspace Console (Read-Only MCP Server Catalog):** Open the **Google Drive Sync** tab in the console (`http://localhost:3000`) and click **Sign in with Google**. Your non-secret MCP server definitions auto-sync whenever you add or remove a server, with API tokens and auth headers stripped locally so secrets never leave your machine. Manual overwrites, restores, and backup deletions always ask for explicit confirmation first.
+- **Local Workspace Console (Read-Only MCP Server Catalog):** Open the **Google Drive Sync** tab in the console (`http://127.0.0.1:3000`) and click **Sign in with Google**. Your non-secret MCP server definitions auto-sync whenever you add or remove a server, with API tokens and auth headers stripped locally so secrets never leave your machine. Manual overwrites, restores, and backup deletions always ask for explicit confirmation first.
 
 ---
 
 ## Security & Privacy Defaults
 
-- **Local-only companion:** The local backend binds exclusively to `127.0.0.1` and requires your pairing token for every request.
+- **Local-only by default:** Both `npm run backend` (`127.0.0.1:3456`) and `npm run dev` (`127.0.0.1:3000`) bind to loopback `127.0.0.1` by default. Every API and tool route requires your Bearer pairing token (or a same-origin loopback session token in the local Workspace Console). Only lightweight liveness checks (`GET /api/health`, plus `GET /health` on `npm run dev`) respond unauthenticated with `authorized: false` and never expose API key status. If you explicitly bind `npm run dev` to a non-loopback `HOST`, embedded dashboard tokens are disabled and Bearer authentication is required.
 - **Secrets stay on your machine:** Your Gemini API key, MCP auth headers, and MCP environment variables remain on your local backend and are never exposed in browser extension code or API responses.
 - **Workspace confinement:** Local file tools are strictly confined to `AISTUDIO_SHELL_ROOT`; path traversal outside that folder is blocked.
 - **Explicit approval for state changes:** File writes, shell commands, and any non-read-only MCP servers always require your explicit click before running.
@@ -198,8 +209,8 @@ AI Studio++ stores backups in a **private Google Drive app data folder** — it 
 
 | Command | Purpose |
 | --- | --- |
-| `npm run backend` | Start the local companion backend (`127.0.0.1:3456`) |
-| `npm run dev` | Start the local Workspace Console + backend (`http://localhost:3000`) |
+| `npm run backend` | Start the headless local companion backend (`http://127.0.0.1:3456`) |
+| `npm run dev` | Start the local Workspace Console + backend (`http://127.0.0.1:3000`) |
 | `npm run build:chrome` | Build the Chrome MV3 extension (`dist/chrome-mv3`) |
 | `npm run build:edge` | Build the Edge MV3 extension (`dist/edge-mv3`) |
 | `npm run compile` | Run TypeScript type checks |

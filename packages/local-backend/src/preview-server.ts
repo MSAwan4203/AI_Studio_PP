@@ -10,10 +10,41 @@ import {
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
+import { isMainModuleUrl } from './server';
 
 const PREVIEW_JSON_HEADERS: Record<string, string> = {
   'Cache-Control': 'no-store',
 };
+
+export const DEFAULT_PREVIEW_HOST = '127.0.0.1';
+export const DEFAULT_PREVIEW_PORT = 3000;
+
+export function isLoopbackHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase();
+  return (
+    normalized === '127.0.0.1'
+    || normalized === 'localhost'
+    || normalized === '::1'
+    || normalized === '[::1]'
+  );
+}
+
+function formatHostForUrl(host: string): string {
+  const trimmed = host.trim();
+  if (trimmed.includes(':') && !trimmed.startsWith('[')) {
+    return `[${trimmed}]`;
+  }
+  return trimmed;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function safeEqual(a: string, b: string): boolean {
   if (!a || !b) return false;
@@ -57,10 +88,13 @@ function resolvePreviewCors(
 function isAuthorizedRequest(
   req: IncomingMessage,
   config: LocalBackendConfig,
-  previewSessionToken: string,
+  previewSessionToken: string | null,
 ): boolean {
   if (verifyBearerToken(req.headers.authorization, config.authToken)) {
     return true;
+  }
+  if (!previewSessionToken) {
+    return false;
   }
   const headerToken = typeof req.headers['x-preview-token'] === 'string'
     ? req.headers['x-preview-token'].trim()
@@ -106,8 +140,9 @@ function readFirebaseAppletConfig(cwd: string): Record<string, string> | null {
   }
 }
 
-function renderDashboardHtml(previewSessionToken: string): string {
+function renderDashboardHtml(previewSessionToken: string | null, serverUrl: string): string {
   const escapedToken = JSON.stringify(previewSessionToken);
+  const escapedServerUrl = escapeHtml(serverUrl);
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -1042,12 +1077,13 @@ function renderDashboardHtml(previewSessionToken: string): string {
                     <span class="step-num">3</span>
                     <div>
                       <div class="step-title">Pair once, then just open AI Studio &amp; chat</div>
-                      <div class="muted">Paste your terminal pairing token once under <strong>Settings &rarr; Local Backend</strong>. After that, open <span class="mono">aistudio.google.com</span>, choose any model, and start chatting — context sync, read-only MCPs, auto-memory, and reusable skills run automatically.</div>
+                      <div class="muted">Under <strong>Settings &rarr; Local Backend</strong>, set Backend URL to <span id="setup-server-url" class="mono">${escapedServerUrl}</span> and paste the <strong>Pairing token</strong> printed in your terminal. After that, open <span class="mono">aistudio.google.com</span>, choose any model, and start chatting — context sync, read-only MCPs, auto-memory, and reusable skills run automatically.</div>
                     </div>
                   </li>
                 </ol>
                 <pre id="setup-commands" class="code">cp .env.example .env
-npm run backend
+npm run dev          # Workspace Console (${escapedServerUrl})
+# or: npm run backend # Headless backend (http://127.0.0.1:3456)
 npm run build:chrome</pre>
               </div>
             </div>
@@ -1436,8 +1472,9 @@ npm run build:chrome</pre>
     }
 
     async function apiFetch(url, options = {}) {
+      const authHeaders = PREVIEW_TOKEN ? { 'X-Preview-Token': PREVIEW_TOKEN } : {};
       const headers = Object.assign(
-        { 'X-Preview-Token': PREVIEW_TOKEN },
+        authHeaders,
         options.headers || {},
       );
       return fetch(url, Object.assign({}, options, { headers }));
@@ -1516,6 +1553,14 @@ npm run build:chrome</pre>
         const toolsData = await toolsRes.json();
         const manifestData = await manifestRes.json();
         const presetsData = await presetsRes.json();
+
+        if (!PREVIEW_TOKEN && statusRes.status === 401) {
+          const kpiBackend = document.getElementById('kpi-backend');
+          kpiBackend.textContent = 'Auth required';
+          kpiBackend.className = 'kpi-value tone-warn';
+          document.getElementById('kpi-backend-meta').textContent = 'Non-loopback host — send Authorization: Bearer <Pairing token>';
+          return;
+        }
 
         if (presetsData.ok && Array.isArray(presetsData.presets)) {
           state.mcpPresets = presetsData.presets;
@@ -2559,24 +2604,58 @@ npm run build:chrome</pre>
 </html>`;
 }
 
-export async function startPreviewServer(): Promise<void> {
-  const cwd = process.cwd();
+export interface PreviewServerOptions {
+  cwd?: string;
+  host?: string;
+  port?: number;
+  overrideConfig?: Partial<LocalBackendConfig>;
+}
+
+export interface RunningPreviewServer {
+  server: http.Server;
+  host: string;
+  port: number;
+  config: LocalBackendConfig;
+  mcpManager: LocalMcpManager;
+  previewSessionToken: string | null;
+  close(): Promise<void>;
+}
+
+export async function startPreviewServer(
+  options?: PreviewServerOptions,
+): Promise<RunningPreviewServer> {
+  const cwd = options?.cwd ?? process.cwd();
   const baseConfig = loadLocalBackendConfig(cwd);
   const rawPort = Number.parseInt(process.env.PORT ?? '', 10);
-  const port = Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535 ? rawPort : 3000;
-  const host = (process.env.HOST ?? '').trim() || '0.0.0.0';
+  const envPort = Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535
+    ? rawPort
+    : DEFAULT_PREVIEW_PORT;
+  const requestedPort = options?.port !== undefined ? options.port : envPort;
+  const host = (options?.host ?? process.env.HOST ?? '').trim() || DEFAULT_PREVIEW_HOST;
 
   const config: LocalBackendConfig = {
     ...baseConfig,
-    port,
+    ...options?.overrideConfig,
+    port: requestedPort,
   };
-  const previewSessionToken = crypto.randomBytes(24).toString('hex');
+  const loopback = isLoopbackHost(host);
+  const previewSessionToken = loopback ? crypto.randomBytes(24).toString('hex') : null;
   const mcpManager = new LocalMcpManager(config.shellRoot);
   await mcpManager.loadFromFile(config.mcpServersFile);
   const activeStreams = new Map<string, AbortController>();
 
+  let boundPort = requestedPort;
+
   const server = http.createServer((req, res) => {
-    void handleRequest(req, res, { cwd, host, config, mcpManager, previewSessionToken, activeStreams }).catch((error) => {
+    void handleRequest(req, res, {
+      cwd,
+      host,
+      port: boundPort,
+      config,
+      mcpManager,
+      previewSessionToken,
+      activeStreams,
+    }).catch((error) => {
       if (!res.headersSent) {
         sendJson(
           res,
@@ -2595,24 +2674,48 @@ export async function startPreviewServer(): Promise<void> {
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(port, host, () => {
+    server.listen(requestedPort, host, () => {
       server.off('error', reject);
       resolve();
     });
   });
 
-  console.log(`AI Studio++ dev server listening on http://${host}:${port}`);
+  const addr = server.address();
+  if (addr && typeof addr === 'object') {
+    boundPort = addr.port;
+    config.port = addr.port;
+  }
 
-  const handleShutdown = () => {
+  const serverUrl = `http://${formatHostForUrl(host)}:${boundPort}`;
+  console.log('');
+  console.log('AI Studio++ Local Workspace Console running');
+  console.log(`  URL:            ${serverUrl}`);
+  console.log(`  Workspace root: ${config.shellRoot}`);
+  console.log(`  Gemini API key: ${config.geminiApiKeyConfigured ? 'loaded from GEMINI_API_KEY' : 'NOT SET (set GEMINI_API_KEY in .env)'}`);
+  console.log(`  Pairing token:  ${config.authToken}${config.authTokenGenerated ? ' (generated for this session)' : ' (from AISTUDIO_BACKEND_TOKEN)'}`);
+  if (!loopback) {
+    console.warn(`  WARNING:        Bound to non-loopback host (${host}). Embedded PREVIEW_TOKEN is disabled; authenticate API requests with Authorization: Bearer <Pairing token>.`);
+  }
+  console.log('');
+
+  const close = () => new Promise<void>((resolve) => {
     for (const controller of activeStreams.values()) {
       controller.abort();
     }
     activeStreams.clear();
     mcpManager.shutdownAll();
-    server.close(() => process.exit(0));
+    server.close(() => resolve());
+  });
+
+  return {
+    server,
+    host,
+    port: boundPort,
+    config,
+    mcpManager,
+    previewSessionToken,
+    close,
   };
-  process.once('SIGINT', handleShutdown);
-  process.once('SIGTERM', handleShutdown);
 }
 
 async function handleRequest(
@@ -2621,13 +2724,14 @@ async function handleRequest(
   ctx: {
     cwd: string;
     host: string;
+    port: number;
     config: LocalBackendConfig;
     mcpManager: LocalMcpManager;
-    previewSessionToken: string;
+    previewSessionToken: string | null;
     activeStreams: Map<string, AbortController>;
   },
 ): Promise<void> {
-  const { cwd, config, mcpManager, previewSessionToken, activeStreams } = ctx;
+  const { cwd, host, port, config, mcpManager, previewSessionToken, activeStreams } = ctx;
   const { allowedOrigin, rejected } = resolvePreviewCors(req, config);
   if (allowedOrigin) {
     res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
@@ -2645,11 +2749,12 @@ async function handleRequest(
     return;
   }
 
-  const parsedUrl = new URL(req.url ?? '/', `http://127.0.0.1:${config.port}`);
+  const parsedUrl = new URL(req.url ?? '/', `http://127.0.0.1:${port}`);
   const pathname = parsedUrl.pathname;
 
   if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-    const html = renderDashboardHtml(previewSessionToken);
+    const serverUrl = `http://${formatHostForUrl(host)}:${port}`;
+    const html = renderDashboardHtml(previewSessionToken, serverUrl);
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Length': Buffer.byteLength(html),
@@ -2704,13 +2809,26 @@ async function handleRequest(
     mcpManager,
     activeStreams,
     jsonHeaders: PREVIEW_JSON_HEADERS,
+    host,
+    port,
   });
   if (handled) return;
 
   sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` }, PREVIEW_JSON_HEADERS);
 }
 
-void startPreviewServer().catch((error) => {
-  console.error('[AI Studio++ Dev Server] Failed to start:', error);
-  process.exit(1);
-});
+const isMainModule = isMainModuleUrl(import.meta.url, process.argv[1]);
+if (isMainModule) {
+  void startPreviewServer()
+    .then((running) => {
+      const handleShutdown = () => {
+        void running.close().finally(() => process.exit(0));
+      };
+      process.once('SIGINT', handleShutdown);
+      process.once('SIGTERM', handleShutdown);
+    })
+    .catch((error) => {
+      console.error('[AI Studio++ Dev Server] Failed to start:', error);
+      process.exit(1);
+    });
+}

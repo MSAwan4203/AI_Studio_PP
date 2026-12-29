@@ -16,6 +16,8 @@ export interface ApiRouteContext {
   mcpManager: LocalMcpManager;
   activeStreams: Map<string, AbortController>;
   jsonHeaders?: Record<string, string>;
+  host?: string;
+  port?: number;
 }
 
 export function sendJson(
@@ -81,8 +83,8 @@ export async function handleAuthenticatedApiRoute(
         ok: true,
         service: 'aistudio-plus-local-backend',
         version: '1.0.0',
-        host: config.host,
-        port: config.port,
+        host: ctx.host ?? config.host,
+        port: ctx.port ?? config.port,
         shellRoot: config.shellRoot,
         geminiApiKeyConfigured: Boolean((process.env.GEMINI_API_KEY ?? '').trim()),
         defaultModel: 'gemini-helium',
