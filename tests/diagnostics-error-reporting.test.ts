@@ -228,11 +228,13 @@ describe('local backend MCP manager diagnostics', () => {
         readOnly: true,
       });
       expect(added.id).toBe('srv-notify-warn');
+      expect(added.connected).toBe(false);
       expect(
         warnSpy.mock.calls.some(
           (args) =>
-            String(args[0]).includes('rpcNotify:sendNotification') &&
-            String(args[0]).includes('serverId=srv-notify-warn'),
+            String(args[0]).includes('addServer:refreshServer') &&
+            String(args[0]).includes('serverId=srv-notify-warn') &&
+            String(args[0]).includes('Notification transport reset'),
         ),
       ).toBe(true);
 

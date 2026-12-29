@@ -223,6 +223,7 @@ export interface McpTransportRequestOptions {
   timeoutMs?: number;
   maxResponseBytes?: number;
   signal?: AbortSignal;
+  retryOnAmbiguousFailure?: boolean;
 }
 
 export interface McpToolDescriptorMapping {
