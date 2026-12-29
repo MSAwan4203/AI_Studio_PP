@@ -618,9 +618,9 @@ describe('sidepanel interactions', () => {
 
     await vi.waitFor(() => {
       expect(messageList.querySelector('strong')?.textContent).toBe('world');
+      expect(scrollAssignments).toContain(480);
+      expect(scrollTop).toBe(480);
     });
-    expect(scrollAssignments).toContain(480);
-    expect(scrollTop).toBe(480);
   });
 
 });
