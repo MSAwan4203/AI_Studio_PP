@@ -1,14 +1,19 @@
 export {
   McpTransportError,
+  computeRetryDelayMs,
   drainSseEvents,
   ensureMcpServerOriginPermission,
   fetchWithTimeout,
   getMcpEndpointUrl,
   getMcpOriginPattern,
   hasMcpServerOriginPermission,
+  isRetryableHttpStatus,
   normalizeJsonRpcResponse,
+  parseRetryAfterMs,
+  parseSseEvent,
   readJsonRpcResponse,
   readSseJsonRpcResponse,
+  sleepWithAbort,
 } from './common';
 
 export type { SseEvent } from './common';
