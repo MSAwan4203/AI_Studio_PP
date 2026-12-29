@@ -144,7 +144,10 @@ async function startAiStudioContent(): Promise<void> {
       onExecuteToolCall: (call) => handleExecuteToolCall(call, true),
       onInsertToolResult: handleInsertToolResult,
       onApproveAndContinueAutoLoop: async (call, result) => (
-        activeAutoLoop ? activeAutoLoop.submitApprovedResults([{ call, result }]) : false
+        activeAutoLoop ? activeAutoLoop.recordApprovedToolResult(call, result) : false
+      ),
+      onDismissToolCall: async (call) => (
+        activeAutoLoop ? activeAutoLoop.dismissPendingToolCall(call) : false
       ),
       onToggleAutoLoop: (enabled) => {
         activeAutoLoop?.setEnabled(enabled);
@@ -211,6 +214,7 @@ function startAutoInjectWatcher(): void {
       lastHref = window.location.href;
       contextSynced = false;
       activeBar?.update({ contextSynced: false });
+      activeBar?.clearPendingToolCards();
       activeAutoLoop?.resetSteps();
       if (autoInjectEnabled) scheduleAutoInject(700);
       return;

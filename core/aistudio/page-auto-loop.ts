@@ -111,6 +111,10 @@ export function formatToolResultsForAiStudio(
     .join('\n\n') + '\n';
 }
 
+function getToolCallKey(call: ToolCall): string {
+  return `${call.name}:${JSON.stringify(call.payload ?? {})}`;
+}
+
 export class AiStudioPageAutoLoop {
   private enabled = false;
   private status: AutoLoopStatus = 'idle';
@@ -122,6 +126,8 @@ export class AiStudioPageAutoLoop {
   private settleTimer: ReturnType<typeof setTimeout> | null = null;
   private busy = false;
   private readonly processedSignatures = new Set<string>();
+  private pendingApprovalCalls: ToolCall[] = [];
+  private approvedTurnResults: Array<{ call: ToolCall; result: ToolResult }> = [];
   private readonly root: ParentNode;
   private readonly callbacks: AutoLoopCallbacks;
 
@@ -150,21 +156,89 @@ export class AiStudioPageAutoLoop {
     this.enabled = nextEnabled;
     if (nextEnabled) {
       this.stepsUsed = 0;
+      this.clearPendingApprovalBatch();
       this.setStatus('watching', 'Watching AI Studio replies for tool calls');
       this.startObserver();
       this.scheduleScan();
     } else {
       this.stopObserver();
+      this.clearPendingApprovalBatch();
       this.setStatus('idle', 'Auto-Loop off');
     }
   }
 
   resetSteps(): void {
     this.stepsUsed = 0;
+    this.clearPendingApprovalBatch();
     if (this.enabled) {
       this.setStatus('watching', 'Step counter reset');
       this.scheduleScan();
+    } else if (this.status === 'awaiting-approval') {
+      this.setStatus('idle', 'Auto-Loop off');
     }
+  }
+
+  async recordApprovedToolResult(call: ToolCall, result: ToolResult): Promise<boolean> {
+    const idx = this.findPendingCallIndex(call);
+    if (idx === -1) {
+      if (this.pendingApprovalCalls.length === 0) {
+        return this.submitApprovedResults([{ call, result }]);
+      }
+      this.approvedTurnResults.push({ call, result });
+      return false;
+    }
+
+    this.pendingApprovalCalls.splice(idx, 1);
+    this.approvedTurnResults.push({ call, result });
+
+    if (this.pendingApprovalCalls.length > 0) {
+      if (this.enabled) {
+        this.setStatus(
+          'awaiting-approval',
+          `${this.pendingApprovalCalls.length} tool call(s) waiting for approval`,
+        );
+      }
+      return false;
+    }
+
+    const batch = this.approvedTurnResults;
+    this.approvedTurnResults = [];
+    return this.submitApprovedResults(batch);
+  }
+
+  async dismissPendingToolCall(call: ToolCall): Promise<boolean> {
+    const idx = this.findPendingCallIndex(call);
+    if (idx !== -1) {
+      this.pendingApprovalCalls.splice(idx, 1);
+    }
+
+    if (this.pendingApprovalCalls.length > 0) {
+      if (this.enabled) {
+        this.setStatus(
+          'awaiting-approval',
+          `${this.pendingApprovalCalls.length} tool call(s) waiting for approval`,
+        );
+      }
+      return false;
+    }
+
+    if (this.approvedTurnResults.length > 0) {
+      const batch = this.approvedTurnResults;
+      this.approvedTurnResults = [];
+      return this.submitApprovedResults(batch);
+    }
+
+    if (this.status === 'awaiting-approval') {
+      if (this.enabled) {
+        this.setStatus(
+          this.stepsUsed >= this.maxSteps ? 'paused-limit' : 'watching',
+          'Pending tool calls dismissed',
+        );
+      } else {
+        this.setStatus('idle', 'Auto-Loop off');
+      }
+    }
+    return false;
   }
 
   async submitApprovedResults(
@@ -227,6 +301,8 @@ export class AiStudioPageAutoLoop {
     const needsApproval = calls.some((call) => !isToolReadOnlyForAutoLoop(call, descriptors));
 
     if (needsApproval) {
+      this.pendingApprovalCalls = [...calls];
+      this.approvedTurnResults = [];
       this.setStatus('awaiting-approval', `${calls.length} tool call(s) waiting for approval`);
       this.callbacks.onPendingApproval(calls);
       this.callbacks.onNotify(`Approval needed for ${calls.map((c) => c.name).join(', ')}`, 'info');
@@ -254,8 +330,23 @@ export class AiStudioPageAutoLoop {
 
   destroy(): void {
     this.stopObserver();
+    this.clearPendingApprovalBatch();
     this.enabled = false;
     this.status = 'idle';
+  }
+
+  private findPendingCallIndex(call: ToolCall): number {
+    if (call.id) {
+      const byId = this.pendingApprovalCalls.findIndex((item) => item.id === call.id);
+      if (byId !== -1) return byId;
+    }
+    const key = getToolCallKey(call);
+    return this.pendingApprovalCalls.findIndex((item) => getToolCallKey(item) === key);
+  }
+
+  private clearPendingApprovalBatch(): void {
+    this.pendingApprovalCalls = [];
+    this.approvedTurnResults = [];
   }
 
   private startObserver(): void {
