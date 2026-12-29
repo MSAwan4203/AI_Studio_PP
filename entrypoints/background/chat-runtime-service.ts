@@ -21,24 +21,20 @@ import {
   type EncodedDeepSeekImageUploadRequest,
 } from '../../core/messaging/deepseek-runtime-request-codec';
 import type { RuntimeToolCallOptions } from '../../core/tool/runtime';
-import type {
-  ToolCall,
-  ToolDescriptor,
-  ToolResult,
-} from '../../core/tool/types';
+import type { ToolCall, ToolDescriptor, ToolResult } from '../../core/tool/types';
 import type { ToolExecutionRecord } from '../../core/types';
 
 const MAX_CHAT_TOOL_STEPS = 20;
 
 export type ChatToolStreamEvent =
   | {
-    kind: 'tool_call';
-    callId: string;
-    name: string;
-    provider: string;
-    arguments: Record<string, unknown>;
-    risk: string;
-  }
+      kind: 'tool_call';
+      callId: string;
+      name: string;
+      provider: string;
+      arguments: Record<string, unknown>;
+      risk: string;
+    }
   | ({ kind: 'tool_approval_required' } & LocalBackendPendingApproval)
   | ({ kind: 'tool_result' } & LocalBackendToolResultEvent);
 
@@ -184,25 +180,15 @@ export function createChatRuntimeService(
   const activeUploads = new Set<ActiveChatUpload>();
 
   const assertTurnActive = (turn: ActiveChatTurn): void => {
-    if (
-      activeTurn === turn
-      && turn.generation === generation
-      && !turn.controller.signal.aborted
-    ) return;
+    if (activeTurn === turn && turn.generation === generation && !turn.controller.signal.aborted)
+      return;
     if (turn.controller.signal.reason instanceof Error) throw turn.controller.signal.reason;
     throw new DOMException('Chat turn was cancelled.', 'AbortError');
   };
 
-  const emitChunk = (
-    turn: ActiveChatTurn,
-    chunk: ChatStreamChunk,
-    excludeTabId?: number,
-  ): void => {
-    if (
-      activeTurn !== turn
-      || turn.generation !== generation
-      || turn.controller.signal.aborted
-    ) return;
+  const emitChunk = (turn: ActiveChatTurn, chunk: ChatStreamChunk, excludeTabId?: number): void => {
+    if (activeTurn !== turn || turn.generation !== generation || turn.controller.signal.aborted)
+      return;
     if (chunk.done) {
       turn.terminal ??= { chunk, excludeTabId };
       return;
@@ -210,13 +196,12 @@ export function createChatRuntimeService(
     dependencies.broadcastChunk(chunk, excludeTabId);
   };
 
-  const buildPrompt = (prompt: string): Promise<ChatPromptBuildResult> => (
+  const buildPrompt = (prompt: string): Promise<ChatPromptBuildResult> =>
     dependencies.buildPrompt({
       prompt,
       isFirstMessage: chatSessionId === null && officialApiChatMessages.length === 0,
       messageCount: officialApiChatMessages.length + 1,
-    })
-  );
+    });
 
   const executeChatTool = async (
     turn: ActiveChatTurn,
@@ -266,27 +251,35 @@ export function createChatRuntimeService(
         turn.controller.signal,
       );
       assertTurnActive(turn);
-      const result = await dependencies.submitWebPrompt({
-        ...currentInput,
-        powHeaders,
-      }, {
-        onTextChunk(newText, fullText) {
-          accumulated = fullText;
-          emitChunk(turn, { text: newText, done: false, phase: 'answer' }, excludeTabId);
+      const result = await dependencies.submitWebPrompt(
+        {
+          ...currentInput,
+          powHeaders,
         },
-        // The web stream routes THINK-fragment deltas through the reasoning
-        // channel (they are excluded from the text channel since the
-        // stream-codec split); forward them like the official-API loop so the
-        // sidepanel keeps showing the thinking process.
-        onReasoningChunk(newText) {
-          emitChunk(turn, {
-            text: '',
-            reasoningText: newText,
-            done: false,
-            phase: 'reasoning',
-          }, excludeTabId);
+        {
+          onTextChunk(newText, fullText) {
+            accumulated = fullText;
+            emitChunk(turn, { text: newText, done: false, phase: 'answer' }, excludeTabId);
+          },
+          // The web stream routes THINK-fragment deltas through the reasoning
+          // channel (they are excluded from the text channel since the
+          // stream-codec split); forward them like the official-API loop so the
+          // sidepanel keeps showing the thinking process.
+          onReasoningChunk(newText) {
+            emitChunk(
+              turn,
+              {
+                text: '',
+                reasoningText: newText,
+                done: false,
+                phase: 'reasoning',
+              },
+              excludeTabId,
+            );
+          },
         },
-      }, turn.controller.signal);
+        turn.controller.signal,
+      );
       assertTurnActive(turn);
 
       chatParentMessageId = result.responseMessageId;
@@ -314,11 +307,7 @@ export function createChatRuntimeService(
       };
     }
 
-    emitChunk(
-      turn,
-      { text: dependencies.maxToolStepsMessage(), done: true },
-      excludeTabId,
-    );
+    emitChunk(turn, { text: dependencies.maxToolStepsMessage(), done: true }, excludeTabId);
   };
 
   const runWebPrompt = async (
@@ -338,10 +327,7 @@ export function createChatRuntimeService(
     }
 
     if (!chatSessionId) {
-      const nextSessionId = await dependencies.createChatSession(
-        headers,
-        turn.controller.signal,
-      );
+      const nextSessionId = await dependencies.createChatSession(headers, turn.controller.signal);
       assertTurnActive(turn);
       chatSessionId = nextSessionId;
       chatParentMessageId = null;
@@ -353,16 +339,21 @@ export function createChatRuntimeService(
     assertTurnActive(turn);
     const modelType = request.refFileIds.length > 0 ? 'vision' : storedModelType;
 
-    await runWebToolLoop(turn, {
-      chatSessionId,
-      parentMessageId: chatParentMessageId,
-      modelType,
-      prompt: promptContext.augmented,
-      refFileIds: request.refFileIds,
-      thinkingEnabled: false,
-      searchEnabled: false,
-      clientHeaders: headers,
-    }, promptContext.enabledDescriptors, excludeTabId);
+    await runWebToolLoop(
+      turn,
+      {
+        chatSessionId,
+        parentMessageId: chatParentMessageId,
+        modelType,
+        prompt: promptContext.augmented,
+        refFileIds: request.refFileIds,
+        thinkingEnabled: false,
+        searchEnabled: false,
+        clientHeaders: headers,
+      },
+      promptContext.enabledDescriptors,
+      excludeTabId,
+    );
   };
 
   const runOfficialToolLoop = async (
@@ -377,28 +368,32 @@ export function createChatRuntimeService(
       assertTurnActive(turn);
       let accumulated = '';
       let reasoningAccumulated = '';
-      const result = await dependencies.submitOfficialPrompt({
-        ...input,
-        messages: currentMessages,
-      }, {
-        onTextChunk(newText, fullText) {
-          accumulated = fullText;
-          emitChunk(
-            turn,
-            { text: newText, done: false, phase: 'answer' },
-            excludeTabId,
-          );
+      const result = await dependencies.submitOfficialPrompt(
+        {
+          ...input,
+          messages: currentMessages,
         },
-        onReasoningChunk(newText, fullText) {
-          reasoningAccumulated = fullText;
-          emitChunk(turn, {
-            text: '',
-            reasoningText: newText,
-            done: false,
-            phase: 'reasoning',
-          }, excludeTabId);
+        {
+          onTextChunk(newText, fullText) {
+            accumulated = fullText;
+            emitChunk(turn, { text: newText, done: false, phase: 'answer' }, excludeTabId);
+          },
+          onReasoningChunk(newText, fullText) {
+            reasoningAccumulated = fullText;
+            emitChunk(
+              turn,
+              {
+                text: '',
+                reasoningText: newText,
+                done: false,
+                phase: 'reasoning',
+              },
+              excludeTabId,
+            );
+          },
         },
-      }, turn.controller.signal);
+        turn.controller.signal,
+      );
       assertTurnActive(turn);
 
       const fullText = accumulated || result.assistantText;
@@ -432,11 +427,7 @@ export function createChatRuntimeService(
       ];
     }
 
-    emitChunk(
-      turn,
-      { text: dependencies.maxToolStepsMessage(), done: true },
-      excludeTabId,
-    );
+    emitChunk(turn, { text: dependencies.maxToolStepsMessage(), done: true }, excludeTabId);
     return currentMessages;
   };
 
@@ -448,16 +439,18 @@ export function createChatRuntimeService(
   ): Promise<void> => {
     const promptContext = await buildPrompt(request.text);
     assertTurnActive(turn);
-    const config = request.config ?? await dependencies.getOfficialApiChatConfig();
+    const config = request.config ?? (await dependencies.getOfficialApiChatConfig());
     assertTurnActive(turn);
-    const messages = await runOfficialToolLoop(turn, {
-      apiKey,
-      config,
-      messages: [
-        ...officialApiChatMessages,
-        { role: 'user', content: promptContext.augmented },
-      ],
-    }, promptContext.enabledDescriptors, excludeTabId);
+    const messages = await runOfficialToolLoop(
+      turn,
+      {
+        apiKey,
+        config,
+        messages: [...officialApiChatMessages, { role: 'user', content: promptContext.augmented }],
+      },
+      promptContext.enabledDescriptors,
+      excludeTabId,
+    );
     assertTurnActive(turn);
     officialApiChatMessages = messages;
   };
@@ -466,7 +459,9 @@ export function createChatRuntimeService(
     turn: ActiveChatTurn,
     messages: Array<{ role: 'user' | 'assistant'; content: string }>,
     systemInstruction: string,
-    approvedCalls: Array<{ callId: string; name: string; arguments: Record<string, unknown> }> | undefined,
+    approvedCalls:
+      | Array<{ callId: string; name: string; arguments: Record<string, unknown> }>
+      | undefined,
     excludeTabId?: number,
   ): Promise<void> => {
     const backend = dependencies.localBackend;
@@ -492,28 +487,44 @@ export function createChatRuntimeService(
           emitChunk(turn, { text: delta, done: false, phase: 'answer' }, excludeTabId);
         },
         onReasoningChunk(delta) {
-          emitChunk(turn, { text: '', reasoningText: delta, done: false, phase: 'reasoning' }, excludeTabId);
+          emitChunk(
+            turn,
+            { text: '', reasoningText: delta, done: false, phase: 'reasoning' },
+            excludeTabId,
+          );
         },
         onToolCall(call) {
-          emitChunk(turn, {
-            text: '',
-            done: false,
-            toolEvent: { kind: 'tool_call', ...call },
-          }, excludeTabId);
+          emitChunk(
+            turn,
+            {
+              text: '',
+              done: false,
+              toolEvent: { kind: 'tool_call', ...call },
+            },
+            excludeTabId,
+          );
         },
         onToolApprovalRequired(approval) {
-          emitChunk(turn, {
-            text: '',
-            done: false,
-            toolEvent: { kind: 'tool_approval_required', ...approval },
-          }, excludeTabId);
+          emitChunk(
+            turn,
+            {
+              text: '',
+              done: false,
+              toolEvent: { kind: 'tool_approval_required', ...approval },
+            },
+            excludeTabId,
+          );
         },
         onToolResult(toolResult) {
-          emitChunk(turn, {
-            text: '',
-            done: false,
-            toolEvent: { kind: 'tool_result', ...toolResult },
-          }, excludeTabId);
+          emitChunk(
+            turn,
+            {
+              text: '',
+              done: false,
+              toolEvent: { kind: 'tool_result', ...toolResult },
+            },
+            excludeTabId,
+          );
         },
       },
       turn.controller.signal,
@@ -589,11 +600,7 @@ export function createChatRuntimeService(
         dependencies.reportError('chat_turn_failed', error);
         const message = error instanceof Error ? error.message : String(error);
         emitChunk(turn, { text: '', done: true, error: message }, excludeTabId);
-        if (
-          message.includes('auth')
-          || message.includes('token')
-          || message.includes('401')
-        ) {
+        if (message.includes('auth') || message.includes('token') || message.includes('401')) {
           chatSessionId = null;
         }
       }
@@ -607,10 +614,10 @@ export function createChatRuntimeService(
       }
       const terminal = turn.terminal;
       const shouldPublishTerminal = Boolean(
-        terminal
-        && activeTurn === turn
-        && turn.generation === generation
-        && !turn.controller.signal.aborted,
+        terminal &&
+          activeTurn === turn &&
+          turn.generation === generation &&
+          !turn.controller.signal.aborted,
       );
       if (activeTurn === turn) activeTurn = null;
       if (shouldPublishTerminal && terminal) {
@@ -653,10 +660,10 @@ export function createChatRuntimeService(
       }
       const terminal = turn.terminal;
       const shouldPublishTerminal = Boolean(
-        terminal
-        && activeTurn === turn
-        && turn.generation === generation
-        && !turn.controller.signal.aborted,
+        terminal &&
+          activeTurn === turn &&
+          turn.generation === generation &&
+          !turn.controller.signal.aborted,
       );
       if (activeTurn === turn) activeTurn = null;
       if (shouldPublishTerminal && terminal) {
@@ -722,11 +729,14 @@ export function createChatRuntimeService(
     pausedApprovalState = null;
 
     if (payload.approvedCalls.length === 0) {
-      dependencies.broadcastChunk({
-        text: '\n\n*(Tool execution cancelled by user.)*',
-        done: false,
-        phase: 'answer',
-      }, excludeTabId);
+      dependencies.broadcastChunk(
+        {
+          text: '\n\n*(Tool execution cancelled by user.)*',
+          done: false,
+          phase: 'answer',
+        },
+        excludeTabId,
+      );
       dependencies.broadcastChunk({ text: '', done: true }, excludeTabId);
       return { ok: true };
     }
@@ -765,13 +775,16 @@ export function createChatRuntimeService(
     if (!headers) return { ok: false, error: dependencies.missingAuthMessage() };
     const powHeaders = await dependencies.createUploadPowHeaders(headers, controller.signal);
     assertSignalActive(controller.signal);
-    const file = await dependencies.uploadFile({
-      file: materialized.file,
-      filename: materialized.name,
-      modelType: 'vision',
-      clientHeaders: headers,
-      powHeaders,
-    }, controller.signal);
+    const file = await dependencies.uploadFile(
+      {
+        file: materialized.file,
+        filename: materialized.name,
+        modelType: 'vision',
+        clientHeaders: headers,
+        powHeaders,
+      },
+      controller.signal,
+    );
     assertSignalActive(controller.signal);
     return { ok: true, file };
   };
@@ -786,7 +799,10 @@ export function createChatRuntimeService(
     };
     activeUploads.add(entry);
     const operation = runImageUpload(request, entry.controller, excludeTabId);
-    entry.settled = operation.then(() => undefined, () => undefined);
+    entry.settled = operation.then(
+      () => undefined,
+      () => undefined,
+    );
     try {
       return await operation;
     } finally {
@@ -867,9 +883,12 @@ export function createChatRuntimeService(
 }
 
 function serializeToolExecutions(executions: readonly ToolExecutionRecord[]): string {
-  return executions.map((execution) => (
-    `<${execution.name}_result>\n${JSON.stringify(execution.result)}\n</${execution.name}_result>`
-  )).join('\n');
+  return executions
+    .map(
+      (execution) =>
+        `<${execution.name}_result>\n${JSON.stringify(execution.result)}\n</${execution.name}_result>`,
+    )
+    .join('\n');
 }
 
 function isExpectedCancellation(
@@ -877,9 +896,7 @@ function isExpectedCancellation(
   activeTurn: ActiveChatTurn | null,
   generation: number,
 ): boolean {
-  return turn.controller.signal.aborted
-    || activeTurn !== turn
-    || turn.generation !== generation;
+  return turn.controller.signal.aborted || activeTurn !== turn || turn.generation !== generation;
 }
 
 function assertSignalActive(signal: AbortSignal): void {

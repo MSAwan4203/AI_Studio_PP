@@ -152,9 +152,11 @@ function composeRequestSignal(
 function isTimeoutAbort(error: unknown, timeoutSignal?: AbortSignal): boolean {
   if (timeoutSignal?.aborted) return true;
   if (error instanceof Error && error.name === 'TimeoutError') return true;
-  return typeof DOMException !== 'undefined'
-    && error instanceof DOMException
-    && error.name === 'TimeoutError';
+  return (
+    typeof DOMException !== 'undefined' &&
+    error instanceof DOMException &&
+    error.name === 'TimeoutError'
+  );
 }
 
 function recordClientDiagnostic(
@@ -261,7 +263,11 @@ export async function checkLocalBackendHealth(
     });
     const parsed = await readResponseBodySafely(response);
     if (!response.ok) {
-      const errorMessage = formatHttpErrorMessage('Local backend health check failed', response.status, parsed);
+      const errorMessage = formatHttpErrorMessage(
+        'Local backend health check failed',
+        response.status,
+        parsed,
+      );
       recordClientDiagnostic('error', `${endpoint} failed (HTTP ${response.status})`, errorMessage);
       return {
         ok: false,
@@ -326,7 +332,11 @@ export async function fetchLocalBackendStatus(
     });
     const parsed = await readResponseBodySafely(response);
     if (response.status === 401) {
-      recordClientDiagnostic('warn', `${endpoint} unauthorized (HTTP 401)`, 'Pairing token mismatch');
+      recordClientDiagnostic(
+        'warn',
+        `${endpoint} unauthorized (HTTP 401)`,
+        'Pairing token mismatch',
+      );
       return {
         ok: false,
         reachable: true,
@@ -338,7 +348,11 @@ export async function fetchLocalBackendStatus(
       };
     }
     if (!response.ok) {
-      const errorMessage = formatHttpErrorMessage('Local backend status request failed', response.status, parsed);
+      const errorMessage = formatHttpErrorMessage(
+        'Local backend status request failed',
+        response.status,
+        parsed,
+      );
       recordClientDiagnostic('error', `${endpoint} failed (HTTP ${response.status})`, errorMessage);
       return {
         ok: false,
@@ -372,7 +386,9 @@ export async function fetchLocalBackendStatus(
       shellRoot: typeof data.shellRoot === 'string' ? data.shellRoot : undefined,
       defaultModel: typeof data.defaultModel === 'string' ? data.defaultModel : undefined,
       models: Array.isArray(data.models) ? (data.models as string[]) : undefined,
-      mcpServers: Array.isArray(data.mcpServers) ? (data.mcpServers as LocalBackendMcpServerStatus[]) : [],
+      mcpServers: Array.isArray(data.mcpServers)
+        ? (data.mcpServers as LocalBackendMcpServerStatus[])
+        : [],
       toolCount: typeof data.toolCount === 'number' ? data.toolCount : 0,
     };
   } catch (error) {
@@ -413,7 +429,11 @@ export async function listLocalBackendTools(
     });
     const parsed = await readResponseBodySafely(response);
     if (!response.ok) {
-      const errorMessage = formatHttpErrorMessage('Failed to list local backend tools', response.status, parsed);
+      const errorMessage = formatHttpErrorMessage(
+        'Failed to list local backend tools',
+        response.status,
+        parsed,
+      );
       recordClientDiagnostic('warn', `${endpoint} failed (HTTP ${response.status})`, errorMessage);
       return [];
     }
@@ -469,9 +489,17 @@ export async function executeLocalBackendTool(
     );
   }
   const parsed = await readResponseBodySafely(response);
-  const data = parsed.json as { ok?: boolean; result?: LocalBackendToolResultEvent; error?: string } | null;
+  const data = parsed.json as {
+    ok?: boolean;
+    result?: LocalBackendToolResultEvent;
+    error?: string;
+  } | null;
   if (!response.ok || !data?.result) {
-    const errorMessage = formatHttpErrorMessage('Local backend tool request failed', response.status, parsed);
+    const errorMessage = formatHttpErrorMessage(
+      'Local backend tool request failed',
+      response.status,
+      parsed,
+    );
     recordClientDiagnostic(
       'error',
       `${endpoint} failed: ${payload.name} (HTTP ${response.status})`,
@@ -510,9 +538,17 @@ export async function addLocalBackendMcpServer(
     );
   }
   const parsed = await readResponseBodySafely(response);
-  const data = parsed.json as { ok?: boolean; server?: LocalBackendMcpServerStatus; error?: string } | null;
+  const data = parsed.json as {
+    ok?: boolean;
+    server?: LocalBackendMcpServerStatus;
+    error?: string;
+  } | null;
   if (!response.ok || !data?.server) {
-    const errorMessage = formatHttpErrorMessage('Failed to add MCP server', response.status, parsed);
+    const errorMessage = formatHttpErrorMessage(
+      'Failed to add MCP server',
+      response.status,
+      parsed,
+    );
     recordClientDiagnostic('error', `${endpoint} failed (HTTP ${response.status})`, errorMessage);
     throw new Error(errorMessage);
   }
@@ -547,7 +583,11 @@ export async function removeLocalBackendMcpServer(
   }
   const parsed = await readResponseBodySafely(response);
   if (!response.ok) {
-    const errorMessage = formatHttpErrorMessage('Failed to remove MCP server', response.status, parsed);
+    const errorMessage = formatHttpErrorMessage(
+      'Failed to remove MCP server',
+      response.status,
+      parsed,
+    );
     recordClientDiagnostic('error', `${endpoint} failed (HTTP ${response.status})`, errorMessage);
     throw new Error(errorMessage);
   }
@@ -580,9 +620,17 @@ export async function refreshLocalBackendMcpServer(
     );
   }
   const parsed = await readResponseBodySafely(response);
-  const data = parsed.json as { ok?: boolean; server?: LocalBackendMcpServerStatus; error?: string } | null;
+  const data = parsed.json as {
+    ok?: boolean;
+    server?: LocalBackendMcpServerStatus;
+    error?: string;
+  } | null;
   if (!response.ok || !data?.server) {
-    const errorMessage = formatHttpErrorMessage('Failed to refresh MCP server', response.status, parsed);
+    const errorMessage = formatHttpErrorMessage(
+      'Failed to refresh MCP server',
+      response.status,
+      parsed,
+    );
     recordClientDiagnostic('error', `${endpoint} failed (HTTP ${response.status})`, errorMessage);
     throw new Error(errorMessage);
   }
@@ -669,9 +717,10 @@ export async function streamLocalBackendChat(
             callId: String(data.callId ?? ''),
             name: String(data.name ?? ''),
             provider: String(data.provider ?? 'local-shell'),
-            arguments: (data.arguments && typeof data.arguments === 'object')
-              ? (data.arguments as Record<string, unknown>)
-              : {},
+            arguments:
+              data.arguments && typeof data.arguments === 'object'
+                ? (data.arguments as Record<string, unknown>)
+                : {},
             risk: String(data.risk ?? 'read'),
           });
         } else if (event === 'tool_approval_required') {
@@ -681,9 +730,8 @@ export async function streamLocalBackendChat(
         } else if (event === 'tool_result') {
           callbacks.onToolResult?.(data as unknown as LocalBackendToolResultEvent);
         } else if (event === 'error') {
-          const streamError = typeof data.error === 'string'
-            ? data.error
-            : 'Local backend stream failed.';
+          const streamError =
+            typeof data.error === 'string' ? data.error : 'Local backend stream failed.';
           recordClientDiagnostic('error', `${endpoint} stream error`, streamError);
           throw new Error(streamError);
         } else if (event === 'done') {
@@ -697,9 +745,15 @@ export async function streamLocalBackendChat(
   } catch (error) {
     if (!signal?.aborted) {
       const detail = sanitizeSnippet(error instanceof Error ? error.message : String(error));
-      const alreadyRecorded = detail.length > 0 && diagnosticLogBuffer.snapshot().slice(-1)[0]?.message === `${endpoint} stream error`;
+      const alreadyRecorded =
+        detail.length > 0 &&
+        diagnosticLogBuffer.snapshot().slice(-1)[0]?.message === `${endpoint} stream error`;
       if (!alreadyRecorded) {
-        recordClientDiagnostic('error', `${endpoint} stream read failed`, detail || 'stream read error');
+        recordClientDiagnostic(
+          'error',
+          `${endpoint} stream read failed`,
+          detail || 'stream read error',
+        );
       }
     }
     throw error;
@@ -725,7 +779,8 @@ function parseSseBlock(block: string): { event: string; data: Record<string, unk
   try {
     const parsed = JSON.parse(dataLines.join('\n')) as unknown;
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-      const payloadType = parsed === null ? 'null' : Array.isArray(parsed) ? 'array' : typeof parsed;
+      const payloadType =
+        parsed === null ? 'null' : Array.isArray(parsed) ? 'array' : typeof parsed;
       recordClientDiagnostic(
         'warn',
         `SSE frame ignored: non-object payload (event=${event})`,

@@ -1,10 +1,5 @@
 import { DEFAULT_LOCALE, translate, type SupportedLocale } from '../i18n/background';
-import type {
-  ToolCall,
-  ToolDescriptor,
-  ToolProviderIdentity,
-  ToolResult,
-} from '../tool/types';
+import type { ToolCall, ToolDescriptor, ToolProviderIdentity, ToolResult } from '../tool/types';
 import type { ToolProviderExecutionContext } from '../tool/provider-registry';
 import {
   MCP_CAPABILITY_OPERATION_ANNOTATION,
@@ -21,11 +16,7 @@ import {
 } from './capability-lease';
 import { isExecutableMcpDescriptor, rankMcpCapabilityDescriptors } from './capability-projection';
 
-export {
-  MCP_CAPABILITY_OPERATIONS,
-  MCP_CAPABILITY_TOOL_PROVIDER_ID,
-  getMcpCapabilityOperation,
-};
+export { MCP_CAPABILITY_OPERATIONS, MCP_CAPABILITY_TOOL_PROVIDER_ID, getMcpCapabilityOperation };
 export type { McpCapabilityOperation };
 
 export const MCP_CAPABILITY_TOOL_PROVIDER: ToolProviderIdentity = Object.freeze({
@@ -35,13 +26,9 @@ export const MCP_CAPABILITY_TOOL_PROVIDER: ToolProviderIdentity = Object.freeze(
   transport: 'in_process',
 });
 
-export const MCP_CAPABILITY_TOOL_NAMES = [
-  'mcp_discover',
-  'mcp_describe',
-  'mcp_invoke',
-] as const;
+export const MCP_CAPABILITY_TOOL_NAMES = ['mcp_discover', 'mcp_describe', 'mcp_invoke'] as const;
 
-type McpCapabilityToolName = typeof MCP_CAPABILITY_TOOL_NAMES[number];
+type McpCapabilityToolName = (typeof MCP_CAPABILITY_TOOL_NAMES)[number];
 
 const DISCOVER_LIMIT_DEFAULT = 8;
 const DISCOVER_LIMIT_MAX = 20;
@@ -58,7 +45,8 @@ export function createMcpCapabilityToolDescriptors(
       'mcp_discover',
       'discover',
       translate(locale, 'tool.mcpCapability.discoverTitle'),
-      translate(locale, 'tool.mcpCapability.discoverDescription'), {
+      translate(locale, 'tool.mcpCapability.discoverDescription'),
+      {
         type: 'object',
         properties: {
           query: {
@@ -82,11 +70,18 @@ export function createMcpCapabilityToolDescriptors(
       'mcp_describe',
       'describe',
       translate(locale, 'tool.mcpCapability.describeTitle'),
-      translate(locale, 'tool.mcpCapability.describeDescription'), {
+      translate(locale, 'tool.mcpCapability.describeDescription'),
+      {
         type: 'object',
         properties: {
-          capability: { type: 'string', description: translate(locale, 'tool.mcpCapability.capabilityDescription') },
-          pointer: { type: 'string', description: translate(locale, 'tool.mcpCapability.pointerDescription') },
+          capability: {
+            type: 'string',
+            description: translate(locale, 'tool.mcpCapability.capabilityDescription'),
+          },
+          pointer: {
+            type: 'string',
+            description: translate(locale, 'tool.mcpCapability.pointerDescription'),
+          },
         },
         required: ['capability'],
         additionalProperties: false,
@@ -97,11 +92,18 @@ export function createMcpCapabilityToolDescriptors(
       'mcp_invoke',
       'invoke',
       translate(locale, 'tool.mcpCapability.invokeTitle'),
-      translate(locale, 'tool.mcpCapability.invokeDescription'), {
+      translate(locale, 'tool.mcpCapability.invokeDescription'),
+      {
         type: 'object',
         properties: {
-          capability: { type: 'string', description: translate(locale, 'tool.mcpCapability.capabilityDescription') },
-          arguments: { type: 'object', description: translate(locale, 'tool.mcpCapability.argumentsDescription') },
+          capability: {
+            type: 'string',
+            description: translate(locale, 'tool.mcpCapability.capabilityDescription'),
+          },
+          arguments: {
+            type: 'object',
+            description: translate(locale, 'tool.mcpCapability.argumentsDescription'),
+          },
         },
         required: ['capability', 'arguments'],
         additionalProperties: false,
@@ -148,7 +150,11 @@ export async function executeMcpCapabilityToolCall(
 ): Promise<ToolResult> {
   const operation = getMcpCapabilityOperation(descriptor);
   if (!operation || !isMcpCapabilityDescriptor(descriptor)) {
-    return capabilityFailure(call, 'mcp_capability_operation_invalid', 'Unknown MCP capability operation.');
+    return capabilityFailure(
+      call,
+      'mcp_capability_operation_invalid',
+      'Unknown MCP capability operation.',
+    );
   }
   if (!context.capabilityScope || !context.availableDescriptors) {
     return capabilityFailure(
@@ -174,7 +180,9 @@ export async function executeMcpCapabilityToolCall(
 }
 
 export function isMcpCapabilityInvokeDescriptor(descriptor: ToolDescriptor): boolean {
-  return isMcpCapabilityDescriptor(descriptor) && getMcpCapabilityOperation(descriptor) === 'invoke';
+  return (
+    isMcpCapabilityDescriptor(descriptor) && getMcpCapabilityOperation(descriptor) === 'invoke'
+  );
 }
 
 export function parseMcpCapabilityInvocationPayload(payload: unknown): {
@@ -230,7 +238,11 @@ async function discoverMcpCapabilities(
   const payload = asPlainRecord(call.payload);
   const query = payload && typeof payload.query === 'string' ? payload.query.trim() : '';
   if (!query || query.length > DISCOVER_QUERY_MAX_CHARS) {
-    return capabilityFailure(call, 'mcp_capability_discover_query_invalid', 'mcp_discover requires a non-empty query.');
+    return capabilityFailure(
+      call,
+      'mcp_capability_discover_query_invalid',
+      'mcp_discover requires a non-empty query.',
+    );
   }
   const limit = decodeDiscoverLimit(payload?.limit);
   if (limit === null) {
@@ -271,10 +283,18 @@ async function describeMcpCapability(
   const payload = asPlainRecord(call.payload);
   const capability = payload && typeof payload.capability === 'string' ? payload.capability : null;
   if (!capability) {
-    return capabilityFailure(call, 'mcp_capability_describe_handle_invalid', 'mcp_describe requires a capability handle.');
+    return capabilityFailure(
+      call,
+      'mcp_capability_describe_handle_invalid',
+      'mcp_describe requires a capability handle.',
+    );
   }
   if (payload?.pointer !== undefined && typeof payload.pointer !== 'string') {
-    return capabilityFailure(call, 'mcp_capability_describe_pointer_invalid', 'mcp_describe pointer must be a string.');
+    return capabilityFailure(
+      call,
+      'mcp_capability_describe_pointer_invalid',
+      'mcp_describe pointer must be a string.',
+    );
   }
   const descriptor = await resolveMcpCapabilityLease({
     handle: capability,
@@ -283,11 +303,16 @@ async function describeMcpCapability(
     consume: false,
   });
   const pointer = payload?.pointer as string | undefined;
-  const schema = pointer === undefined
-    ? descriptor.inputSchema
-    : resolveJsonPointer(descriptor.inputSchema, pointer);
+  const schema =
+    pointer === undefined
+      ? descriptor.inputSchema
+      : resolveJsonPointer(descriptor.inputSchema, pointer);
   if (schema === JSON_POINTER_NOT_FOUND) {
-    return capabilityFailure(call, 'mcp_capability_describe_pointer_missing', 'Requested schema pointer does not exist.');
+    return capabilityFailure(
+      call,
+      'mcp_capability_describe_pointer_missing',
+      'Requested schema pointer does not exist.',
+    );
   }
   return capabilitySuccess(call, {
     capability,
@@ -304,7 +329,12 @@ async function describeMcpCapability(
 
 function decodeDiscoverLimit(value: unknown): number | null {
   if (value === undefined) return DISCOVER_LIMIT_DEFAULT;
-  if (!Number.isInteger(value) || typeof value !== 'number' || value < 1 || value > DISCOVER_LIMIT_MAX) {
+  if (
+    !Number.isInteger(value) ||
+    typeof value !== 'number' ||
+    value < 1 ||
+    value > DISCOVER_LIMIT_MAX
+  ) {
     return null;
   }
   return value;
@@ -323,7 +353,10 @@ function compactCatalogCardText(
 
 const JSON_POINTER_NOT_FOUND = Symbol('json_pointer_not_found');
 
-function resolveJsonPointer(value: unknown, pointer: string): unknown | typeof JSON_POINTER_NOT_FOUND {
+function resolveJsonPointer(
+  value: unknown,
+  pointer: string,
+): unknown | typeof JSON_POINTER_NOT_FOUND {
   if (pointer === '') return value;
   if (!pointer.startsWith('/')) return JSON_POINTER_NOT_FOUND;
   let current: unknown = value;
@@ -381,6 +414,6 @@ function asPlainRecord(value: unknown): Record<string, unknown> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const prototype = Object.getPrototypeOf(value);
   return prototype === Object.prototype || prototype === null
-    ? value as Record<string, unknown>
+    ? (value as Record<string, unknown>)
     : null;
 }

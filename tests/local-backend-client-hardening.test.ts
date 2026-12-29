@@ -70,19 +70,24 @@ function createImmediateTimeoutAbortSignal(): AbortSignal {
 }
 
 function createHangingFetchMock() {
-  return vi.fn((_input: RequestInfo | URL, init?: RequestInit) => (
-    new Promise<Response>((_resolve, reject) => {
-      const signal = init?.signal;
-      if (!signal) return;
-      if (signal.aborted) {
-        reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
-        return;
-      }
-      signal.addEventListener('abort', () => {
-        reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
-      }, { once: true });
-    })
-  ));
+  return vi.fn(
+    (_input: RequestInfo | URL, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init?.signal;
+        if (!signal) return;
+        if (signal.aborted) {
+          reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+          return;
+        }
+        signal.addEventListener(
+          'abort',
+          () => {
+            reject(signal.reason ?? new DOMException('Aborted', 'AbortError'));
+          },
+          { once: true },
+        );
+      }),
+  );
 }
 
 async function dispatchHandler(
@@ -95,7 +100,9 @@ async function dispatchHandler(
   return handler.handle(message as never, context);
 }
 
-function createChatDeps(overrides: Partial<ChatRuntimeServiceDependencies> = {}): ChatRuntimeServiceDependencies {
+function createChatDeps(
+  overrides: Partial<ChatRuntimeServiceDependencies> = {},
+): ChatRuntimeServiceDependencies {
   return {
     getChatEnabled: vi.fn(async () => true),
     getDeepSeekApiKey: vi.fn(async () => null),
@@ -186,38 +193,52 @@ afterEach(() => {
 
 describe('core/local-backend/client safe error parsing', () => {
   it('throws Errors with HTTP status and text snippet on non-JSON 502/500 responses instead of SyntaxError', async () => {
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response('<html><body>502 Bad Gateway</body></html>', { status: 502 }))
-      .mockResolvedValueOnce(new Response('Internal Server Error: upstream crashed', { status: 500 }))
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response('<html><body>502 Bad Gateway</body></html>', { status: 502 }),
+      )
+      .mockResolvedValueOnce(
+        new Response('Internal Server Error: upstream crashed', { status: 500 }),
+      )
       .mockResolvedValueOnce(new Response('<html>502 Proxy Timeout</html>', { status: 502 }))
       .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }));
     vi.stubGlobal('fetch', fetchMock);
 
-    await expect(executeLocalBackendTool(TEST_CONFIG, {
-      name: 'local_workspace_read',
-      arguments: { path: 'README.md' },
-      approved: false,
-    })).rejects.toThrow(/HTTP 502.*502 Bad Gateway/);
+    await expect(
+      executeLocalBackendTool(TEST_CONFIG, {
+        name: 'local_workspace_read',
+        arguments: { path: 'README.md' },
+        approved: false,
+      }),
+    ).rejects.toThrow(/HTTP 502.*502 Bad Gateway/);
 
-    await expect(addLocalBackendMcpServer(TEST_CONFIG, {
-      name: 'github',
-      transport: 'http',
-      url: 'http://127.0.0.1:9999/mcp',
-    })).rejects.toThrow(/HTTP 500.*Internal Server Error/);
+    await expect(
+      addLocalBackendMcpServer(TEST_CONFIG, {
+        name: 'github',
+        transport: 'http',
+        url: 'http://127.0.0.1:9999/mcp',
+      }),
+    ).rejects.toThrow(/HTTP 500.*Internal Server Error/);
 
-    await expect(refreshLocalBackendMcpServer(TEST_CONFIG, 'srv-1'))
-      .rejects.toThrow(/HTTP 502.*502 Proxy Timeout/);
+    await expect(refreshLocalBackendMcpServer(TEST_CONFIG, 'srv-1')).rejects.toThrow(
+      /HTTP 502.*502 Proxy Timeout/,
+    );
 
-    await expect(removeLocalBackendMcpServer(TEST_CONFIG, 'srv-1'))
-      .rejects.toThrow(/HTTP 503.*Service Unavailable/);
+    await expect(removeLocalBackendMcpServer(TEST_CONFIG, 'srv-1')).rejects.toThrow(
+      /HTTP 503.*Service Unavailable/,
+    );
 
     const entries = diagnosticLogBuffer.snapshot();
-    expect(entries.filter((entry) => entry.source === 'local-backend-client' && entry.level === 'error')).toHaveLength(4);
+    expect(
+      entries.filter((entry) => entry.source === 'local-backend-client' && entry.level === 'error'),
+    ).toHaveLength(4);
     expect(JSON.stringify(entries)).not.toContain(TEST_PAIRING_TOKEN);
   });
 
   it('handles non-JSON error and invalid-JSON 200 bodies safely in health, status, and chat stream', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
       .mockResolvedValueOnce(new Response('not-json', { status: 200 }))
       .mockResolvedValueOnce(new Response('<html>500 Error</html>', { status: 500 }));
@@ -232,12 +253,14 @@ describe('core/local-backend/client safe error parsing', () => {
     expect(status.ok).toBe(false);
     expect(status.error).toContain('HTTP 200');
 
-    await expect(streamLocalBackendChat(
-      TEST_CONFIG,
-      { requestId: 'req-1', messages: [{ role: 'user', content: 'sensitive-user-prompt-xyz' }] },
-      {},
-      new AbortController().signal,
-    )).rejects.toThrow(/HTTP 500.*500 Error/);
+    await expect(
+      streamLocalBackendChat(
+        TEST_CONFIG,
+        { requestId: 'req-1', messages: [{ role: 'user', content: 'sensitive-user-prompt-xyz' }] },
+        {},
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow(/HTTP 500.*500 Error/);
 
     const entries = diagnosticLogBuffer.snapshot();
     expect(entries.length).toBeGreaterThanOrEqual(3);
@@ -248,7 +271,8 @@ describe('core/local-backend/client safe error parsing', () => {
 
 describe('core/local-backend/client default timeouts and AbortSignal composition', () => {
   it('aborts control and MCP endpoints via AbortSignal.timeout and records timeout diagnostics', async () => {
-    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout')
+    const timeoutSpy = vi
+      .spyOn(AbortSignal, 'timeout')
       .mockImplementation(() => createImmediateTimeoutAbortSignal());
     vi.stubGlobal('fetch', createHangingFetchMock());
 
@@ -265,7 +289,9 @@ describe('core/local-backend/client default timeouts and AbortSignal composition
     const tools = await listLocalBackendTools(TEST_CONFIG);
     expect(tools).toEqual([]);
 
-    await expect(addLocalBackendMcpServer(TEST_CONFIG, { name: 'mcp-1' })).rejects.toThrow(/timed out/i);
+    await expect(addLocalBackendMcpServer(TEST_CONFIG, { name: 'mcp-1' })).rejects.toThrow(
+      /timed out/i,
+    );
     await expect(removeLocalBackendMcpServer(TEST_CONFIG, 'mcp-1')).rejects.toThrow(/timed out/i);
     await expect(refreshLocalBackendMcpServer(TEST_CONFIG, 'mcp-1')).rejects.toThrow(/timed out/i);
 
@@ -276,14 +302,19 @@ describe('core/local-backend/client default timeouts and AbortSignal composition
 
     const entries = diagnosticLogBuffer.snapshot();
     expect(entries).toHaveLength(6);
-    expect(entries.every((entry) => entry.source === 'local-backend-client' && entry.message.includes('timed out'))).toBe(true);
+    expect(
+      entries.every(
+        (entry) => entry.source === 'local-backend-client' && entry.message.includes('timed out'),
+      ),
+    ).toBe(true);
     expect(entries.find((entry) => entry.message.includes('/api/tools'))?.level).toBe('warn');
   });
 
   it('uses a longer timeout for /api/tools/execute and composes with caller AbortSignal', async () => {
     expect(LOCAL_BACKEND_TOOL_EXECUTE_TIMEOUT_MS).toBeGreaterThan(LOCAL_BACKEND_CONTROL_TIMEOUT_MS);
 
-    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout')
+    const timeoutSpy = vi
+      .spyOn(AbortSignal, 'timeout')
       .mockImplementation(() => new AbortController().signal);
     const fetchMock = createHangingFetchMock();
     vi.stubGlobal('fetch', fetchMock);
@@ -326,7 +357,8 @@ describe('core/local-backend/client default timeouts and AbortSignal composition
 
 describe('core/local-backend/client listLocalBackendTools and SSE diagnostics', () => {
   it('returns [] on HTTP or network errors in listLocalBackendTools and logs warn entries', async () => {
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(new Response('Server Error', { status: 500 }))
       .mockRejectedValueOnce(new TypeError('Failed to fetch'));
     vi.stubGlobal('fetch', fetchMock);
@@ -336,17 +368,24 @@ describe('core/local-backend/client listLocalBackendTools and SSE diagnostics', 
 
     const entries = diagnosticLogBuffer.snapshot();
     expect(entries).toHaveLength(2);
-    expect(entries.every((entry) => entry.level === 'warn' && entry.source === 'local-backend-client')).toBe(true);
+    expect(
+      entries.every((entry) => entry.level === 'warn' && entry.source === 'local-backend-client'),
+    ).toBe(true);
   });
 
   it('records warnings on malformed JSON and non-object SSE frames while continuing to process valid frames', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => createSseResponse([
-      'event: text\ndata: {malformed-json-secret-payload}\n\n',
-      'event: text\ndata: ["array","not","object"]\n\n',
-      'event: text\ndata: null\n\n',
-      'event: text\ndata: {"text":"valid chunk"}\n\n',
-      'event: done\ndata: {"model":"gemini-helium","pendingApprovals":[]}\n\n',
-    ])));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        createSseResponse([
+          'event: text\ndata: {malformed-json-secret-payload}\n\n',
+          'event: text\ndata: ["array","not","object"]\n\n',
+          'event: text\ndata: null\n\n',
+          'event: text\ndata: {"text":"valid chunk"}\n\n',
+          'event: done\ndata: {"model":"gemini-helium","pendingApprovals":[]}\n\n',
+        ]),
+      ),
+    );
 
     const chunks: string[] = [];
     const result = await streamLocalBackendChat(
@@ -359,9 +398,9 @@ describe('core/local-backend/client listLocalBackendTools and SSE diagnostics', 
     expect(chunks).toEqual(['valid chunk']);
     expect(result.fullText).toBe('valid chunk');
 
-    const warnings = diagnosticLogBuffer.snapshot().filter(
-      (entry) => entry.level === 'warn' && entry.source === 'local-backend-client',
-    );
+    const warnings = diagnosticLogBuffer
+      .snapshot()
+      .filter((entry) => entry.level === 'warn' && entry.source === 'local-backend-client');
     expect(warnings).toHaveLength(3);
     expect(warnings[0]?.message).toContain('malformed JSON');
     expect(warnings[1]?.message).toContain('non-object payload');
@@ -373,11 +412,14 @@ describe('core/local-backend/client listLocalBackendTools and SSE diagnostics', 
 describe('background error reporting, chat runtime service, and EXPORT_DIAGNOSTIC_LOGS', () => {
   it('reportBackgroundError writes to both diagnosticLogBuffer and console.error and exports via EXPORT_DIAGNOSTIC_LOGS', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    reportBackgroundError('chat_turn_failed', new Error(`failed with Bearer ${TEST_PAIRING_TOKEN}`));
+    reportBackgroundError(
+      'chat_turn_failed',
+      new Error(`failed with Bearer ${TEST_PAIRING_TOKEN}`),
+    );
 
     expect(consoleSpy).toHaveBeenCalledOnce();
     const handlers = createDiagnosticsRuntimeHandlers({ getVersion: () => '1.14.0' });
-    const exported = await dispatchHandler(handlers, { type: 'EXPORT_DIAGNOSTIC_LOGS' }) as {
+    const exported = (await dispatchHandler(handlers, { type: 'EXPORT_DIAGNOSTIC_LOGS' })) as {
       extensionVersion: string;
       entries: Array<{ level: string; source: string; message: string; details?: string }>;
     };
@@ -395,19 +437,22 @@ describe('background error reporting, chat runtime service, and EXPORT_DIAGNOSTI
 
   it('calls reportError on non-cancelled runChatTurn and runApprovalResumeTurn failures and surfaces entries in EXPORT_DIAGNOSTIC_LOGS', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const streamChat = vi.fn()
+    const streamChat = vi
+      .fn()
       .mockRejectedValueOnce(new Error('backend stream exploded'))
       .mockResolvedValueOnce({
         fullText: '',
         fullReasoning: '',
         model: 'gemini-helium',
-        pendingApprovals: [{
-          callId: 'call-1',
-          name: 'local_shell_exec',
-          provider: 'local-shell' as const,
-          arguments: { command: 'ls' },
-          risk: 'exec' as const,
-        }],
+        pendingApprovals: [
+          {
+            callId: 'call-1',
+            name: 'local_shell_exec',
+            provider: 'local-shell' as const,
+            arguments: { command: 'ls' },
+            risk: 'exec' as const,
+          },
+        ],
       })
       .mockRejectedValueOnce(new Error('approval resume stream failed'));
 
@@ -431,15 +476,20 @@ describe('background error reporting, chat runtime service, and EXPORT_DIAGNOSTI
     await service.submitPrompt({ text: 'run ls', refFileIds: [] }, 42);
     await waitForMockCall(deps.markChatLoopFinished as ReturnType<typeof vi.fn>, 2);
 
-    const approveRes = await service.approvePendingTools({
-      approvedCalls: [{ callId: 'call-1', name: 'local_shell_exec', arguments: { command: 'ls' } }],
-    }, 42);
+    const approveRes = await service.approvePendingTools(
+      {
+        approvedCalls: [
+          { callId: 'call-1', name: 'local_shell_exec', arguments: { command: 'ls' } },
+        ],
+      },
+      42,
+    );
     expect(approveRes).toEqual({ ok: true });
     await waitForMockCall(deps.markChatLoopFinished as ReturnType<typeof vi.fn>, 3);
     expect(reportError).toHaveBeenCalledWith('chat_approval_resume_failed', expect.any(Error));
 
     const diagHandlers = createDiagnosticsRuntimeHandlers({ getVersion: () => '1.14.0' });
-    const exported = await dispatchHandler(diagHandlers, { type: 'EXPORT_DIAGNOSTIC_LOGS' }) as {
+    const exported = (await dispatchHandler(diagHandlers, { type: 'EXPORT_DIAGNOSTIC_LOGS' })) as {
       entries: Array<{ message: string; details?: string }>;
     };
     const messages = exported.entries.map((entry) => entry.message);
@@ -449,11 +499,16 @@ describe('background error reporting, chat runtime service, and EXPORT_DIAGNOSTI
   });
 
   it('does not call reportError when a chat turn is cancelled by the user', async () => {
-    const streamChat = vi.fn((_cfg, _payload, _cb, signal: AbortSignal) => (
-      new Promise<never>((_resolve, reject) => {
-        signal.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
-      })
-    ));
+    const streamChat = vi.fn(
+      (_cfg, _payload, _cb, signal: AbortSignal) =>
+        new Promise<never>((_resolve, reject) => {
+          signal.addEventListener(
+            'abort',
+            () => reject(new DOMException('Aborted', 'AbortError')),
+            { once: true },
+          );
+        }),
+    );
     const reportError = vi.fn();
     const deps = createChatDeps({
       reportError,
@@ -478,35 +533,45 @@ describe('entrypoints/background/local-backend-handlers diagnostic logging and a
   it('records start and completion for local_ and mcp_ tools and preserves approved flag', async () => {
     stubChromeStorageLocal({ aistudio_pp_local_backend_config: TEST_CONFIG });
     const observedBodies: Array<{ name: string; approved: boolean }> = [];
-    vi.stubGlobal('fetch', vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body ?? '{}')) as { name: string; approved: boolean };
-      observedBodies.push({ name: body.name, approved: body.approved });
-      return new Response(JSON.stringify({
-        ok: true,
-        result: {
-          callId: 'c1',
-          ok: true,
-          name: body.name,
-          provider: body.name.startsWith('mcp_') ? 'local-mcp' : 'local-shell',
-          summary: 'executed',
-          detail: 'done',
-          durationMs: 5,
-        },
-      }), { status: 200 });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { name: string; approved: boolean };
+        observedBodies.push({ name: body.name, approved: body.approved });
+        return new Response(
+          JSON.stringify({
+            ok: true,
+            result: {
+              callId: 'c1',
+              ok: true,
+              name: body.name,
+              provider: body.name.startsWith('mcp_') ? 'local-mcp' : 'local-shell',
+              summary: 'executed',
+              detail: 'done',
+              durationMs: 5,
+            },
+          }),
+          { status: 200 },
+        );
+      }),
+    );
 
     const handlers = createLocalBackendRuntimeHandlers(createLocalBackendHandlerDeps());
 
-    const resUnapproved = await dispatchHandler(handlers, {
+    const resUnapproved = (await dispatchHandler(handlers, {
       type: 'LOCAL_BACKEND_EXECUTE_TOOL',
-      payload: { name: 'local_workspace_write', arguments: { path: 'a.txt', content: 'secret' }, approved: false },
-    }) as { ok: boolean };
+      payload: {
+        name: 'local_workspace_write',
+        arguments: { path: 'a.txt', content: 'secret' },
+        approved: false,
+      },
+    })) as { ok: boolean };
     expect(resUnapproved.ok).toBe(true);
 
-    const resApproved = await dispatchHandler(handlers, {
+    const resApproved = (await dispatchHandler(handlers, {
       type: 'LOCAL_BACKEND_EXECUTE_TOOL',
       payload: { name: 'mcp_github_list_issues', arguments: { repo: 'foo' }, approved: true },
-    }) as { ok: boolean };
+    })) as { ok: boolean };
     expect(resApproved.ok).toBe(true);
 
     expect(observedBodies).toEqual([
@@ -514,7 +579,9 @@ describe('entrypoints/background/local-backend-handlers diagnostic logging and a
       { name: 'mcp_github_list_issues', approved: true },
     ]);
 
-    const entries = diagnosticLogBuffer.snapshot().filter((e) => e.source === 'local-backend-handlers');
+    const entries = diagnosticLogBuffer
+      .snapshot()
+      .filter((e) => e.source === 'local-backend-handlers');
     expect(entries.map((e) => e.message)).toEqual([
       'tool start: local_workspace_write',
       'tool finished: local_workspace_write (ok)',
@@ -528,7 +595,8 @@ describe('entrypoints/background/local-backend-handlers diagnostic logging and a
 
   it('records failures for tool execution, MCP operations, context composition, and descriptor refresh callbacks', async () => {
     stubChromeStorageLocal({ aistudio_pp_local_backend_config: TEST_CONFIG });
-    const fetchMock = vi.fn()
+    const fetchMock = vi
+      .fn()
       .mockResolvedValueOnce(new Response('<html>502 Bad Gateway</html>', { status: 502 })) // execute tool
       .mockResolvedValueOnce(new Response('<html>500 Add Failed</html>', { status: 500 })) // mcp add
       .mockResolvedValueOnce(new Response('<html>500 Remove Failed</html>', { status: 500 })) // mcp remove
@@ -545,36 +613,48 @@ describe('entrypoints/background/local-backend-handlers diagnostic logging and a
     });
     const handlers = createLocalBackendRuntimeHandlers(deps);
 
-    expect(await dispatchHandler(handlers, {
-      type: 'LOCAL_BACKEND_EXECUTE_TOOL',
-      payload: { name: 'local_shell_exec', arguments: {}, approved: false },
-    })).toMatchObject({ ok: false });
+    expect(
+      await dispatchHandler(handlers, {
+        type: 'LOCAL_BACKEND_EXECUTE_TOOL',
+        payload: { name: 'local_shell_exec', arguments: {}, approved: false },
+      }),
+    ).toMatchObject({ ok: false });
 
-    expect(await dispatchHandler(handlers, {
-      type: 'LOCAL_BACKEND_MCP_ADD',
-      payload: { name: 'gh', headers: { Authorization: 'Bearer ghp_secret_token' } },
-    })).toMatchObject({ ok: false });
+    expect(
+      await dispatchHandler(handlers, {
+        type: 'LOCAL_BACKEND_MCP_ADD',
+        payload: { name: 'gh', headers: { Authorization: 'Bearer ghp_secret_token' } },
+      }),
+    ).toMatchObject({ ok: false });
 
-    expect(await dispatchHandler(handlers, {
-      type: 'LOCAL_BACKEND_MCP_REMOVE',
-      payload: { id: 'srv-1' },
-    })).toMatchObject({ ok: false });
+    expect(
+      await dispatchHandler(handlers, {
+        type: 'LOCAL_BACKEND_MCP_REMOVE',
+        payload: { id: 'srv-1' },
+      }),
+    ).toMatchObject({ ok: false });
 
-    expect(await dispatchHandler(handlers, {
-      type: 'LOCAL_BACKEND_MCP_REFRESH',
-      payload: { id: 'srv-1' },
-    })).toMatchObject({ ok: false });
+    expect(
+      await dispatchHandler(handlers, {
+        type: 'LOCAL_BACKEND_MCP_REFRESH',
+        payload: { id: 'srv-1' },
+      }),
+    ).toMatchObject({ ok: false });
 
-    expect(await dispatchHandler(handlers, {
-      type: 'COMPOSE_AISTUDIO_CONTEXT',
-    })).toMatchObject({ ok: false, error: 'context compose boom' });
+    expect(
+      await dispatchHandler(handlers, {
+        type: 'COMPOSE_AISTUDIO_CONTEXT',
+      }),
+    ).toMatchObject({ ok: false, error: 'context compose boom' });
 
     await dispatchHandler(handlers, {
       type: 'SAVE_LOCAL_BACKEND_CONFIG',
       payload: { model: 'gemini-helium' },
     });
 
-    const entries = diagnosticLogBuffer.snapshot().filter((e) => e.source === 'local-backend-handlers');
+    const entries = diagnosticLogBuffer
+      .snapshot()
+      .filter((e) => e.source === 'local-backend-handlers');
     const messages = entries.map((e) => e.message);
     expect(messages).toContain('tool execution failed: local_shell_exec');
     expect(messages).toContain('LOCAL_BACKEND_MCP_ADD failed');

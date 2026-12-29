@@ -4,7 +4,10 @@ import { normalizeBackgroundConfig } from './config';
 const STORAGE_KEY = 'deepseek_pp_background';
 
 export async function getBackgroundConfig(): Promise<BackgroundConfig | null> {
-  const data = await chrome.storage.local.get(STORAGE_KEY) as Record<string, Partial<BackgroundConfig> | undefined>;
+  const data = (await chrome.storage.local.get(STORAGE_KEY)) as Record<
+    string,
+    Partial<BackgroundConfig> | undefined
+  >;
   return normalizeBackgroundConfig(data[STORAGE_KEY]);
 }
 

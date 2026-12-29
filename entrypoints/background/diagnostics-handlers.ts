@@ -10,9 +10,7 @@ export interface DiagnosticsRuntimeHandlerDependencies {
 
 function sanitizeErrorDetail(error: unknown): string {
   const raw = error instanceof Error ? error.message : String(error);
-  return raw
-    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
-    .slice(0, 500);
+  return raw.replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]').slice(0, 500);
 }
 
 export function reportBackgroundError(code: string, error: unknown): void {

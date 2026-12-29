@@ -1,9 +1,4 @@
-import type {
-  Memory,
-  Skill,
-  SkillImportSource,
-  SystemPromptPreset,
-} from '../types';
+import type { Memory, Skill, SkillImportSource, SystemPromptPreset } from '../types';
 import type { ProjectContextState } from '../project/types';
 import type { SavedItemsState } from '../saved-items/types';
 import { SYNC_FILE_KEYS } from './contracts';
@@ -19,7 +14,8 @@ export interface SyncDataSnapshot {
 }
 
 export function serializeSyncDataSnapshot(snapshot: SyncDataSnapshot): SyncGenerationSourceFile[] {
-  if (!snapshot.projectContext) throw new Error('Project context is required for sync generation upload');
+  if (!snapshot.projectContext)
+    throw new Error('Project context is required for sync generation upload');
   if (!snapshot.savedItems) throw new Error('Saved items are required for sync generation upload');
   return [
     { key: SYNC_FILE_KEYS.memories, content: JSON.stringify(snapshot.memories) },
