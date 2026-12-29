@@ -1,23 +1,70 @@
 import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
 import {
+  accessSync,
+  chmodSync,
+  constants,
   copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 
 const CHROMIUM_BROWSERS = new Set(['chrome', 'edge']);
 
-const PYODIDE_ASSET_FILES = [
-  'pyodide.mjs',
-  'pyodide.asm.mjs',
-  'pyodide.asm.wasm',
-  'python_stdlib.zip',
-  'pyodide-lock.json',
-] as const;
+interface PyodidePackagePolicy {
+  assets?: Array<{ file?: unknown }>;
+}
+
+function readPyodideAssetAllowlist(policyPath: string): string[] {
+  let raw: string;
+  try {
+    raw = readFileSync(policyPath, 'utf8');
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Failed to read Pyodide package policy at ${policyPath}: ${detail}`);
+  }
+
+  let policy: PyodidePackagePolicy;
+  try {
+    policy = JSON.parse(raw) as PyodidePackagePolicy;
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`Invalid JSON in Pyodide package policy at ${policyPath}: ${detail}`);
+  }
+
+  if (!policy || !Array.isArray(policy.assets) || policy.assets.length === 0) {
+    throw new Error(`Pyodide package policy at ${policyPath} must define a non-empty assets array.`);
+  }
+
+  const files: string[] = [];
+  const seen = new Set<string>();
+  for (const entry of policy.assets) {
+    const file = entry?.file;
+    if (
+      typeof file !== 'string'
+      || file.length === 0
+      || file.includes('/')
+      || file.includes('\\')
+      || file === '.'
+      || file === '..'
+    ) {
+      throw new Error(`Invalid flat Pyodide asset filename in ${policyPath}: ${JSON.stringify(file)}`);
+    }
+    if (seen.has(file)) {
+      throw new Error(`Duplicate Pyodide asset filename "${file}" in ${policyPath}.`);
+    }
+    seen.add(file);
+    files.push(file);
+  }
+
+  return files;
+}
 
 function collectRelativeFiles(dir: string, baseDir = dir): string[] {
   if (!existsSync(dir)) return [];
@@ -33,12 +80,37 @@ function collectRelativeFiles(dir: string, baseDir = dir): string[] {
   return files.sort((a, b) => a.localeCompare(b));
 }
 
-function copyPyodideAssets(outDir: string): void {
-  const sourceDir = resolve('node_modules/pyodide');
+export function copyPyodideAssets(
+  outDir: string,
+  options: { sourceDir?: string; policyPath?: string } = {},
+): void {
+  const sourceDir = options.sourceDir ?? resolve('node_modules/pyodide');
+  const policyPath = options.policyPath ?? resolve('scripts/pyodide-package-policy.json');
+  const assetFiles = readPyodideAssetAllowlist(policyPath);
+
+  for (const file of assetFiles) {
+    const sourcePath = join(sourceDir, file);
+    try {
+      const stats = statSync(sourcePath);
+      if (!stats.isFile()) {
+        throw new Error('path is not a regular file');
+      }
+      accessSync(sourcePath, constants.R_OK);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `Missing or unreadable required Pyodide runtime asset "${file}" at ${sourcePath}: ${detail}`,
+      );
+    }
+  }
+
   const targetDir = join(outDir, 'pyodide');
+  rmSync(targetDir, { recursive: true, force: true });
   mkdirSync(targetDir, { recursive: true });
-  for (const file of PYODIDE_ASSET_FILES) {
-    copyFileSync(join(sourceDir, file), join(targetDir, file));
+  for (const file of assetFiles) {
+    const destPath = join(targetDir, file);
+    copyFileSync(join(sourceDir, file), destPath);
+    chmodSync(destPath, 0o644);
   }
 }
 

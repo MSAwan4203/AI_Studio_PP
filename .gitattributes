@@ -41,3 +41,7 @@
 *.eot       binary
 *.zip       binary
 *.pdf       binary
+
+# Exclude built dist artifacts from git archive source packages
+dist        export-ignore
+dist/**     export-ignore
