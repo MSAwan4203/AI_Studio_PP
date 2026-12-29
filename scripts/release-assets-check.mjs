@@ -26,6 +26,9 @@ const bundledSkillGroups = {
   ),
 };
 
+const DISALLOWED_BINARY_PATTERN = /\.(?:wasm|so|dll|exe|node)$/i;
+const LEGACY_DEEPSEEK_POW_WASM = 'deepseek/sha3_wasm_bg.wasm';
+
 const extensionZips = ['chrome', 'edge', 'firefox'].map((browser) => ({
   browser,
   path: resolve(distDir, `aistudio-plus-plus-${version}-${browser}.zip`),
@@ -51,6 +54,21 @@ for (const zip of extensionZips) {
   assertZipContains(zip.path, 'background.js', `${zip.browser} zip must contain background.js`);
   assertZipContains(zip.path, '_locales/en/messages.json', `${zip.browser} zip must contain English locale messages`);
   assertZipContains(zip.path, '_locales/zh_CN/messages.json', `${zip.browser} zip must contain Chinese locale messages`);
+  assertZipDoesNotContain(
+    zip.path,
+    LEGACY_DEEPSEEK_POW_WASM,
+    `${zip.browser} zip must not contain legacy ${LEGACY_DEEPSEEK_POW_WASM}`,
+  );
+  const undocumentedBinaries = readZipListing(zip.path).filter((entry) =>
+    !entry.endsWith('/')
+    && !entry.startsWith('pyodide/')
+    && DISALLOWED_BINARY_PATTERN.test(entry),
+  );
+  if (undocumentedBinaries.length > 0) {
+    failures.push(
+      `${zip.browser} zip contains undocumented binary asset(s) outside pyodide/: ${undocumentedBinaries.join(', ')}`,
+    );
+  }
   inspectPyodidePackage(zip.browser, zip.path);
   inspectBundledSkillPackage(zip.browser, zip.path);
 }
@@ -71,6 +89,7 @@ if (existsSync(sourceZip)) {
   );
   assertZipContains(sourceZip, 'package.json', 'source zip must contain package.json');
   assertZipContains(sourceZip, 'wxt.config.ts', 'source zip must contain wxt.config.ts');
+  assertZipContains(sourceZip, 'SOURCE_BUILD.md', 'source zip must contain SOURCE_BUILD.md');
   assertZipContains(
     sourceZip,
     `docs/releases/${version}.md`,
@@ -82,7 +101,21 @@ if (existsSync(sourceZip)) {
   assertZipDoesNotContain(sourceZip, 'node_modules/', 'source zip must not contain node_modules');
   assertZipDoesNotContain(sourceZip, 'dist/', 'source zip must not contain dist');
   assertZipDoesNotContain(sourceZip, 'bundled-skills/', 'source zip must not duplicate generated bundled Skill assets');
-  const sourcePyodidePayloads = readZipListing(sourceZip).filter((entry) =>
+  assertZipDoesNotContain(
+    sourceZip,
+    `public/${LEGACY_DEEPSEEK_POW_WASM}`,
+    `source zip must not contain legacy public/${LEGACY_DEEPSEEK_POW_WASM}`,
+  );
+  const sourceListing = readZipListing(sourceZip);
+  const sourceDisallowedBinaries = sourceListing.filter((entry) =>
+    !entry.endsWith('/') && DISALLOWED_BINARY_PATTERN.test(entry),
+  );
+  if (sourceDisallowedBinaries.length > 0) {
+    failures.push(
+      `source zip must not contain undocumented binary asset(s): ${sourceDisallowedBinaries.join(', ')}`,
+    );
+  }
+  const sourcePyodidePayloads = sourceListing.filter((entry) =>
     pyodidePolicy.assets.some(({ file }) =>
       entry === `pyodide/${file}` || entry.endsWith(`/pyodide/${file}`),
     ),

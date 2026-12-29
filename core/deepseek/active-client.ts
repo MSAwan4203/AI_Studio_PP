@@ -733,6 +733,7 @@ async function solvePowChallenge(
   try {
     return await solvePowChallengeLocally(challenge, wasmUrl, signal);
   } catch (err) {
+    if (err instanceof DeepSeekPowError) throw err;
     const localMessage = err instanceof Error ? err.message : String(err);
     throw new DeepSeekPowError(`DeepSeek PoW challenge failed: ${localMessage}`);
   }
