@@ -1,8 +1,4 @@
-import {
-  DEEPSEEK_BYPASS_HOOK_HEADER,
-  DEEPSEEK_WEB_ORIGIN,
-  DEEPSEEK_WEB_ROUTES,
-} from './contracts';
+import { DEEPSEEK_BYPASS_HOOK_HEADER, DEEPSEEK_WEB_ORIGIN, DEEPSEEK_WEB_ROUTES } from './contracts';
 
 export type DeepSeekWebRouteName = keyof typeof DEEPSEEK_WEB_ROUTES;
 export type DeepSeekHttpMethod = 'GET' | 'POST';
@@ -13,7 +9,7 @@ export const DEEPSEEK_AUGMENTABLE_WEB_ROUTES = [
   'regenerate',
 ] as const satisfies readonly DeepSeekWebRouteName[];
 
-export type DeepSeekAugmentableWebRoute = typeof DEEPSEEK_AUGMENTABLE_WEB_ROUTES[number];
+export type DeepSeekAugmentableWebRoute = (typeof DEEPSEEK_AUGMENTABLE_WEB_ROUTES)[number];
 
 const DEEPSEEK_AUGMENTABLE_WEB_ROUTE_SET = new Set<DeepSeekWebRouteName>(
   DEEPSEEK_AUGMENTABLE_WEB_ROUTES,
@@ -101,7 +97,10 @@ export function matchDeepSeekWebRoute(
 export function isDeepSeekAugmentableWebRoute(
   value: unknown,
 ): value is DeepSeekAugmentableWebRoute {
-  return typeof value === 'string' && DEEPSEEK_AUGMENTABLE_WEB_ROUTE_SET.has(value as DeepSeekWebRouteName);
+  return (
+    typeof value === 'string' &&
+    DEEPSEEK_AUGMENTABLE_WEB_ROUTE_SET.has(value as DeepSeekWebRouteName)
+  );
 }
 
 export function encodeDeepSeekRouteRequest(
@@ -172,10 +171,14 @@ export function encodeHistoryRequest(
   chatSessionId: string,
   clientHeaders: Record<string, string>,
 ): EncodedDeepSeekRequest {
-  return encodeDeepSeekRouteRequest('history', {
-    credentials: 'include',
-    headers: { accept: 'application/json', ...clientHeaders },
-  }, { searchParams: { chat_session_id: chatSessionId } });
+  return encodeDeepSeekRouteRequest(
+    'history',
+    {
+      credentials: 'include',
+      headers: { accept: 'application/json', ...clientHeaders },
+    },
+    { searchParams: { chat_session_id: chatSessionId } },
+  );
 }
 
 export function normalizeDeepSeekModelType(modelType: string | null): string {
@@ -188,14 +191,14 @@ export function normalizeDeepSeekModelType(modelType: string | null): string {
 
 export function normalizeDeepSeekMessageId(value: unknown): number | null {
   if (value === null || value === undefined || value === '') return null;
-  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xFFFFFFFF) {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffffff) {
     return value;
   }
   if (typeof value !== 'string') return null;
   const trimmed = value.trim();
   if (!/^\d+$/.test(trimmed)) return null;
   const parsed = Number(trimmed);
-  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 0xFFFFFFFF ? parsed : null;
+  return Number.isInteger(parsed) && parsed >= 0 && parsed <= 0xffffffff ? parsed : null;
 }
 
 export function buildDeepSeekWebSessionUrl(chatSessionId: string): string {

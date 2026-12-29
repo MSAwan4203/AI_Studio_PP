@@ -48,23 +48,37 @@ async function sendSseMessage<TParams extends Record<string, unknown> | undefine
   signal?: AbortSignal,
 ): Promise<McpJsonRpcResponse<TResult>> {
   await ensureMcpServerOriginPermission(server);
-  const sseResponse = await fetchWithTimeout(getMcpEndpointUrl(server), {
-    method: 'GET',
-    credentials: 'omit',
-    headers: {
-      accept: 'text/event-stream',
-      ...buildMcpRequestHeaders(server),
+  const sseResponse = await fetchWithTimeout(
+    getMcpEndpointUrl(server),
+    {
+      method: 'GET',
+      credentials: 'omit',
+      headers: {
+        accept: 'text/event-stream',
+        ...buildMcpRequestHeaders(server),
+      },
+      signal,
     },
-    signal,
-  }, timeoutMs);
+    timeoutMs,
+  );
 
   if (!sseResponse.ok || !sseResponse.body) {
-    throw new McpTransportError('mcp_sse_connect_failed', `MCP SSE connect failed with HTTP ${sseResponse.status}.`);
+    throw new McpTransportError(
+      'mcp_sse_connect_failed',
+      `MCP SSE connect failed with HTTP ${sseResponse.status}.`,
+    );
   }
 
   const reader = sseResponse.body.getReader();
   const decoder = new TextDecoder();
-  const postUrl = await readSseEndpoint(server, reader, decoder, timeoutMs, maxResponseBytes, signal);
+  const postUrl = await readSseEndpoint(
+    server,
+    reader,
+    decoder,
+    timeoutMs,
+    maxResponseBytes,
+    signal,
+  );
   await postSseMessage(server, postUrl, message, timeoutMs, signal);
 
   if (!('id' in message)) {
@@ -113,7 +127,10 @@ async function readSseEndpoint(
     }
   }
 
-  throw new McpTransportError('mcp_sse_endpoint_missing', 'MCP SSE stream did not provide a POST endpoint.');
+  throw new McpTransportError(
+    'mcp_sse_endpoint_missing',
+    'MCP SSE stream did not provide a POST endpoint.',
+  );
 }
 
 /**
@@ -159,19 +176,26 @@ async function postSseMessage(
   timeoutMs: number,
   signal?: AbortSignal,
 ): Promise<void> {
-  const response = await fetchWithTimeout(postUrl, {
-    method: 'POST',
-    credentials: 'omit',
-    headers: {
-      'content-type': 'application/json',
-      ...buildMcpRequestHeaders(server),
+  const response = await fetchWithTimeout(
+    postUrl,
+    {
+      method: 'POST',
+      credentials: 'omit',
+      headers: {
+        'content-type': 'application/json',
+        ...buildMcpRequestHeaders(server),
+      },
+      body: JSON.stringify(message),
+      signal,
     },
-    body: JSON.stringify(message),
-    signal,
-  }, timeoutMs);
+    timeoutMs,
+  );
 
   if (!response.ok) {
-    throw new McpTransportError('mcp_sse_post_failed', `MCP SSE POST failed with HTTP ${response.status}.`);
+    throw new McpTransportError(
+      'mcp_sse_post_failed',
+      `MCP SSE POST failed with HTTP ${response.status}.`,
+    );
   }
 }
 
@@ -206,7 +230,10 @@ async function readSseResponseFromReader<TResult>(
     }
   }
 
-  throw new McpTransportError('mcp_sse_response_missing', 'MCP SSE stream ended without a matching response.');
+  throw new McpTransportError(
+    'mcp_sse_response_missing',
+    'MCP SSE stream ended without a matching response.',
+  );
 }
 
 function throwIfSignalAborted(signal?: AbortSignal): void {

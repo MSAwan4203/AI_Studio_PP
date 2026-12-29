@@ -54,9 +54,9 @@ function createMockChrome() {
     storage: {
       local: {
         QUOTA_BYTES: 10_485_760,
-        get: vi.fn(async (key: string) => (
-          store.has(key) ? { [key]: structuredClone(store.get(key)) } : {}
-        )),
+        get: vi.fn(async (key: string) =>
+          store.has(key) ? { [key]: structuredClone(store.get(key)) } : {},
+        ),
         set: vi.fn(async (values: Record<string, unknown>) => {
           const changes: Record<string, chrome.storage.StorageChange> = {};
           for (const [key, value] of Object.entries(values)) {
@@ -176,7 +176,7 @@ describe('per-store TTL enforcement, prune-on-read, never mode, and clear', () =
       { ok: true, summary: 'fresh' },
       'manual_chat',
     );
-    expect((await getToolCallHistory())).toHaveLength(1);
+    expect(await getToolCallHistory()).toHaveLength(1);
     await clearToolCallHistory();
     expect(await getToolCallHistory()).toEqual([]);
   });
@@ -196,7 +196,8 @@ describe('per-store TTL enforcement, prune-on-read, never mode, and clear', () =
     });
 
     // Inject an expired record directly into storage.
-    const records = (mockChrome.store.get(USAGE_STORAGE_KEY) as Array<Record<string, unknown>>) ?? [];
+    const records =
+      (mockChrome.store.get(USAGE_STORAGE_KEY) as Array<Record<string, unknown>>) ?? [];
     records.push({
       ...records[0],
       id: 'expired-turn',

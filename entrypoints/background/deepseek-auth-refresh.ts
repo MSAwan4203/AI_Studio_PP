@@ -37,8 +37,6 @@ export async function refreshDeepSeekAuthFromTabs(
 
 function hasAuthToken(value: unknown): boolean {
   return Boolean(
-    value
-    && typeof value === 'object'
-    && (value as { hasToken?: unknown }).hasToken === true,
+    value && typeof value === 'object' && (value as { hasToken?: unknown }).hasToken === true,
   );
 }

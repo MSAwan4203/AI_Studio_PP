@@ -161,9 +161,7 @@ function notifyListeners(policy: RetentionPolicy): void {
   }
 }
 
-export function subscribeRetentionPolicy(
-  listener: (policy: RetentionPolicy) => void,
-): () => void {
+export function subscribeRetentionPolicy(listener: (policy: RetentionPolicy) => void): () => void {
   listeners.add(listener);
   const storageListener = (
     changes: Record<string, chrome.storage.StorageChange>,
@@ -179,10 +177,7 @@ export function subscribeRetentionPolicy(
   }
   return () => {
     listeners.delete(listener);
-    if (
-      hasStorageOnChanged &&
-      typeof chrome.storage?.onChanged?.removeListener === 'function'
-    ) {
+    if (hasStorageOnChanged && typeof chrome.storage?.onChanged?.removeListener === 'function') {
       chrome.storage.onChanged.removeListener(storageListener);
     }
   };

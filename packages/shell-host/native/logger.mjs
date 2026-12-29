@@ -6,7 +6,11 @@ const LOG_PREFIX = '[shell-mcp-host]';
 export const DEFAULT_MAX_LOG_BYTES = 5 * 1024 * 1024;
 
 function resolveMaxLogBytes(explicitMaxBytes) {
-  if (typeof explicitMaxBytes === 'number' && Number.isFinite(explicitMaxBytes) && explicitMaxBytes > 0) {
+  if (
+    typeof explicitMaxBytes === 'number' &&
+    Number.isFinite(explicitMaxBytes) &&
+    explicitMaxBytes > 0
+  ) {
     return Math.floor(explicitMaxBytes);
   }
   const envRaw = process.env.DPP_LOG_MAX_BYTES;
@@ -66,7 +70,9 @@ export function createHostLogger(logFile = process.env.DPP_LOG_FILE || '', optio
         `${new Date().toISOString()} ${LOG_PREFIX} started pid=${process.pid} platform=${platform()} node=${process.version}\n`,
       );
     } catch (error) {
-      process.stderr.write(`${LOG_PREFIX} failed to initialize log file ${logFile}: ${errorMessage(error)}\n`);
+      process.stderr.write(
+        `${LOG_PREFIX} failed to initialize log file ${logFile}: ${errorMessage(error)}\n`,
+      );
       logWriteFailureReported = true;
     }
   }
@@ -82,7 +88,9 @@ export function createHostLogger(logFile = process.env.DPP_LOG_FILE || '', optio
         appendWithRotation(`${new Date().toISOString()} ${LOG_PREFIX} ${line}\n`);
       } catch (error) {
         if (logWriteFailureReported) return;
-        process.stderr.write(`${LOG_PREFIX} failed to write log file ${logFile}: ${errorMessage(error)}\n`);
+        process.stderr.write(
+          `${LOG_PREFIX} failed to write log file ${logFile}: ${errorMessage(error)}\n`,
+        );
         logWriteFailureReported = true;
       }
     },

@@ -1,6 +1,13 @@
 import { DEFAULT_LOCALE, translate, type SupportedLocale } from '../i18n/background';
 import { getAllMemories } from './store';
-import type { JsonValue, MemoryType, ToolCall, ToolDescriptor, ToolProviderIdentity, ToolResult } from '../types';
+import type {
+  JsonValue,
+  MemoryType,
+  ToolCall,
+  ToolDescriptor,
+  ToolProviderIdentity,
+  ToolResult,
+} from '../types';
 import { previewMemoryImport } from './importer';
 
 export const MEMORY_IMPORT_TOOL_PROVIDER: ToolProviderIdentity = {
@@ -11,32 +18,45 @@ export const MEMORY_IMPORT_TOOL_PROVIDER: ToolProviderIdentity = {
 };
 
 export const MEMORY_IMPORT_TOOL_NAMES = ['memory_import_preview'] as const;
-export type MemoryImportToolName = typeof MEMORY_IMPORT_TOOL_NAMES[number];
+export type MemoryImportToolName = (typeof MEMORY_IMPORT_TOOL_NAMES)[number];
 
 export function isMemoryImportToolName(name: string): name is MemoryImportToolName {
   return (MEMORY_IMPORT_TOOL_NAMES as readonly string[]).includes(name);
 }
 
-export function createMemoryImportToolDescriptors(locale: SupportedLocale = DEFAULT_LOCALE): ToolDescriptor[] {
-  return [{
-    id: 'local:memory-import:memory_import_preview',
-    provider: MEMORY_IMPORT_TOOL_PROVIDER,
-    name: 'memory_import_preview',
-    invocationName: 'memory_import_preview',
-    title: translate(locale, 'tool.memoryImport.title'),
-    description: translate(locale, 'tool.memoryImport.description'),
-    inputSchema: {
-      type: 'object',
-      properties: {
-        content: { type: 'string', description: translate(locale, 'tool.memoryImport.contentDescription') },
-        defaultType: { type: 'string', description: translate(locale, 'tool.memoryImport.typeDescription') },
-        tags: { type: 'array', description: translate(locale, 'tool.memoryImport.tagsDescription') },
+export function createMemoryImportToolDescriptors(
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): ToolDescriptor[] {
+  return [
+    {
+      id: 'local:memory-import:memory_import_preview',
+      provider: MEMORY_IMPORT_TOOL_PROVIDER,
+      name: 'memory_import_preview',
+      invocationName: 'memory_import_preview',
+      title: translate(locale, 'tool.memoryImport.title'),
+      description: translate(locale, 'tool.memoryImport.description'),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          content: {
+            type: 'string',
+            description: translate(locale, 'tool.memoryImport.contentDescription'),
+          },
+          defaultType: {
+            type: 'string',
+            description: translate(locale, 'tool.memoryImport.typeDescription'),
+          },
+          tags: {
+            type: 'array',
+            description: translate(locale, 'tool.memoryImport.tagsDescription'),
+          },
+        },
+        required: ['content'],
+        additionalProperties: false,
       },
-      required: ['content'],
-      additionalProperties: false,
+      execution: { mode: 'auto', enabled: true, risk: 'low', maxResultBytes: 4096 },
     },
-    execution: { mode: 'auto', enabled: true, risk: 'low', maxResultBytes: 4096 },
-  }];
+  ];
 }
 
 export async function executeMemoryImportToolCall(
@@ -65,7 +85,9 @@ export async function executeMemoryImportToolCall(
       ok: true,
       name: call.name,
       provider: call.provider ?? MEMORY_IMPORT_TOOL_PROVIDER,
-      summary: translate(locale, 'tool.memoryImport.previewReady', { count: output.memories.length }),
+      summary: translate(locale, 'tool.memoryImport.previewReady', {
+        count: output.memories.length,
+      }),
       detail: translate(locale, 'tool.memoryImport.previewDetail', {
         duplicates: output.duplicates,
         rejected: output.rejected,

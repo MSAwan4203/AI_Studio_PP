@@ -1,6 +1,4 @@
-import type {
-  RuntimeMessageContext,
-} from '../../core/messaging/runtime-boundary';
+import type { RuntimeMessageContext } from '../../core/messaging/runtime-boundary';
 import {
   decodeBackgroundRuntimePayload,
   type BackgroundRuntimeDecodedPayload,
@@ -54,9 +52,7 @@ export function defineBackgroundPayloadRuntimeCommandHandler<
   });
 }
 
-export function defineDeepSeekPayloadRuntimeCommandHandler<
-  TType extends DeepSeekTypedCommandType,
->(
+export function defineDeepSeekPayloadRuntimeCommandHandler<TType extends DeepSeekTypedCommandType>(
   type: TType,
   handle: (
     payload: DeepSeekRuntimeDecodedPayload<TType>,
@@ -92,9 +88,7 @@ export function definePersistencePayloadRuntimeCommandHandler<
   });
 }
 
-export function defineToolPayloadRuntimeCommandHandler<
-  TType extends ToolTypedCommandType,
->(
+export function defineToolPayloadRuntimeCommandHandler<TType extends ToolTypedCommandType>(
   type: TType,
   handle: (
     payload: ToolRuntimeDecodedPayload<TType>,

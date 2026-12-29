@@ -63,9 +63,9 @@ beforeEach(() => {
     },
     storage: {
       local: {
-        get: vi.fn(async (key: string) => (
-          Object.prototype.hasOwnProperty.call(storage, key) ? { [key]: storage[key] } : {}
-        )),
+        get: vi.fn(async (key: string) =>
+          Object.prototype.hasOwnProperty.call(storage, key) ? { [key]: storage[key] } : {},
+        ),
         set: vi.fn(async (values: Record<string, unknown>) => {
           Object.assign(storage, values);
         }),
@@ -105,11 +105,7 @@ describe('DataSubPage retention UI', () => {
     await act(async () => {
       root = createRoot(container);
       root.render(
-        React.createElement(
-          I18nProvider,
-          null,
-          React.createElement(DataSubPage, { state }),
-        ),
+        React.createElement(I18nProvider, null, React.createElement(DataSubPage, { state })),
       );
     });
     await flushMicrotasks();

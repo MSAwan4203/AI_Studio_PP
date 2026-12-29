@@ -4,10 +4,7 @@ import {
   decodeArtifactRecord,
   decodeArtifactRecords,
 } from './schema';
-import {
-  IndexedDb,
-  type IndexedDbTransaction,
-} from '../persistence/indexeddb';
+import { IndexedDb, type IndexedDbTransaction } from '../persistence/indexeddb';
 import { getCategoryRetentionTtlMs } from '../privacy/retention-policy';
 
 // The IndexedDB version is the logical schema version x10 (the convention
@@ -24,9 +21,7 @@ const db = new IndexedDb(ARTIFACT_PERSISTENCE_CONTRACT.databaseName, [
 
 const artifacts = db.table(ARTIFACT_PERSISTENCE_CONTRACT.tableName);
 
-type LegacyArtifactSlot =
-  | { present: false }
-  | { present: true; value: unknown };
+type LegacyArtifactSlot = { present: false } | { present: true; value: unknown };
 
 let legacyMigrationPromise: Promise<void> | null = null;
 
@@ -48,7 +43,7 @@ export async function saveArtifact(input: {
     await readValidatedArtifactRecords(tx);
     await table.put(record);
     await pruneArtifactDb(tx, record.id, now, ttlMs);
-    if (!await table.get(record.id)) {
+    if (!(await table.get(record.id))) {
       throw new Error(`Artifact save did not retain record: ${record.id}`);
     }
   });
@@ -172,10 +167,7 @@ async function migrateLegacyArtifacts(): Promise<void> {
 
 async function readValidatedArtifactRecords(tx?: IndexedDbTransaction): Promise<ArtifactRecord[]> {
   const table = tx ? tx.table(ARTIFACT_PERSISTENCE_CONTRACT.tableName) : artifacts;
-  return decodeArtifactRecords(
-    await table.toArray() as unknown[],
-    'artifactDatabase',
-  );
+  return decodeArtifactRecords((await table.toArray()) as unknown[], 'artifactDatabase');
 }
 
 async function pruneArtifactDb(
@@ -194,19 +186,15 @@ async function pruneArtifactDb(
     if (cutoff !== null && record.id !== preserveId && record.createdAt < cutoff) continue;
     retainedIds.add(record.id);
   }
-  const staleIds = ordered
-    .map((record) => record.id)
-    .filter((id) => !retainedIds.has(id));
+  const staleIds = ordered.map((record) => record.id).filter((id) => !retainedIds.has(id));
   if (staleIds.length > 0) await table.bulkDelete(staleIds);
 }
 
 async function readLegacyArtifactSlot(): Promise<LegacyArtifactSlot> {
   const storage = getChromeLocalStorage();
   const key = ARTIFACT_PERSISTENCE_CONTRACT.legacyStorageKey;
-  const data = await storage.get(key) as Record<string, unknown>;
-  return Object.hasOwn(data, key)
-    ? { present: true, value: data[key] }
-    : { present: false };
+  const data = (await storage.get(key)) as Record<string, unknown>;
+  return Object.hasOwn(data, key) ? { present: true, value: data[key] } : { present: false };
 }
 
 async function removeLegacyArtifactSlotWithVerification(): Promise<void> {
@@ -232,11 +220,7 @@ async function removeLegacyArtifactSlotWithVerification(): Promise<void> {
 function getChromeLocalStorage(): chrome.storage.LocalStorageArea {
   try {
     const storage = chrome.storage?.local;
-    if (
-      !storage
-      || typeof storage.get !== 'function'
-      || typeof storage.remove !== 'function'
-    ) {
+    if (!storage || typeof storage.get !== 'function' || typeof storage.remove !== 'function') {
       throw new Error('chrome.storage.local is unavailable');
     }
     return storage;
@@ -265,10 +249,12 @@ async function assertCurrentArtifactDatabaseVersion(): Promise<void> {
 function sameStructuredValue(left: unknown, right: unknown): boolean {
   if (Object.is(left, right)) return true;
   if (Array.isArray(left) || Array.isArray(right)) {
-    return Array.isArray(left)
-      && Array.isArray(right)
-      && left.length === right.length
-      && left.every((item, index) => sameStructuredValue(item, right[index]));
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((item, index) => sameStructuredValue(item, right[index]))
+    );
   }
   if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
   const leftRecord = left as Record<string, unknown>;
@@ -282,11 +268,13 @@ function sameStructuredValue(left: unknown, right: unknown): boolean {
   const rightKeys = Object.keys(rightRecord)
     .filter((key) => rightRecord[key] !== undefined)
     .sort();
-  return leftKeys.length === rightKeys.length
-    && leftKeys.every((key, index) => (
-      key === rightKeys[index]
-      && sameStructuredValue(leftRecord[key], rightRecord[key])
-    ));
+  return (
+    leftKeys.length === rightKeys.length &&
+    leftKeys.every(
+      (key, index) =>
+        key === rightKeys[index] && sameStructuredValue(leftRecord[key], rightRecord[key]),
+    )
+  );
 }
 
 export { db };
