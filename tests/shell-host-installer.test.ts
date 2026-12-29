@@ -4,7 +4,14 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 // @ts-ignore - .mjs files have no type declarations; tested via runtime only
-import { createWrapper, detectLogFile, escapeShellValue, parseArgs } from '../packages/shell-host/lib/installer.mjs';
+import {
+  FIREFOX_EXTENSION_ID,
+  createNativeHostManifest,
+  createWrapper,
+  detectLogFile,
+  escapeShellValue,
+  parseArgs,
+} from '../packages/shell-host/lib/installer.mjs';
 
 const tempRoots: string[] = [];
 
@@ -148,5 +155,41 @@ describe('installer createWrapper backward compatibility', () => {
     const wrapperPath = createWrapper(hostPath, null);
     const content = readFileSync(wrapperPath, 'utf8');
     expect(content).not.toContain('DPP_LOG_FILE');
+  });
+});
+
+describe('installer createNativeHostManifest', () => {
+  const wrapperPath = '/tmp/shell-mcp-host';
+
+  it('uses the default Firefox extension ID when --extension-id is omitted', () => {
+    const manifest = createNativeHostManifest({ browser: 'firefox', extensionId: null }, wrapperPath);
+    expect(FIREFOX_EXTENSION_ID).toBe('aistudio-pp@local.extension');
+    expect(manifest.allowed_extensions).toEqual(['aistudio-pp@local.extension']);
+    expect(manifest.allowed_origins).toBeUndefined();
+  });
+
+  it('falls back to the default Firefox extension ID when --extension-id is whitespace', () => {
+    const manifest = createNativeHostManifest({ browser: 'firefox', extensionId: '   \t  ' }, wrapperPath);
+    expect(manifest.allowed_extensions).toEqual([FIREFOX_EXTENSION_ID]);
+  });
+
+  it('honors a trimmed --extension-id override for Firefox', () => {
+    const manifest = createNativeHostManifest(
+      { browser: 'firefox', extensionId: '  custom-signed@example.org  ' },
+      wrapperPath,
+    );
+    expect(manifest.allowed_extensions).toEqual(['custom-signed@example.org']);
+    expect(manifest.allowed_origins).toBeUndefined();
+  });
+
+  it('requires --extension-id and emits allowed_origins for Chrome, Chromium, and Edge', () => {
+    for (const browser of ['chrome', 'chromium', 'edge']) {
+      expect(() => createNativeHostManifest({ browser, extensionId: null }, wrapperPath))
+        .toThrow('--extension-id is required for Chrome/Edge/Chromium.');
+
+      const manifest = createNativeHostManifest({ browser, extensionId: 'abcdefghijklmnop' }, wrapperPath);
+      expect(manifest.allowed_origins).toEqual(['chrome-extension://abcdefghijklmnop/']);
+      expect(manifest.allowed_extensions).toBeUndefined();
+    }
   });
 });

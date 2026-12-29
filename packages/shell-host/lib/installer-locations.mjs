@@ -2,7 +2,7 @@ import { homedir, platform } from 'node:os';
 import { posix, resolve, win32 } from 'node:path';
 
 export const HOST_NAME = 'com.deepseek_pp.shell';
-export const FIREFOX_EXTENSION_ID = 'deepseek-pp@zhu1090093659.github';
+export const FIREFOX_EXTENSION_ID = 'aistudio-pp@local.extension';
 export const SUPPORTED_BROWSER_NAMES = ['chrome', 'chromium', 'edge', 'firefox'];
 
 const SUPPORTED_BROWSERS = new Set(SUPPORTED_BROWSER_NAMES);
@@ -88,7 +88,8 @@ export function createNativeHostManifest(args, wrapperPath) {
     type: 'stdio',
   };
   if (args.browser === 'firefox') {
-    manifest.allowed_extensions = [FIREFOX_EXTENSION_ID];
+    const extensionId = typeof args.extensionId === 'string' ? args.extensionId.trim() : '';
+    manifest.allowed_extensions = [extensionId || FIREFOX_EXTENSION_ID];
   } else {
     if (!args.extensionId) throw new Error('--extension-id is required for Chrome/Edge/Chromium.');
     manifest.allowed_origins = [`chrome-extension://${args.extensionId}/`];

@@ -88,7 +88,7 @@ Commands:
   uninstall            Remove the Shell Native Host manifest and installed host files
 
 Options:
-  --extension-id <id>  Chrome/Edge/Chromium extension ID
+  --extension-id <id>  Extension ID (required for Chrome/Edge/Chromium; optional override for Firefox)
   --browser <name>     Target browser: chrome, chromium, edge, firefox (default: chrome)
   --skip-officecli     Install only the Shell Native Host
   --force-officecli    Reinstall OfficeCLI even if a compatible binary exists

@@ -2,7 +2,7 @@ export const SHELL_HOST_CONTRACT = {
   nativeHost: 'com.deepseek_pp.shell',
   packageName: 'deepseek-pp-shell-host',
   nodeEngine: '>=18.17',
-  firefoxExtensionId: 'deepseek-pp@zhu1090093659.github',
+  firefoxExtensionId: 'aistudio-pp@local.extension',
   browsers: ['chrome', 'chromium', 'edge', 'firefox'],
   commands: ['install', 'status', 'uninstall'],
   initializedServer: { name: 'deepseek-pp-shell' },
