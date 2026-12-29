@@ -261,7 +261,10 @@ import {
 import { requiresCurrentToolAuthorizationSubject } from '../core/messaging/tool-runtime-contracts';
 import { createRuntimeCommandRegistry } from '../core/messaging/runtime-command-registry';
 import { createBootstrapRuntimeHandlers } from './background/bootstrap-handlers';
-import { createDiagnosticsRuntimeHandlers } from './background/diagnostics-handlers';
+import {
+  createDiagnosticsRuntimeHandlers,
+  reportBackgroundError,
+} from './background/diagnostics-handlers';
 import { createTrackedLocalStateMutationRunner } from './background/local-state-mutation-runner';
 import { createPersistenceMutationBindings } from './background/persistence-mutation-bindings';
 import { createPersistenceRuntimeHandlers } from './background/persistence-handlers';
@@ -1077,8 +1080,7 @@ async function ensureShellMcpCompatibility(server: McpServerConfig) {
 }
 
 function reportBackgroundStartupError(code: string, error: unknown) {
-  const detail = error instanceof Error ? error.message : String(error);
-  console.error(`[DeepSeek++] ${code}: ${detail}`, error);
+  reportBackgroundError(code, error);
 }
 
 function acknowledgeReportedSyncRecoveryFailure(error: unknown): void {

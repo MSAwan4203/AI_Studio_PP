@@ -1,3 +1,4 @@
+import { diagnosticLogBuffer } from '../../core/diagnostics/log-buffer';
 import {
   addLocalBackendMcpServer,
   executeLocalBackendTool,
@@ -22,6 +23,8 @@ import {
 } from '../../core/messaging/runtime-command-registry';
 import type { ToolCall, ToolResult } from '../../core/tool/types';
 
+const DIAGNOSTIC_SOURCE = 'local-backend-handlers';
+
 export interface LocalBackendRuntimeHandlerDependencies {
   composeAiStudioContext(): Promise<string>;
   executeExtensionToolCall(call: ToolCall): Promise<ToolResult>;
@@ -42,6 +45,43 @@ function asPlainRecord(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function sanitizeErrorDetail(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error);
+  return raw
+    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
+    .slice(0, 500);
+}
+
+function recordHandlerWarning(message: string, error: unknown): void {
+  diagnosticLogBuffer.record({
+    level: 'warn',
+    source: DIAGNOSTIC_SOURCE,
+    message,
+    details: sanitizeErrorDetail(error),
+  });
+}
+
+function recordHandlerError(message: string, error: unknown): void {
+  diagnosticLogBuffer.record({
+    level: 'error',
+    source: DIAGNOSTIC_SOURCE,
+    message,
+    details: sanitizeErrorDetail(error),
+  });
+}
+
+function summarizeLocalBackendToolResult(result: LocalBackendToolResultEvent): string {
+  const parts = [result.summary];
+  if (result.detail) {
+    parts.push(
+      result.detail
+        .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
+        .slice(0, 500),
+    );
+  }
+  return parts.join(' | ').slice(0, 600);
+}
+
 export function createLocalBackendRuntimeHandlers(
   dependencies: LocalBackendRuntimeHandlerDependencies,
 ): readonly RuntimeCommandHandler[] {
@@ -55,11 +95,19 @@ export function createLocalBackendRuntimeHandlers(
       decode: (message) => asPlainRecord(message.payload) as Partial<LocalBackendClientConfig>,
       async handle(patch, context) {
         const saved = await saveLocalBackendConfig(patch);
-        await dependencies.refreshToolDescriptors().catch(() => {});
+        await dependencies.refreshToolDescriptors().catch((error) => {
+          recordHandlerWarning('local_backend_refresh_tool_descriptors_failed', error);
+        });
         await Promise.all([
-          dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch(() => {}),
-          dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch(() => {}),
-          dependencies.broadcastChatAuthStatus(context.tabId).catch(() => {}),
+          dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch((error) => {
+            recordHandlerWarning('local_backend_broadcast_tool_descriptors_failed', error);
+          }),
+          dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch((error) => {
+            recordHandlerWarning('local_backend_broadcast_status_failed', error);
+          }),
+          dependencies.broadcastChatAuthStatus(context.tabId).catch((error) => {
+            recordHandlerWarning('local_backend_broadcast_chat_auth_failed', error);
+          }),
         ]);
         return saved;
       },
@@ -86,14 +134,27 @@ export function createLocalBackendRuntimeHandlers(
         if (!payload.name) {
           return { ok: false as const, error: 'Tool name is required.' };
         }
+        const isLocalBackendTool = payload.name.startsWith('local_') || payload.name.startsWith('mcp_');
         try {
-          const isLocalBackendTool = payload.name.startsWith('local_') || payload.name.startsWith('mcp_');
           if (isLocalBackendTool) {
+            const approved = payload.approved === true;
+            diagnosticLogBuffer.record({
+              level: 'info',
+              source: DIAGNOSTIC_SOURCE,
+              message: `tool start: ${payload.name}`,
+              details: `approved=${approved}`,
+            });
             const config = await getLocalBackendConfig();
             const result = await executeLocalBackendTool(config, {
               name: payload.name,
               arguments: payload.arguments,
-              approved: payload.approved === true,
+              approved,
+            });
+            diagnosticLogBuffer.record({
+              level: result.ok ? 'info' : 'warn',
+              source: DIAGNOSTIC_SOURCE,
+              message: `tool finished: ${result.name} (${result.ok ? 'ok' : 'error'})`,
+              details: summarizeLocalBackendToolResult(result),
             });
             return { ok: true as const, result };
           }
@@ -109,7 +170,9 @@ export function createLocalBackendRuntimeHandlers(
             extResult.ok
             && (payload.name.startsWith('memory_') || payload.name === 'skill_draft_create')
           ) {
-            await dependencies.broadcastStateUpdate?.().catch(() => {});
+            await dependencies.broadcastStateUpdate?.().catch((error) => {
+              recordHandlerWarning('local_backend_broadcast_state_failed', error);
+            });
           }
           const mapped: LocalBackendToolResultEvent = {
             callId: crypto.randomUUID(),
@@ -124,6 +187,7 @@ export function createLocalBackendRuntimeHandlers(
           };
           return { ok: true as const, result: mapped };
         } catch (error) {
+          recordHandlerError(`tool execution failed: ${payload.name}`, error);
           return {
             ok: false as const,
             error: error instanceof Error ? error.message : String(error),
@@ -139,13 +203,20 @@ export function createLocalBackendRuntimeHandlers(
         try {
           const config = await getLocalBackendConfig();
           const server = await addLocalBackendMcpServer(config, payload);
-          await dependencies.refreshToolDescriptors().catch(() => {});
+          await dependencies.refreshToolDescriptors().catch((error) => {
+            recordHandlerWarning('local_backend_refresh_tool_descriptors_failed', error);
+          });
           await Promise.all([
-            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch(() => {}),
-            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch(() => {}),
+            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch((error) => {
+              recordHandlerWarning('local_backend_broadcast_tool_descriptors_failed', error);
+            }),
+            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch((error) => {
+              recordHandlerWarning('local_backend_broadcast_status_failed', error);
+            }),
           ]);
           return { ok: true as const, server };
         } catch (error) {
+          recordHandlerError('LOCAL_BACKEND_MCP_ADD failed', error);
           return {
             ok: false as const,
             error: error instanceof Error ? error.message : String(error),
@@ -165,13 +236,20 @@ export function createLocalBackendRuntimeHandlers(
         try {
           const config = await getLocalBackendConfig();
           await removeLocalBackendMcpServer(config, payload.id);
-          await dependencies.refreshToolDescriptors().catch(() => {});
+          await dependencies.refreshToolDescriptors().catch((error) => {
+            recordHandlerWarning('local_backend_refresh_tool_descriptors_failed', error);
+          });
           await Promise.all([
-            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch(() => {}),
-            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch(() => {}),
+            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch((error) => {
+              recordHandlerWarning('local_backend_broadcast_tool_descriptors_failed', error);
+            }),
+            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch((error) => {
+              recordHandlerWarning('local_backend_broadcast_status_failed', error);
+            }),
           ]);
           return { ok: true as const };
         } catch (error) {
+          recordHandlerError(`LOCAL_BACKEND_MCP_REMOVE failed: ${payload.id}`, error);
           return {
             ok: false as const,
             error: error instanceof Error ? error.message : String(error),
@@ -191,13 +269,20 @@ export function createLocalBackendRuntimeHandlers(
         try {
           const config = await getLocalBackendConfig();
           const server = await refreshLocalBackendMcpServer(config, payload.id);
-          await dependencies.refreshToolDescriptors().catch(() => {});
+          await dependencies.refreshToolDescriptors().catch((error) => {
+            recordHandlerWarning('local_backend_refresh_tool_descriptors_failed', error);
+          });
           await Promise.all([
-            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch(() => {}),
-            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch(() => {}),
+            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch((error) => {
+              recordHandlerWarning('local_backend_broadcast_tool_descriptors_failed', error);
+            }),
+            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch((error) => {
+              recordHandlerWarning('local_backend_broadcast_status_failed', error);
+            }),
           ]);
           return { ok: true as const, server };
         } catch (error) {
+          recordHandlerError(`LOCAL_BACKEND_MCP_REFRESH failed: ${payload.id}`, error);
           return {
             ok: false as const,
             error: error instanceof Error ? error.message : String(error),
@@ -211,6 +296,7 @@ export function createLocalBackendRuntimeHandlers(
         const context = await dependencies.composeAiStudioContext();
         return { ok: true as const, context };
       } catch (error) {
+        recordHandlerError('COMPOSE_AISTUDIO_CONTEXT failed', error);
         return {
           ok: false as const,
           error: error instanceof Error ? error.message : String(error),

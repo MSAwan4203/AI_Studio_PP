@@ -586,6 +586,7 @@ export function createChatRuntimeService(
       }
     } catch (error) {
       if (!isExpectedCancellation(turn, activeTurn, generation)) {
+        dependencies.reportError('chat_turn_failed', error);
         const message = error instanceof Error ? error.message : String(error);
         emitChunk(turn, { text: '', done: true, error: message }, excludeTabId);
         if (
@@ -638,6 +639,7 @@ export function createChatRuntimeService(
       );
     } catch (error) {
       if (!isExpectedCancellation(turn, activeTurn, generation)) {
+        dependencies.reportError('chat_approval_resume_failed', error);
         const message = error instanceof Error ? error.message : String(error);
         emitChunk(turn, { text: '', done: true, error: message }, excludeTabId);
       }
