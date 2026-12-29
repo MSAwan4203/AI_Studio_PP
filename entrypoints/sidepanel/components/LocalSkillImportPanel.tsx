@@ -112,7 +112,7 @@ export default function LocalSkillImportPanel({ onImported, onCancel }: SkillImp
       description={t('sidepanel.localSkillImport.description')}
       closeLabel={t('common.close')}
       onCancel={onCancel}
-      inputRow={(
+      inputRow={
         <div className="flex gap-2">
           <input
             type="text"
@@ -141,86 +141,115 @@ export default function LocalSkillImportPanel({ onImported, onCancel }: SkillImp
             {t('common.preview')}
           </button>
         </div>
-      )}
+      }
       hintTags={LOCAL_HINT_TAGS}
       hasPreview={Boolean(preview)}
       sourceSummary={preview ? <SourceSummary preview={preview} /> : null}
-      selectionBar={preview ? (
-        <SkillImportSelectionBar
-          allSelected={allSelected}
-          selectAllLabel={t('sidepanel.localSkillImport.selectAll')}
-          clearSelectionLabel={t('sidepanel.localSkillImport.clearSelection')}
-          summaryText={t('sidepanel.localSkillImport.selectedSummary', {
-            selected: selectedCount,
-            total: preview.skills.length,
-            bytes: formatBytes(selectedBytes),
-          })}
-          onToggleAll={toggleAll}
-        />
-      ) : null}
-      previewRows={preview ? preview.skills.map((skill) => {
-        const blocked = Boolean(skill.importBlock);
-        const blockInstructions = skill.importBlock
-          ? getImportBlockInstructions(skill.importBlock, t)
-          : '';
-        return (
-          <SkillImportPreviewRow
-            key={skill.path}
-            skill={skill}
-            checked={selectedPaths.has(skill.path)}
-            disabled={blocked}
-            renamedBadgeLabel={t('sidepanel.localSkillImport.renamedBadge')}
-            resourceCountLabel={t('sidepanel.localSkillImport.resourceCount', { count: skill.includedFiles.length })}
-            extraTags={skill.scriptFiles.length > 0 ? (
-              <span className="ds-tag px-1.5 py-0.5 rounded-full">
-                {t('sidepanel.localSkillImport.scriptCount', { count: skill.scriptFiles.length })}
-              </span>
-            ) : null}
-            omittedFilesLabel={skill.omittedFiles.length > 0
-              ? t(
-                blocked
-                  ? 'sidepanel.localSkillImport.notBundledCount'
-                  : 'sidepanel.localSkillImport.omittedCount',
-                { count: skill.omittedFiles.length },
-              )
-              : undefined}
-            omittedFilesTitle={skill.omittedFiles.length > 0
-              ? t(
-                blocked
-                  ? 'sidepanel.localSkillImport.omittedUnavailableExplanation'
-                  : 'sidepanel.localSkillImport.omittedExplanation',
-                { count: skill.omittedFiles.length },
-              )
-              : undefined}
-            warningBlock={skill.importBlock ? (
-              <div className="mt-2 rounded-lg px-2.5 py-2 text-[10px] leading-relaxed" style={{ color: 'var(--ds-warning)', background: 'var(--ds-warning-bg)' }}>
-                <div className="font-medium">{t('sidepanel.localSkillImport.readerUnavailable')}</div>
-                <div className="mt-0.5">{blockInstructions}</div>
-                {skill.importBlock.detail && (
-                  <div className="mt-0.5 opacity-80">
-                    {t('sidepanel.localSkillImport.readerTechnicalDetail', { detail: skill.importBlock.detail })}
-                  </div>
-                )}
-              </div>
-            ) : null}
-            onToggle={() => togglePath(skill.path)}
+      selectionBar={
+        preview ? (
+          <SkillImportSelectionBar
+            allSelected={allSelected}
+            selectAllLabel={t('sidepanel.localSkillImport.selectAll')}
+            clearSelectionLabel={t('sidepanel.localSkillImport.clearSelection')}
+            summaryText={t('sidepanel.localSkillImport.selectedSummary', {
+              selected: selectedCount,
+              total: preview.skills.length,
+              bytes: formatBytes(selectedBytes),
+            })}
+            onToggleAll={toggleAll}
           />
-        );
-      }) : null}
+        ) : null
+      }
+      previewRows={
+        preview
+          ? preview.skills.map((skill) => {
+              const blocked = Boolean(skill.importBlock);
+              const blockInstructions = skill.importBlock
+                ? getImportBlockInstructions(skill.importBlock, t)
+                : '';
+              return (
+                <SkillImportPreviewRow
+                  key={skill.path}
+                  skill={skill}
+                  checked={selectedPaths.has(skill.path)}
+                  disabled={blocked}
+                  renamedBadgeLabel={t('sidepanel.localSkillImport.renamedBadge')}
+                  resourceCountLabel={t('sidepanel.localSkillImport.resourceCount', {
+                    count: skill.includedFiles.length,
+                  })}
+                  extraTags={
+                    skill.scriptFiles.length > 0 ? (
+                      <span className="ds-tag px-1.5 py-0.5 rounded-full">
+                        {t('sidepanel.localSkillImport.scriptCount', {
+                          count: skill.scriptFiles.length,
+                        })}
+                      </span>
+                    ) : null
+                  }
+                  omittedFilesLabel={
+                    skill.omittedFiles.length > 0
+                      ? t(
+                          blocked
+                            ? 'sidepanel.localSkillImport.notBundledCount'
+                            : 'sidepanel.localSkillImport.omittedCount',
+                          { count: skill.omittedFiles.length },
+                        )
+                      : undefined
+                  }
+                  omittedFilesTitle={
+                    skill.omittedFiles.length > 0
+                      ? t(
+                          blocked
+                            ? 'sidepanel.localSkillImport.omittedUnavailableExplanation'
+                            : 'sidepanel.localSkillImport.omittedExplanation',
+                          { count: skill.omittedFiles.length },
+                        )
+                      : undefined
+                  }
+                  warningBlock={
+                    skill.importBlock ? (
+                      <div
+                        className="mt-2 rounded-lg px-2.5 py-2 text-[10px] leading-relaxed"
+                        style={{ color: 'var(--ds-warning)', background: 'var(--ds-warning-bg)' }}
+                      >
+                        <div className="font-medium">
+                          {t('sidepanel.localSkillImport.readerUnavailable')}
+                        </div>
+                        <div className="mt-0.5">{blockInstructions}</div>
+                        {skill.importBlock.detail && (
+                          <div className="mt-0.5 opacity-80">
+                            {t('sidepanel.localSkillImport.readerTechnicalDetail', {
+                              detail: skill.importBlock.detail,
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    ) : null
+                  }
+                  onToggle={() => togglePath(skill.path)}
+                />
+              );
+            })
+          : null
+      }
       cancelLabel={t('common.cancel')}
       importLabel={t('sidepanel.localSkillImport.importSelected')}
       canImport={canImport}
       importing={state === 'importing'}
       onImport={runImport}
-      status={message ? (
-        <SkillImportStatusMessage
-          state={state}
-          message={message}
-          renamedNotice={result && result.renamed > 0
-            ? t('sidepanel.localSkillImport.renamedNotice', { count: result.renamed })
-            : null}
-        />
-      ) : null}
+      status={
+        message ? (
+          <SkillImportStatusMessage
+            state={state}
+            message={message}
+            renamedNotice={
+              result && result.renamed > 0
+                ? t('sidepanel.localSkillImport.renamedNotice', { count: result.renamed })
+                : null
+            }
+          />
+        ) : null
+      }
     />
   );
 }
@@ -235,9 +264,11 @@ function SourceSummary({ preview }: { preview: LocalSkillPreview }) {
   const sourceWarningSet = new Set(preview.warnings);
   const warnings = [
     ...preview.warnings,
-    ...preview.skills.flatMap((skill) => skill.warnings
-      .filter((warning) => !sourceWarningSet.has(warning) && !isGenericOmissionWarning(warning))
-      .map((warning) => `${skill.importName}: ${warning}`)),
+    ...preview.skills.flatMap((skill) =>
+      skill.warnings
+        .filter((warning) => !sourceWarningSet.has(warning) && !isGenericOmissionWarning(warning))
+        .map((warning) => `${skill.importName}: ${warning}`),
+    ),
   ].filter((warning) => !isGenericOmissionWarning(warning));
 
   return (
@@ -251,11 +282,20 @@ function SourceSummary({ preview }: { preview: LocalSkillPreview }) {
         </div>
       </div>
       <div className="grid grid-cols-2 gap-2 text-[11px]">
-        <SkillImportMeta label={t('sidepanel.localSkillImport.meta.skill')} value={String(preview.skills.length)} />
-        <SkillImportMeta label={t('sidepanel.localSkillImport.meta.mode')} value={t('sidepanel.localSkillImport.referencedMode')} />
+        <SkillImportMeta
+          label={t('sidepanel.localSkillImport.meta.skill')}
+          value={String(preview.skills.length)}
+        />
+        <SkillImportMeta
+          label={t('sidepanel.localSkillImport.meta.mode')}
+          value={t('sidepanel.localSkillImport.referencedMode')}
+        />
       </div>
       {omittedCount > 0 && (
-        <div className="rounded-lg px-3 py-2 text-[11px] leading-relaxed" style={{ color: 'var(--ds-info)', background: 'var(--ds-info-bg)' }}>
+        <div
+          className="rounded-lg px-3 py-2 text-[11px] leading-relaxed"
+          style={{ color: 'var(--ds-info)', background: 'var(--ds-info-bg)' }}
+        >
           {t(
             unavailableOmittedCount > 0
               ? 'sidepanel.localSkillImport.omittedUnavailableExplanation'
@@ -296,7 +336,9 @@ function formatImportBlockMessage(
     block.detail
       ? t('sidepanel.localSkillImport.readerTechnicalDetail', { detail: block.detail })
       : '',
-  ].filter(Boolean).join(' ');
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 function readLocalSkillImportBlock(value: unknown): LocalSkillImportBlock | null {
@@ -306,7 +348,8 @@ function readLocalSkillImportBlock(value: unknown): LocalSkillImportBlock | null
     candidate.code !== 'shell_host_update_required' &&
     candidate.code !== 'shell_reader_unavailable' &&
     candidate.code !== 'shell_discovery_failed'
-  ) return null;
+  )
+    return null;
   return {
     code: candidate.code,
     ...(typeof candidate.detail === 'string' && candidate.detail

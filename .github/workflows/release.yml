@@ -11,19 +11,23 @@ on:
         required: true
         type: string
 
-permissions:
-  contents: write
-  id-token: write
-  attestations: write
+permissions: {}
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: Build and publish release
+  build:
+    name: Build and verify release
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.release_meta.outputs.tag }}
+      version: ${{ steps.release_meta.outputs.version }}
+      has_notes: ${{ steps.release_meta.outputs.has_notes }}
+      tarball: ${{ steps.pack.outputs.tarball }}
 
     steps:
       - name: Checkout
@@ -33,6 +37,7 @@ jobs:
           fetch-depth: 0
 
       - name: Validate release ref
+        id: release_meta
         shell: bash
         env:
           INPUT_TAG: ${{ github.event.inputs.tag }}
@@ -50,22 +55,26 @@ jobs:
             exit 1
           fi
 
+          VERSION="${TAG#v}"
+          HAS_NOTES="false"
+          if [ -f "docs/releases/${VERSION}.md" ]; then
+            HAS_NOTES="true"
+          fi
+
+          {
+            echo "tag=$TAG"
+            echo "version=$VERSION"
+            echo "has_notes=$HAS_NOTES"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          registry-url: https://registry.npmjs.org
 
-      - name: Setup Go for actionlint
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-
-      - name: Install actionlint
-        run: |
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+      - name: Setup actionlint
+        uses: ./.github/actions/setup-actionlint
 
       - name: Install dependencies
         run: npm ci
@@ -73,14 +82,12 @@ jobs:
       - name: Run release quality gates
         run: npm run ci:quality
 
-      - name: Publish Shell Host npm package
+      - name: Verify release versions and packages
         shell: bash
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          INPUT_TAG: ${{ github.event.inputs.tag }}
+          TAG: ${{ steps.release_meta.outputs.tag }}
+          VERSION: ${{ steps.release_meta.outputs.version }}
         run: |
-          TAG="${INPUT_TAG:-${GITHUB_REF_NAME}}"
-          VERSION="${TAG#v}"
           ROOT_VERSION="$(node -p "require('./package.json').version")"
           SHELL_VERSION="$(node -p "require('./packages/shell-host/package.json').version")"
 
@@ -90,6 +97,96 @@ jobs:
           fi
           if [ "$SHELL_VERSION" != "$VERSION" ]; then
             echo "packages/shell-host/package.json version $SHELL_VERSION does not match release tag $TAG" >&2
+            exit 1
+          fi
+
+          mapfile -t ZIP_FILES < <(find dist -maxdepth 1 -type f -name '*.zip' | LC_ALL=C sort)
+          if [ "${#ZIP_FILES[@]}" -ne 4 ]; then
+            echo "Expected 4 zip packages in dist/, found ${#ZIP_FILES[@]}" >&2
+            printf '%s\n' "${ZIP_FILES[@]}" >&2
+            exit 1
+          fi
+
+          (
+            cd dist || exit 1
+            sha256sum "${ZIP_FILES[@]#dist/}" > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+
+      - name: Pack Shell Host npm tarball
+        id: pack
+        shell: bash
+        run: |
+          mkdir -p .release-artifacts/npm
+          npm pack --workspace packages/shell-host --pack-destination .release-artifacts/npm
+
+          mapfile -t TARBALLS < <(find .release-artifacts/npm -maxdepth 1 -type f -name '*.tgz' | sort)
+          if [ "${#TARBALLS[@]}" -ne 1 ]; then
+            echo "Expected 1 Shell Host tarball in .release-artifacts/npm, found ${#TARBALLS[@]}" >&2
+            printf '%s\n' "${TARBALLS[@]}" >&2
+            exit 1
+          fi
+
+          echo "tarball=$(basename "${TARBALLS[0]}")" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Shell Host tarball artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-shell-host-npm
+          path: .release-artifacts/npm/*.tgz
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload GitHub Release zip artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-extension-zips
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Upload release notes artifact
+        if: steps.release_meta.outputs.has_notes == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-notes
+          path: docs/releases/${{ steps.release_meta.outputs.version }}.md
+          if-no-files-found: error
+          retention-days: 1
+
+  publish-npm:
+    name: Publish Shell Host npm package
+    needs: build
+    runs-on: ubuntu-latest
+    environment: npm-release
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+
+      - name: Download Shell Host tarball artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: release-shell-host-npm
+          path: npm-artifact
+
+      - name: Publish Shell Host npm package
+        shell: bash
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TARBALL_NAME: ${{ needs.build.outputs.tarball }}
+        run: |
+          TARBALL="npm-artifact/${TARBALL_NAME}"
+          if [ ! -f "$TARBALL" ]; then
+            echo "Shell Host tarball not found: $TARBALL" >&2
             exit 1
           fi
 
@@ -123,26 +220,56 @@ jobs:
             exit 1
           fi
 
-          npm publish --workspace packages/shell-host --access public --provenance
+          npm publish "$TARBALL" --access public --provenance
           if ! wait_for_published_version 12; then
             echo "npm publish completed but registry does not expose deepseek-pp-shell-host@$VERSION" >&2
             exit 1
           fi
 
-      - name: Locate packages
+  publish-github-release:
+    name: Publish GitHub Release
+    needs:
+      - build
+      - publish-npm
+    runs-on: ubuntu-latest
+    environment: github-release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - name: Download GitHub Release zip artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: release-extension-zips
+          path: release-assets
+
+      - name: Download release notes artifact
+        if: needs.build.outputs.has_notes == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: release-notes
+          path: release-notes
+
+      - name: Verify release packages and checksums
         id: package
         shell: bash
         run: |
-          mapfile -t ZIP_FILES < <(find dist -maxdepth 1 -type f -name '*.zip' | LC_ALL=C sort)
+          mapfile -t ZIP_FILES < <(find release-assets -maxdepth 1 -type f -name '*.zip' | LC_ALL=C sort)
           if [ "${#ZIP_FILES[@]}" -ne 4 ]; then
-            echo "Expected 4 zip packages in dist/, found ${#ZIP_FILES[@]}" >&2
+            echo "Expected 4 zip packages in release-assets/, found ${#ZIP_FILES[@]}" >&2
             printf '%s\n' "${ZIP_FILES[@]}" >&2
             exit 1
           fi
 
+          if [ ! -f release-assets/SHA256SUMS ]; then
+            echo "Missing checksum manifest release-assets/SHA256SUMS" >&2
+            exit 1
+          fi
+
           (
-            cd dist || exit 1
-            sha256sum "${ZIP_FILES[@]#dist/}" > SHA256SUMS
+            cd release-assets || exit 1
             sha256sum -c SHA256SUMS
           )
 
@@ -161,37 +288,30 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+          VERSION: ${{ needs.build.outputs.version }}
+          HAS_NOTES: ${{ needs.build.outputs.has_notes }}
           ZIP_FILES: ${{ steps.package.outputs.zip_files }}
-          INPUT_TAG: ${{ github.event.inputs.tag }}
         run: |
-          TAG="${INPUT_TAG:-${GITHUB_REF_NAME}}"
-          VERSION="${TAG#v}"
-          TITLE="AI Studio++ ${VERSION}"
-          NOTES_FILE="docs/releases/${VERSION}.md"
-          PACKAGE_VERSION="$(node -p "require('./package.json').version")"
           mapfile -t RELEASE_FILES <<< "$ZIP_FILES"
-          if [ ! -f dist/SHA256SUMS ]; then
-            echo "Missing checksum manifest dist/SHA256SUMS" >&2
+          if [ ! -f release-assets/SHA256SUMS ]; then
+            echo "Missing checksum manifest release-assets/SHA256SUMS" >&2
             exit 1
           fi
-          RELEASE_FILES+=("dist/SHA256SUMS")
+          RELEASE_FILES+=("release-assets/SHA256SUMS")
 
-          if [ "$PACKAGE_VERSION" != "$VERSION" ]; then
-            echo "package.json version $PACKAGE_VERSION does not match release tag $TAG" >&2
-            exit 1
-          fi
+          TITLE="AI Studio++ ${VERSION}"
+          NOTES_FILE="release-notes/${VERSION}.md"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "${RELEASE_FILES[@]}" --clobber
           else
             create_args=("$TAG" "${RELEASE_FILES[@]}" --title "$TITLE")
-            if [ -f "$NOTES_FILE" ]; then
+            if [ "$HAS_NOTES" = "true" ] && [ -f "$NOTES_FILE" ]; then
               create_args+=(--notes-file "$NOTES_FILE")
             else
               create_args+=(--generate-notes)
-            fi
-            if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-              create_args+=(--target "$GITHUB_SHA")
             fi
             gh release create "${create_args[@]}"
           fi

@@ -17,8 +17,5 @@ export const TOOL_HISTORY_LEGACY_RECORD = {
 export const TOOL_HISTORY_STORAGE_REJECTED_STATES = {
   futureEnvelope: { version: 2, records: [] },
   corruptRow: [{ id: 'broken-history' }],
-  duplicateId: [
-    TOOL_HISTORY_LEGACY_RECORD,
-    { ...TOOL_HISTORY_LEGACY_RECORD },
-  ],
+  duplicateId: [TOOL_HISTORY_LEGACY_RECORD, { ...TOOL_HISTORY_LEGACY_RECORD }],
 } as const;

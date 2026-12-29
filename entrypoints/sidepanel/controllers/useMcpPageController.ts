@@ -61,9 +61,7 @@ export function useMcpPageController(t: Translator, confirm: Confirm) {
   const showBanner = useCallback((tone: Banner['tone'], text: string) => {
     if (dismissTimer.current) clearTimeout(dismissTimer.current);
     setBanner({ tone, text });
-    dismissTimer.current = tone === 'success'
-      ? setTimeout(() => setBanner(null), 4000)
-      : null;
+    dismissTimer.current = tone === 'success' ? setTimeout(() => setBanner(null), 4000) : null;
   }, []);
 
   const load = useCallback(async () => {
@@ -77,16 +75,19 @@ export function useMcpPageController(t: Translator, confirm: Confirm) {
       setCaches(snapshot.caches);
       setHistory(snapshot.history);
       setCapabilitySettings(snapshot.capabilitySettings);
-      const shouldSelectInitialServer = !selectionInitialized.current
-        && snapshot.servers.length > 0;
+      const shouldSelectInitialServer =
+        !selectionInitialized.current && snapshot.servers.length > 0;
       if (shouldSelectInitialServer) selectionInitialized.current = true;
       setSelectedId((current) => {
         if (current && snapshot.servers.some((server) => server.id === current)) return current;
-        return shouldSelectInitialServer ? snapshot.servers[0]?.id ?? null : null;
+        return shouldSelectInitialServer ? (snapshot.servers[0]?.id ?? null) : null;
       });
     } catch (error) {
       if (requestFence.current.isCurrent(generation)) {
-        showBanner('error', getRuntimeErrorMessage(error) || t('sidepanel.mcpPage.messages.loadFailed'));
+        showBanner(
+          'error',
+          getRuntimeErrorMessage(error) || t('sidepanel.mcpPage.messages.loadFailed'),
+        );
       }
     } finally {
       if (requestFence.current.isCurrent(generation)) setLoading(false);
@@ -97,9 +98,9 @@ export function useMcpPageController(t: Translator, confirm: Confirm) {
     void load();
     const reloadForRuntimeUpdate = (message: { type?: string }) => {
       if (
-        message.type === 'MCP_SERVERS_UPDATED'
-        || message.type === 'TOOL_DESCRIPTORS_UPDATED'
-        || message.type === 'TOOL_CALL_HISTORY_UPDATED'
+        message.type === 'MCP_SERVERS_UPDATED' ||
+        message.type === 'TOOL_DESCRIPTORS_UPDATED' ||
+        message.type === 'TOOL_CALL_HISTORY_UPDATED'
       ) {
         void load();
       }
@@ -125,11 +126,14 @@ export function useMcpPageController(t: Translator, confirm: Confirm) {
     setShowForm((visible) => !visible);
   }, [clearBanner]);
 
-  const startEdit = useCallback((server: McpServerConfig) => {
-    setEditing(server);
-    clearBanner();
-    setShowForm(true);
-  }, [clearBanner]);
+  const startEdit = useCallback(
+    (server: McpServerConfig) => {
+      setEditing(server);
+      clearBanner();
+      setShowForm(true);
+    },
+    [clearBanner],
+  );
 
   const cancelForm = useCallback(() => {
     setShowForm(false);
@@ -137,192 +141,245 @@ export function useMcpPageController(t: Translator, confirm: Confirm) {
     clearBanner();
   }, [clearBanner]);
 
-  const createPreset = useCallback(async (kind: McpPresetKind) => {
-    clearBanner();
-    if (!isMcpNativeMessagingSupported(platform)) {
-      showBanner('error', t('sidepanel.mcpPage.messages.nativeMessagingUnsupported'));
-      return;
-    }
-    const existing = findMcpPreset(servers, kind);
-    if (existing) {
-      setSelectedId(existing.id);
-      showBanner('info', t(kind === 'shell'
-        ? 'sidepanel.mcpPage.messages.shellExistsSelected'
-        : 'sidepanel.mcpPage.messages.multimodalExistsSelected'));
-      return;
-    }
-    try {
-      const server = await mcpToolsController.createServer(await getMcpPresetInput(kind));
-      setSelectedId(server.id);
-      showBanner('success', t(kind === 'shell'
-        ? 'sidepanel.mcpPage.messages.shellCreated'
-        : 'sidepanel.mcpPage.messages.multimodalCreated'));
-      await load();
-    } catch {
-      showBanner('error', t(kind === 'shell'
-        ? 'sidepanel.mcpPage.messages.shellCreateFailed'
-        : 'sidepanel.mcpPage.messages.multimodalCreateFailed'));
-    }
-  }, [clearBanner, load, platform, servers, showBanner, t]);
-
-  const saveServer = useCallback(async (payload: McpServerCreateInput) => {
-    const editingServer = editing
-      ? servers.find((server) => server.id === editing.id) ?? editing
-      : null;
-    const requestPayload = editingServer
-      ? { ...payload, allowlist: editingServer.allowlist }
-      : payload;
-    try {
-      if (editingServer) {
-        const saved = await mcpToolsController.updateServer(editingServer, requestPayload);
-        if (!saved) throw new Error('MCP server no longer exists.');
-      } else {
-        await mcpToolsController.createServer(requestPayload);
-      }
-      setShowForm(false);
-      setEditing(null);
+  const createPreset = useCallback(
+    async (kind: McpPresetKind) => {
       clearBanner();
-      await load();
-    } catch {
-      showBanner('error', t('sidepanel.mcpPage.messages.saveFailed'));
-    }
-  }, [clearBanner, editing, load, servers, showBanner, t]);
+      if (!isMcpNativeMessagingSupported(platform)) {
+        showBanner('error', t('sidepanel.mcpPage.messages.nativeMessagingUnsupported'));
+        return;
+      }
+      const existing = findMcpPreset(servers, kind);
+      if (existing) {
+        setSelectedId(existing.id);
+        showBanner(
+          'info',
+          t(
+            kind === 'shell'
+              ? 'sidepanel.mcpPage.messages.shellExistsSelected'
+              : 'sidepanel.mcpPage.messages.multimodalExistsSelected',
+          ),
+        );
+        return;
+      }
+      try {
+        const server = await mcpToolsController.createServer(await getMcpPresetInput(kind));
+        setSelectedId(server.id);
+        showBanner(
+          'success',
+          t(
+            kind === 'shell'
+              ? 'sidepanel.mcpPage.messages.shellCreated'
+              : 'sidepanel.mcpPage.messages.multimodalCreated',
+          ),
+        );
+        await load();
+      } catch {
+        showBanner(
+          'error',
+          t(
+            kind === 'shell'
+              ? 'sidepanel.mcpPage.messages.shellCreateFailed'
+              : 'sidepanel.mcpPage.messages.multimodalCreateFailed',
+          ),
+        );
+      }
+    },
+    [clearBanner, load, platform, servers, showBanner, t],
+  );
 
-  const removeServer = useCallback(async (server: McpServerConfig) => {
-    const approved = await confirm({
-      title: t('sidepanel.mcpPage.messages.deleteConfirm', { name: server.displayName }),
-      message: t('sidepanel.mcpPage.messages.deleteConfirm', { name: server.displayName }),
-      confirmLabel: t('common.delete'),
-      cancelLabel: t('common.cancel'),
-    });
-    if (!approved) return;
-    try {
-      await mcpToolsController.deleteServer(server.id);
-      setSelectedId((current) => current === server.id ? null : current);
-      await load();
-    } catch (error) {
-      showBanner('error', getRuntimeErrorMessage(error));
-    }
-  }, [confirm, load, showBanner, t]);
+  const saveServer = useCallback(
+    async (payload: McpServerCreateInput) => {
+      const editingServer = editing
+        ? (servers.find((server) => server.id === editing.id) ?? editing)
+        : null;
+      const requestPayload = editingServer
+        ? { ...payload, allowlist: editingServer.allowlist }
+        : payload;
+      try {
+        if (editingServer) {
+          const saved = await mcpToolsController.updateServer(editingServer, requestPayload);
+          if (!saved) throw new Error('MCP server no longer exists.');
+        } else {
+          await mcpToolsController.createServer(requestPayload);
+        }
+        setShowForm(false);
+        setEditing(null);
+        clearBanner();
+        await load();
+      } catch {
+        showBanner('error', t('sidepanel.mcpPage.messages.saveFailed'));
+      }
+    },
+    [clearBanner, editing, load, servers, showBanner, t],
+  );
 
-  const patchServer = useCallback(async (
-    server: McpServerConfig,
-    patch: Partial<McpServerConfig>,
-  ) => {
-    try {
-      const saved = await mcpToolsController.updateServer(server, patch);
-      if (!saved) throw new Error('MCP server no longer exists.');
-      await load();
-    } catch (error) {
-      showBanner('error', getRuntimeErrorMessage(error));
-    }
-  }, [load, showBanner]);
+  const removeServer = useCallback(
+    async (server: McpServerConfig) => {
+      const approved = await confirm({
+        title: t('sidepanel.mcpPage.messages.deleteConfirm', { name: server.displayName }),
+        message: t('sidepanel.mcpPage.messages.deleteConfirm', { name: server.displayName }),
+        confirmLabel: t('common.delete'),
+        cancelLabel: t('common.cancel'),
+      });
+      if (!approved) return;
+      try {
+        await mcpToolsController.deleteServer(server.id);
+        setSelectedId((current) => (current === server.id ? null : current));
+        await load();
+      } catch (error) {
+        showBanner('error', getRuntimeErrorMessage(error));
+      }
+    },
+    [confirm, load, showBanner, t],
+  );
+
+  const patchServer = useCallback(
+    async (server: McpServerConfig, patch: Partial<McpServerConfig>) => {
+      try {
+        const saved = await mcpToolsController.updateServer(server, patch);
+        if (!saved) throw new Error('MCP server no longer exists.');
+        await load();
+      } catch (error) {
+        showBanner('error', getRuntimeErrorMessage(error));
+      }
+    },
+    [load, showBanner],
+  );
 
   const setBusyState = useCallback((serverId: string, action: BusyAction | null) => {
     setBusy((current) => ({ ...current, [serverId]: action }));
   }, []);
 
-  const requestPermission = useCallback(async (server: McpServerConfig) => {
-    setBusyState(server.id, 'permission');
-    clearBanner();
-    try {
-      const result = await mcpToolsController.requestServerPermission(server);
-      if (result.ok) {
-        showBanner('success', t('sidepanel.mcpPage.messages.permissionGranted', {
-          origin: result.origin ?? t('sidepanel.mcpPage.localHost'),
-        }));
-      } else {
-        showBanner('error', result.error ?? t('sidepanel.mcpPage.messages.permissionDenied'));
+  const requestPermission = useCallback(
+    async (server: McpServerConfig) => {
+      setBusyState(server.id, 'permission');
+      clearBanner();
+      try {
+        const result = await mcpToolsController.requestServerPermission(server);
+        if (result.ok) {
+          showBanner(
+            'success',
+            t('sidepanel.mcpPage.messages.permissionGranted', {
+              origin: result.origin ?? t('sidepanel.mcpPage.localHost'),
+            }),
+          );
+        } else {
+          showBanner('error', result.error ?? t('sidepanel.mcpPage.messages.permissionDenied'));
+        }
+      } catch (error) {
+        showBanner('error', getRuntimeErrorMessage(error));
+      } finally {
+        setBusyState(server.id, null);
       }
-    } catch (error) {
-      showBanner('error', getRuntimeErrorMessage(error));
-    } finally {
-      setBusyState(server.id, null);
-    }
-  }, [clearBanner, setBusyState, showBanner, t]);
+    },
+    [clearBanner, setBusyState, showBanner, t],
+  );
 
-  const connectServer = useCallback(async (
-    server: McpServerConfig,
-    action: McpConnectionAction,
-  ) => {
-    setBusyState(server.id, action);
-    clearBanner();
-    try {
-      const cache = await mcpToolsController.connectServer(server, action);
-      setCaches((current) => ({ ...current, [server.id]: cache }));
-      if (cache.health.status === 'ready') {
-        showBanner('success', t('sidepanel.mcpPage.messages.connectionSuccess', {
-          tools: cache.health.toolCount,
-          latency: formatMilliseconds(cache.health.latencyMs),
-        }));
-      } else {
-        showBanner('error', cache.health.error ?? t('sidepanel.mcpPage.messages.connectionFailed'));
+  const connectServer = useCallback(
+    async (server: McpServerConfig, action: McpConnectionAction) => {
+      setBusyState(server.id, action);
+      clearBanner();
+      try {
+        const cache = await mcpToolsController.connectServer(server, action);
+        setCaches((current) => ({ ...current, [server.id]: cache }));
+        if (cache.health.status === 'ready') {
+          showBanner(
+            'success',
+            t('sidepanel.mcpPage.messages.connectionSuccess', {
+              tools: cache.health.toolCount,
+              latency: formatMilliseconds(cache.health.latencyMs),
+            }),
+          );
+        } else {
+          showBanner(
+            'error',
+            cache.health.error ?? t('sidepanel.mcpPage.messages.connectionFailed'),
+          );
+        }
+        await load();
+      } catch (error) {
+        if (error instanceof McpPermissionError) {
+          showBanner(
+            'error',
+            error.message !== 'MCP origin permission was denied.'
+              ? error.message
+              : t('sidepanel.mcpPage.messages.permissionRequired', {
+                  origin: error.origin ?? 'MCP Host',
+                }),
+          );
+        } else {
+          showBanner('error', getRuntimeErrorMessage(error));
+        }
+      } finally {
+        setBusyState(server.id, null);
       }
-      await load();
-    } catch (error) {
-      if (error instanceof McpPermissionError) {
-        showBanner('error', error.message !== 'MCP origin permission was denied.'
-          ? error.message
-          : t('sidepanel.mcpPage.messages.permissionRequired', {
-            origin: error.origin ?? 'MCP Host',
-          }));
-      } else {
+    },
+    [clearBanner, load, setBusyState, showBanner, t],
+  );
+
+  const toggleTool = useCallback(
+    async (server: McpServerConfig, tool: ToolDescriptor) => {
+      const selected = isMcpToolSelected(server, tool);
+      await patchServer(server, {
+        allowlist: nextMcpToolAllowlist(server.allowlist, tool, !selected),
+      });
+    },
+    [patchServer],
+  );
+
+  const setServerExposure = useCallback(
+    async (
+      server: McpServerConfig,
+      mode: McpCapabilityExposureMode,
+      pinnedDescriptorIds?: readonly string[],
+    ) => {
+      try {
+        const settings = await mcpToolsController.setServerExposure({
+          serverId: server.id,
+          mode,
+          pinnedDescriptorIds,
+        });
+        setCapabilitySettings(settings);
+      } catch (error) {
         showBanner('error', getRuntimeErrorMessage(error));
       }
-    } finally {
-      setBusyState(server.id, null);
-    }
-  }, [clearBanner, load, setBusyState, showBanner, t]);
+    },
+    [showBanner],
+  );
 
-  const toggleTool = useCallback(async (server: McpServerConfig, tool: ToolDescriptor) => {
-    const selected = isMcpToolSelected(server, tool);
-    await patchServer(server, {
-      allowlist: nextMcpToolAllowlist(server.allowlist, tool, !selected),
-    });
-  }, [patchServer]);
+  const updateCapabilitySettings = useCallback(
+    async (patch: McpCapabilitySettingsPatch) => {
+      try {
+        const settings = await mcpToolsController.updateCapabilitySettings(patch);
+        setCapabilitySettings(settings);
+      } catch (error) {
+        showBanner('error', getRuntimeErrorMessage(error));
+      }
+    },
+    [showBanner],
+  );
 
-  const setServerExposure = useCallback(async (
-    server: McpServerConfig,
-    mode: McpCapabilityExposureMode,
-    pinnedDescriptorIds?: readonly string[],
-  ) => {
-    try {
-      const settings = await mcpToolsController.setServerExposure({
-        serverId: server.id,
-        mode,
-        pinnedDescriptorIds,
-      });
-      setCapabilitySettings(settings);
-    } catch (error) {
-      showBanner('error', getRuntimeErrorMessage(error));
-    }
-  }, [showBanner]);
+  const togglePinnedTool = useCallback(
+    async (server: McpServerConfig, tool: ToolDescriptor) => {
+      const configured = capabilitySettings?.servers[server.id];
+      const pinned = new Set(configured?.pinnedDescriptorIds ?? []);
+      if (pinned.has(tool.id)) pinned.delete(tool.id);
+      else pinned.add(tool.id);
+      await setServerExposure(server, configured?.mode ?? 'direct', [...pinned]);
+    },
+    [capabilitySettings, setServerExposure],
+  );
 
-  const updateCapabilitySettings = useCallback(async (patch: McpCapabilitySettingsPatch) => {
-    try {
-      const settings = await mcpToolsController.updateCapabilitySettings(patch);
-      setCapabilitySettings(settings);
-    } catch (error) {
-      showBanner('error', getRuntimeErrorMessage(error));
-    }
-  }, [showBanner]);
-
-  const togglePinnedTool = useCallback(async (server: McpServerConfig, tool: ToolDescriptor) => {
-    const configured = capabilitySettings?.servers[server.id];
-    const pinned = new Set(configured?.pinnedDescriptorIds ?? []);
-    if (pinned.has(tool.id)) pinned.delete(tool.id);
-    else pinned.add(tool.id);
-    await setServerExposure(server, configured?.mode ?? 'direct', [...pinned]);
-  }, [capabilitySettings, setServerExposure]);
-
-  const selected = selectedId
-    ? servers.find((server) => server.id === selectedId) ?? null
-    : null;
+  const selected = selectedId ? (servers.find((server) => server.id === selectedId) ?? null) : null;
   const enabledCount = servers.filter((server) => server.enabled).length;
-  const toolCount = useMemo(() => servers.reduce(
-    (sum, server) => sum + countEnabledMcpTools(server, caches[server.id]?.descriptors ?? []),
-    0,
-  ), [caches, servers]);
+  const toolCount = useMemo(
+    () =>
+      servers.reduce(
+        (sum, server) => sum + countEnabledMcpTools(server, caches[server.id]?.descriptors ?? []),
+        0,
+      ),
+    [caches, servers],
+  );
 
   return {
     servers,

@@ -20,21 +20,27 @@ export const MCP_SERVER_IDS = {
   shell: 'contract-shell',
 } as const;
 
-const shellServer = createServer(MCP_SERVER_IDS.shell, {
-  kind: 'native_messaging',
-  nativeHost: 'com.deepseek.pp.shell',
-}, {
-  headers: [{ name: 'X-Contract', value: 'preserve' }],
-  secrets: [{
-    id: 'secret-contract-shell',
-    kind: 'bearer',
-    value: 'contract-secret-value',
-  }],
-  allowlist: {
-    mode: 'allow',
-    toolNames: ['shell_exec', 'shell_status', 'python_status', 'python_exec'],
+const shellServer = createServer(
+  MCP_SERVER_IDS.shell,
+  {
+    kind: 'native_messaging',
+    nativeHost: 'com.deepseek.pp.shell',
   },
-});
+  {
+    headers: [{ name: 'X-Contract', value: 'preserve' }],
+    secrets: [
+      {
+        id: 'secret-contract-shell',
+        kind: 'bearer',
+        value: 'contract-secret-value',
+      },
+    ],
+    allowlist: {
+      mode: 'allow',
+      toolNames: ['shell_exec', 'shell_status', 'python_status', 'python_exec'],
+    },
+  },
+);
 
 export const MCP_CACHE_DESCRIPTOR: ToolDescriptor = {
   id: createMcpDescriptorId(MCP_SERVER_IDS.shell, 'shell_status'),
@@ -121,13 +127,17 @@ export const MCP_STORAGE_V1_ADDITIVE_ROOT = {
 
 export const MCP_STORAGE_V1_STALE_CACHE = {
   ...MCP_STORAGE_V1,
-  toolCaches: [{
-    ...MCP_CACHE_ENTRY,
-    descriptors: [{
-      ...MCP_CACHE_DESCRIPTOR,
-      id: 'mcp:contract-shell:stale-shell-status',
-    }],
-  }],
+  toolCaches: [
+    {
+      ...MCP_CACHE_ENTRY,
+      descriptors: [
+        {
+          ...MCP_CACHE_DESCRIPTOR,
+          id: 'mcp:contract-shell:stale-shell-status',
+        },
+      ],
+    },
+  ],
 };
 
 export const MCP_STORAGE_V1_CORRUPT_SERVER = {
@@ -142,60 +152,70 @@ export const MCP_STORAGE_V2_ADDITIVE_ROOT = {
 
 export const MCP_STORAGE_V2_COLLIDING_CACHE = {
   ...MCP_STORAGE_V2,
-  toolCaches: [{
-    ...MCP_CACHE_ENTRY,
-    descriptors: [
-      {
-        ...MCP_CACHE_DESCRIPTOR,
-        id: createMcpDescriptorId(MCP_SERVER_IDS.shell, 'foo-bar'),
-        name: 'foo-bar',
-        invocationName: createMcpInvocationName(MCP_SERVER_IDS.shell, 'foo-bar'),
-        annotations: {
-          mcpServerId: MCP_SERVER_IDS.shell,
-          mcpToolName: 'foo-bar',
+  toolCaches: [
+    {
+      ...MCP_CACHE_ENTRY,
+      descriptors: [
+        {
+          ...MCP_CACHE_DESCRIPTOR,
+          id: createMcpDescriptorId(MCP_SERVER_IDS.shell, 'foo-bar'),
+          name: 'foo-bar',
+          invocationName: createMcpInvocationName(MCP_SERVER_IDS.shell, 'foo-bar'),
+          annotations: {
+            mcpServerId: MCP_SERVER_IDS.shell,
+            mcpToolName: 'foo-bar',
+          },
         },
-      },
-      {
-        ...MCP_CACHE_DESCRIPTOR,
-        id: createMcpDescriptorId(MCP_SERVER_IDS.shell, 'foo_bar'),
-        name: 'foo_bar',
-        invocationName: createMcpInvocationName(MCP_SERVER_IDS.shell, 'foo_bar'),
-        annotations: {
-          mcpServerId: MCP_SERVER_IDS.shell,
-          mcpToolName: 'foo_bar',
+        {
+          ...MCP_CACHE_DESCRIPTOR,
+          id: createMcpDescriptorId(MCP_SERVER_IDS.shell, 'foo_bar'),
+          name: 'foo_bar',
+          invocationName: createMcpInvocationName(MCP_SERVER_IDS.shell, 'foo_bar'),
+          annotations: {
+            mcpServerId: MCP_SERVER_IDS.shell,
+            mcpToolName: 'foo_bar',
+          },
         },
-      },
-    ],
-    health: { ...MCP_CACHE_ENTRY.health, toolCount: 2 },
-  }],
+      ],
+      health: { ...MCP_CACHE_ENTRY.health, toolCount: 2 },
+    },
+  ],
 };
 
 export const MCP_STORAGE_V2_FORGED_CACHE_ANNOTATION = {
   ...MCP_STORAGE_V2,
-  toolCaches: [{
-    ...MCP_CACHE_ENTRY,
-    descriptors: [{
-      ...MCP_CACHE_DESCRIPTOR,
-      annotations: {
-        ...MCP_CACHE_DESCRIPTOR.annotations,
-        mcpToolName: 'shell_exec',
-      },
-    }],
-  }],
+  toolCaches: [
+    {
+      ...MCP_CACHE_ENTRY,
+      descriptors: [
+        {
+          ...MCP_CACHE_DESCRIPTOR,
+          annotations: {
+            ...MCP_CACHE_DESCRIPTOR.annotations,
+            mcpToolName: 'shell_exec',
+          },
+        },
+      ],
+    },
+  ],
 };
 
 export const MCP_STORAGE_V2_FORGED_CACHE_TRANSPORT = {
   ...MCP_STORAGE_V2,
-  toolCaches: [{
-    ...MCP_CACHE_ENTRY,
-    descriptors: [{
-      ...MCP_CACHE_DESCRIPTOR,
-      provider: {
-        ...MCP_CACHE_DESCRIPTOR.provider,
-        transport: 'http',
-      },
-    }],
-  }],
+  toolCaches: [
+    {
+      ...MCP_CACHE_ENTRY,
+      descriptors: [
+        {
+          ...MCP_CACHE_DESCRIPTOR,
+          provider: {
+            ...MCP_CACHE_DESCRIPTOR.provider,
+            transport: 'http',
+          },
+        },
+      ],
+    },
+  ],
 };
 
 export const MCP_STORAGE_FUTURE_ROOT = {
@@ -214,12 +234,14 @@ export const MCP_STORAGE_FUTURE_SERVER = {
 
 export const MCP_STORAGE_FUTURE_TRANSPORT = {
   ...MCP_STORAGE_V2,
-  servers: MCP_STORAGE_V2.servers.map((server, index) => index === 0
-    ? {
-        ...server,
-        transport: { kind: 'websocket', url: 'wss://future.example.test/mcp' },
-      }
-    : server),
+  servers: MCP_STORAGE_V2.servers.map((server, index) =>
+    index === 0
+      ? {
+          ...server,
+          transport: { kind: 'websocket', url: 'wss://future.example.test/mcp' },
+        }
+      : server,
+  ),
 };
 
 export const MCP_STORAGE_CORRUPT_SERVER = {
@@ -234,12 +256,14 @@ export const MCP_STORAGE_DUPLICATE_SERVER = {
 
 export const MCP_STORAGE_ORPHAN_CACHE = {
   ...MCP_STORAGE_V2,
-  toolCaches: [{
-    ...MCP_CACHE_ENTRY,
-    serverId: 'missing-server',
-    descriptors: [],
-    health: { ...MCP_CACHE_ENTRY.health, serverId: 'missing-server', toolCount: 0 },
-  }],
+  toolCaches: [
+    {
+      ...MCP_CACHE_ENTRY,
+      serverId: 'missing-server',
+      descriptors: [],
+      health: { ...MCP_CACHE_ENTRY.health, serverId: 'missing-server', toolCount: 0 },
+    },
+  ],
 };
 
 function createServer(
