@@ -22,7 +22,10 @@ export type {
 export const OFFICIAL_API_CHAT_CONFIG_STORAGE_KEY = 'deepseek_pp_official_api_chat_config';
 
 export async function getOfficialApiChatConfig(): Promise<OfficialApiChatConfig> {
-  const data = await chrome.storage.local.get(OFFICIAL_API_CHAT_CONFIG_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(OFFICIAL_API_CHAT_CONFIG_STORAGE_KEY)) as Record<
+    string,
+    unknown
+  >;
   return normalizeOfficialApiChatConfig(data[OFFICIAL_API_CHAT_CONFIG_STORAGE_KEY]);
 }
 
@@ -40,9 +43,10 @@ export function normalizeOfficialApiChatConfig(value: unknown): OfficialApiChatC
   return {
     model,
     thinking,
-    reasoningEffort: thinking === 'enabled'
-      ? normalizeReasoningEffort(object.reasoningEffort)
-      : DEFAULT_OFFICIAL_API_CHAT_CONFIG.reasoningEffort,
+    reasoningEffort:
+      thinking === 'enabled'
+        ? normalizeReasoningEffort(object.reasoningEffort)
+        : DEFAULT_OFFICIAL_API_CHAT_CONFIG.reasoningEffort,
   };
 }
 

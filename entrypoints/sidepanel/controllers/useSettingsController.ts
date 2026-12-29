@@ -13,10 +13,7 @@ import {
   clampPetSize,
   normalizePetConfig,
 } from '../../../core/pet/config';
-import {
-  DEFAULT_MCP_REQUEST_TIMEOUT_MS,
-  clampMcpRequestTimeout,
-} from '../../../core/mcp/config';
+import { DEFAULT_MCP_REQUEST_TIMEOUT_MS, clampMcpRequestTimeout } from '../../../core/mcp/config';
 import type {
   BackgroundConfig,
   GDriveSyncConfig,
@@ -125,7 +122,8 @@ const DEFAULT_BACKGROUND_CONFIG: BackgroundConfig = {
 
 export type ApiKeyStatus = 'idle' | 'saving' | 'clearing' | 'success' | 'error';
 export type MultimodalStatus = 'idle' | 'saving' | 'clearing' | 'success' | 'error';
-export type SyncStatus = 'idle' | 'testing' | 'uploading' | 'downloading' | 'success' | 'warning' | 'error';
+export type SyncStatus =
+  'idle' | 'testing' | 'uploading' | 'downloading' | 'success' | 'warning' | 'error';
 type ActiveSyncStatus = Extract<SyncStatus, 'testing' | 'uploading' | 'downloading'>;
 
 class CommittedRemoteSyncWarning extends Error {
@@ -165,15 +163,20 @@ function settingsLoadFallback<T>(label: string, fallback: T): (error: unknown) =
 export function useSettingsController() {
   // --- shared / general ---
   const [memoryCount, setMemoryCount] = useState(0);
-  const [profileCounts, setProfileCounts] = useState<ProfileBackupCounts>(createEmptyProfileBackupCounts);
+  const [profileCounts, setProfileCounts] = useState<ProfileBackupCounts>(
+    createEmptyProfileBackupCounts,
+  );
   const [backupBusy, setBackupBusy] = useState(false);
-  const [pendingBackupRestore, setPendingBackupRestore] = useState<PendingBackupRestore | null>(null);
+  const [pendingBackupRestore, setPendingBackupRestore] = useState<PendingBackupRestore | null>(
+    null,
+  );
   const [version, setVersion] = useState('');
   const [modelType, setModelTypeState] = useState<ModelType>(null);
   const [chatEnabled, setChatEnabledState] = useState(false);
   // null = not yet loaded; the settings page only renders this sub-page after
   // loading completes, so the toggle never shows a stale default.
-  const [floatingChatRuntimeState, setFloatingChatRuntimeState] = useState<FloatingChatRuntimeState | null>(null);
+  const [floatingChatRuntimeState, setFloatingChatRuntimeState] =
+    useState<FloatingChatRuntimeState | null>(null);
   const [floatingChatMessage, setFloatingChatMessage] = useState('');
   const [loading, setLoading] = useState(true);
 
@@ -184,7 +187,8 @@ export function useSettingsController() {
   const [apiKeyMessage, setApiKeyMessage] = useState('');
 
   // --- multimodal ---
-  const [multimodalConfigured, setMultimodalConfigured] = useState<MultimodalSettingsStatus>(DEFAULT_MULTIMODAL);
+  const [multimodalConfigured, setMultimodalConfigured] =
+    useState<MultimodalSettingsStatus>(DEFAULT_MULTIMODAL);
   const [openaiApiKeyInput, setOpenaiApiKeyInput] = useState('');
   const [geminiApiKeyInput, setGeminiApiKeyInput] = useState('');
   const [openaiImageModel, setOpenaiImageModel] = useState('gpt-4.1-mini');
@@ -257,23 +261,24 @@ export function useSettingsController() {
   }, []);
 
   const applySyncSnapshot = useCallback((config: SyncConfig, revision: number | null) => {
-    const next = revision === null
-      ? config
-      : { ...config, schemaVersion: 1 as const, revision };
+    const next = revision === null ? config : { ...config, schemaVersion: 1 as const, revision };
     syncConfigRef.current = next;
     syncRevisionRef.current = revision;
     syncFormVersionRef.current += 1;
     setSyncConfig(next);
   }, []);
 
-  const loadSyncConfigValue = useCallback((value: unknown) => {
-    if (value === null) {
-      applySyncSnapshot({ ...DEFAULT_WEBDAV_CONFIG }, null);
-      return;
-    }
-    const record = decodeStoredSyncConfig(value);
-    applySyncSnapshot(record.config, record.revision);
-  }, [applySyncSnapshot]);
+  const loadSyncConfigValue = useCallback(
+    (value: unknown) => {
+      if (value === null) {
+        applySyncSnapshot({ ...DEFAULT_WEBDAV_CONFIG }, null);
+        return;
+      }
+      const record = decodeStoredSyncConfig(value);
+      applySyncSnapshot(record.config, record.revision);
+    },
+    [applySyncSnapshot],
+  );
 
   const refreshProfileCounts = useCallback(async () => {
     try {
@@ -290,7 +295,19 @@ export function useSettingsController() {
     let cancelled = false;
     const initialPetLoadGeneration = ++petLoadGenerationRef.current;
     (async () => {
-      const [chatOn, floatingState, keyStatus, mmStatus, counts, cfg, syncCfg, modelType, bgCfg, petCfg, mcpRequestTimeout] = await Promise.all([
+      const [
+        chatOn,
+        floatingState,
+        keyStatus,
+        mmStatus,
+        counts,
+        cfg,
+        syncCfg,
+        modelType,
+        bgCfg,
+        petCfg,
+        mcpRequestTimeout,
+      ] = await Promise.all([
         getChatEnabled().catch((error) => {
           console.error('AI Studio++ failed to read sidepanel chat setting', error);
           return false;
@@ -299,28 +316,33 @@ export function useSettingsController() {
           if (!cancelled) setFloatingChatMessage(getRuntimeErrorMessage(error));
           return null;
         }),
-        sidepanelRuntimeClient.request({ type: 'GET_DEEPSEEK_API_KEY_STATUS' })
+        sidepanelRuntimeClient
+          .request({ type: 'GET_DEEPSEEK_API_KEY_STATUS' })
           .catch(settingsLoadFallback('DeepSeek API key status', undefined)),
-        sidepanelRuntimeClient.request({ type: 'GET_MULTIMODAL_SETTINGS_STATUS' })
+        sidepanelRuntimeClient
+          .request({ type: 'GET_MULTIMODAL_SETTINGS_STATUS' })
           .catch(settingsLoadFallback('multimodal status', undefined)),
-        sidepanelRuntimeClient.request({ type: 'GET_PROFILE_BACKUP_COUNTS' })
+        sidepanelRuntimeClient
+          .request({ type: 'GET_PROFILE_BACKUP_COUNTS' })
           .catch(settingsLoadFallback('profile counts', createEmptyProfileBackupCounts())),
-        sidepanelRuntimeClient.request(
-          { type: 'GET_CONFIG' },
-          { decode: decodeRuntimeConfigResponse },
-        )
+        sidepanelRuntimeClient
+          .request({ type: 'GET_CONFIG' }, { decode: decodeRuntimeConfigResponse })
           .catch(settingsLoadFallback('extension version', undefined)),
         settingsSyncRuntimeController.getConfig().catch((error) => ({
           ok: false,
           error: getRuntimeErrorMessage(error),
         })),
-        sidepanelRuntimeClient.request({ type: 'GET_MODEL_TYPE' })
+        sidepanelRuntimeClient
+          .request({ type: 'GET_MODEL_TYPE' })
           .catch(settingsLoadFallback('model type', null)),
-        sidepanelRuntimeClient.request({ type: 'GET_BACKGROUND' })
+        sidepanelRuntimeClient
+          .request({ type: 'GET_BACKGROUND' })
           .catch(settingsLoadFallback('background', null)),
-        sidepanelRuntimeClient.request({ type: 'GET_PET' })
+        sidepanelRuntimeClient
+          .request({ type: 'GET_PET' })
           .catch(settingsLoadFallback('pet', null)),
-        sidepanelRuntimeClient.request({ type: 'GET_MCP_REQUEST_TIMEOUT' })
+        sidepanelRuntimeClient
+          .request({ type: 'GET_MCP_REQUEST_TIMEOUT' })
           .catch(settingsLoadFallback('MCP request timeout', undefined)),
       ]);
       if (cancelled) return;
@@ -329,9 +351,10 @@ export function useSettingsController() {
       setApiKeyConfigured((keyStatus as { configured?: boolean } | undefined)?.configured === true);
       const mm = mmStatus as ({ ok?: boolean } & MultimodalSettingsStatus) | undefined;
       if (mm?.ok) syncMultimodalStatus(mm);
-      const normalizedCounts = counts && typeof counts === 'object' && typeof counts.memories === 'number'
-        ? counts
-        : createEmptyProfileBackupCounts();
+      const normalizedCounts =
+        counts && typeof counts === 'object' && typeof counts.memories === 'number'
+          ? counts
+          : createEmptyProfileBackupCounts();
       setProfileCounts(normalizedCounts);
       setMemoryCount(normalizedCounts.memories);
       setVersion(cfg && 'version' in cfg ? cfg.version : '');
@@ -367,9 +390,11 @@ export function useSettingsController() {
         petLoadGenerationRef.current += 1;
         syncPetState(normalizePetConfig(message.config));
       }
-      if (message.type === 'MCP_REQUEST_TIMEOUT_UPDATED'
-        && typeof message.requestTimeoutMs === 'number'
-        && Number.isFinite(message.requestTimeoutMs)) {
+      if (
+        message.type === 'MCP_REQUEST_TIMEOUT_UPDATED' &&
+        typeof message.requestTimeoutMs === 'number' &&
+        Number.isFinite(message.requestTimeoutMs)
+      ) {
         setMcpRequestTimeoutMs(clampMcpRequestTimeout(message.requestTimeoutMs));
       }
     };
@@ -409,11 +434,7 @@ export function useSettingsController() {
 
   // --- deepseek api key ---
   const handleSaveApiKey = useCallback(
-    async (labels: {
-      apiKeyRequired: string;
-      saveFailed: string;
-      apiKeySaved: string;
-    }) => {
+    async (labels: { apiKeyRequired: string; saveFailed: string; apiKeySaved: string }) => {
       const apiKey = apiKeyInput.trim();
       if (!apiKey) {
         setApiKeyStatus('error');
@@ -443,23 +464,20 @@ export function useSettingsController() {
     [apiKeyInput, chatEnabled],
   );
 
-  const handleClearApiKey = useCallback(
-    async (clearFailed: string, apiKeyCleared: string) => {
-      setApiKeyStatus('clearing');
-      setApiKeyMessage('');
-      try {
-        await sidepanelRuntimeClient.request({ type: 'CLEAR_DEEPSEEK_API_KEY' });
-        setApiKeyConfigured(false);
-        setApiKeyInput('');
-        setApiKeyStatus('success');
-        setApiKeyMessage(apiKeyCleared);
-      } catch (error) {
-        setApiKeyStatus('error');
-        setApiKeyMessage(error instanceof Error ? error.message : clearFailed);
-      }
-    },
-    [],
-  );
+  const handleClearApiKey = useCallback(async (clearFailed: string, apiKeyCleared: string) => {
+    setApiKeyStatus('clearing');
+    setApiKeyMessage('');
+    try {
+      await sidepanelRuntimeClient.request({ type: 'CLEAR_DEEPSEEK_API_KEY' });
+      setApiKeyConfigured(false);
+      setApiKeyInput('');
+      setApiKeyStatus('success');
+      setApiKeyMessage(apiKeyCleared);
+    } catch (error) {
+      setApiKeyStatus('error');
+      setApiKeyMessage(error instanceof Error ? error.message : clearFailed);
+    }
+  }, []);
 
   // --- multimodal ---
   const isHttpBaseUrl = useCallback((value: string) => {
@@ -501,7 +519,16 @@ export function useSettingsController() {
         setMultimodalMessage(error instanceof Error ? error.message : labels.saveFailed);
       }
     },
-    [openaiBaseUrl, geminiBaseUrl, openaiImageModel, geminiVideoModel, openaiApiKeyInput, geminiApiKeyInput, isHttpBaseUrl, syncMultimodalStatus],
+    [
+      openaiBaseUrl,
+      geminiBaseUrl,
+      openaiImageModel,
+      geminiVideoModel,
+      openaiApiKeyInput,
+      geminiApiKeyInput,
+      isHttpBaseUrl,
+      syncMultimodalStatus,
+    ],
   );
 
   const handleClearMultimodal = useCallback(
@@ -718,10 +745,13 @@ export function useSettingsController() {
     setSyncMessage('');
   }, []);
 
-  const captureSyncTarget = useCallback((): CapturedSyncTarget => ({
-    command: createSyncCommandTarget(syncConfigRef.current, syncRevisionRef.current),
-    formVersion: syncFormVersionRef.current,
-  }), []);
+  const captureSyncTarget = useCallback(
+    (): CapturedSyncTarget => ({
+      command: createSyncCommandTarget(syncConfigRef.current, syncRevisionRef.current),
+      formVersion: syncFormVersionRef.current,
+    }),
+    [],
+  );
 
   // OAuth providers don't need host permissions — launchWebAuthFlow handles auth.
   // WebDAV needs an optional host permission requested per-origin.
@@ -764,8 +794,8 @@ export function useSettingsController() {
     ) => {
       if (syncBusyRef.current || !isConfigFilled(target.command.config)) return;
       if (
-        target.formVersion !== syncFormVersionRef.current
-        || target.command.expectedRevision !== syncRevisionRef.current
+        target.formVersion !== syncFormVersionRef.current ||
+        target.command.expectedRevision !== syncRevisionRef.current
       ) {
         setSyncStatus('error');
         setSyncMessage(labels.configChanged);
@@ -782,8 +812,8 @@ export function useSettingsController() {
         const granted = await ensurePermission(target.command.config);
         if (!granted) throw new Error(labels.permissionDenied);
         if (
-          target.formVersion !== syncFormVersionRef.current
-          || target.command.expectedRevision !== syncRevisionRef.current
+          target.formVersion !== syncFormVersionRef.current ||
+          target.command.expectedRevision !== syncRevisionRef.current
         ) {
           throw new Error(labels.configChanged);
         }
@@ -799,9 +829,10 @@ export function useSettingsController() {
             reloadConfig?: unknown;
             effectCompleted?: unknown;
           };
-          const mustReloadConfig = failure.code === 'sync_config_conflict'
-            || failure.code === 'sync_config_commit_indeterminate'
-            || failure.code === 'sync_operation_effect_completed_config_persist_failed';
+          const mustReloadConfig =
+            failure.code === 'sync_config_conflict' ||
+            failure.code === 'sync_config_commit_indeterminate' ||
+            failure.code === 'sync_operation_effect_completed_config_persist_failed';
           if (mustReloadConfig) {
             try {
               const latest = await settingsSyncRuntimeController.getConfig();
@@ -822,10 +853,13 @@ export function useSettingsController() {
             }
           } else if (failure.code === 'sync_operation_failed_after_config_commit') {
             const revision = requireSyncRevision(failure.revision);
-            applyCommittedSyncTarget({
-              ...target.command.config,
-              lastSyncAt: requireNullableSyncTimestamp(failure.lastSyncAt),
-            } as SyncConfig, revision);
+            applyCommittedSyncTarget(
+              {
+                ...target.command.config,
+                lastSyncAt: requireNullableSyncTimestamp(failure.lastSyncAt),
+              } as SyncConfig,
+              revision,
+            );
           }
           throw new Error(failure.error ? String(failure.error) : labels.resultFailed);
         }
@@ -855,12 +889,15 @@ export function useSettingsController() {
   );
 
   const handleAuthorizeSync = useCallback(
-    (target: CapturedSyncTarget, labels: {
-      success: string;
-      failed: string;
-      configChanged: string;
-      committedWarning: string;
-    }) => {
+    (
+      target: CapturedSyncTarget,
+      labels: {
+        success: string;
+        failed: string;
+        configChanged: string;
+        committedWarning: string;
+      },
+    ) => {
       void runSyncAction(
         target,
         'testing',
@@ -885,14 +922,17 @@ export function useSettingsController() {
   );
 
   const handleTestSync = useCallback(
-    (target: CapturedSyncTarget, labels: {
-      permissionDenied: string;
-      operationFailed: string;
-      configChanged: string;
-      success: string;
-      failed: string;
-      committedWarning: string;
-    }) => {
+    (
+      target: CapturedSyncTarget,
+      labels: {
+        permissionDenied: string;
+        operationFailed: string;
+        configChanged: string;
+        success: string;
+        failed: string;
+        committedWarning: string;
+      },
+    ) => {
       void runSyncAction(
         target,
         'testing',
@@ -906,23 +946,27 @@ export function useSettingsController() {
   );
 
   const handleUploadSync = useCallback(
-    (target: CapturedSyncTarget, labels: {
-      permissionDenied: string;
-      operationFailed: string;
-      configChanged: string;
-      failed: string;
-      committedWarning: string;
-      success: (counts?: SyncCounts) => string;
-    }) => {
+    (
+      target: CapturedSyncTarget,
+      labels: {
+        permissionDenied: string;
+        operationFailed: string;
+        configChanged: string;
+        failed: string;
+        committedWarning: string;
+        success: (counts?: SyncCounts) => string;
+      },
+    ) => {
       void runSyncAction(
         target,
         'uploading',
         'WEBDAV_UPLOAD_LOCAL',
         { ...labels, resultFailed: labels.failed },
-        (result) => ({
-          ...target.command.config,
-          lastSyncAt: requireSyncTimestamp(result.lastSyncAt),
-        } as SyncConfig),
+        (result) =>
+          ({
+            ...target.command.config,
+            lastSyncAt: requireSyncTimestamp(result.lastSyncAt),
+          }) as SyncConfig,
         (result) => setSyncMessage(labels.success(result.counts as SyncCounts | undefined)),
       );
     },
@@ -930,23 +974,27 @@ export function useSettingsController() {
   );
 
   const handleDownloadSync = useCallback(
-    (target: CapturedSyncTarget, labels: {
-      permissionDenied: string;
-      operationFailed: string;
-      configChanged: string;
-      failed: string;
-      committedWarning: string;
-      success: (counts?: SyncCounts) => string;
-    }) => {
+    (
+      target: CapturedSyncTarget,
+      labels: {
+        permissionDenied: string;
+        operationFailed: string;
+        configChanged: string;
+        failed: string;
+        committedWarning: string;
+        success: (counts?: SyncCounts) => string;
+      },
+    ) => {
       void runSyncAction(
         target,
         'downloading',
         'WEBDAV_DOWNLOAD_REMOTE',
         { ...labels, resultFailed: labels.failed },
-        (result) => ({
-          ...target.command.config,
-          lastSyncAt: requireSyncTimestamp(result.lastSyncAt),
-        } as SyncConfig),
+        (result) =>
+          ({
+            ...target.command.config,
+            lastSyncAt: requireSyncTimestamp(result.lastSyncAt),
+          }) as SyncConfig,
         (result) => {
           const counts = result.counts as SyncCounts | undefined;
           setSyncMessage(labels.success(counts));
@@ -1006,42 +1054,39 @@ export function useSettingsController() {
     [],
   );
 
-  const handleSelectBackupFile = useCallback(
-    (onError?: (error: string) => void) => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = '.json,application/json';
-      input.onchange = async () => {
-        const file = input.files?.[0];
-        if (!file) return;
-        setBackupBusy(true);
-        try {
-          const rawText = await file.text();
-          const result = await sidepanelRuntimeClient.request(
-            { type: 'PREVIEW_PROFILE_BACKUP', payload: { rawText } },
-            { acceptFailure: true },
-          );
-          if (!result.ok) {
-            setPendingBackupRestore(null);
-            onError?.(result.error);
-            return;
-          }
-          setPendingBackupRestore({
-            fileName: file.name,
-            rawText,
-            preview: result.preview,
-          });
-        } catch (error) {
+  const handleSelectBackupFile = useCallback((onError?: (error: string) => void) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      setBackupBusy(true);
+      try {
+        const rawText = await file.text();
+        const result = await sidepanelRuntimeClient.request(
+          { type: 'PREVIEW_PROFILE_BACKUP', payload: { rawText } },
+          { acceptFailure: true },
+        );
+        if (!result.ok) {
           setPendingBackupRestore(null);
-          onError?.(getRuntimeErrorMessage(error));
-        } finally {
-          setBackupBusy(false);
+          onError?.(result.error);
+          return;
         }
-      };
-      input.click();
-    },
-    [],
-  );
+        setPendingBackupRestore({
+          fileName: file.name,
+          rawText,
+          preview: result.preview,
+        });
+      } catch (error) {
+        setPendingBackupRestore(null);
+        onError?.(getRuntimeErrorMessage(error));
+      } finally {
+        setBackupBusy(false);
+      }
+    };
+    input.click();
+  }, []);
 
   const handleCancelBackupRestore = useCallback(() => {
     setPendingBackupRestore(null);
@@ -1119,7 +1164,10 @@ export function useSettingsController() {
           setMemoryCount((count) => count + imported);
           onResult?.({ ok: true, imported });
         } catch (error) {
-          onResult?.({ ok: false, error: error instanceof Error ? error.message : labels.jsonError });
+          onResult?.({
+            ok: false,
+            error: error instanceof Error ? error.message : labels.jsonError,
+          });
         }
       };
       input.click();

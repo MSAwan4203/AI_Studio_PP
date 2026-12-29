@@ -22,12 +22,7 @@ import {
   toProfileBackupPreview,
 } from '../core/sync/profile-backup';
 import type { SyncDataSnapshot } from '../core/sync/snapshot';
-import type {
-  Memory,
-  Skill,
-  SkillImportSource,
-  SystemPromptPreset,
-} from '../core/types';
+import type { Memory, Skill, SkillImportSource, SystemPromptPreset } from '../core/types';
 import { createProfileBackupRuntimeHandlers } from '../entrypoints/background/profile-backup-handlers';
 import { createProfileBackupService } from '../entrypoints/background/profile-backup-service';
 
@@ -236,20 +231,26 @@ describe('profile backup envelope & validation', () => {
 
     const tampered = structuredClone(envelope);
     tampered.domains.memories[0].name = 'Tampered Name';
-    await expect(parseAndValidateProfileBackup(JSON.stringify(tampered))).rejects.toThrow(/checksum/i);
+    await expect(parseAndValidateProfileBackup(JSON.stringify(tampered))).rejects.toThrow(
+      /checksum/i,
+    );
 
     const badKind = { ...envelope, kind: 'deepseek-pp.unknown-kind' };
     await expect(parseAndValidateProfileBackup(JSON.stringify(badKind))).rejects.toThrow(/kind/i);
 
     const futureVersion = { ...envelope, schemaVersion: 2 };
-    await expect(parseAndValidateProfileBackup(JSON.stringify(futureVersion))).rejects.toThrow(/schemaVersion/i);
+    await expect(parseAndValidateProfileBackup(JSON.stringify(futureVersion))).rejects.toThrow(
+      /schemaVersion/i,
+    );
 
     const futureSavedItems = {
       schemaVersion: 'deepseek-pp.saved-items-export.v2',
       exportedAt: '2026-12-28T12:00:00.000Z',
       items: [],
     };
-    await expect(parseAndValidateProfileBackup(JSON.stringify(futureSavedItems))).rejects.toThrow(/schemaVersion/i);
+    await expect(parseAndValidateProfileBackup(JSON.stringify(futureSavedItems))).rejects.toThrow(
+      /schemaVersion/i,
+    );
 
     // Corrupt domain record with recomputed checksum must still fail domain validation
     const corruptDomains = { ...envelope.domains, presets: [{ id: 123 }] };
@@ -307,11 +308,26 @@ describe('transactional restore & mid-import rollback', () => {
     };
     const initialStore = {
       memories: [initialMemory] as unknown as Record<string, unknown>[],
-      skills: [{ name: 'orig-skill', description: 'orig', instructions: 'orig', source: 'custom', enabled: true }] as unknown,
+      skills: [
+        {
+          name: 'orig-skill',
+          description: 'orig',
+          instructions: 'orig',
+          source: 'custom',
+          enabled: true,
+        },
+      ] as unknown,
       skillSources: [] as unknown,
-      presets: [{ id: 'orig-preset', name: 'Orig', content: 'Orig', createdAt: 1, updatedAt: 1 }] as unknown,
+      presets: [
+        { id: 'orig-preset', name: 'Orig', content: 'Orig', createdAt: 1, updatedAt: 1 },
+      ] as unknown,
       activePreset: 'orig-preset' as unknown,
-      projectContext: { schemaVersion: 2, projects: [], conversations: [], pendingProjectId: null } as unknown,
+      projectContext: {
+        schemaVersion: 2,
+        projects: [],
+        conversations: [],
+        pendingProjectId: null,
+      } as unknown,
       savedItems: { schemaVersion: 1, items: [] } as unknown,
     };
     const store = structuredClone(initialStore);
@@ -347,12 +363,18 @@ describe('transactional restore & mid-import rollback', () => {
         if (step === failStep) {
           throw new Error('Injected mid-import storage quota failure');
         }
-        if (step === 'memories') store.memories = structuredClone(plan.snapshot.memories) as unknown as Record<string, unknown>[];
+        if (step === 'memories')
+          store.memories = structuredClone(plan.snapshot.memories) as unknown as Record<
+            string,
+            unknown
+          >[];
         if (step === 'skills') store.skills = structuredClone(plan.snapshot.skills);
-        if (step === 'skillSources') store.skillSources = structuredClone(plan.snapshot.skillSources);
+        if (step === 'skillSources')
+          store.skillSources = structuredClone(plan.snapshot.skillSources);
         if (step === 'presets') store.presets = structuredClone(plan.snapshot.presets);
         if (step === 'activePreset') store.activePreset = undefined;
-        if (step === 'projectContext') store.projectContext = structuredClone(plan.snapshot.projectContext);
+        if (step === 'projectContext')
+          store.projectContext = structuredClone(plan.snapshot.projectContext);
         if (step === 'savedItems') store.savedItems = structuredClone(plan.snapshot.savedItems);
       },
       async restoreStep(step: SyncApplyStep, before: SyncUndoPreimageV1): Promise<void> {
@@ -361,7 +383,9 @@ describe('transactional restore & mid-import rollback', () => {
           return;
         }
         const pre = before.storage[step];
-        (store as Record<string, unknown>)[step] = pre.present ? structuredClone(pre.value) : undefined;
+        (store as Record<string, unknown>)[step] = pre.present
+          ? structuredClone(pre.value)
+          : undefined;
       },
     };
 
@@ -378,7 +402,9 @@ describe('transactional restore & mid-import rollback', () => {
     if (parsed.format !== 'profile-v1') throw new Error('Expected profile-v1');
 
     // Mid-import failure at 'projectContext' must roll back memories, skills, skillSources, presets, activePreset
-    await expect(coordinator.apply(parsed.snapshot)).rejects.toThrow('Injected mid-import storage quota failure');
+    await expect(coordinator.apply(parsed.snapshot)).rejects.toThrow(
+      'Injected mid-import storage quota failure',
+    );
     expect(store).toEqual(initialStore);
     expect(journalRecord).toBeNull();
 
@@ -448,18 +474,27 @@ describe('profile backup service & runtime handlers', () => {
     const byType = new Map(handlers.map((h) => [h.type, h]));
 
     // 1. Export
-    const exported = await byType.get('EXPORT_PROFILE_BACKUP')!.handle(
-      { type: 'EXPORT_PROFILE_BACKUP' },
-      RUNTIME_CONTEXT,
-    ) as { ok: true; filename: string; content: string; counts: ReturnType<typeof getProfileBackupCounts> };
+    const exported = (await byType
+      .get('EXPORT_PROFILE_BACKUP')!
+      .handle({ type: 'EXPORT_PROFILE_BACKUP' }, RUNTIME_CONTEXT)) as {
+      ok: true;
+      filename: string;
+      content: string;
+      counts: ReturnType<typeof getProfileBackupCounts>;
+    };
     expect(exported.ok).toBe(true);
     expect(exported.filename).toBe('aistudio-pp-profile-2026-12-28.json');
 
     // 2. Preview does zero writes and zero broadcasts
-    const preview = await byType.get('PREVIEW_PROFILE_BACKUP')!.handle(
-      { type: 'PREVIEW_PROFILE_BACKUP', payload: { rawText: exported.content } },
-      RUNTIME_CONTEXT,
-    ) as { ok: true; preview: { format: string; counts: ReturnType<typeof getProfileBackupCounts> } };
+    const preview = (await byType
+      .get('PREVIEW_PROFILE_BACKUP')!
+      .handle(
+        { type: 'PREVIEW_PROFILE_BACKUP', payload: { rawText: exported.content } },
+        RUNTIME_CONTEXT,
+      )) as {
+      ok: true;
+      preview: { format: string; counts: ReturnType<typeof getProfileBackupCounts> };
+    };
     expect(preview.ok).toBe(true);
     expect(preview.preview.format).toBe('profile-v1');
     expect(stageAndApply).not.toHaveBeenCalled();
@@ -470,20 +505,24 @@ describe('profile backup service & runtime handlers', () => {
       ...JSON.parse(exported.content),
       checksum: { algorithm: 'sha256', value: '0'.repeat(64) },
     });
-    const failedImport = await byType.get('IMPORT_PROFILE_BACKUP')!.handle(
-      { type: 'IMPORT_PROFILE_BACKUP', payload: { rawText: invalidJson } },
-      RUNTIME_CONTEXT,
-    ) as { ok: false; error: string };
+    const failedImport = (await byType
+      .get('IMPORT_PROFILE_BACKUP')!
+      .handle(
+        { type: 'IMPORT_PROFILE_BACKUP', payload: { rawText: invalidJson } },
+        RUNTIME_CONTEXT,
+      )) as { ok: false; error: string };
     expect(failedImport.ok).toBe(false);
     expect(failedImport.error).toMatch(/checksum/i);
     expect(stageAndApply).not.toHaveBeenCalled();
     expect(notifyCommittedRestore).not.toHaveBeenCalled();
 
     // 4. Full profile v1 restore commits and broadcasts all 3 channels
-    const restored = await byType.get('IMPORT_PROFILE_BACKUP')!.handle(
-      { type: 'IMPORT_PROFILE_BACKUP', payload: { rawText: exported.content } },
-      RUNTIME_CONTEXT,
-    ) as { ok: true; format: string; currentCounts: ReturnType<typeof getProfileBackupCounts> };
+    const restored = (await byType
+      .get('IMPORT_PROFILE_BACKUP')!
+      .handle(
+        { type: 'IMPORT_PROFILE_BACKUP', payload: { rawText: exported.content } },
+        RUNTIME_CONTEXT,
+      )) as { ok: true; format: string; currentCounts: ReturnType<typeof getProfileBackupCounts> };
     expect(restored.ok).toBe(true);
     expect(restored.format).toBe('profile-v1');
     expect(stageAndApply).toHaveBeenCalledTimes(1);
@@ -498,7 +537,7 @@ describe('profile backup service & runtime handlers', () => {
 
     // 5. Legacy Memory[] appends and broadcasts only state
     notifyCommittedRestore.mockClear();
-    const legacyRes = await byType.get('IMPORT_PROFILE_BACKUP')!.handle(
+    const legacyRes = (await byType.get('IMPORT_PROFILE_BACKUP')!.handle(
       {
         type: 'IMPORT_PROFILE_BACKUP',
         payload: {
@@ -515,7 +554,7 @@ describe('profile backup service & runtime handlers', () => {
         },
       },
       RUNTIME_CONTEXT,
-    ) as { ok: true; format: string; currentCounts: ReturnType<typeof getProfileBackupCounts> };
+    )) as { ok: true; format: string; currentCounts: ReturnType<typeof getProfileBackupCounts> };
     expect(legacyRes.ok).toBe(true);
     expect(legacyRes.format).toBe('legacy-memories');
     expect(importMemories).toHaveBeenCalledTimes(1);
@@ -544,10 +583,12 @@ describe('profile backup service & runtime handlers', () => {
         updatedAt: 1_700_000_000_000,
       },
     ]);
-    const savedRes = await byType.get('IMPORT_PROFILE_BACKUP')!.handle(
-      { type: 'IMPORT_PROFILE_BACKUP', payload: { rawText: savedArtifact.content } },
-      RUNTIME_CONTEXT,
-    ) as { ok: true; format: string; currentCounts: ReturnType<typeof getProfileBackupCounts> };
+    const savedRes = (await byType
+      .get('IMPORT_PROFILE_BACKUP')!
+      .handle(
+        { type: 'IMPORT_PROFILE_BACKUP', payload: { rawText: savedArtifact.content } },
+        RUNTIME_CONTEXT,
+      )) as { ok: true; format: string; currentCounts: ReturnType<typeof getProfileBackupCounts> };
     expect(savedRes.ok).toBe(true);
     expect(savedRes.format).toBe('saved-items-v1');
     expect(replaceSavedItems).toHaveBeenCalledTimes(1);

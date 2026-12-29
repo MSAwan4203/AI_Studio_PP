@@ -16,9 +16,7 @@ export interface ProfileBackupServiceDependencies {
   now?(): Date;
   getLocalSnapshot(): Promise<SyncDataSnapshot>;
   mergeWithLocalSkillImports(snapshot: SyncDataSnapshot): Promise<SyncDataSnapshot>;
-  stageAndApplySnapshotLocally(
-    stage: () => Promise<SyncDataSnapshot>,
-  ): Promise<SyncDataSnapshot>;
+  stageAndApplySnapshotLocally(stage: () => Promise<SyncDataSnapshot>): Promise<SyncDataSnapshot>;
   importMemoriesAtomically(memories: readonly NewMemory[]): Promise<number[]>;
   replaceSavedItemsWithRecovery(savedItems: SavedItemsState): Promise<void>;
 }
@@ -79,8 +77,8 @@ export function createProfileBackupService(
     const parsed = await parseAndValidateProfileBackup(rawText);
 
     if (parsed.format === 'profile-v1') {
-      await dependencies.stageAndApplySnapshotLocally(
-        () => dependencies.mergeWithLocalSkillImports(parsed.snapshot),
+      await dependencies.stageAndApplySnapshotLocally(() =>
+        dependencies.mergeWithLocalSkillImports(parsed.snapshot),
       );
       const currentCounts = await getCounts();
       return {

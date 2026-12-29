@@ -5,17 +5,22 @@ const TOOL_NAME = 'echo';
 const INVOCATION_NAME = 'mcp_mock_echo';
 const PROMPT_COPY = {
   en: {
-    runner: 'You are now the DeepSeek++ managed automation continuation runner, taking over the next execution steps in the web chat.',
+    runner:
+      'You are now the DeepSeek++ managed automation continuation runner, taking over the next execution steps in the web chat.',
     task: 'Keep advancing the same original user task until it is complete, deliverable, or blocked by an unrecoverable issue.',
-    results: 'These are the MCP tool results that were just executed automatically. Continue completing the user task based on these results.',
-    enough: 'If the results are enough, give the final answer directly. Only continue calling available MCP tools when more information, verification, or file changes are truly needed.',
-    noPseudo: 'Do not output pseudo tool-call JSON. When a tool call is needed, output only executable XML tool tags.',
+    results:
+      'These are the MCP tool results that were just executed automatically. Continue completing the user task based on these results.',
+    enough:
+      'If the results are enough, give the final answer directly. Only continue calling available MCP tools when more information, verification, or file changes are truly needed.',
+    noPseudo:
+      'Do not output pseudo tool-call JSON. When a tool call is needed, output only executable XML tool tags.',
   },
   'zh-CN': {
     runner: '你现在是 DeepSeek++ 托管自动化续跑器，正在接管网页对话区的后续执行。',
     task: '请持续围绕同一个原始用户任务推进，直到任务完成、达到可交付状态，或遇到不可恢复阻塞。',
     results: '以下是刚才自动执行的 MCP 工具结果。请基于这些结果继续完成用户任务。',
-    enough: '如果结果已经足够，请直接给出最终回答；只有确实需要更多信息、继续验证或继续修改文件时，才继续调用可用 MCP 工具。',
+    enough:
+      '如果结果已经足够，请直接给出最终回答；只有确实需要更多信息、继续验证或继续修改文件时，才继续调用可用 MCP 工具。',
     noPseudo: '不要输出伪工具调用 JSON；需要调用工具时只输出可执行 XML 工具标签。',
   },
 };
@@ -98,10 +103,16 @@ async function verifyManualContinuation() {
   assert.match(continuation, /Create a file and verify it/);
   assert.match(continuation, /manual/);
   assert.match(continuation, /continue calling available MCP tools/);
-  assert.match(buildToolResultsPrompt('创建并验证文件。', executions, 'zh-CN'), /继续调用可用 MCP 工具/);
-  assert.equal(executeToolCallsInManualContinuation(
-    '<memory_save>{"type":"topic","name":"n","content":"c","tags":[]}</memory_save>',
-  ).length, 0);
+  assert.match(
+    buildToolResultsPrompt('创建并验证文件。', executions, 'zh-CN'),
+    /继续调用可用 MCP 工具/,
+  );
+  assert.equal(
+    executeToolCallsInManualContinuation(
+      '<memory_save>{"type":"topic","name":"n","content":"c","tags":[]}</memory_save>',
+    ).length,
+    0,
+  );
   assert.equal(stripToolCalls(assistantText).trim(), 'Need data.');
 }
 
@@ -114,13 +125,19 @@ async function verifyAutomationContinuation() {
     const executions = await executeToolCalls(assistantText, 'automation');
     if (executions.length === 0) break;
     allExecutions.push(...executions);
-    history.push(...executions.map((execution) => ({
-      source: 'automation',
-      call: execution.call,
-      result: execution.result,
-    })));
+    history.push(
+      ...executions.map((execution) => ({
+        source: 'automation',
+        call: execution.call,
+        result: execution.result,
+      })),
+    );
 
-    const continuation = buildToolResultsPrompt('Run automation and produce the final answer.', executions, 'en');
+    const continuation = buildToolResultsPrompt(
+      'Run automation and produce the final answer.',
+      executions,
+      'en',
+    );
     assert.match(continuation, /<original_user_task>/);
     assert.match(continuation, /automation/);
     assistantText = 'Final answer after tool results.';
@@ -150,8 +167,7 @@ function executeToolCallsInManualContinuation(_text) {
 function extractToolCalls(text) {
   const regex = new RegExp(`<${INVOCATION_NAME}>\\s*([\\s\\S]*?)\\s*<\\/${INVOCATION_NAME}>`, 'g');
   const calls = [];
-  let match;
-  while ((match = regex.exec(text))) {
+  for (let match = regex.exec(text); match !== null; match = regex.exec(text)) {
     calls.push({
       descriptorId: descriptor.id,
       provider: descriptor.provider,
@@ -165,7 +181,10 @@ function extractToolCalls(text) {
 }
 
 function stripToolCalls(text) {
-  return text.replace(new RegExp(`<${INVOCATION_NAME}>\\s*[\\s\\S]*?\\s*<\\/${INVOCATION_NAME}>`, 'g'), '');
+  return text.replace(
+    new RegExp(`<${INVOCATION_NAME}>\\s*[\\s\\S]*?\\s*<\\/${INVOCATION_NAME}>`, 'g'),
+    '',
+  );
 }
 
 async function callMcpTool(call) {
@@ -187,14 +206,16 @@ async function callMcpTool(call) {
 
 function buildToolResultsPrompt(originalTask, executions, locale = 'en') {
   const copy = PROMPT_COPY[locale] ?? PROMPT_COPY.en;
-  const lines = executions.map((execution, index) => JSON.stringify({
-    index: index + 1,
-    tool: execution.call.name,
-    provider: execution.call.provider.displayName,
-    ok: execution.result.ok,
-    summary: execution.result.summary,
-    output: execution.result.output,
-  }));
+  const lines = executions.map((execution, index) =>
+    JSON.stringify({
+      index: index + 1,
+      tool: execution.call.name,
+      provider: execution.call.provider.displayName,
+      ok: execution.result.ok,
+      summary: execution.result.summary,
+      output: execution.result.output,
+    }),
+  );
   return [
     copy.runner,
     copy.task,
@@ -222,11 +243,13 @@ function startMockMcpServer() {
 
     const message = JSON.parse(await readBody(request));
     response.writeHead(200, { 'content-type': 'application/json' });
-    response.end(JSON.stringify({
-      jsonrpc: '2.0',
-      id: message.id,
-      result: routeJsonRpc(message),
-    }));
+    response.end(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: message.id,
+        result: routeJsonRpc(message),
+      }),
+    );
   });
 
   return new Promise((resolve) => {
@@ -248,12 +271,14 @@ function routeJsonRpc(message) {
   }
   if (message.method === 'tools/list') {
     return {
-      tools: [{
-        name: TOOL_NAME,
-        title: 'Echo',
-        description: 'Return the text argument.',
-        inputSchema: descriptor.inputSchema,
-      }],
+      tools: [
+        {
+          name: TOOL_NAME,
+          title: 'Echo',
+          description: 'Return the text argument.',
+          inputSchema: descriptor.inputSchema,
+        },
+      ],
     };
   }
   if (message.method === 'tools/call') {

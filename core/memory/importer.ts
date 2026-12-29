@@ -16,15 +16,21 @@ export function previewMemoryImport(input: {
   existingMemories?: readonly Memory[];
 }): MemoryImportPreview {
   const defaultType = MEMORY_TYPES.includes(input.defaultType as MemoryType)
-    ? input.defaultType as MemoryType
+    ? (input.defaultType as MemoryType)
     : 'reference';
   const tags = normalizeTags(input.tags);
-  const existingKeys = new Set((input.existingMemories ?? []).map((memory) => dedupeKey(memory.content)));
+  const existingKeys = new Set(
+    (input.existingMemories ?? []).map((memory) => dedupeKey(memory.content)),
+  );
   const seenKeys = new Set<string>();
   let duplicates = 0;
   let rejected = 0;
 
-  const { memories: candidates, rejected: rejectedCandidates } = extractMemoryCandidates(input.content, defaultType, tags);
+  const { memories: candidates, rejected: rejectedCandidates } = extractMemoryCandidates(
+    input.content,
+    defaultType,
+    tags,
+  );
   rejected += rejectedCandidates;
   const memories: NewMemory[] = [];
   for (const candidate of candidates) {
@@ -49,7 +55,11 @@ export function previewMemoryImport(input: {
   };
 }
 
-function extractMemoryCandidates(content: string, defaultType: MemoryType, tags: string[]): {
+function extractMemoryCandidates(
+  content: string,
+  defaultType: MemoryType,
+  tags: string[],
+): {
   memories: NewMemory[];
   rejected: number;
 } {
@@ -69,13 +79,19 @@ function extractMemoryCandidates(content: string, defaultType: MemoryType, tags:
   };
 }
 
-function extractJsonMemories(value: unknown, defaultType: MemoryType, tags: string[]): {
+function extractJsonMemories(
+  value: unknown,
+  defaultType: MemoryType,
+  tags: string[],
+): {
   memories: NewMemory[];
   rejected: number;
 } {
   const items = Array.isArray(value)
     ? value
-    : value && typeof value === 'object' && Array.isArray((value as { memories?: unknown }).memories)
+    : value &&
+        typeof value === 'object' &&
+        Array.isArray((value as { memories?: unknown }).memories)
       ? (value as { memories: unknown[] }).memories
       : [value];
 
@@ -89,12 +105,17 @@ function extractJsonMemories(value: unknown, defaultType: MemoryType, tags: stri
     try {
       memories.push({
         type: normalizeMemoryType(item.type, defaultType),
-        name: normalizeTitle(firstString(item.name, item.title, item.key) ?? firstLine(String(item.content ?? item.text ?? item.value ?? ''))),
+        name: normalizeTitle(
+          firstString(item.name, item.title, item.key) ??
+            firstLine(String(item.content ?? item.text ?? item.value ?? '')),
+        ),
         content: requiredContent(firstString(item.content, item.text, item.value) ?? ''),
         description: firstString(item.description, item.summary) ?? '',
         tags: mergeTags(tags, normalizeTags(item.tags)),
         pinned: item.pinned === true,
-        ...(typeof item.syncId === 'string' && item.syncId.trim() ? { syncId: item.syncId.trim() } : {}),
+        ...(typeof item.syncId === 'string' && item.syncId.trim()
+          ? { syncId: item.syncId.trim() }
+          : {}),
       });
     } catch {
       rejected += 1;
@@ -123,15 +144,19 @@ function parseJson(text: string): unknown | null {
 }
 
 function normalizeMemoryType(value: unknown, fallback: MemoryType): MemoryType {
-  return MEMORY_TYPES.includes(value as MemoryType) ? value as MemoryType : fallback;
+  return MEMORY_TYPES.includes(value as MemoryType) ? (value as MemoryType) : fallback;
 }
 
 function normalizeTags(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value
-    .filter((tag): tag is string => typeof tag === 'string')
-    .map((tag) => tag.trim())
-    .filter(Boolean))];
+  return [
+    ...new Set(
+      value
+        .filter((tag): tag is string => typeof tag === 'string')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 function mergeTags(a: string[], b: string[]): string[] {
@@ -146,11 +171,19 @@ function firstString(...values: unknown[]): string | null {
 }
 
 function firstLine(text: string): string {
-  return text.split(/\r?\n/).find((line) => line.trim())?.trim() ?? 'Imported memory';
+  return (
+    text
+      .split(/\r?\n/)
+      .find((line) => line.trim())
+      ?.trim() ?? 'Imported memory'
+  );
 }
 
 function normalizeTitle(value: string): string {
-  const title = value.replace(/^#+\s*/, '').replace(/\s+/g, ' ').trim();
+  const title = value
+    .replace(/^#+\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return (title || 'Imported memory').slice(0, 80);
 }
 

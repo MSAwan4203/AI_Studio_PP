@@ -1,6 +1,9 @@
 import { useI18n } from '../../i18n';
 import type { PendingBackupRestore } from '../../controllers/useSettingsController';
-import type { ProfileBackupCounts, ProfileBackupFormat } from '../../../../core/sync/profile-backup-types';
+import type {
+  ProfileBackupCounts,
+  ProfileBackupFormat,
+} from '../../../../core/sync/profile-backup-types';
 
 export default function ProfileRestorePreviewCard({
   pending,
@@ -116,31 +119,45 @@ export default function ProfileRestorePreviewCard({
         <button
           type="button"
           disabled={busy}
-          onClick={() => void onConfirm((result) => {
-            if (!result.ok) {
-              onBanner('error', t('sidepanel.settings.restoreFailed', {
-                error: result.error ?? t('sidepanel.settings.operationFailed'),
-              }));
-              return;
-            }
-            if (result.format === 'legacy-memories') {
-              onBanner('success', t('sidepanel.settings.importSuccess', {
-                count: result.counts?.memories ?? 0,
-              }));
-            } else if (result.format === 'saved-items-v1') {
-              onBanner('success', t('sidepanel.settings.restoreSavedItemsSuccess', {
-                count: result.counts?.savedItems ?? 0,
-              }));
-            } else if (result.counts) {
-              onBanner('success', t('sidepanel.settings.restoreProfileSuccess', {
-                memories: result.counts.memories,
-                skills: result.counts.skills,
-                presets: result.counts.presets,
-                projects: result.counts.projects,
-                savedItems: result.counts.savedItems,
-              }));
-            }
-          })}
+          onClick={() =>
+            void onConfirm((result) => {
+              if (!result.ok) {
+                onBanner(
+                  'error',
+                  t('sidepanel.settings.restoreFailed', {
+                    error: result.error ?? t('sidepanel.settings.operationFailed'),
+                  }),
+                );
+                return;
+              }
+              if (result.format === 'legacy-memories') {
+                onBanner(
+                  'success',
+                  t('sidepanel.settings.importSuccess', {
+                    count: result.counts?.memories ?? 0,
+                  }),
+                );
+              } else if (result.format === 'saved-items-v1') {
+                onBanner(
+                  'success',
+                  t('sidepanel.settings.restoreSavedItemsSuccess', {
+                    count: result.counts?.savedItems ?? 0,
+                  }),
+                );
+              } else if (result.counts) {
+                onBanner(
+                  'success',
+                  t('sidepanel.settings.restoreProfileSuccess', {
+                    memories: result.counts.memories,
+                    skills: result.counts.skills,
+                    presets: result.counts.presets,
+                    projects: result.counts.projects,
+                    savedItems: result.counts.savedItems,
+                  }),
+                );
+              }
+            })
+          }
           className="px-3.5 py-1.5 rounded-lg text-xs font-medium disabled:opacity-40"
           style={{ background: 'var(--ds-blue)', color: 'var(--ds-text-on-primary)' }}
         >

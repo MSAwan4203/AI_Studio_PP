@@ -98,9 +98,12 @@ export function createDeepSeekSseFrameDecoder(): DeepSeekSseFrameDecoder {
     const boundaryPattern = /\r?\n\r?\n/g;
     boundaryPattern.lastIndex = scanFrom;
     let offset = 0;
-    let match: RegExpExecArray | null;
 
-    while ((match = boundaryPattern.exec(buffer)) !== null) {
+    for (
+      let match = boundaryPattern.exec(buffer);
+      match !== null;
+      match = boundaryPattern.exec(buffer)
+    ) {
       const separator = match[0];
       frames.push(createDeepSeekSseFrame(buffer.slice(offset, match.index), separator));
       offset = match.index + separator.length;
@@ -251,10 +254,7 @@ export function parseSSEData(data: string): unknown | null {
   }
 }
 
-export function replaceDeepSeekSseFrameData(
-  frame: DeepSeekSseFrame,
-  data: string,
-): string {
+export function replaceDeepSeekSseFrameData(frame: DeepSeekSseFrame, data: string): string {
   const parts = frame.block.split(/(\r\n|\r|\n)/);
   let replaced = false;
   let output = '';
@@ -402,10 +402,12 @@ export function extractResponseTextForTokenSpeed(parsed: unknown): string | null
 }
 
 function isFragmentsAppendPatch(parsed: any): boolean {
-  return typeof parsed?.p === 'string' &&
+  return (
+    typeof parsed?.p === 'string' &&
     parsed.p.endsWith('/fragments') &&
     parsed.o === 'APPEND' &&
-    Array.isArray(parsed.v);
+    Array.isArray(parsed.v)
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -451,7 +453,10 @@ export interface DeepSeekResponseTextSplit {
   reasoning: string | null;
 }
 
-function splitByType(type: DeepSeekResponseFragmentType | null, content: string): DeepSeekResponseTextSplit {
+function splitByType(
+  type: DeepSeekResponseFragmentType | null,
+  content: string,
+): DeepSeekResponseTextSplit {
   return String(type).toUpperCase() === 'THINK'
     ? { text: null, reasoning: content }
     : { text: content, reasoning: null };
@@ -479,7 +484,10 @@ function consumeFragmentsInitialContent(
   return { text, reasoning };
 }
 
-function fragmentTypeAt(state: DeepSeekFragmentState, index: number): DeepSeekResponseFragmentType | null {
+function fragmentTypeAt(
+  state: DeepSeekFragmentState,
+  index: number,
+): DeepSeekResponseFragmentType | null {
   if (index === -1) index = state.currentIndex;
   if (index < 0 || index >= state.fragmentTypes.length) return null;
   return state.fragmentTypes[index];
@@ -516,7 +524,8 @@ export function splitDeepSeekResponseText(
   if (isFragmentsAppendPatch(parsed)) {
     const fragments = parsed.v as unknown[];
     const types: DeepSeekResponseFragmentType[] = fragments.map((fragment) =>
-      String((fragment as Record<string, unknown> | null)?.type ?? 'RESPONSE'));
+      String((fragment as Record<string, unknown> | null)?.type ?? 'RESPONSE'),
+    );
     state.fragmentTypes.push(...types);
     state.currentIndex = state.fragmentTypes.length - 1;
     state.observed = true;
@@ -531,7 +540,8 @@ export function splitDeepSeekResponseText(
   if (snapshotFragments) {
     const firstObservation = !state.observed;
     const types: DeepSeekResponseFragmentType[] = snapshotFragments.map((fragment) =>
-      String((fragment as Record<string, unknown> | null)?.type ?? 'RESPONSE'));
+      String((fragment as Record<string, unknown> | null)?.type ?? 'RESPONSE'),
+    );
     state.fragmentTypes = types;
     state.currentIndex = state.fragmentTypes.length - 1;
     state.observed = true;
@@ -548,7 +558,11 @@ export function splitDeepSeekResponseText(
 
   // Content patches (`response/fragments/-1/content`, `response/content`, ...)
   // route by the fragment they target.
-  if (typeof parsed?.p === 'string' && isResponseTextPatchPath(parsed.p) && typeof parsed.v === 'string') {
+  if (
+    typeof parsed?.p === 'string' &&
+    isResponseTextPatchPath(parsed.p) &&
+    typeof parsed.v === 'string'
+  ) {
     const index = fragmentIndexFromPatchPath(parsed.p);
     return splitByType(fragmentTypeAt(state, index), parsed.v);
   }
@@ -598,10 +612,7 @@ export function isStreamFinishedFromParsed(parsed: any): boolean {
   return false;
 }
 
-function collectResponseUsageStats(
-  parsed: unknown,
-  eventType?: string,
-): ResponseStreamUsageStats {
+function collectResponseUsageStats(parsed: unknown, eventType?: string): ResponseStreamUsageStats {
   if (!parsed || typeof parsed !== 'object') return {};
 
   const value = parsed as Record<string, unknown>;
@@ -679,9 +690,12 @@ function mergeResponseUsageStats(
   right: ResponseStreamUsageStats,
 ): ResponseStreamUsageStats {
   const merged = { ...left };
-  if ('modelType' in right && right.modelType !== null && right.modelType !== undefined) merged.modelType = right.modelType;
-  if ('insertedAt' in right && right.insertedAt !== null && right.insertedAt !== undefined) merged.insertedAt = right.insertedAt;
-  if ('updatedAt' in right && right.updatedAt !== null && right.updatedAt !== undefined) merged.updatedAt = right.updatedAt;
+  if ('modelType' in right && right.modelType !== null && right.modelType !== undefined)
+    merged.modelType = right.modelType;
+  if ('insertedAt' in right && right.insertedAt !== null && right.insertedAt !== undefined)
+    merged.insertedAt = right.insertedAt;
+  if ('updatedAt' in right && right.updatedAt !== null && right.updatedAt !== undefined)
+    merged.updatedAt = right.updatedAt;
   if (
     'accumulatedTokenUsage' in right &&
     right.accumulatedTokenUsage !== null &&
@@ -693,10 +707,12 @@ function mergeResponseUsageStats(
 }
 
 function hasResponseUsageStats(stats: ResponseStreamUsageStats): boolean {
-  return stats.modelType !== undefined ||
+  return (
+    stats.modelType !== undefined ||
     stats.insertedAt !== undefined ||
     stats.updatedAt !== undefined ||
-    stats.accumulatedTokenUsage !== undefined;
+    stats.accumulatedTokenUsage !== undefined
+  );
 }
 
 function readFiniteNumber(value: unknown): number | null {

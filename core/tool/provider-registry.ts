@@ -7,9 +7,7 @@ import type {
   ToolResult,
 } from './types';
 
-export type ToolProviderRegistration =
-  | { kind: 'local'; id: string }
-  | { kind: 'mcp' };
+export type ToolProviderRegistration = { kind: 'local'; id: string } | { kind: 'mcp' };
 
 export interface ToolProviderDescriptorContext {
   locale: SupportedLocale;
@@ -88,9 +86,7 @@ export class ToolProviderRegistry {
   }
 
   async listTools(context: ToolProviderDescriptorContext): Promise<ToolDescriptor[]> {
-    const groups = await Promise.all(
-      this.providers.map((provider) => provider.listTools(context)),
-    );
+    const groups = await Promise.all(this.providers.map((provider) => provider.listTools(context)));
     const resolvedGroups = groups.map((descriptors, index) => {
       this.assertProviderOwnsDescriptors(this.providers[index], descriptors);
       return descriptors;
@@ -99,9 +95,9 @@ export class ToolProviderRegistry {
       const provider = this.providers[index];
       if (!provider.disambiguateInvocationNames) continue;
       const occupiedInvocationNames = new Set(
-        resolvedGroups.flatMap((descriptors, groupIndex) => (
-          groupIndex === index ? [] : descriptors.map((descriptor) => descriptor.invocationName)
-        )),
+        resolvedGroups.flatMap((descriptors, groupIndex) =>
+          groupIndex === index ? [] : descriptors.map((descriptor) => descriptor.invocationName),
+        ),
       );
       const resolved = provider.disambiguateInvocationNames(
         resolvedGroups[index],
@@ -117,9 +113,7 @@ export class ToolProviderRegistry {
   }
 
   async refresh(context: Pick<ToolProviderDescriptorContext, 'locale'>): Promise<void> {
-    await Promise.all(
-      this.providers.map((provider) => provider.refresh?.(context)),
-    );
+    await Promise.all(this.providers.map((provider) => provider.refresh?.(context)));
   }
 
   async execute(
@@ -138,9 +132,10 @@ export class ToolProviderRegistry {
         `Unsupported local tool provider transport: ${identity.transport}`,
       );
     }
-    const key = identity.kind === 'mcp'
-      ? registrationKey({ kind: 'mcp' })
-      : registrationKey({ kind: 'local', id: identity.id });
+    const key =
+      identity.kind === 'mcp'
+        ? registrationKey({ kind: 'mcp' })
+        : registrationKey({ kind: 'local', id: identity.id });
     const provider = this.providersByRegistration.get(key);
     if (!provider) {
       throw new ToolProviderRegistryError(
@@ -192,17 +187,21 @@ export class ToolProviderRegistry {
     resolved: readonly ToolDescriptor[],
     provider: RuntimeToolProvider,
   ): void {
-    const unchanged = source.length === resolved.length && source.every((descriptor, index) => {
-      const candidate = resolved[index];
-      return candidate?.id === descriptor.id &&
-        candidate.provider === descriptor.provider &&
-        candidate.title === descriptor.title &&
-        candidate.description === descriptor.description &&
-        candidate.inputSchema === descriptor.inputSchema &&
-        candidate.outputSchema === descriptor.outputSchema &&
-        candidate.execution === descriptor.execution &&
-        candidate.annotations === descriptor.annotations;
-    });
+    const unchanged =
+      source.length === resolved.length &&
+      source.every((descriptor, index) => {
+        const candidate = resolved[index];
+        return (
+          candidate?.id === descriptor.id &&
+          candidate.provider === descriptor.provider &&
+          candidate.title === descriptor.title &&
+          candidate.description === descriptor.description &&
+          candidate.inputSchema === descriptor.inputSchema &&
+          candidate.outputSchema === descriptor.outputSchema &&
+          candidate.execution === descriptor.execution &&
+          candidate.annotations === descriptor.annotations
+        );
+      });
     if (unchanged) return;
     throw new ToolProviderRegistryError(
       'tool_provider_descriptor_mismatch',
@@ -212,9 +211,7 @@ export class ToolProviderRegistry {
 }
 
 function registrationKey(registration: ToolProviderRegistration): string {
-  return registration.kind === 'mcp'
-    ? 'mcp:*'
-    : `local:${registration.id}`;
+  return registration.kind === 'mcp' ? 'mcp:*' : `local:${registration.id}`;
 }
 
 function registrationOwnsIdentity(
@@ -223,7 +220,7 @@ function registrationOwnsIdentity(
 ): boolean {
   return registration.kind === 'mcp'
     ? identity.kind === 'mcp'
-    : identity.kind === 'local'
-      && identity.id === registration.id
-      && identity.transport === 'in_process';
+    : identity.kind === 'local' &&
+        identity.id === registration.id &&
+        identity.transport === 'in_process';
 }

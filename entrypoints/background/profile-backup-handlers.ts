@@ -5,10 +5,7 @@ import {
   defineRuntimeCommandHandler,
   type RuntimeCommandHandler,
 } from '../../core/messaging/runtime-command-registry';
-import type {
-  ProfileBackupImportResult,
-  ProfileBackupService,
-} from './profile-backup-service';
+import type { ProfileBackupImportResult, ProfileBackupService } from './profile-backup-service';
 
 export interface ProfileBackupRuntimeHandlerDependencies {
   service: ProfileBackupService;
@@ -33,9 +30,9 @@ export function createProfileBackupRuntimeHandlers(
   dependencies: ProfileBackupRuntimeHandlerDependencies,
 ): readonly RuntimeCommandHandler[] {
   return Object.freeze([
-    definePayloadlessRuntimeCommandHandler('GET_PROFILE_BACKUP_COUNTS', () => (
-      dependencies.service.getCounts()
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_PROFILE_BACKUP_COUNTS', () =>
+      dependencies.service.getCounts(),
+    ),
 
     definePayloadlessRuntimeCommandHandler('EXPORT_PROFILE_BACKUP', async () => {
       try {
@@ -51,10 +48,11 @@ export function createProfileBackupRuntimeHandlers(
 
     defineRuntimeCommandHandler({
       type: 'PREVIEW_PROFILE_BACKUP',
-      decode: (message) => decodeRawTextPayload(
-        Object.hasOwn(message, 'payload') ? message.payload : undefined,
-        'PREVIEW_PROFILE_BACKUP',
-      ),
+      decode: (message) =>
+        decodeRawTextPayload(
+          Object.hasOwn(message, 'payload') ? message.payload : undefined,
+          'PREVIEW_PROFILE_BACKUP',
+        ),
       async handle(payload) {
         try {
           const preview = await dependencies.service.previewBackup(payload.rawText);
@@ -70,10 +68,11 @@ export function createProfileBackupRuntimeHandlers(
 
     defineRuntimeCommandHandler({
       type: 'IMPORT_PROFILE_BACKUP',
-      decode: (message) => decodeRawTextPayload(
-        Object.hasOwn(message, 'payload') ? message.payload : undefined,
-        'IMPORT_PROFILE_BACKUP',
-      ),
+      decode: (message) =>
+        decodeRawTextPayload(
+          Object.hasOwn(message, 'payload') ? message.payload : undefined,
+          'IMPORT_PROFILE_BACKUP',
+        ),
       async handle(payload, context) {
         let result: ProfileBackupImportResult;
         try {

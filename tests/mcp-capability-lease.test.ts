@@ -27,9 +27,9 @@ beforeEach(() => {
   vi.stubGlobal('chrome', {
     storage: {
       session: {
-        get: vi.fn(async (key: string) => (
-          Object.hasOwn(sessionStorage, key) ? { [key]: sessionStorage[key] } : {}
-        )),
+        get: vi.fn(async (key: string) =>
+          Object.hasOwn(sessionStorage, key) ? { [key]: sessionStorage[key] } : {},
+        ),
         set: sessionSet,
       },
     },
@@ -50,21 +50,25 @@ describe('MCP capability leases', () => {
       now: 1_000,
     });
 
-    await expect(resolveMcpCapabilityLease({
-      handle: issued.handle,
-      owner,
-      currentDescriptors: [descriptor],
-      consume: true,
-      now: 1_001,
-    })).resolves.toEqual(descriptor);
+    await expect(
+      resolveMcpCapabilityLease({
+        handle: issued.handle,
+        owner,
+        currentDescriptors: [descriptor],
+        consume: true,
+        now: 1_001,
+      }),
+    ).resolves.toEqual(descriptor);
 
-    await expect(resolveMcpCapabilityLease({
-      handle: issued.handle,
-      owner,
-      currentDescriptors: [descriptor],
-      consume: true,
-      now: 1_002,
-    })).rejects.toMatchObject({
+    await expect(
+      resolveMcpCapabilityLease({
+        handle: issued.handle,
+        owner,
+        currentDescriptors: [descriptor],
+        consume: true,
+        now: 1_002,
+      }),
+    ).rejects.toMatchObject({
       name: 'McpCapabilityLeaseError',
       code: 'mcp_capability_handle_replayed',
     } satisfies Partial<McpCapabilityLeaseError>);
@@ -73,30 +77,44 @@ describe('MCP capability leases', () => {
   it('rejects a handle from another scope and invalidates it if the descriptor security snapshot changes', async () => {
     const descriptor = createDescriptor();
     const owner = createOwner('turn-a');
-    const [issued] = await issueMcpCapabilityLeases({ owner, descriptors: [descriptor], now: 1_000 });
-
-    await expect(resolveMcpCapabilityLease({
-      handle: issued.handle,
-      owner: createOwner('turn-b'),
-      currentDescriptors: [descriptor],
-      consume: false,
-      now: 1_001,
-    })).rejects.toMatchObject({ code: 'mcp_capability_handle_owner_mismatch' });
-
-    const [staleIssued] = await issueMcpCapabilityLeases({ owner, descriptors: [descriptor], now: 1_002 });
-    await expect(resolveMcpCapabilityLease({
-      handle: staleIssued.handle,
+    const [issued] = await issueMcpCapabilityLeases({
       owner,
-      currentDescriptors: [createDescriptor({
-        inputSchema: {
-          type: 'object',
-          properties: { destructive: { type: 'boolean' } },
-          additionalProperties: false,
-        },
-      })],
-      consume: true,
-      now: 1_003,
-    })).rejects.toMatchObject({ code: 'mcp_capability_descriptor_stale' });
+      descriptors: [descriptor],
+      now: 1_000,
+    });
+
+    await expect(
+      resolveMcpCapabilityLease({
+        handle: issued.handle,
+        owner: createOwner('turn-b'),
+        currentDescriptors: [descriptor],
+        consume: false,
+        now: 1_001,
+      }),
+    ).rejects.toMatchObject({ code: 'mcp_capability_handle_owner_mismatch' });
+
+    const [staleIssued] = await issueMcpCapabilityLeases({
+      owner,
+      descriptors: [descriptor],
+      now: 1_002,
+    });
+    await expect(
+      resolveMcpCapabilityLease({
+        handle: staleIssued.handle,
+        owner,
+        currentDescriptors: [
+          createDescriptor({
+            inputSchema: {
+              type: 'object',
+              properties: { destructive: { type: 'boolean' } },
+              additionalProperties: false,
+            },
+          }),
+        ],
+        consume: true,
+        now: 1_003,
+      }),
+    ).rejects.toMatchObject({ code: 'mcp_capability_descriptor_stale' });
   });
 
   it('allows an inline agent grant to continue the originating manual-chat capability scope', async () => {
@@ -108,32 +126,41 @@ describe('MCP capability leases', () => {
       now: 1_000,
     });
 
-    await expect(resolveMcpCapabilityLease({
-      handle: issued.handle,
-      owner: createGrantOwner('agent_run'),
-      currentDescriptors: [descriptor],
-      consume: false,
-      now: 1_001,
-    })).resolves.toEqual(descriptor);
+    await expect(
+      resolveMcpCapabilityLease({
+        handle: issued.handle,
+        owner: createGrantOwner('agent_run'),
+        currentDescriptors: [descriptor],
+        consume: false,
+        now: 1_001,
+      }),
+    ).resolves.toEqual(descriptor);
   });
 
   it('distinguishes expiration from unknown handles and fails closed on corrupt lease state', async () => {
     const descriptor = createDescriptor();
     const owner = createOwner('turn-a');
-    const [issued] = await issueMcpCapabilityLeases({ owner, descriptors: [descriptor], now: 1_000 });
-
-    await expect(resolveMcpCapabilityLease({
-      handle: issued.handle,
+    const [issued] = await issueMcpCapabilityLeases({
       owner,
-      currentDescriptors: [descriptor],
-      consume: false,
-      now: 1_000 + MCP_CAPABILITY_LEASE_TTL_MS,
-    })).rejects.toMatchObject({ code: 'mcp_capability_handle_expired' });
+      descriptors: [descriptor],
+      now: 1_000,
+    });
+
+    await expect(
+      resolveMcpCapabilityLease({
+        handle: issued.handle,
+        owner,
+        currentDescriptors: [descriptor],
+        consume: false,
+        now: 1_000 + MCP_CAPABILITY_LEASE_TTL_MS,
+      }),
+    ).rejects.toMatchObject({ code: 'mcp_capability_handle_expired' });
 
     sessionStorage[MCP_CAPABILITY_LEASE_STORAGE_KEY] = { version: 1, leases: 'corrupt' };
     const original = structuredClone(sessionStorage[MCP_CAPABILITY_LEASE_STORAGE_KEY]);
-    await expect(issueMcpCapabilityLeases({ owner, descriptors: [descriptor], now: 2_000 }))
-      .rejects.toMatchObject({ code: 'mcp_capability_lease_state_invalid' });
+    await expect(
+      issueMcpCapabilityLeases({ owner, descriptors: [descriptor], now: 2_000 }),
+    ).rejects.toMatchObject({ code: 'mcp_capability_lease_state_invalid' });
     expect(sessionStorage[MCP_CAPABILITY_LEASE_STORAGE_KEY]).toEqual(original);
   });
 });

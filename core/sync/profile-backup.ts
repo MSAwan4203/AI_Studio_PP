@@ -124,7 +124,9 @@ export async function parseAndValidateProfileBackup(rawText: string): Promise<Pa
 
   // Format 1: Legacy bare Memory[] array (EX-001)
   if (Array.isArray(parsed)) {
-    const memories = parsed.map((item, index) => validateImportedMemory(item, `memories[${index}]`));
+    const memories = parsed.map((item, index) =>
+      validateImportedMemory(item, `memories[${index}]`),
+    );
     return {
       format: 'legacy-memories',
       exportedAt: null,
@@ -142,15 +144,18 @@ export async function parseAndValidateProfileBackup(rawText: string): Promise<Pa
   }
 
   // Format 2: Saved Items v1 export (EX-003)
-  if (!Object.hasOwn(parsed, 'kind') && parsed.schemaVersion === SAVED_ITEMS_EXPORT_SCHEMA_VERSION) {
+  if (
+    !Object.hasOwn(parsed, 'kind') &&
+    parsed.schemaVersion === SAVED_ITEMS_EXPORT_SCHEMA_VERSION
+  ) {
     return parseSavedItemsExportV1(parsed);
   }
 
   // Reject future/unknown saved-items export versions explicitly
   if (
-    !Object.hasOwn(parsed, 'kind')
-    && typeof parsed.schemaVersion === 'string'
-    && parsed.schemaVersion.startsWith('deepseek-pp.saved-items-export.')
+    !Object.hasOwn(parsed, 'kind') &&
+    typeof parsed.schemaVersion === 'string' &&
+    parsed.schemaVersion.startsWith('deepseek-pp.saved-items-export.')
   ) {
     throw new Error(`Unsupported backup schemaVersion: ${parsed.schemaVersion}`);
   }
@@ -209,9 +214,10 @@ function parseSavedItemsExportV1(object: Record<string, unknown>): ParsedProfile
   const items = object.items.map((item, index) => decodeSavedItem(item, `items[${index}]`));
   return {
     format: 'saved-items-v1',
-    exportedAt: typeof object.exportedAt === 'string' && object.exportedAt.trim().length > 0
-      ? object.exportedAt
-      : null,
+    exportedAt:
+      typeof object.exportedAt === 'string' && object.exportedAt.trim().length > 0
+        ? object.exportedAt
+        : null,
     appVersion: null,
     counts: {
       ...createEmptyProfileBackupCounts(),
@@ -228,13 +234,16 @@ function decodeProfileDomains(domains: Record<string, unknown>): SyncDataSnapsho
   if (!Array.isArray(domains.memories)) {
     throw new Error('Profile backup domains.memories must be an array');
   }
-  const memories = domains.memories.map((item, index) => (
-    validateSyncMemory(item, `domains.memories[${index}]`)
-  ));
-  const skills = decodeUserSkillCollection(domains.skills, 'domains.skills')
-    .filter(isSyncableSkill);
-  const skillSources = decodeSkillSourceCollection(domains.skillSources, 'domains.skillSources')
-    .filter(isSyncableSkillSource);
+  const memories = domains.memories.map((item, index) =>
+    validateSyncMemory(item, `domains.memories[${index}]`),
+  );
+  const skills = decodeUserSkillCollection(domains.skills, 'domains.skills').filter(
+    isSyncableSkill,
+  );
+  const skillSources = decodeSkillSourceCollection(
+    domains.skillSources,
+    'domains.skillSources',
+  ).filter(isSyncableSkillSource);
   const presets = decodePresetCollection(domains.presets, 'domains.presets');
   if (domains.projectContext === null || domains.projectContext === undefined) {
     throw new Error('Profile backup domains.projectContext is required');

@@ -1,8 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  AUTOMATION_RUN_TIMEOUT_MS,
-  scanDueAutomations,
-} from '../core/automation/scheduler';
+import { AUTOMATION_RUN_TIMEOUT_MS, scanDueAutomations } from '../core/automation/scheduler';
 import {
   claimAutomationRun,
   createAutomation,
@@ -56,12 +53,14 @@ describe('automation durable lease and restart recovery', () => {
     const now = Date.parse('2026-07-13T08:00:00Z');
     const automation = await createScheduledAutomation();
     await updateAutomationRuntime(automation.id, { nextRunAt: now });
-    await seedPersistedRun(makePersistedRun({
-      id: 'legacy-random-run-id',
-      automationId: automation.id,
-      scheduledFor: now,
-      startedAt: now - 1_000,
-    }));
+    await seedPersistedRun(
+      makePersistedRun({
+        id: 'legacy-random-run-id',
+        automationId: automation.id,
+        scheduledFor: now,
+        startedAt: now - 1_000,
+      }),
+    );
     const executor = vi.fn();
 
     const result = await scanDueAutomations(executor, now);
@@ -77,13 +76,15 @@ describe('automation durable lease and restart recovery', () => {
     const now = Date.parse('2026-07-13T08:00:00Z');
     const automation = await createScheduledAutomation();
     await updateAutomationRuntime(automation.id, { nextRunAt: now });
-    await seedPersistedRun(makePersistedRun({
-      id: 'legacy-stale-run-id',
-      automationId: automation.id,
-      trigger: 'retry',
-      scheduledFor: now,
-      startedAt: now - AUTOMATION_RUN_TIMEOUT_MS - 1,
-    }));
+    await seedPersistedRun(
+      makePersistedRun({
+        id: 'legacy-stale-run-id',
+        automationId: automation.id,
+        trigger: 'retry',
+        scheduledFor: now,
+        startedAt: now - AUTOMATION_RUN_TIMEOUT_MS - 1,
+      }),
+    );
     const executor = vi.fn();
 
     const result = await scanDueAutomations(executor, now);
@@ -113,14 +114,16 @@ describe('automation durable lease and restart recovery', () => {
     const now = Date.parse('2026-07-13T08:00:00Z');
     const automation = await createScheduledAutomation();
     await updateAutomationRuntime(automation.id, { nextRunAt: now });
-    await seedPersistedRun(makePersistedRun({
-      id: 'legacy-queued-run-id',
-      automationId: automation.id,
-      status: 'queued',
-      scheduledFor: now,
-      createdAt: now - AUTOMATION_RUN_TIMEOUT_MS - 1,
-      startedAt: null,
-    }));
+    await seedPersistedRun(
+      makePersistedRun({
+        id: 'legacy-queued-run-id',
+        automationId: automation.id,
+        status: 'queued',
+        scheduledFor: now,
+        createdAt: now - AUTOMATION_RUN_TIMEOUT_MS - 1,
+        startedAt: null,
+      }),
+    );
     const executor = vi.fn();
 
     const result = await scanDueAutomations(executor, now);
@@ -140,7 +143,9 @@ describe('automation durable lease and restart recovery', () => {
   it('fences a late executor result after the durable run is already terminal', async () => {
     vi.stubGlobal('chrome', createChromeStub());
     const automation = await createScheduledAutomation();
-    const claim = await claimAutomationRun(claimInput(automation, 'run-fenced', 4_000_000, null, 'manual'));
+    const claim = await claimAutomationRun(
+      claimInput(automation, 'run-fenced', 4_000_000, null, 'manual'),
+    );
     expect(claim.kind).toBe('claimed');
 
     const timeoutResult = failureResult(claim.kind === 'claimed' ? claim.run.request! : null);
@@ -149,7 +154,10 @@ describe('automation durable lease and restart recovery', () => {
       automationId: automation.id,
       status: 'timeout',
       result: timeoutResult,
-      runtimePatch: () => ({ lastRunAt: timeoutResult.completedAt, lastError: timeoutResult.error }),
+      runtimePatch: () => ({
+        lastRunAt: timeoutResult.completedAt,
+        lastError: timeoutResult.error,
+      }),
     });
     const lateSuccess = successResult(4_000_200);
     const rejected = await finalizeAutomationRun({
@@ -192,15 +200,17 @@ describe('automation durable lease and restart recovery', () => {
       },
     });
     const oldResult = successResult(oldCompletedAt);
-    await seedPersistedRun(makePersistedRun({
-      id: 'old-terminal-occurrence',
-      automationId: automation.id,
-      trigger: 'retry',
-      status: 'succeeded',
-      scheduledFor,
-      result: oldResult,
-      completedAt: oldCompletedAt,
-    }));
+    await seedPersistedRun(
+      makePersistedRun({
+        id: 'old-terminal-occurrence',
+        automationId: automation.id,
+        trigger: 'retry',
+        status: 'succeeded',
+        scheduledFor,
+        result: oldResult,
+        completedAt: oldCompletedAt,
+      }),
+    );
     const executor = vi.fn();
 
     await scanDueAutomations(executor, now);
@@ -224,45 +234,51 @@ describe('automation durable lease and restart recovery', () => {
       deepseek_pp_automations: {
         version: 1,
         automations: [],
-        runs: [{
-          ...makePersistedRun({ id: 'legacy-request' }),
-          request: {
-            runId: 'legacy-request',
-            automationId: 'automation',
-            prompt: 'Legacy request',
-            trigger: 'manual',
-            chatSessionId: null,
-            parentMessageId: null,
-            promptOptions: {
-              modelType: null,
-              searchEnabled: false,
-              thinkingEnabled: false,
-              refFileIds: [],
+        runs: [
+          {
+            ...makePersistedRun({ id: 'legacy-request' }),
+            request: {
+              runId: 'legacy-request',
+              automationId: 'automation',
+              prompt: 'Legacy request',
+              trigger: 'manual',
+              chatSessionId: null,
+              parentMessageId: null,
+              promptOptions: {
+                modelType: null,
+                searchEnabled: false,
+                thinkingEnabled: false,
+                refFileIds: [],
+              },
+              requestedAt,
             },
-            requestedAt,
           },
-        }],
+        ],
       },
     });
 
-    expect((await getAutomationRunById('legacy-request'))?.request?.deadlineAt)
-      .toBe(requestedAt + AUTOMATION_RUN_TIMEOUT_MS);
+    expect((await getAutomationRunById('legacy-request'))?.request?.deadlineAt).toBe(
+      requestedAt + AUTOMATION_RUN_TIMEOUT_MS,
+    );
   });
 
   it('uses the persisted deadline when deciding whether a restarted lease is stale', async () => {
     vi.stubGlobal('chrome', createChromeStub());
     const now = 12_000_000;
     const automation = await createScheduledAutomation();
-    await seedPersistedRun(makePersistedRun({
-      id: 'custom-deadline',
-      automationId: automation.id,
-      startedAt: now - AUTOMATION_RUN_TIMEOUT_MS,
-      request: {
-        ...claimInput(automation, 'custom-deadline', now - 1_000, null, 'manual')
-          .createRequest(automation),
-        deadlineAt: now + 1_000,
-      },
-    }));
+    await seedPersistedRun(
+      makePersistedRun({
+        id: 'custom-deadline',
+        automationId: automation.id,
+        startedAt: now - AUTOMATION_RUN_TIMEOUT_MS,
+        request: {
+          ...claimInput(automation, 'custom-deadline', now - 1_000, null, 'manual').createRequest(
+            automation,
+          ),
+          deadlineAt: now + 1_000,
+        },
+      }),
+    );
 
     const result = await scanDueAutomations(vi.fn(), now);
 
@@ -339,8 +355,10 @@ function makePersistedRun(overrides: Partial<AutomationRun>): AutomationRun {
 
 async function seedPersistedRun(run: AutomationRun): Promise<void> {
   const key = 'deepseek_pp_automations';
-  const data = await chrome.storage.local.get(key) as Record<string, unknown>;
-  const current = data[key] as { version: 1; automations: Automation[]; runs: AutomationRun[] } | undefined;
+  const data = (await chrome.storage.local.get(key)) as Record<string, unknown>;
+  const current = data[key] as
+    | { version: 1; automations: Automation[]; runs: AutomationRun[] }
+    | undefined;
   await chrome.storage.local.set({
     [key]: {
       version: 1,
