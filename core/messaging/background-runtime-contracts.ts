@@ -6,6 +6,12 @@ import type {
   AutomationUpdateInput,
 } from '../automation/types';
 import type {
+  DiagnosticLogEntry,
+  DiagnosticLogRecordInput,
+} from '../diagnostics/log-buffer';
+import type { LocalBackendDiagnosticsResponse } from '../local-backend/client';
+import type { PlatformEnvironment } from '../platform/capabilities';
+import type {
   MessageAction,
   SyncConfig,
   SyncCounts,
@@ -50,10 +56,31 @@ type SyncOperationSuccess = {
   revision: number;
 };
 
+export interface DiagnosticExportEnvironment {
+  platform: PlatformEnvironment;
+  userAgent?: string;
+  language?: string;
+}
+
+export interface DiagnosticExportPayload {
+  exportedAt: string;
+  extensionVersion: string;
+  environment: DiagnosticExportEnvironment;
+  entries: readonly DiagnosticLogEntry[];
+  localBackend: LocalBackendDiagnosticsResponse;
+}
+
 export interface BackgroundRuntimeCommandContracts {
   EXPORT_DIAGNOSTIC_LOGS: {
     request: { type: 'EXPORT_DIAGNOSTIC_LOGS' };
-    response: { exportedAt: string; extensionVersion: string; entries: readonly unknown[] };
+    response: DiagnosticExportPayload;
+  };
+  RECORD_DIAGNOSTIC_LOGS: {
+    request: {
+      type: 'RECORD_DIAGNOSTIC_LOGS';
+      payload: { entries: readonly DiagnosticLogRecordInput[] };
+    };
+    response: Ack;
   };
   RECORD_USAGE_TURN: {
     request: DeclaredRuntimeRequest<'RECORD_USAGE_TURN'>;

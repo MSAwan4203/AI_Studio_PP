@@ -1,3 +1,5 @@
+import { diagnosticLogBuffer } from '../../core/diagnostics/log-buffer';
+import { formatDiagnosticError } from '../../core/diagnostics/redact';
 import {
   definePayloadlessRuntimeCommandHandler,
   type RuntimeCommandHandler,
@@ -86,9 +88,29 @@ export function createMcpRuntimeHandlers(
       dependencies.getMcpToolCache(payload.serverId)
     )),
     defineToolPayloadRuntimeCommandHandler('REFRESH_MCP_SERVER_TOOLS', async (payload, context) => {
-      const cache = await dependencies.refreshMcpServerDiscovery(payload.serverId);
-      await notifyMcpAndTools(context.tabId);
-      return cache;
+      try {
+        const cache = await dependencies.refreshMcpServerDiscovery(payload.serverId);
+        if (cache.health.status !== 'ready') {
+          diagnosticLogBuffer.record({
+            level: 'warn',
+            context: 'background',
+            source: 'mcp',
+            message: `MCP discovery degraded: ${payload.serverId}`,
+            details: cache.health.error ?? cache.health.status,
+          });
+        }
+        await notifyMcpAndTools(context.tabId);
+        return cache;
+      } catch (error) {
+        diagnosticLogBuffer.record({
+          level: 'error',
+          context: 'background',
+          source: 'mcp',
+          message: `MCP discovery failed: ${payload.serverId}`,
+          details: formatDiagnosticError(error),
+        });
+        throw error;
+      }
     }),
     // Keep the released command for compatibility, but never request a new
     // host permission from a runtime message: the Side Panel owns that user
@@ -104,17 +126,44 @@ export function createMcpRuntimeHandlers(
         const ok = await dependencies.hasMcpServerOriginPermission(server);
         return { ok, origin };
       } catch (error) {
+        diagnosticLogBuffer.record({
+          level: 'warn',
+          context: 'background',
+          source: 'mcp',
+          message: `MCP permission check failed: ${payload.serverId}`,
+          details: formatDiagnosticError(error),
+        });
         return permissionFailure(error);
       }
     }),
     defineToolPayloadRuntimeCommandHandler('TEST_MCP_SERVER_CONNECTION', async (payload, context) => {
-      const cache = await dependencies.refreshMcpServerDiscovery(payload.serverId);
-      await notifyMcpAndTools(context.tabId);
-      return {
-        ok: cache.health.status === 'ready',
-        cache,
-        health: cache.health,
-      };
+      try {
+        const cache = await dependencies.refreshMcpServerDiscovery(payload.serverId);
+        if (cache.health.status !== 'ready') {
+          diagnosticLogBuffer.record({
+            level: 'warn',
+            context: 'background',
+            source: 'mcp',
+            message: `MCP connection test failed: ${payload.serverId}`,
+            details: cache.health.error ?? cache.health.status,
+          });
+        }
+        await notifyMcpAndTools(context.tabId);
+        return {
+          ok: cache.health.status === 'ready',
+          cache,
+          health: cache.health,
+        };
+      } catch (error) {
+        diagnosticLogBuffer.record({
+          level: 'error',
+          context: 'background',
+          source: 'mcp',
+          message: `MCP connection test threw: ${payload.serverId}`,
+          details: formatDiagnosticError(error),
+        });
+        throw error;
+      }
     }),
   ]);
 }

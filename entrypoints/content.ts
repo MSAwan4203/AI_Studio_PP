@@ -1,3 +1,4 @@
+import { createDiagnosticClientLogger } from '../core/diagnostics/client-logger';
 import {
   AI_STUDIO_TAB_URL_PATTERN,
   detectAiStudioTheme,
@@ -21,6 +22,11 @@ import type {
 import { initSkillPopup, stopSkillPopup } from '../core/ui/skill-popup';
 
 const PAGE_AUTOMATION_STORAGE_KEY = 'aistudio_pp_page_automation';
+const contentLogger = createDiagnosticClientLogger({
+  context: 'content',
+  defaultSource: 'aistudio-content',
+});
+let removeContentErrorListeners: (() => void) | null = null;
 
 interface PageAutomationPrefs {
   autoInjectEnabled: boolean;
@@ -90,6 +96,8 @@ async function savePageAutomationPrefs(patch: Partial<PageAutomationPrefs>): Pro
 }
 
 async function startAiStudioContent(): Promise<void> {
+  removeContentErrorListeners?.();
+  removeContentErrorListeners = contentLogger.installGlobalErrorListeners();
   const prefs = await loadPageAutomationPrefs();
   autoInjectEnabled = prefs.autoInjectEnabled;
   contextSynced = false;
@@ -412,6 +420,7 @@ async function handleInjectSystemContext(): Promise<{ ok: boolean; message: stri
         : `Prepended ${result.insertedLength} chars into Prompt (open System Instructions to inject there)`,
     };
   } catch (error) {
+    contentLogger.warn('Failed to compose AI Studio system context', error instanceof Error ? error.message : String(error));
     return {
       ok: false,
       message: error instanceof Error ? error.message : 'Failed to compose system context.',
@@ -454,6 +463,7 @@ async function handleSaveQuickMemory(
     await refreshExtensionState();
     return { ok: true, message: 'Saved memory to local library' };
   } catch (error) {
+    contentLogger.error('Failed to save quick memory', error);
     return {
       ok: false,
       message: error instanceof Error ? error.message : 'Failed to save memory.',
@@ -489,6 +499,7 @@ async function handleExecuteToolCall(call: ToolCall, approved: boolean): Promise
     };
   }
   const errMsg = response && 'error' in response ? response.error : 'Local backend tool execution failed.';
+  contentLogger.warn(`Tool execution failed: ${call.name}`, errMsg);
   return {
     ok: false,
     name: call.name,

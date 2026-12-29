@@ -6,7 +6,13 @@
  * storage key (default ON). Lives on its own content script so the DeepSeek-only
  * content script does not run on unrelated sites.
  */
+import { createDiagnosticClientLogger } from '../core/diagnostics/client-logger';
 import { startChatLauncherPageLifecycle } from './content/adapters/chat-launcher-page-lifecycle';
+
+const floatingChatLogger = createDiagnosticClientLogger({
+  context: 'floating-chat',
+  defaultSource: 'floating-chat-launcher',
+});
 
 export default defineContentScript({
   matches: ['<all_urls>'],
@@ -17,6 +23,11 @@ export default defineContentScript({
     if (location.hostname === 'aistudio.google.com') {
       return;
     }
-    startChatLauncherPageLifecycle();
+    try {
+      startChatLauncherPageLifecycle();
+    } catch (error) {
+      floatingChatLogger.error('Failed to start floating chat launcher', error);
+      throw error;
+    }
   },
 });

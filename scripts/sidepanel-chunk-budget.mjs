@@ -101,8 +101,11 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // Refreshed after PR #9 (07847cc, shared codec-primitives.ts refactor):
 // rolldown's shared-module wrapper added +44 raw / +10 gzip to initialShell
 // across chrome/edge/firefox (409132 raw / 124822 gzip under Node 22).
+// Refreshed for unified persistent diagnostic logging: RECORD_DIAGNOSTIC_LOGS
+// runtime command contract + lazy-loaded sidepanel diagnostic logger proxy
+// added +796 raw / +215 gzip under Node 22 (409928 raw / 125037 gzip).
 const BASELINE = Object.freeze({
-  initialShell: { raw: 409_132, gzip: 124_822 },
+  initialShell: { raw: 409_928, gzip: 125_037 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },

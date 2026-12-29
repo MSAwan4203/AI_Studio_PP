@@ -1,3 +1,5 @@
+import { diagnosticLogBuffer } from '../../core/diagnostics/log-buffer';
+import { formatDiagnosticError } from '../../core/diagnostics/redact';
 import {
   createSyncCommandErrorResponse,
   type SyncDownloadResult,
@@ -26,20 +28,20 @@ export function createSyncRuntimeHandlers(
       dependencies.coordinator.getConfig()
     )),
     defineBackgroundPayloadRuntimeCommandHandler('SAVE_SYNC_CONFIG', (target) => (
-      runSyncCommand(() => dependencies.coordinator.save(target))
+      runSyncCommand('SAVE_SYNC_CONFIG', () => dependencies.coordinator.save(target))
     )),
     defineBackgroundPayloadRuntimeCommandHandler('WEBDAV_TEST', (target) => (
-      runSyncCommand(() => dependencies.coordinator.test(target))
+      runSyncCommand('WEBDAV_TEST', () => dependencies.coordinator.test(target))
     )),
     defineBackgroundPayloadRuntimeCommandHandler('SYNC_AUTHORIZE', (target) => (
-      runSyncCommand(() => dependencies.coordinator.authorize(target))
+      runSyncCommand('SYNC_AUTHORIZE', () => dependencies.coordinator.authorize(target))
     )),
     defineBackgroundPayloadRuntimeCommandHandler('WEBDAV_UPLOAD_LOCAL', (target) => (
-      runSyncCommand(() => dependencies.coordinator.upload(target))
+      runSyncCommand('WEBDAV_UPLOAD_LOCAL', () => dependencies.coordinator.upload(target))
     )),
     defineBackgroundPayloadRuntimeCommandHandler(
       'WEBDAV_DOWNLOAD_REMOTE',
-      (target, context) => runSyncCommand(() => dependencies.coordinator.download(
+      (target, context) => runSyncCommand('WEBDAV_DOWNLOAD_REMOTE', () => dependencies.coordinator.download(
         target,
         (result) => dependencies.notifyDownloadedState(result, context),
       )),
@@ -47,11 +49,30 @@ export function createSyncRuntimeHandlers(
   ]);
 }
 
-async function runSyncCommand<T>(operation: () => Promise<T>) {
+async function runSyncCommand<T>(command: string, operation: () => Promise<T>) {
   try {
-    return await operation();
+    const result = await operation();
+    if (result && typeof result === 'object' && 'ok' in result && (result as { ok?: unknown }).ok === false) {
+      diagnosticLogBuffer.record({
+        level: 'warn',
+        context: 'background',
+        source: 'sync',
+        message: `${command} returned failure`,
+        details: 'error' in result && typeof (result as { error?: unknown }).error === 'string'
+          ? (result as { error: string }).error
+          : undefined,
+      });
+    }
+    return result;
   } catch (error) {
     const response = createSyncCommandErrorResponse(error);
+    diagnosticLogBuffer.record({
+      level: 'error',
+      context: 'background',
+      source: 'sync',
+      message: `${command} failed`,
+      details: response ? `${response.code}: ${response.error}` : formatDiagnosticError(error),
+    });
     if (response) return response;
     throw error;
   }

@@ -11,6 +11,10 @@ import {
 } from '../automation/runtime-request-codec';
 import type { AutomationCreateInput } from '../automation/types';
 import {
+  decodeRecordDiagnosticLogsPayload,
+  type RecordDiagnosticLogsPayload,
+} from '../diagnostics/runtime-request-codec';
+import {
   decodeScenarioRuntimeRequest,
   type ScenarioRuntimeRequest,
 } from '../scenario/runtime-request-codec';
@@ -24,6 +28,7 @@ import type { BackgroundRuntimeCommandContracts } from './background-runtime-con
 type BackgroundRuntimeCommandType = keyof BackgroundRuntimeCommandContracts;
 
 interface DecodedBackgroundRuntimePayloads {
+  RECORD_DIAGNOSTIC_LOGS: RecordDiagnosticLogsPayload;
   RECORD_USAGE_TURN: UsageTurnRecord;
   GET_USAGE_SUMMARY: { rangeDays: UsageRangeDays };
   SAVE_SYNC_CONFIG: SyncCommandTarget;
@@ -53,6 +58,7 @@ type BackgroundRuntimePayloadDecoderMap = {
 };
 
 export const BACKGROUND_RUNTIME_PAYLOAD_DECODERS: BackgroundRuntimePayloadDecoderMap = {
+  RECORD_DIAGNOSTIC_LOGS: decodeRecordDiagnosticLogsPayload,
   RECORD_USAGE_TURN: normalizeUsageTurnInput,
   GET_USAGE_SUMMARY(value) {
     const payload = isRecord(value) ? value : {};

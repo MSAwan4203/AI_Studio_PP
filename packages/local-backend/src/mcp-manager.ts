@@ -195,13 +195,25 @@ interface ManagedServer {
 
 const MCP_REQUEST_TIMEOUT_MS = 20_000;
 
+export interface LocalMcpDiagnosticEvent {
+  level: 'info' | 'warn' | 'error';
+  source: string;
+  message: string;
+  details?: string;
+}
+
 export class LocalMcpManager {
   private readonly servers = new Map<string, ManagedServer>();
   private readonly shellRoot: string;
+  private readonly onDiagnostic?: (event: LocalMcpDiagnosticEvent) => void;
   private persistencePath: string | null = null;
 
-  constructor(shellRoot: string) {
+  constructor(
+    shellRoot: string,
+    options?: { onDiagnostic?: (event: LocalMcpDiagnosticEvent) => void },
+  ) {
     this.shellRoot = shellRoot;
+    this.onDiagnostic = options?.onDiagnostic;
   }
 
   async loadFromFile(filePath: string | null): Promise<void> {
@@ -418,6 +430,12 @@ export class LocalMcpManager {
     } catch (error) {
       entry.connected = false;
       entry.lastError = error instanceof Error ? error.message : String(error);
+      this.onDiagnostic?.({
+        level: 'error',
+        source: 'local-mcp',
+        message: `MCP connection failed: ${entry.config.name}`,
+        details: `${entry.config.transport} | ${entry.lastError}`,
+      });
       this.closeServerSession(entry);
       throw error;
     }

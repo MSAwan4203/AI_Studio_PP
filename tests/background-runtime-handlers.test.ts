@@ -64,7 +64,7 @@ describe('R4.4 background runtime closure', () => {
     const handlers = createBackgroundRuntimeHandlers(createDependencies());
     expect(handlers.map((handler) => handler.type).sort()).toEqual([...R44_COMMANDS].sort());
     expect(Object.keys(BACKGROUND_RUNTIME_PAYLOAD_DECODERS).sort())
-      .toEqual([...R44_PAYLOAD_COMMANDS].sort());
+      .toEqual([...R44_PAYLOAD_COMMANDS, 'RECORD_DIAGNOSTIC_LOGS'].sort());
     for (const type of R44_COMMANDS) expect(getRuntimeCommandOwner(type)).toBe('typed-handler');
 
     const background = readFileSync('entrypoints/background.ts', 'utf8');

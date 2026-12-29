@@ -1,6 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { LocalBackendConfig } from './config';
 import {
+  formatDiagnosticError,
+  inspectShellHostLogStatus,
+  sanitizeDiagnosticDetails,
+  type LocalBackendDiagnosticBuffer,
+} from './diagnostics';
+import {
   executeUnifiedLocalTool,
   listAllLocalTools,
   runGeminiInteractionStream,
@@ -15,6 +21,7 @@ export interface ApiRouteContext {
   config: LocalBackendConfig;
   mcpManager: LocalMcpManager;
   activeStreams: Map<string, AbortController>;
+  diagnostics?: LocalBackendDiagnosticBuffer;
   jsonHeaders?: Record<string, string>;
 }
 
@@ -69,7 +76,37 @@ export async function handleAuthenticatedApiRoute(
   pathname: string,
   ctx: ApiRouteContext,
 ): Promise<boolean> {
-  const { config, mcpManager, activeStreams, jsonHeaders } = ctx;
+  const { config, mcpManager, activeStreams, diagnostics, jsonHeaders } = ctx;
+
+  if (req.method === 'GET' && pathname === '/api/diagnostics') {
+    const mcpServers = mcpManager.listServers().map((server) => ({
+      id: server.id,
+      name: server.name,
+      transport: server.transport,
+      enabled: server.enabled,
+      connected: server.connected,
+      toolCount: server.toolCount,
+      lastError: server.lastError ? (sanitizeDiagnosticDetails(server.lastError) ?? null) : null,
+    }));
+    sendJson(
+      res,
+      200,
+      {
+        ok: true,
+        service: 'aistudio-plus-local-backend',
+        version: '1.0.0',
+        collectedAt: new Date().toISOString(),
+        uptimeSec: Math.floor(process.uptime()),
+        nodeVersion: process.version,
+        platform: process.platform,
+        entries: diagnostics ? diagnostics.snapshot() : [],
+        mcpServers,
+        shellHostLogs: inspectShellHostLogStatus(),
+      },
+      jsonHeaders,
+    );
+    return true;
+  }
 
   if (req.method === 'GET' && pathname === '/api/status') {
     const mcpServers = mcpManager.listServers();
@@ -128,6 +165,12 @@ export async function handleAuthenticatedApiRoute(
       args,
       { approved, signal: controller.signal },
     );
+    diagnostics?.record({
+      level: result.ok ? 'info' : 'warn',
+      source: 'local-tool',
+      message: `tool ${result.ok ? 'ok' : 'failed'}: ${name}`,
+      details: `provider=${result.provider} durationMs=${result.durationMs} summary=${result.summary}`,
+    });
     sendJson(res, 200, { ok: true, result }, jsonHeaders);
     return true;
   }
@@ -287,6 +330,12 @@ export async function handleAuthenticatedApiRoute(
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
+      diagnostics?.record({
+        level: 'error',
+        source: 'local-chat',
+        message: 'Chat stream failed',
+        details: formatDiagnosticError(error),
+      });
       emit('error', { error: message });
     } finally {
       activeStreams.delete(requestId);

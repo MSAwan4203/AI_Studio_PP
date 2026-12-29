@@ -571,5 +571,67 @@ describe('shared local backend api-routes helpers and router', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('GET /api/diagnostics rejects unauthenticated requests with 401 and returns bounded redacted entries when authorized', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-diag-server-'));
+    const running = await startLocalBackendServer({
+      host: '127.0.0.1',
+      port: 0,
+      authToken: 'diag-test-pairing-token',
+      shellRoot: tempDir,
+      mcpServersFile: join(tempDir, 'mcp-servers.json'),
+    });
+    try {
+      const address = running.server.address();
+      if (!address || typeof address === 'string') {
+        throw new Error('Expected TCP server address');
+      }
+      const baseUrl = `http://127.0.0.1:${address.port}`;
+
+      // Unauthenticated request -> HTTP 401
+      const unauthRes = await fetch(`${baseUrl}/api/diagnostics`);
+      expect(unauthRes.status).toBe(401);
+
+      // Disallowed origin -> HTTP 403
+      const badOriginRes = await fetch(`${baseUrl}/api/diagnostics`, {
+        headers: {
+          Authorization: 'Bearer diag-test-pairing-token',
+          Origin: 'https://evil.example',
+        },
+      });
+      expect(badOriginRes.status).toBe(403);
+
+      // Record an entry containing a secret to verify redaction
+      running.diagnostics.record({
+        level: 'error',
+        source: 'local-mcp',
+        message: 'Failed with Authorization: Bearer diag-test-pairing-token',
+        details: 'api_key=sk-1234567890abcdef123456',
+      });
+
+      const authRes = await fetch(`${baseUrl}/api/diagnostics`, {
+        headers: {
+          Authorization: 'Bearer diag-test-pairing-token',
+        },
+      });
+      expect(authRes.status).toBe(200);
+      const body = await authRes.json() as Record<string, unknown>;
+      expect(body.ok).toBe(true);
+      expect(body.service).toBe('aistudio-plus-local-backend');
+      expect(Array.isArray(body.entries)).toBe(true);
+      expect(Array.isArray(body.mcpServers)).toBe(true);
+      expect(body.shellHostLogs).toEqual(expect.objectContaining({
+        configured: expect.any(Boolean),
+        exists: expect.any(Boolean),
+      }));
+      const serialized = JSON.stringify(body);
+      expect(serialized).not.toContain('diag-test-pairing-token');
+      expect(serialized).not.toContain('sk-1234567890abcdef123456');
+      expect(serialized).toContain('[REDACTED]');
+    } finally {
+      await running.close();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
 });
 

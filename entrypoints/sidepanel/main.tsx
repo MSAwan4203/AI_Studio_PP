@@ -2,12 +2,15 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import { createRequestGenerationFence } from './async-state';
+import { sidepanelDiagnosticLogger } from './diagnostic-logger';
 import { I18nProvider } from './i18n';
 import { decodeThemeUpdatedEvent } from './runtime-event-codec';
 import { sidepanelRuntimeClient } from './runtime-client';
 import './style.css';
 
 type DeepSeekTheme = 'light' | 'dark';
+
+sidepanelDiagnosticLogger.installGlobalErrorListeners();
 
 applyStoredTheme();
 
@@ -41,6 +44,7 @@ function applyStoredTheme() {
     })
     .catch((error) => {
       if (!requestFence.isCurrent(generation)) return;
+      sidepanelDiagnosticLogger.error('Failed to load DeepSeek theme', error);
       console.error('Failed to load DeepSeek theme', error);
       applyTheme(null);
     });

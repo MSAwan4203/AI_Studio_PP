@@ -1,3 +1,5 @@
+import { diagnosticLogBuffer } from '../../core/diagnostics/log-buffer';
+import { formatDiagnosticError } from '../../core/diagnostics/redact';
 import {
   addLocalBackendMcpServer,
   executeLocalBackendTool,
@@ -67,7 +69,17 @@ export function createLocalBackendRuntimeHandlers(
 
     definePayloadlessRuntimeCommandHandler('GET_LOCAL_BACKEND_STATUS', async () => {
       const config = await getLocalBackendConfig();
-      return fetchLocalBackendStatus(config);
+      const status = await fetchLocalBackendStatus(config);
+      if (!status.ok) {
+        diagnosticLogBuffer.record({
+          level: 'warn',
+          context: 'background',
+          source: 'local-backend',
+          message: status.reachable ? 'Local backend unauthorized or unhealthy' : 'Local backend unreachable',
+          details: status.error,
+        });
+      }
+      return status;
     }),
 
     defineRuntimeCommandHandler({
@@ -124,6 +136,13 @@ export function createLocalBackendRuntimeHandlers(
           };
           return { ok: true as const, result: mapped };
         } catch (error) {
+          diagnosticLogBuffer.record({
+            level: 'error',
+            context: 'background',
+            source: 'local-backend',
+            message: `LOCAL_BACKEND_EXECUTE_TOOL failed: ${payload.name}`,
+            details: formatDiagnosticError(error),
+          });
           return {
             ok: false as const,
             error: error instanceof Error ? error.message : String(error),
@@ -146,6 +165,13 @@ export function createLocalBackendRuntimeHandlers(
           ]);
           return { ok: true as const, server };
         } catch (error) {
+          diagnosticLogBuffer.record({
+            level: 'error',
+            context: 'background',
+            source: 'local-backend',
+            message: 'LOCAL_BACKEND_MCP_ADD failed',
+            details: formatDiagnosticError(error),
+          });
           return {
             ok: false as const,
             error: error instanceof Error ? error.message : String(error),
@@ -172,6 +198,13 @@ export function createLocalBackendRuntimeHandlers(
           ]);
           return { ok: true as const };
         } catch (error) {
+          diagnosticLogBuffer.record({
+            level: 'error',
+            context: 'background',
+            source: 'local-backend',
+            message: `LOCAL_BACKEND_MCP_REMOVE failed: ${payload.id}`,
+            details: formatDiagnosticError(error),
+          });
           return {
             ok: false as const,
             error: error instanceof Error ? error.message : String(error),
@@ -198,6 +231,13 @@ export function createLocalBackendRuntimeHandlers(
           ]);
           return { ok: true as const, server };
         } catch (error) {
+          diagnosticLogBuffer.record({
+            level: 'error',
+            context: 'background',
+            source: 'local-backend',
+            message: `LOCAL_BACKEND_MCP_REFRESH failed: ${payload.id}`,
+            details: formatDiagnosticError(error),
+          });
           return {
             ok: false as const,
             error: error instanceof Error ? error.message : String(error),
@@ -211,6 +251,13 @@ export function createLocalBackendRuntimeHandlers(
         const context = await dependencies.composeAiStudioContext();
         return { ok: true as const, context };
       } catch (error) {
+        diagnosticLogBuffer.record({
+          level: 'error',
+          context: 'background',
+          source: 'local-backend',
+          message: 'COMPOSE_AISTUDIO_CONTEXT failed',
+          details: formatDiagnosticError(error),
+        });
         return {
           ok: false as const,
           error: error instanceof Error ? error.message : String(error),

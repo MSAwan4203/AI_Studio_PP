@@ -1,3 +1,4 @@
+import { createDiagnosticClientLogger } from '../../core/diagnostics/client-logger';
 import {
   isTrustedSandboxMessageEvent,
   normalizeSandboxBoundaryRequest,
@@ -19,6 +20,16 @@ import {
 const SANDBOX_FRAME_URL = chrome.runtime.getURL('sandbox-runner.html');
 const PYODIDE_BASE_URL = chrome.runtime.getURL('pyodide/');
 const FRAME_READY_TIMEOUT_MS = 5_000;
+
+const offscreenLogger = createDiagnosticClientLogger({
+  context: 'offscreen',
+  defaultSource: 'sandbox-offscreen',
+});
+const sandboxLogger = createDiagnosticClientLogger({
+  context: 'sandbox',
+  defaultSource: 'sandbox-runner',
+});
+offscreenLogger.installGlobalErrorListeners();
 
 let framePromise: Promise<HTMLIFrameElement> | null = null;
 const pendingRuns = new Map<string, {
@@ -54,12 +65,18 @@ chrome.runtime.onConnect.addListener((port) => {
     }
 
     runSandboxInFrame(envelope.payload)
-      .then((result) => port.postMessage({
-        type: SANDBOX_MESSAGE_TYPES.offscreenResult,
-        requestId: envelope.requestId,
-        result,
-      }))
+      .then((result) => {
+        if (!result.ok) {
+          sandboxLogger.warn('Sandbox execution failed', `${result.error ?? 'error'}: ${result.stderr}`);
+        }
+        port.postMessage({
+          type: SANDBOX_MESSAGE_TYPES.offscreenResult,
+          requestId: envelope.requestId,
+          result,
+        });
+      })
       .catch((error) => {
+        offscreenLogger.error('Sandbox offscreen run threw', error);
         port.postMessage({
           type: SANDBOX_MESSAGE_TYPES.offscreenResult,
           requestId: envelope.requestId,
@@ -108,6 +125,7 @@ async function runSandboxInFrame(payload: unknown): Promise<SandboxExecutionResu
   return new Promise((resolve) => {
     const timeout = setTimeout(() => {
       pendingRuns.delete(requestId);
+      offscreenLogger.warn('Sandbox frame timed out', `timeoutMs=${timeoutMs}`);
       resolve(createFailure('Sandbox frame timed out.', 'sandbox_frame_timeout', timeoutMs));
     }, timeoutMs);
 
@@ -139,6 +157,7 @@ function ensureSandboxFrame(): Promise<HTMLIFrameElement> {
     frame.style.display = 'none';
 
     const timeout = setTimeout(() => {
+      offscreenLogger.error('Sandbox frame failed to load', `timeoutMs=${FRAME_READY_TIMEOUT_MS}`);
       reject(new Error('Sandbox frame failed to load.'));
       frame.remove();
       framePromise = null;

@@ -38,6 +38,7 @@ import {
 } from '../../../core/sync/config';
 import { getOptionalRedirectUri } from '../../../core/sync/oauth-client';
 import { getRuntimeErrorMessage, isRuntimeFailure } from '../runtime-response';
+import { sidepanelDiagnosticLogger } from '../diagnostic-logger';
 import { sidepanelRuntimeClient } from '../runtime-client';
 import {
   floatingChatSettingsController,
@@ -941,6 +942,7 @@ export function useSettingsController() {
   }, []);
 
   const handleExportLogs = useCallback(async () => {
+    await sidepanelDiagnosticLogger.flush();
     const result = await sidepanelRuntimeClient.request({ type: 'EXPORT_DIAGNOSTIC_LOGS' });
     const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);

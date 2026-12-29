@@ -54,6 +54,45 @@ export interface LocalBackendStatusResponse {
   error?: string;
 }
 
+export interface LocalBackendDiagnosticEntry {
+  ts: number;
+  level: 'info' | 'warn' | 'error';
+  source: string;
+  message: string;
+  details?: string;
+}
+
+export interface LocalBackendShellHostLogStatus {
+  configured: boolean;
+  exists: boolean;
+  sizeBytes?: number;
+  updatedAt?: string;
+}
+
+export interface LocalBackendDiagnosticsResponse {
+  ok: boolean;
+  reachable: boolean;
+  authorized: boolean;
+  service?: string;
+  version?: string;
+  collectedAt?: string;
+  uptimeSec?: number;
+  nodeVersion?: string;
+  platform?: string;
+  entries: LocalBackendDiagnosticEntry[];
+  mcpServers?: Array<{
+    id: string;
+    name: string;
+    transport: 'stdio' | 'http';
+    enabled: boolean;
+    connected: boolean;
+    toolCount: number;
+    lastError: string | null;
+  }>;
+  shellHostLogs?: LocalBackendShellHostLogStatus;
+  error?: string;
+}
+
 export interface LocalBackendPendingApproval {
   callId: string;
   name: string;
@@ -196,6 +235,86 @@ export async function fetchLocalBackendStatus(
       toolCount: 0,
       error: error instanceof Error ? error.message : 'Local backend is offline.',
     };
+  }
+}
+
+export async function fetchLocalBackendDiagnostics(
+  config: LocalBackendClientConfig,
+  options: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<LocalBackendDiagnosticsResponse> {
+  const timeoutMs = options.timeoutMs ?? 2_500;
+  const controller = new AbortController();
+  const onExternalAbort = () => controller.abort();
+  if (options.signal) {
+    if (options.signal.aborted) {
+      return {
+        ok: false,
+        reachable: false,
+        authorized: false,
+        entries: [],
+        error: 'Diagnostics request aborted.',
+      };
+    }
+    options.signal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(`${config.baseUrl}/api/diagnostics`, {
+      method: 'GET',
+      headers: authHeaders(config),
+      signal: controller.signal,
+    });
+    if (response.status === 401) {
+      return {
+        ok: false,
+        reachable: true,
+        authorized: false,
+        entries: [],
+        error: 'Pairing token mismatch or unauthorized.',
+      };
+    }
+    if (!response.ok) {
+      return {
+        ok: false,
+        reachable: true,
+        authorized: false,
+        entries: [],
+        error: `Local backend diagnostics returned HTTP ${response.status}.`,
+      };
+    }
+    const data = await response.json() as Record<string, unknown>;
+    return {
+      ok: data.ok === true,
+      reachable: true,
+      authorized: true,
+      service: typeof data.service === 'string' ? data.service : undefined,
+      version: typeof data.version === 'string' ? data.version : undefined,
+      collectedAt: typeof data.collectedAt === 'string' ? data.collectedAt : undefined,
+      uptimeSec: typeof data.uptimeSec === 'number' ? data.uptimeSec : undefined,
+      nodeVersion: typeof data.nodeVersion === 'string' ? data.nodeVersion : undefined,
+      platform: typeof data.platform === 'string' ? data.platform : undefined,
+      entries: Array.isArray(data.entries) ? (data.entries as LocalBackendDiagnosticEntry[]) : [],
+      mcpServers: Array.isArray(data.mcpServers)
+        ? (data.mcpServers as LocalBackendDiagnosticsResponse['mcpServers'])
+        : undefined,
+      shellHostLogs: data.shellHostLogs && typeof data.shellHostLogs === 'object'
+        ? (data.shellHostLogs as LocalBackendShellHostLogStatus)
+        : undefined,
+    };
+  } catch (error) {
+    const isAbort = error instanceof Error && error.name === 'AbortError';
+    return {
+      ok: false,
+      reachable: false,
+      authorized: false,
+      entries: [],
+      error: isAbort
+        ? `Local backend diagnostics timed out after ${timeoutMs}ms.`
+        : (error instanceof Error ? error.message : 'Local backend is unreachable.'),
+    };
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener('abort', onExternalAbort);
   }
 }
 

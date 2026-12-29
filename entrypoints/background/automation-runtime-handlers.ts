@@ -1,3 +1,5 @@
+import { diagnosticLogBuffer } from '../../core/diagnostics/log-buffer';
+import { formatDiagnosticError } from '../../core/diagnostics/redact';
 import type {
   Automation,
   AutomationCreateInput,
@@ -66,8 +68,37 @@ export function createAutomationRuntimeHandlers(
       await dependencies.broadcastAutomationRunsUpdate(context.tabId);
       return { ok: true as const };
     }),
-    defineBackgroundPayloadRuntimeCommandHandler('RUN_AUTOMATION_NOW', ({ id }, context) => (
-      dependencies.runAutomationNow(id, context.tabId)
-    )),
+    defineBackgroundPayloadRuntimeCommandHandler('RUN_AUTOMATION_NOW', async ({ id }, context) => {
+      try {
+        const result = await dependencies.runAutomationNow(id, context.tabId);
+        if ('ok' in result && result.ok === false) {
+          diagnosticLogBuffer.record({
+            level: 'warn',
+            context: 'background',
+            source: 'automation',
+            message: `RUN_AUTOMATION_NOW rejected: ${id}`,
+            details: result.error,
+          });
+        } else if ('status' in result && result.status === 'failed') {
+          diagnosticLogBuffer.record({
+            level: 'error',
+            context: 'background',
+            source: 'automation',
+            message: `Automation run failed: ${id}`,
+            details: result.error?.message ?? result.error?.code ?? undefined,
+          });
+        }
+        return result;
+      } catch (error) {
+        diagnosticLogBuffer.record({
+          level: 'error',
+          context: 'background',
+          source: 'automation',
+          message: `RUN_AUTOMATION_NOW threw: ${id}`,
+          details: formatDiagnosticError(error),
+        });
+        throw error;
+      }
+    }),
   ]);
 }

@@ -286,9 +286,12 @@ import {
 } from '../core/aistudio/dom-adapter';
 import {
   checkLocalBackendHealth,
+  fetchLocalBackendDiagnostics,
   fetchLocalBackendStatus,
   streamLocalBackendChat,
 } from '../core/local-backend/client';
+import { diagnosticLogBuffer } from '../core/diagnostics/log-buffer';
+import { formatDiagnosticError } from '../core/diagnostics/redact';
 import {
   getLocalBackendConfig,
   LOCAL_BACKEND_CONFIG_STORAGE_KEY,
@@ -452,6 +455,10 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
     }),
     ...createDiagnosticsRuntimeHandlers({
       getVersion: getExtensionVersion,
+      fetchLocalBackendDiagnostics: async () => {
+        const config = await getLocalBackendConfig();
+        return fetchLocalBackendDiagnostics(config);
+      },
     }),
     ...createPersistenceRuntimeHandlers({
       memory: {
@@ -757,6 +764,7 @@ type ActionApi = {
 };
 
 export default defineBackground(() => {
+  void diagnosticLogBuffer.hydrate();
   void syncLocalRecoveryBarrier.ensureReady().catch(acknowledgeReportedSyncRecoveryFailure);
   enableSidePanelActionClick();
   registerContextMenuClickListener();
@@ -802,6 +810,13 @@ export default defineBackground(() => {
       });
       authorizeRuntimeMessage(envelope, context);
     } catch (error) {
+      diagnosticLogBuffer.record({
+        level: 'warn',
+        context: 'background',
+        source: 'runtime-boundary',
+        message: `Rejected runtime message${envelope?.type ? `: ${envelope.type}` : ''}`,
+        details: formatDiagnosticError(error),
+      });
       sendResponse(createRuntimeBoundaryErrorResponse(error, envelope));
       return false;
     }
@@ -817,13 +832,22 @@ export default defineBackground(() => {
       .then((currentContext) => syncLocalRecoveryBarrier.ensureReady()
         .then(() => handleMessage(envelope, currentContext)))
       .then(sendResponse)
-      .catch((error) => sendResponse(error instanceof RuntimeBoundaryError
-        ? createRuntimeBoundaryErrorResponse(error, envelope)
-        : createBackgroundErrorResponse(
-          envelope,
-          error,
-          backgroundT('content.toolBlock.summaries.backgroundFailed'),
-        )));
+      .catch((error) => {
+        diagnosticLogBuffer.record({
+          level: error instanceof RuntimeBoundaryError ? 'warn' : 'error',
+          context: 'background',
+          source: 'runtime-dispatch',
+          message: `Runtime command failed: ${envelope.type}`,
+          details: formatDiagnosticError(error),
+        });
+        sendResponse(error instanceof RuntimeBoundaryError
+          ? createRuntimeBoundaryErrorResponse(error, envelope)
+          : createBackgroundErrorResponse(
+            envelope,
+            error,
+            backgroundT('content.toolBlock.summaries.backgroundFailed'),
+          ));
+      });
     return true;
   });
 
@@ -1078,6 +1102,13 @@ async function ensureShellMcpCompatibility(server: McpServerConfig) {
 
 function reportBackgroundStartupError(code: string, error: unknown) {
   const detail = error instanceof Error ? error.message : String(error);
+  diagnosticLogBuffer.record({
+    level: 'error',
+    context: 'background',
+    source: 'background',
+    message: code,
+    details: formatDiagnosticError(error),
+  });
   console.error(`[DeepSeek++] ${code}: ${detail}`, error);
 }
 
