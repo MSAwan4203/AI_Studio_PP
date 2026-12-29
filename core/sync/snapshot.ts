@@ -1,9 +1,4 @@
-import type {
-  Memory,
-  Skill,
-  SkillImportSource,
-  SystemPromptPreset,
-} from '../types';
+import type { Memory, Skill, SkillImportSource, SystemPromptPreset } from '../types';
 import type { ProjectContextState } from '../project/types';
 import type { SavedItemsState } from '../saved-items/types';
 import {
@@ -43,7 +38,10 @@ export function serializeSyncDataSnapshot(
         files.push({ key: SYNC_FILE_KEYS.skills, content: JSON.stringify(snapshot.skills) });
         break;
       case 'skillSources':
-        files.push({ key: SYNC_FILE_KEYS.skillSources, content: JSON.stringify(snapshot.skillSources) });
+        files.push({
+          key: SYNC_FILE_KEYS.skillSources,
+          content: JSON.stringify(snapshot.skillSources),
+        });
         break;
       case 'presets':
         files.push({ key: SYNC_FILE_KEYS.presets, content: JSON.stringify(snapshot.presets) });
@@ -52,13 +50,19 @@ export function serializeSyncDataSnapshot(
         if (!snapshot.projectContext) {
           throw new Error('Project context is required for sync generation upload');
         }
-        files.push({ key: SYNC_FILE_KEYS.projectContext, content: JSON.stringify(snapshot.projectContext) });
+        files.push({
+          key: SYNC_FILE_KEYS.projectContext,
+          content: JSON.stringify(snapshot.projectContext),
+        });
         break;
       case 'savedItems':
         if (!snapshot.savedItems) {
           throw new Error('Saved items are required for sync generation upload');
         }
-        files.push({ key: SYNC_FILE_KEYS.savedItems, content: JSON.stringify(snapshot.savedItems) });
+        files.push({
+          key: SYNC_FILE_KEYS.savedItems,
+          content: JSON.stringify(snapshot.savedItems),
+        });
         break;
     }
   }

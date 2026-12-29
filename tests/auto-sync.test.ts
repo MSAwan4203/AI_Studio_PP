@@ -23,13 +23,15 @@ describe('Google Drive & Cloud Auto-Sync', () => {
   });
 
   it('normalizes auto-sync settings with safe bounds and legacy upgrade migration', () => {
-    expect(normalizeAutoSyncSettings({
-      enabled: false,
-      intervalMinutes: 1,
-      debounceMs: 500_000,
-      lastAutoSyncAt: 1700000000000,
-      lastAutoSyncError: '  network timeout  ',
-    })).toEqual({
+    expect(
+      normalizeAutoSyncSettings({
+        enabled: false,
+        intervalMinutes: 1,
+        debounceMs: 500_000,
+        lastAutoSyncAt: 1700000000000,
+        lastAutoSyncError: '  network timeout  ',
+      }),
+    ).toEqual({
       enabled: false,
       selectedDatasets: { ...DEFAULT_SELECTED_DATASETS },
       intervalMinutes: 5,
@@ -39,10 +41,12 @@ describe('Google Drive & Cloud Auto-Sync', () => {
     });
 
     // Legacy user with enabled: true and missing selectedDatasets keeps all six datasets
-    expect(normalizeAutoSyncSettings({
-      enabled: true,
-      intervalMinutes: 15,
-    })).toEqual({
+    expect(
+      normalizeAutoSyncSettings({
+        enabled: true,
+        intervalMinutes: 15,
+      }),
+    ).toEqual({
       enabled: true,
       selectedDatasets: { ...ALL_SELECTED_DATASETS },
       intervalMinutes: 15,
@@ -52,17 +56,19 @@ describe('Google Drive & Cloud Auto-Sync', () => {
     });
 
     // Enforces skills -> skillSources dependency and zero-dataset guard
-    expect(normalizeAutoSyncSettings({
-      enabled: true,
-      selectedDatasets: {
-        memories: false,
-        skills: false,
-        skillSources: true,
-        presets: false,
-        projectContext: false,
-        savedItems: false,
-      },
-    })).toMatchObject({
+    expect(
+      normalizeAutoSyncSettings({
+        enabled: true,
+        selectedDatasets: {
+          memories: false,
+          skills: false,
+          skillSources: true,
+          presets: false,
+          projectContext: false,
+          savedItems: false,
+        },
+      }),
+    ).toMatchObject({
       enabled: false,
       selectedDatasets: { ...DEFAULT_SELECTED_DATASETS },
     });
@@ -102,11 +108,13 @@ describe('Google Drive & Cloud Auto-Sync', () => {
     expect(shouldRunAutoSync(authorizedGdrive, DEFAULT_AUTO_SYNC_SETTINGS)).toBe(false);
     expect(shouldRunAutoSync(configuredWebdav, DEFAULT_AUTO_SYNC_SETTINGS)).toBe(false);
     expect(shouldRunAutoSync(null, optedInSettings)).toBe(false);
-    expect(shouldRunAutoSync(authorizedGdrive, {
-      ...DEFAULT_AUTO_SYNC_SETTINGS,
-      enabled: true,
-      selectedDatasets: { ...DEFAULT_SELECTED_DATASETS },
-    })).toBe(false);
+    expect(
+      shouldRunAutoSync(authorizedGdrive, {
+        ...DEFAULT_AUTO_SYNC_SETTINGS,
+        enabled: true,
+        selectedDatasets: { ...DEFAULT_SELECTED_DATASETS },
+      }),
+    ).toBe(false);
     expect(shouldRunAutoSync(authorizedGdrive, optedInSettings)).toBe(true);
     expect(shouldRunAutoSync(configuredWebdav, optedInSettings)).toBe(true);
   });
@@ -124,8 +132,9 @@ describe('Google Drive & Cloud Auto-Sync', () => {
       },
     });
 
-    await expect(updateAutoSyncSettings({ enabled: true }))
-      .rejects.toThrow('At least one dataset must be selected');
+    await expect(updateAutoSyncSettings({ enabled: true })).rejects.toThrow(
+      'At least one dataset must be selected',
+    );
     expect(storage[AUTO_SYNC_SETTINGS_STORAGE_KEY]).toBeUndefined();
 
     const enabled = await updateAutoSyncSettings({

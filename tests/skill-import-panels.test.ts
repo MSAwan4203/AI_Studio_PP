@@ -81,8 +81,9 @@ async function enterText(input: HTMLInputElement, value: string) {
 }
 
 async function clickButtonByText(text: string) {
-  const button = Array.from(container.querySelectorAll('button'))
-    .find((candidate) => candidate.textContent?.includes(text));
+  const button = Array.from(container.querySelectorAll('button')).find((candidate) =>
+    candidate.textContent?.includes(text),
+  );
   expect(button).toBeTruthy();
   await act(async () => {
     button!.click();
@@ -170,10 +171,12 @@ describe('skill-import-shared and import panels', () => {
     const onImported = vi.fn();
     stubChrome(sendMessage);
 
-    await renderElement(React.createElement(GitHubSkillImportPanel, {
-      onImported,
-      onCancel: vi.fn(),
-    }));
+    await renderElement(
+      React.createElement(GitHubSkillImportPanel, {
+        onImported,
+        onCancel: vi.fn(),
+      }),
+    );
 
     const urlInput = container.querySelector('input[type="url"]') as HTMLInputElement;
     await enterText(urlInput, 'https://github.com/acme/skills');
@@ -181,7 +184,9 @@ describe('skill-import-shared and import panels', () => {
     await flushPromises();
 
     // All skills selected by default
-    const checkboxes = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    const checkboxes = Array.from(
+      container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    );
     expect(checkboxes).toHaveLength(2);
     expect(checkboxes.every((cb) => cb.checked)).toBe(true);
     expect(container.textContent).toContain('5.0 KB');
@@ -223,15 +228,20 @@ describe('skill-import-shared and import panels', () => {
 
   it('ignores stale GitHub preview responses when the URL changes mid-request', async () => {
     let resolvePreview!: (value: unknown) => void;
-    const sendMessage = vi.fn(() => new Promise((resolve) => {
-      resolvePreview = resolve;
-    }));
+    const sendMessage = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolvePreview = resolve;
+        }),
+    );
     stubChrome(sendMessage);
 
-    await renderElement(React.createElement(GitHubSkillImportPanel, {
-      onImported: vi.fn(),
-      onCancel: vi.fn(),
-    }));
+    await renderElement(
+      React.createElement(GitHubSkillImportPanel, {
+        onImported: vi.fn(),
+        onCancel: vi.fn(),
+      }),
+    );
 
     const urlInput = container.querySelector('input[type="url"]') as HTMLInputElement;
     await enterText(urlInput, 'https://github.com/acme/old');
@@ -251,10 +261,12 @@ describe('skill-import-shared and import panels', () => {
     const sendMessage = vi.fn();
     stubChrome(sendMessage, { permissionGranted: false });
 
-    await renderElement(React.createElement(GitHubSkillImportPanel, {
-      onImported: vi.fn(),
-      onCancel: vi.fn(),
-    }));
+    await renderElement(
+      React.createElement(GitHubSkillImportPanel, {
+        onImported: vi.fn(),
+        onCancel: vi.fn(),
+      }),
+    );
 
     const urlInput = container.querySelector('input[type="url"]') as HTMLInputElement;
     await enterText(urlInput, 'https://github.com/acme/skills');
@@ -322,10 +334,12 @@ describe('skill-import-shared and import panels', () => {
     });
     stubChrome(sendMessage);
 
-    await renderElement(React.createElement(LocalSkillImportPanel, {
-      onImported: vi.fn(),
-      onCancel: vi.fn(),
-    }));
+    await renderElement(
+      React.createElement(LocalSkillImportPanel, {
+        onImported: vi.fn(),
+        onCancel: vi.fn(),
+      }),
+    );
 
     await clickButtonByText('选择');
     await flushPromises();
@@ -333,7 +347,9 @@ describe('skill-import-shared and import panels', () => {
     const pathInput = container.querySelector('input[type="text"]') as HTMLInputElement;
     expect(pathInput.value).toBe('/Users/me/skills/demo');
 
-    const checkboxes = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    const checkboxes = Array.from(
+      container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    );
     expect(checkboxes).toHaveLength(2);
     expect(checkboxes[0]).toMatchObject({ checked: false, disabled: true });
     expect(checkboxes[1]).toMatchObject({ checked: true, disabled: false });

@@ -10,14 +10,8 @@ import {
   replacePresetCollectionForSyncApply,
 } from '../preset/store';
 import { decodeActivePresetId } from '../preset/codec';
-import {
-  PROJECT_CONTEXT_STORAGE_KEY,
-  saveProjectContextStateForSyncApply,
-} from '../project/store';
-import {
-  SAVED_ITEMS_STORAGE_KEY,
-  replaceSavedItemsStateForSyncApply,
-} from '../saved-items/store';
+import { PROJECT_CONTEXT_STORAGE_KEY, saveProjectContextStateForSyncApply } from '../project/store';
+import { SAVED_ITEMS_STORAGE_KEY, replaceSavedItemsStateForSyncApply } from '../saved-items/store';
 import {
   SKILLS_STORAGE_KEY,
   SKILL_SOURCES_STORAGE_KEY,
@@ -81,9 +75,7 @@ export function stageSyncLocalApply(
   const includedSet = snapshot.includedDatasets
     ? new Set<SyncDatasetKey>(snapshot.includedDatasets)
     : null;
-  const isIncluded = (key: SyncDatasetKey): boolean => (
-    includedSet ? includedSet.has(key) : true
-  );
+  const isIncluded = (key: SyncDatasetKey): boolean => (includedSet ? includedSet.has(key) : true);
 
   const memories = isIncluded('memories')
     ? assignStableMemoryIds(snapshot.memories, before.memoryRecords)
@@ -97,8 +89,8 @@ export function stageSyncLocalApply(
     const activePresetId = before.storage.activePreset.present
       ? decodeActivePresetId(before.storage.activePreset.value, 'activePresetId')
       : null;
-    const clearActivePreset = activePresetId !== null
-      && !snapshot.presets.some((preset) => preset.id === activePresetId);
+    const clearActivePreset =
+      activePresetId !== null && !snapshot.presets.some((preset) => preset.id === activePresetId);
     if (clearActivePreset) applySteps.push('activePreset');
   }
   if (isIncluded('projectContext') && snapshot.projectContext) applySteps.push('projectContext');
@@ -147,7 +139,10 @@ async function restoreStep(step: SyncApplyStep, before: SyncUndoPreimageV1): Pro
   await restoreStorageSlot(step, before);
 }
 
-async function restoreStorageSlot(step: Exclude<SyncApplyStep, 'memories'>, before: SyncUndoPreimageV1) {
+async function restoreStorageSlot(
+  step: Exclude<SyncApplyStep, 'memories'>,
+  before: SyncUndoPreimageV1,
+) {
   const slot = step satisfies SyncRecoveryStorageSlot;
   const key = SYNC_RECOVERY_STORAGE_KEYS[slot];
   const preimage = before.storage[slot];

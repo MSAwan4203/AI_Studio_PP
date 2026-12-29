@@ -5,9 +5,7 @@ export type {
   SavedItemsState,
 } from './types';
 
-export {
-  SAVED_ITEMS_SCHEMA_VERSION,
-} from './types';
+export { SAVED_ITEMS_SCHEMA_VERSION } from './types';
 
 export {
   createEmptySavedItemsState,

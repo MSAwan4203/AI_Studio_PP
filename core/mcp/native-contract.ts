@@ -1,7 +1,4 @@
-import type {
-  McpJsonRpcNotification,
-  McpJsonRpcRequest,
-} from './types';
+import type { McpJsonRpcNotification, McpJsonRpcRequest } from './types';
 
 export const MCP_NATIVE_ENVELOPE_PROTOCOL = 'deepseek-pp-mcp-native';
 export const MCP_NATIVE_ENVELOPE_VERSION = 1;

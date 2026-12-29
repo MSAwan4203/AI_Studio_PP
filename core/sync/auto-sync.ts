@@ -1,10 +1,6 @@
 import { createSerialOperationQueue } from '../persistence/serial-operation-queue';
 import type { SyncConfig } from '../types';
-import {
-  SYNC_DATASET_KEYS,
-  type SyncDatasetKey,
-  type SyncSelectedDatasets,
-} from './contracts';
+import { SYNC_DATASET_KEYS, type SyncDatasetKey, type SyncSelectedDatasets } from './contracts';
 
 export const AUTO_SYNC_SETTINGS_STORAGE_KEY = 'aistudio_pp_auto_sync_settings';
 export const AUTO_SYNC_ALARM_NAME = 'aistudio_pp_auto_sync';
@@ -72,10 +68,7 @@ export function createSelectedDatasets(
   return base;
 }
 
-export function normalizeSelectedDatasets(
-  raw: unknown,
-  fallbackAll = false,
-): SyncSelectedDatasets {
+export function normalizeSelectedDatasets(raw: unknown, fallbackAll = false): SyncSelectedDatasets {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return createSelectedDatasets(undefined, fallbackAll);
   }
@@ -94,15 +87,11 @@ export function normalizeSelectedDatasets(
   return normalized;
 }
 
-export function getSelectedDatasetKeys(
-  selected: Readonly<SyncSelectedDatasets>,
-): SyncDatasetKey[] {
+export function getSelectedDatasetKeys(selected: Readonly<SyncSelectedDatasets>): SyncDatasetKey[] {
   return SYNC_DATASET_KEYS.filter((key) => selected[key] === true);
 }
 
-export function hasAnySelectedDataset(
-  selected: Readonly<SyncSelectedDatasets>,
-): boolean {
+export function hasAnySelectedDataset(selected: Readonly<SyncSelectedDatasets>): boolean {
   return SYNC_DATASET_KEYS.some((key) => selected[key] === true);
 }
 
@@ -116,18 +105,21 @@ export function normalizeAutoSyncSettings(raw: unknown): AutoSyncSettings {
     };
   }
   const obj = raw as Record<string, unknown>;
-  const intervalRaw = typeof obj.intervalMinutes === 'number' && Number.isFinite(obj.intervalMinutes)
-    ? Math.round(obj.intervalMinutes)
-    : DEFAULT_AUTO_SYNC_INTERVAL_MINUTES;
-  const debounceRaw = typeof obj.debounceMs === 'number' && Number.isFinite(obj.debounceMs)
-    ? Math.round(obj.debounceMs)
-    : DEFAULT_AUTO_SYNC_DEBOUNCE_MS;
+  const intervalRaw =
+    typeof obj.intervalMinutes === 'number' && Number.isFinite(obj.intervalMinutes)
+      ? Math.round(obj.intervalMinutes)
+      : DEFAULT_AUTO_SYNC_INTERVAL_MINUTES;
+  const debounceRaw =
+    typeof obj.debounceMs === 'number' && Number.isFinite(obj.debounceMs)
+      ? Math.round(obj.debounceMs)
+      : DEFAULT_AUTO_SYNC_DEBOUNCE_MS;
 
-  const rawEnabled = typeof obj.enabled === 'boolean'
-    ? obj.enabled
-    : DEFAULT_AUTO_SYNC_SETTINGS.enabled;
+  const rawEnabled =
+    typeof obj.enabled === 'boolean' ? obj.enabled : DEFAULT_AUTO_SYNC_SETTINGS.enabled;
   const hasPersistedSelectedDatasets = Boolean(
-    obj.selectedDatasets && typeof obj.selectedDatasets === 'object' && !Array.isArray(obj.selectedDatasets),
+    obj.selectedDatasets &&
+      typeof obj.selectedDatasets === 'object' &&
+      !Array.isArray(obj.selectedDatasets),
   );
   // Preserve all six datasets for existing users upgrading from a pre-selection
   // profile where auto-sync was already persisted as enabled.
@@ -141,12 +133,14 @@ export function normalizeAutoSyncSettings(raw: unknown): AutoSyncSettings {
     selectedDatasets,
     intervalMinutes: Math.min(240, Math.max(5, intervalRaw)),
     debounceMs: Math.min(120_000, Math.max(1_000, debounceRaw)),
-    lastAutoSyncAt: typeof obj.lastAutoSyncAt === 'number' && Number.isFinite(obj.lastAutoSyncAt)
-      ? obj.lastAutoSyncAt
-      : null,
-    lastAutoSyncError: typeof obj.lastAutoSyncError === 'string' && obj.lastAutoSyncError.trim().length > 0
-      ? obj.lastAutoSyncError.trim().slice(0, 300)
-      : null,
+    lastAutoSyncAt:
+      typeof obj.lastAutoSyncAt === 'number' && Number.isFinite(obj.lastAutoSyncAt)
+        ? obj.lastAutoSyncAt
+        : null,
+    lastAutoSyncError:
+      typeof obj.lastAutoSyncError === 'string' && obj.lastAutoSyncError.trim().length > 0
+        ? obj.lastAutoSyncError.trim().slice(0, 300)
+        : null,
   };
 }
 
@@ -186,13 +180,24 @@ export function getAutoSyncSettings(): Promise<AutoSyncSettings> {
 }
 
 export function updateAutoSyncSettings(
-  patch: Partial<Pick<AutoSyncSettings, 'enabled' | 'selectedDatasets' | 'intervalMinutes' | 'debounceMs' | 'lastAutoSyncAt' | 'lastAutoSyncError'>>,
+  patch: Partial<
+    Pick<
+      AutoSyncSettings,
+      | 'enabled'
+      | 'selectedDatasets'
+      | 'intervalMinutes'
+      | 'debounceMs'
+      | 'lastAutoSyncAt'
+      | 'lastAutoSyncError'
+    >
+  >,
 ): Promise<AutoSyncSettings> {
   return autoSyncStoreQueue.run(async () => {
     const current = await readSettingsUnlocked();
-    const nextSelected = patch.selectedDatasets !== undefined
-      ? normalizeSelectedDatasets(patch.selectedDatasets, false)
-      : current.selectedDatasets;
+    const nextSelected =
+      patch.selectedDatasets !== undefined
+        ? normalizeSelectedDatasets(patch.selectedDatasets, false)
+        : current.selectedDatasets;
     const requestedEnabled = patch.enabled !== undefined ? patch.enabled : current.enabled;
     if (patch.enabled === true && !hasAnySelectedDataset(nextSelected)) {
       throw new Error('At least one dataset must be selected before enabling auto-sync.');

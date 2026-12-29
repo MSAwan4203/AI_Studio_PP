@@ -7,7 +7,7 @@ export const RUNTIME_BOUNDARY_ERROR_CODES = {
 } as const;
 
 export type RuntimeBoundaryErrorCode =
-  typeof RUNTIME_BOUNDARY_ERROR_CODES[keyof typeof RUNTIME_BOUNDARY_ERROR_CODES];
+  (typeof RUNTIME_BOUNDARY_ERROR_CODES)[keyof typeof RUNTIME_BOUNDARY_ERROR_CODES];
 
 export interface RuntimeMessageEnvelope {
   type: string;
@@ -156,7 +156,11 @@ export function createRuntimeMessageContext(
   const deepSeekOrigin = normalizeOrigin(policy.deepSeekOrigin);
   const tabId = validTabId(sender.tab?.id);
   const frameId = validOptionalFrameId(sender.frameId);
-  if (senderOrigin !== deepSeekOrigin || tabId === undefined || (frameId !== undefined && frameId !== 0)) {
+  if (
+    senderOrigin !== deepSeekOrigin ||
+    tabId === undefined ||
+    (frameId !== undefined && frameId !== 0)
+  ) {
     throwUnauthorized('Runtime content sender is not the DeepSeek top-level frame.');
   }
   if (tabUrl && readUrlOrigin(tabUrl) !== deepSeekOrigin) {
@@ -251,9 +255,10 @@ export function createRuntimeBoundaryErrorResponse(
   error: unknown,
   envelope?: RuntimeMessageEnvelope,
 ): Record<string, unknown> {
-  const code = error instanceof RuntimeBoundaryError
-    ? error.code
-    : RUNTIME_BOUNDARY_ERROR_CODES.invalidMessage;
+  const code =
+    error instanceof RuntimeBoundaryError
+      ? error.code
+      : RUNTIME_BOUNDARY_ERROR_CODES.invalidMessage;
   const message = error instanceof Error ? error.message : 'Runtime message rejected.';
   if (envelope?.type === 'EXECUTE_TOOL_CALL' || envelope?.type === 'RUN_ARTIFACT_CODE') {
     return {

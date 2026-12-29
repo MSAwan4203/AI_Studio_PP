@@ -5,17 +5,13 @@ export function isSidepanelRuntimeEvent<TType extends string>(
   types: readonly TType[],
 ): value is { type: TType } {
   const record = plainRecord(value);
-  return record !== null
-    && typeof record.type === 'string'
-    && types.includes(record.type as TType);
+  return record !== null && typeof record.type === 'string' && types.includes(record.type as TType);
 }
 
 export function decodeThemeUpdatedEvent(value: unknown): DeepSeekTheme | null {
   const record = plainRecord(value);
   if (record?.type !== 'THEME_UPDATED') return null;
-  return record.theme === 'light' || record.theme === 'dark'
-    ? record.theme
-    : null;
+  return record.theme === 'light' || record.theme === 'dark' ? record.theme : null;
 }
 
 function plainRecord(value: unknown): Record<string, unknown> | null {

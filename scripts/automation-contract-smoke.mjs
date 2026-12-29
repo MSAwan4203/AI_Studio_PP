@@ -52,10 +52,22 @@ for (const removed of removedPaths) {
 
 assertContains('entrypoints/sidepanel/App.tsx', "labelKey: 'app.tabs.capabilities'");
 assertContains('entrypoints/sidepanel/App.tsx', "import('./pages/CapabilitiesPage')");
-assertContains('entrypoints/sidepanel/pages/CapabilitiesPage.tsx', "labelKey: 'sidepanel.capabilitiesPage.tabs.automation'");
-assertContains('entrypoints/sidepanel/pages/CapabilitiesPage.tsx', "const AutomationPage = lazy(() => import('./AutomationPage'))");
-assertContains('entrypoints/sidepanel/pages/CapabilitiesPage.tsx', "sub === 'automation' && <AutomationPage />");
-assertContains('entrypoints/sidepanel/pages/AutomationPage.tsx', 'export default function AutomationPage');
+assertContains(
+  'entrypoints/sidepanel/pages/CapabilitiesPage.tsx',
+  "labelKey: 'sidepanel.capabilitiesPage.tabs.automation'",
+);
+assertContains(
+  'entrypoints/sidepanel/pages/CapabilitiesPage.tsx',
+  "const AutomationPage = lazy(() => import('./AutomationPage'))",
+);
+assertContains(
+  'entrypoints/sidepanel/pages/CapabilitiesPage.tsx',
+  "sub === 'automation' && <AutomationPage />",
+);
+assertContains(
+  'entrypoints/sidepanel/pages/AutomationPage.tsx',
+  'export default function AutomationPage',
+);
 assertContains('core/automation/runner.ts', 'runDeepSeekAutomation');
 assertContains('core/automation/scheduler.ts', 'runAutomation');
 assertContains('wxt.config.ts', "'alarms'");
@@ -79,8 +91,14 @@ assertContains('packages/shell-host/native/contracts.mjs', 'WINDOWS_POWERSHELL_U
 assertContains('packages/shell-host/native/os-adapter.mjs', 'readWindowsUserMachinePathDirs');
 assertContains('packages/shell-host/native/os-adapter.mjs', 'getExplicitPathOverride');
 assertContains('packages/shell-host/native/process-provider.mjs', 'windowsVersion');
-assertContains('packages/shell-host/lib/officecli-installer.mjs', 'OFFICECLI_REQUIRED_HELP_PATTERNS');
-assertContains('.github/workflows/release.yml', 'npm publish --workspace packages/shell-host --access public');
+assertContains(
+  'packages/shell-host/lib/officecli-installer.mjs',
+  'OFFICECLI_REQUIRED_HELP_PATTERNS',
+);
+assertContains(
+  '.github/workflows/release.yml',
+  'npm publish --workspace packages/shell-host --access public',
+);
 assertContains('.github/workflows/release.yml', 'NPM_TOKEN secret is required');
 assertNotContains('README.md', ['Agent', '任务'].join(' '));
 assertNotContains('README.md', ['screenshot-sidepanel', 'agent.svg'].join('-'));

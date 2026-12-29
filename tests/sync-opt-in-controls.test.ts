@@ -2,10 +2,7 @@ import { readFileSync } from 'node:fs';
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  AUTO_SYNC_SETTINGS_STORAGE_KEY,
-  DEFAULT_SELECTED_DATASETS,
-} from '../core/sync/auto-sync';
+import { AUTO_SYNC_SETTINGS_STORAGE_KEY, DEFAULT_SELECTED_DATASETS } from '../core/sync/auto-sync';
 import { SYNC_DATASET_KEYS } from '../core/sync/contracts';
 import DataSubPage from '../entrypoints/sidepanel/components/settings/DataSubPage';
 import { I18nProvider } from '../entrypoints/sidepanel/i18n';
@@ -115,7 +112,9 @@ describe('Opt-in cloud sync UI and privacy controls', () => {
       expect(box!.checked).toBe(false);
     }
 
-    const autoSyncToggle = container.querySelector<HTMLInputElement>('[data-testid="auto-sync-toggle"]')!;
+    const autoSyncToggle = container.querySelector<HTMLInputElement>(
+      '[data-testid="auto-sync-toggle"]',
+    )!;
     expect(autoSyncToggle.checked).toBe(false);
 
     // Attempting to enable auto-sync with 0 datasets shows guidance and stays off
@@ -126,8 +125,12 @@ describe('Opt-in cloud sync UI and privacy controls', () => {
     expect(container.querySelector('[role="dialog"]')).toBeNull();
 
     // Select memories and presets
-    const memoriesBox = container.querySelector<HTMLInputElement>('[data-testid="sync-dataset-memories"]')!;
-    const presetsBox = container.querySelector<HTMLInputElement>('[data-testid="sync-dataset-presets"]')!;
+    const memoriesBox = container.querySelector<HTMLInputElement>(
+      '[data-testid="sync-dataset-memories"]',
+    )!;
+    const presetsBox = container.querySelector<HTMLInputElement>(
+      '[data-testid="sync-dataset-presets"]',
+    )!;
     await act(async () => {
       memoriesBox.click();
     });
@@ -148,8 +151,9 @@ describe('Opt-in cloud sync UI and privacy controls', () => {
     expect(dialog!.textContent).toContain('OneDrive');
 
     // Confirming enables auto-sync and persists settings
-    const confirmBtn = Array.from(dialog!.querySelectorAll('button'))
-      .find((btn) => btn.textContent === 'Enable Auto-Sync');
+    const confirmBtn = Array.from(dialog!.querySelectorAll('button')).find(
+      (btn) => btn.textContent === 'Enable Auto-Sync',
+    );
     expect(confirmBtn).toBeTruthy();
     await act(async () => {
       confirmBtn!.click();
@@ -188,8 +192,12 @@ describe('Opt-in cloud sync UI and privacy controls', () => {
       lastSyncAt: null,
     });
 
-    const skillsBox = container.querySelector<HTMLInputElement>('[data-testid="sync-dataset-skills"]')!;
-    const sourcesBox = container.querySelector<HTMLInputElement>('[data-testid="sync-dataset-skillSources"]')!;
+    const skillsBox = container.querySelector<HTMLInputElement>(
+      '[data-testid="sync-dataset-skills"]',
+    )!;
+    const sourcesBox = container.querySelector<HTMLInputElement>(
+      '[data-testid="sync-dataset-skillSources"]',
+    )!;
     expect(skillsBox.checked).toBe(true);
     expect(sourcesBox.checked).toBe(true);
 
@@ -204,7 +212,9 @@ describe('Opt-in cloud sync UI and privacy controls', () => {
   it('defaults Workspace Console gdrive-autosync-toggle to unchecked and opts in only on savedPref === 1', () => {
     const previewServer = readFileSync('packages/local-backend/src/preview-server.ts', 'utf8');
     expect(previewServer).toContain('<input id="gdrive-autosync-toggle" type="checkbox" />');
-    expect(previewServer).not.toContain('<input id="gdrive-autosync-toggle" type="checkbox" checked />');
+    expect(previewServer).not.toContain(
+      '<input id="gdrive-autosync-toggle" type="checkbox" checked />',
+    );
     expect(previewServer).toContain(
       "document.getElementById('gdrive-autosync-toggle').checked = savedPref === '1';",
     );
@@ -225,10 +235,26 @@ describe('Opt-in cloud sync UI and privacy controls', () => {
     expect(english).toBeTruthy();
     expect(chinese).toBeTruthy();
 
-    for (const term of ['memories', 'custom skills', 'skillSources', 'presets', 'projectContext', 'savedItems', 'opt-in']) {
+    for (const term of [
+      'memories',
+      'custom skills',
+      'skillSources',
+      'presets',
+      'projectContext',
+      'savedItems',
+      'opt-in',
+    ]) {
       expect(english).toContain(term);
     }
-    for (const term of ['记忆', '自定义技能', 'skillSources', '提示词预设', 'projectContext', 'savedItems', '默认关闭']) {
+    for (const term of [
+      '记忆',
+      '自定义技能',
+      'skillSources',
+      '提示词预设',
+      'projectContext',
+      'savedItems',
+      '默认关闭',
+    ]) {
       expect(chinese).toContain(term);
     }
   });

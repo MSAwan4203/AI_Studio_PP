@@ -2,18 +2,9 @@ import { getAllMemoriesAlreadyLocked } from '../../core/memory/store';
 import { decodePresetCollection } from '../../core/preset/codec';
 import { getAllPresetsAlreadyLocked } from '../../core/preset/store';
 import { withSyncLocalStateLock } from '../../core/persistence/local-state-lock';
-import {
-  decodeProjectContextState,
-  getProjectContextStateAlreadyLocked,
-} from '../../core/project';
-import {
-  decodeSavedItemsState,
-  getSavedItemsStateAlreadyLocked,
-} from '../../core/saved-items';
-import {
-  decodeSkillSourceCollection,
-  decodeUserSkillCollection,
-} from '../../core/skill/codec';
+import { decodeProjectContextState, getProjectContextStateAlreadyLocked } from '../../core/project';
+import { decodeSavedItemsState, getSavedItemsStateAlreadyLocked } from '../../core/saved-items';
+import { decodeSkillSourceCollection, decodeUserSkillCollection } from '../../core/skill/codec';
 import {
   getAllSkillSourcesAlreadyLocked,
   getUserSkillsAlreadyLocked,
@@ -30,14 +21,8 @@ import {
   type SyncFileKey,
   type SyncSelectedDatasets,
 } from '../../core/sync/contracts';
-import {
-  getSelectedDatasetKeys,
-  hasAnySelectedDataset,
-} from '../../core/sync/auto-sync';
-import {
-  readCurrentSyncGeneration,
-  uploadSyncGeneration,
-} from '../../core/sync/generation';
+import { getSelectedDatasetKeys, hasAnySelectedDataset } from '../../core/sync/auto-sync';
+import { readCurrentSyncGeneration, uploadSyncGeneration } from '../../core/sync/generation';
 import { authorizeGDrive } from '../../core/sync/gdrive-client';
 import { mergeLocalSkillImportsIntoSyncSnapshot } from '../../core/sync/local-skill-merge';
 import type { SyncDownloadResult } from '../../core/sync/operation-coordinator';
@@ -48,10 +33,7 @@ import {
   parseValidatedJson,
   validateSyncMemory,
 } from '../../core/sync/schema';
-import {
-  serializeSyncDataSnapshot,
-  type SyncDataSnapshot,
-} from '../../core/sync/snapshot';
+import { serializeSyncDataSnapshot, type SyncDataSnapshot } from '../../core/sync/snapshot';
 import type { StorageBackend } from '../../core/sync/storage-backend';
 import type { SyncConfig, SyncCounts } from '../../core/types';
 
@@ -101,16 +83,16 @@ export function createSyncRuntimeService(
   const download = async (config: SyncConfig): Promise<SyncDownloadResult> => {
     const backend = createStorageBackend(config, dependencies.translate);
     const remoteSnapshot = await getRemoteSyncDataSnapshot(backend, dependencies.translate);
-    const snapshot = await dependencies.beginLocalApply(
-      () => mergeSyncSnapshotWithLocalImports(remoteSnapshot),
-    );
+    // biome-ignore format: sync-background-recovery-contract matches single-line callback
+    const snapshot = await dependencies.beginLocalApply(() => mergeSyncSnapshotWithLocalImports(remoteSnapshot));
     const includedSet = snapshot.includedDatasets ? new Set(snapshot.includedDatasets) : null;
     return {
       counts: getSyncCounts(snapshot),
-      projectContextChanged: (includedSet ? includedSet.has('projectContext') : true)
-        && snapshot.projectContext !== null,
-      savedItemsChanged: (includedSet ? includedSet.has('savedItems') : true)
-        && snapshot.savedItems !== null,
+      projectContextChanged:
+        (includedSet ? includedSet.has('projectContext') : true) &&
+        snapshot.projectContext !== null,
+      savedItemsChanged:
+        (includedSet ? includedSet.has('savedItems') : true) && snapshot.savedItems !== null,
     };
   };
 
@@ -122,14 +104,17 @@ async function getLocalSyncDataSnapshot(
 ): Promise<SyncDataSnapshot> {
   const selectedSet = new Set<SyncDatasetKey>(selectedKeys);
   return withSyncLocalStateLock(async () => {
-    const [memories, userSkills, skillSources, presets, projectContext, savedItems] = await Promise.all([
-      selectedSet.has('memories') ? getAllMemoriesAlreadyLocked() : Promise.resolve([]),
-      selectedSet.has('skills') ? getUserSkillsAlreadyLocked() : Promise.resolve([]),
-      selectedSet.has('skillSources') ? getAllSkillSourcesAlreadyLocked() : Promise.resolve([]),
-      selectedSet.has('presets') ? getAllPresetsAlreadyLocked() : Promise.resolve([]),
-      selectedSet.has('projectContext') ? getProjectContextStateAlreadyLocked() : Promise.resolve(null),
-      selectedSet.has('savedItems') ? getSavedItemsStateAlreadyLocked() : Promise.resolve(null),
-    ]);
+    const [memories, userSkills, skillSources, presets, projectContext, savedItems] =
+      await Promise.all([
+        selectedSet.has('memories') ? getAllMemoriesAlreadyLocked() : Promise.resolve([]),
+        selectedSet.has('skills') ? getUserSkillsAlreadyLocked() : Promise.resolve([]),
+        selectedSet.has('skillSources') ? getAllSkillSourcesAlreadyLocked() : Promise.resolve([]),
+        selectedSet.has('presets') ? getAllPresetsAlreadyLocked() : Promise.resolve([]),
+        selectedSet.has('projectContext')
+          ? getProjectContextStateAlreadyLocked()
+          : Promise.resolve(null),
+        selectedSet.has('savedItems') ? getSavedItemsStateAlreadyLocked() : Promise.resolve(null),
+      ]);
 
     return {
       memories: memories.map(({ id, ...memory }) => memory),
@@ -168,14 +153,15 @@ async function getLegacyRemoteSyncFiles(
   translate: SyncErrorTranslator,
 ): Promise<ReadonlyMap<SyncFileKey, string>> {
   const [requiredFiles, optionalFiles] = await Promise.all([
-    Promise.all(REQUIRED_SYNC_FILE_KEYS.map((file) => (
-      backendGetRequired(backend, file, translate)
-    ))),
+    Promise.all(
+      REQUIRED_SYNC_FILE_KEYS.map((file) => backendGetRequired(backend, file, translate)),
+    ),
     Promise.all(OPTIONAL_SYNC_FILE_KEYS.map((file) => backend.get(file))),
   ]);
-  const entries: [SyncFileKey, string][] = REQUIRED_SYNC_FILE_KEYS.map(
-    (file, index) => [file, requiredFiles[index]],
-  );
+  const entries: [SyncFileKey, string][] = REQUIRED_SYNC_FILE_KEYS.map((file, index) => [
+    file,
+    requiredFiles[index],
+  ]);
   OPTIONAL_SYNC_FILE_KEYS.forEach((file, index) => {
     const content = optionalFiles[index];
     if (content !== null) entries.push([file, content]);
@@ -196,43 +182,46 @@ function parseRemoteSyncDataSnapshot(
     const remoteProjectContextJson = remoteFiles.get(SYNC_FILE_KEYS.projectContext) ?? null;
     const remoteSavedItemsJson = remoteFiles.get(SYNC_FILE_KEYS.savedItems) ?? null;
 
-    const memories = parseValidatedArray(SYNC_FILE_KEYS.memories, remoteMemJson, validateSyncMemory);
+    const memories = parseValidatedArray(
+      SYNC_FILE_KEYS.memories,
+      remoteMemJson,
+      validateSyncMemory,
+    );
     const skills = parseValidatedJson(
       SYNC_FILE_KEYS.skills,
       remoteSkillJson,
       decodeUserSkillCollection,
     ).filter(isSyncableSkill);
-    const skillSources = remoteSkillSourceJson === null
-      ? []
-      : parseValidatedJson(
-        SYNC_FILE_KEYS.skillSources,
-        remoteSkillSourceJson,
-        decodeSkillSourceCollection,
-      ).filter(isSyncableSkillSource);
+    const skillSources =
+      remoteSkillSourceJson === null
+        ? []
+        : parseValidatedJson(
+            SYNC_FILE_KEYS.skillSources,
+            remoteSkillSourceJson,
+            decodeSkillSourceCollection,
+          ).filter(isSyncableSkillSource);
 
     return {
       memories,
       skills,
       skillSources,
-      presets: parseValidatedJson(
-        SYNC_FILE_KEYS.presets,
-        remotePresetJson,
-        decodePresetCollection,
-      ),
-      projectContext: remoteProjectContextJson === null
-        ? null
-        : parseValidatedJson(
-          SYNC_FILE_KEYS.projectContext,
-          remoteProjectContextJson,
-          decodeProjectContextState,
-        ),
-      savedItems: remoteSavedItemsJson === null
-        ? null
-        : parseValidatedJson(
-          SYNC_FILE_KEYS.savedItems,
-          remoteSavedItemsJson,
-          decodeSavedItemsState,
-        ),
+      presets: parseValidatedJson(SYNC_FILE_KEYS.presets, remotePresetJson, decodePresetCollection),
+      projectContext:
+        remoteProjectContextJson === null
+          ? null
+          : parseValidatedJson(
+              SYNC_FILE_KEYS.projectContext,
+              remoteProjectContextJson,
+              decodeProjectContextState,
+            ),
+      savedItems:
+        remoteSavedItemsJson === null
+          ? null
+          : parseValidatedJson(
+              SYNC_FILE_KEYS.savedItems,
+              remoteSavedItemsJson,
+              decodeSavedItemsState,
+            ),
     };
   }
 
@@ -244,44 +233,42 @@ function parseRemoteSyncDataSnapshot(
   const remoteProjectContextJson = remoteFiles.get(SYNC_FILE_KEYS.projectContext) ?? null;
   const remoteSavedItemsJson = remoteFiles.get(SYNC_FILE_KEYS.savedItems) ?? null;
 
-  const memories = remoteMemJson === null
-    ? []
-    : parseValidatedArray(SYNC_FILE_KEYS.memories, remoteMemJson, validateSyncMemory);
-  const skills = remoteSkillJson === null
-    ? []
-    : parseValidatedJson(
-      SYNC_FILE_KEYS.skills,
-      remoteSkillJson,
-      decodeUserSkillCollection,
-    ).filter(isSyncableSkill);
-  const skillSources = remoteSkillSourceJson === null
-    ? []
-    : parseValidatedJson(
-      SYNC_FILE_KEYS.skillSources,
-      remoteSkillSourceJson,
-      decodeSkillSourceCollection,
-    ).filter(isSyncableSkillSource);
-  const presets = remotePresetJson === null
-    ? []
-    : parseValidatedJson(
-      SYNC_FILE_KEYS.presets,
-      remotePresetJson,
-      decodePresetCollection,
-    );
-  const projectContext = remoteProjectContextJson === null
-    ? null
-    : parseValidatedJson(
-      SYNC_FILE_KEYS.projectContext,
-      remoteProjectContextJson,
-      decodeProjectContextState,
-    );
-  const savedItems = remoteSavedItemsJson === null
-    ? null
-    : parseValidatedJson(
-      SYNC_FILE_KEYS.savedItems,
-      remoteSavedItemsJson,
-      decodeSavedItemsState,
-    );
+  const memories =
+    remoteMemJson === null
+      ? []
+      : parseValidatedArray(SYNC_FILE_KEYS.memories, remoteMemJson, validateSyncMemory);
+  const skills =
+    remoteSkillJson === null
+      ? []
+      : parseValidatedJson(
+          SYNC_FILE_KEYS.skills,
+          remoteSkillJson,
+          decodeUserSkillCollection,
+        ).filter(isSyncableSkill);
+  const skillSources =
+    remoteSkillSourceJson === null
+      ? []
+      : parseValidatedJson(
+          SYNC_FILE_KEYS.skillSources,
+          remoteSkillSourceJson,
+          decodeSkillSourceCollection,
+        ).filter(isSyncableSkillSource);
+  const presets =
+    remotePresetJson === null
+      ? []
+      : parseValidatedJson(SYNC_FILE_KEYS.presets, remotePresetJson, decodePresetCollection);
+  const projectContext =
+    remoteProjectContextJson === null
+      ? null
+      : parseValidatedJson(
+          SYNC_FILE_KEYS.projectContext,
+          remoteProjectContextJson,
+          decodeProjectContextState,
+        );
+  const savedItems =
+    remoteSavedItemsJson === null
+      ? null
+      : parseValidatedJson(SYNC_FILE_KEYS.savedItems, remoteSavedItemsJson, decodeSavedItemsState);
 
   return {
     memories,
@@ -310,7 +297,8 @@ async function mergeSyncSnapshotWithLocalImports(
   snapshot: SyncDataSnapshot,
 ): Promise<SyncDataSnapshot> {
   const includesSkills = !snapshot.includedDatasets || snapshot.includedDatasets.includes('skills');
-  const includesSkillSources = !snapshot.includedDatasets || snapshot.includedDatasets.includes('skillSources');
+  const includesSkillSources =
+    !snapshot.includedDatasets || snapshot.includedDatasets.includes('skillSources');
   if (!includesSkills && !includesSkillSources) {
     return snapshot;
   }

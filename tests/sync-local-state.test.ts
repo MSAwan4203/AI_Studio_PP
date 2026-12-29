@@ -37,7 +37,9 @@ describe('browser sync local-state staging', () => {
       sharedAdditiveField: 'remote-value',
     });
 
-    const committedBefore = createPreimage(first.snapshot.memories as unknown as Record<string, unknown>[]);
+    const committedBefore = createPreimage(
+      first.snapshot.memories as unknown as Record<string, unknown>[],
+    );
     const retry = stageSyncLocalApply(snapshot, committedBefore);
     expect(retry.snapshot.memories).toEqual(first.snapshot.memories);
   });
@@ -61,22 +63,27 @@ describe('browser sync local-state staging', () => {
       { name: 'third', syncId: 'duplicate', id: 12 },
     ]);
 
-    const committedBefore = createPreimage(first.snapshot.memories as unknown as Record<string, unknown>[]);
-    expect(stageSyncLocalApply(snapshot, committedBefore).snapshot.memories)
-      .toEqual(first.snapshot.memories);
+    const committedBefore = createPreimage(
+      first.snapshot.memories as unknown as Record<string, unknown>[],
+    );
+    expect(stageSyncLocalApply(snapshot, committedBefore).snapshot.memories).toEqual(
+      first.snapshot.memories,
+    );
   });
 
   it('stages only optional remote stores that exist and preserves a valid active preset', () => {
     const before = createPreimage([]);
     before.storage.activePreset = { present: true, value: 'keep-active' };
     const snapshot = createSnapshot([]);
-    snapshot.presets = [{
-      id: 'keep-active',
-      name: 'Keep active',
-      content: 'Prompt',
-      createdAt: 1,
-      updatedAt: 1,
-    }];
+    snapshot.presets = [
+      {
+        id: 'keep-active',
+        name: 'Keep active',
+        content: 'Prompt',
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ];
 
     expect(stageSyncLocalApply(snapshot, before).applySteps).toEqual([
       'memories',

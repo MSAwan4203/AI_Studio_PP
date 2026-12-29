@@ -35,8 +35,7 @@ export interface SyncGenerationFileRecord {
 }
 
 export type SyncGenerationManifestSchemaVersion =
-  | typeof SYNC_GENERATION_SCHEMA_VERSION
-  | typeof SYNC_GENERATION_SELECTIVE_SCHEMA_VERSION;
+  typeof SYNC_GENERATION_SCHEMA_VERSION | typeof SYNC_GENERATION_SELECTIVE_SCHEMA_VERSION;
 
 export interface SyncGenerationManifest {
   kind: typeof SYNC_GENERATION_KIND;
@@ -101,10 +100,7 @@ export async function uploadSyncGeneration(
   const stagedFailures: Array<{ key: SyncFileKey; reason: unknown }> = [];
   for (const sourceFile of sourceFiles) {
     try {
-      await backend.put(
-        getSyncGenerationFileKey(generationId, sourceFile.key),
-        sourceFile.content,
-      );
+      await backend.put(getSyncGenerationFileKey(generationId, sourceFile.key), sourceFile.content);
     } catch (reason) {
       stagedFailures.push({ key: sourceFile.key, reason });
     }
@@ -163,7 +159,9 @@ export async function readCurrentSyncGeneration(
   return contents;
 }
 
-async function createFileRecord(sourceFile: SyncGenerationSourceFile): Promise<SyncGenerationFileRecord> {
+async function createFileRecord(
+  sourceFile: SyncGenerationSourceFile,
+): Promise<SyncGenerationFileRecord> {
   const bytes = new TextEncoder().encode(sourceFile.content);
   return {
     key: sourceFile.key,
@@ -211,7 +209,9 @@ function validateSourceFiles(
   } else if (sourceFiles.length === 0) {
     throw new Error('Sync generation must contain at least 1 file');
   } else if (sourceFiles.length > SYNC_GENERATION_FILE_KEYS.length) {
-    throw new Error(`Sync generation cannot contain more than ${SYNC_GENERATION_FILE_KEYS.length} files`);
+    throw new Error(
+      `Sync generation cannot contain more than ${SYNC_GENERATION_FILE_KEYS.length} files`,
+    );
   }
 
   const keys = new Set<SyncFileKey>();
@@ -227,14 +227,16 @@ function validateSourceFiles(
     } else if (canonicalIndex <= previousCanonicalIndex) {
       throw new Error(`Sync generation file order is invalid at index ${index}`);
     }
-    if (typeof file.content !== 'string') throw new Error(`Sync file content must be a string: ${file.key}`);
+    if (typeof file.content !== 'string')
+      throw new Error(`Sync file content must be a string: ${file.key}`);
     keys.add(file.key);
     previousCanonicalIndex = canonicalIndex;
   });
 
   if (options.requireAll) {
     for (const requiredKey of SYNC_GENERATION_FILE_KEYS) {
-      if (!keys.has(requiredKey)) throw new Error(`Sync generation file is missing: ${requiredKey}`);
+      if (!keys.has(requiredKey))
+        throw new Error(`Sync generation file is missing: ${requiredKey}`);
     }
   }
 }
@@ -254,7 +256,10 @@ function parsePointer(content: string): SyncGenerationPointer {
     schemaVersion: SYNC_GENERATION_SCHEMA_VERSION,
     generationId,
     publishedAt: validateTimestamp(object.publishedAt, 'Sync generation pointer publishedAt'),
-    manifestChecksum: parseSha256Checksum(object.manifestChecksum, 'Sync generation pointer manifestChecksum'),
+    manifestChecksum: parseSha256Checksum(
+      object.manifestChecksum,
+      'Sync generation pointer manifestChecksum',
+    ),
   };
 }
 
@@ -264,15 +269,16 @@ function parseManifest(content: string): SyncGenerationManifest {
     throw new Error('Sync generation manifest kind is not supported');
   }
   if (
-    object.schemaVersion !== SYNC_GENERATION_SCHEMA_VERSION
-    && object.schemaVersion !== SYNC_GENERATION_SELECTIVE_SCHEMA_VERSION
+    object.schemaVersion !== SYNC_GENERATION_SCHEMA_VERSION &&
+    object.schemaVersion !== SYNC_GENERATION_SELECTIVE_SCHEMA_VERSION
   ) {
     throw new Error('Sync generation manifest schema is not supported');
   }
   const schemaVersion = object.schemaVersion;
   const generationId = requiredString(object.generationId, 'Sync generation manifest generationId');
   validateGenerationId(generationId);
-  if (!Array.isArray(object.files)) throw new Error('Sync generation manifest files must be an array');
+  if (!Array.isArray(object.files))
+    throw new Error('Sync generation manifest files must be an array');
   const files = object.files.map((value, index) => parseFileRecord(value, index));
   validateSourceFiles(
     files.map((file) => ({ key: file.key, content: '' })),
@@ -302,7 +308,10 @@ function parseFileRecord(value: unknown, index: number): SyncGenerationFileRecor
   return {
     key: object.key,
     byteLength: byteLength as number,
-    checksum: parseSha256Checksum(object.checksum, `Sync generation manifest files[${index}].checksum`),
+    checksum: parseSha256Checksum(
+      object.checksum,
+      `Sync generation manifest files[${index}].checksum`,
+    ),
   };
 }
 

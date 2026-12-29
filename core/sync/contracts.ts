@@ -20,14 +20,16 @@ export const OPTIONAL_SYNC_FILE_KEYS = [
 ] as const;
 
 export type SyncDatasetKey = keyof typeof SYNC_FILE_KEYS;
-export type SyncFileKey = typeof SYNC_FILE_KEYS[SyncDatasetKey];
+export type SyncFileKey = (typeof SYNC_FILE_KEYS)[SyncDatasetKey];
 export type SyncSelectedDatasets = Record<SyncDatasetKey, boolean>;
 
 export const SYNC_DATASET_KEYS: readonly SyncDatasetKey[] = Object.freeze(
   Object.keys(SYNC_FILE_KEYS) as SyncDatasetKey[],
 );
 
-export const SYNC_GENERATION_FILE_KEYS: readonly SyncFileKey[] = Object.freeze(Object.values(SYNC_FILE_KEYS));
+export const SYNC_GENERATION_FILE_KEYS: readonly SyncFileKey[] = Object.freeze(
+  Object.values(SYNC_FILE_KEYS),
+);
 
 export const SYNC_GENERATION_SCHEMA_VERSION = 1 as const;
 export const SYNC_GENERATION_SELECTIVE_SCHEMA_VERSION = 2 as const;

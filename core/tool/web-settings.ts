@@ -3,7 +3,7 @@
  * Stored in chrome.storage.local so settings persist across sessions.
  */
 
-import { WEB_SEARCH_TOOL_NAMES, type WebSearchToolName } from './web-search';
+import type { WebSearchToolName } from './web-search';
 
 const STORAGE_KEY = 'deepseek_pp_web_tool_settings';
 
