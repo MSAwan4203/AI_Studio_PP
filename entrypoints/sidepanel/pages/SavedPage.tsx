@@ -1,8 +1,17 @@
 import { useMemo, useState } from 'react';
 import type { SavedItemInput, SavedItemKind } from '../../../core/saved-items/types';
-import { createSavedItemsJsonArtifact, createSavedItemsMarkdownArtifact, type SecondaryExportArtifact } from '../../../core/export/secondary-artifacts';
+import {
+  createSavedItemsJsonArtifact,
+  createSavedItemsMarkdownArtifact,
+  type SecondaryExportArtifact,
+} from '../../../core/export/secondary-artifacts';
 import PageIntro from '../components/PageIntro';
-import { SegmentedControl, SkeletonList, useBanner, useConfirm } from '../components/settings/primitives';
+import {
+  SegmentedControl,
+  SkeletonList,
+  useBanner,
+  useConfirm,
+} from '../components/settings/primitives';
 import { SVG_PATHS } from '../constants';
 import { useSavedPageController } from '../controllers/useSavedPageController';
 import { useI18n } from '../i18n';
@@ -32,12 +41,12 @@ export default function SavedPage() {
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     if (!needle) return items;
-    return items.filter((item) => [
-      item.title,
-      item.content,
-      item.sourceUrl ?? '',
-      item.tags.join(' '),
-    ].join('\n').toLowerCase().includes(needle));
+    return items.filter((item) =>
+      [item.title, item.content, item.sourceUrl ?? '', item.tags.join(' ')]
+        .join('\n')
+        .toLowerCase()
+        .includes(needle),
+    );
   }, [items, query]);
 
   const save = async () => {
@@ -46,7 +55,10 @@ export default function SavedPage() {
       kind,
       title,
       content,
-      tags: tags.split(',').map((tag) => tag.trim()).filter(Boolean),
+      tags: tags
+        .split(',')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
     };
     if (await saveItem(payload)) {
       setTitle('');
@@ -56,13 +68,15 @@ export default function SavedPage() {
   };
 
   const exportItems = (format: 'markdown' | 'json') => {
-    const artifact = format === 'json'
-      ? createSavedItemsJsonArtifact(items)
-      : createSavedItemsMarkdownArtifact(items);
+    const artifact =
+      format === 'json'
+        ? createSavedItemsJsonArtifact(items)
+        : createSavedItemsMarkdownArtifact(items);
     downloadSecondaryArtifact(artifact);
   };
 
-  const inputClass = 'w-full px-3 py-2 text-xs rounded-lg border outline-none transition-colors focus:border-[var(--ds-blue)]';
+  const inputClass =
+    'w-full px-3 py-2 text-xs rounded-lg border outline-none transition-colors focus:border-[var(--ds-blue)]';
   const inputStyle = {
     background: 'var(--ds-bg)',
     borderColor: 'var(--ds-border)',
@@ -75,7 +89,7 @@ export default function SavedPage() {
         title={t('sidepanel.savedPage.title')}
         description={t('sidepanel.savedPage.description')}
         meta={t('sidepanel.savedPage.count', { count: items.length })}
-        actions={(
+        actions={
           <>
             <button
               type="button"
@@ -94,7 +108,7 @@ export default function SavedPage() {
               {t('sidepanel.savedPage.exportJson')}
             </button>
           </>
-        )}
+        }
       />
 
       <div className="ds-surface-panel rounded-xl p-4 space-y-3">
@@ -154,16 +168,30 @@ export default function SavedPage() {
       <div className="space-y-2">
         {loading ? (
           <SkeletonList rows={3} />
-        ) : !loadFailed && filtered.length === 0 && (
-          <div className="ds-empty-state">
-            <div className="ds-empty-state-icon">
-              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-4-7 4V5z" />
-              </svg>
+        ) : (
+          !loadFailed &&
+          filtered.length === 0 && (
+            <div className="ds-empty-state">
+              <div className="ds-empty-state-icon">
+                <svg
+                  aria-hidden="true"
+                  className="w-6 h-6"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={1.8}
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-4-7 4V5z"
+                  />
+                </svg>
+              </div>
+              <div className="ds-empty-state-title">{t('sidepanel.savedPage.empty')}</div>
+              <div className="ds-empty-state-description">{t('sidepanel.savedPage.emptyHelp')}</div>
             </div>
-            <div className="ds-empty-state-title">{t('sidepanel.savedPage.empty')}</div>
-            <div className="ds-empty-state-description">{t('sidepanel.savedPage.emptyHelp')}</div>
-          </div>
+          )
         )}
         {filtered.map((item) => (
           <article key={item.id} className="ds-surface-panel rounded-xl p-3 space-y-2">
@@ -173,7 +201,9 @@ export default function SavedPage() {
                   {item.title}
                 </div>
                 <div className="text-[10px] mt-0.5" style={{ color: 'var(--ds-text-tertiary)' }}>
-                  {item.kind === 'snippet' ? t('sidepanel.savedPage.snippet') : t('sidepanel.savedPage.bookmark')}
+                  {item.kind === 'snippet'
+                    ? t('sidepanel.savedPage.snippet')
+                    : t('sidepanel.savedPage.bookmark')}
                 </div>
               </div>
               <button
@@ -184,18 +214,32 @@ export default function SavedPage() {
                 title={t('common.delete')}
                 aria-label={t('common.delete')}
               >
-                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <svg
+                  aria-hidden="true"
+                  className="w-3.5 h-3.5"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                >
                   <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.trash} />
                 </svg>
               </button>
             </div>
-            <p className="text-[11px] leading-relaxed whitespace-pre-wrap" style={{ color: 'var(--ds-text-secondary)' }}>
+            <p
+              className="text-[11px] leading-relaxed whitespace-pre-wrap"
+              style={{ color: 'var(--ds-text-secondary)' }}
+            >
               {item.content.length > 280 ? `${item.content.slice(0, 280)}...` : item.content}
             </p>
             {item.tags.length > 0 && (
               <div className="flex flex-wrap gap-1">
                 {item.tags.map((tag) => (
-                  <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded" style={{ color: 'var(--ds-text-tertiary)', background: 'var(--ds-surface)' }}>
+                  <span
+                    key={tag}
+                    className="text-[10px] px-1.5 py-0.5 rounded"
+                    style={{ color: 'var(--ds-text-tertiary)', background: 'var(--ds-surface)' }}
+                  >
                     {tag}
                   </span>
                 ))}

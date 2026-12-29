@@ -17,7 +17,9 @@ export function createHostLogger(logFile = process.env.DPP_LOG_FILE || '') {
         { encoding: 'utf8' },
       );
     } catch (error) {
-      process.stderr.write(`${LOG_PREFIX} failed to initialize log file ${logFile}: ${formatErrorForLog(error)}\n`);
+      process.stderr.write(
+        `${LOG_PREFIX} failed to initialize log file ${logFile}: ${formatErrorForLog(error)}\n`,
+      );
       logWriteFailureReported = true;
     }
   }
@@ -29,10 +31,14 @@ export function createHostLogger(logFile = process.env.DPP_LOG_FILE || '') {
       process.stderr.write(`${LOG_PREFIX} ${line}\n`);
       if (!logFile) return;
       try {
-        appendFileSync(logFile, `${new Date().toISOString()} ${LOG_PREFIX} ${line}\n`, { encoding: 'utf8' });
+        appendFileSync(logFile, `${new Date().toISOString()} ${LOG_PREFIX} ${line}\n`, {
+          encoding: 'utf8',
+        });
       } catch (error) {
         if (logWriteFailureReported) return;
-        process.stderr.write(`${LOG_PREFIX} failed to write log file ${logFile}: ${formatErrorForLog(error)}\n`);
+        process.stderr.write(
+          `${LOG_PREFIX} failed to write log file ${logFile}: ${formatErrorForLog(error)}\n`,
+        );
         logWriteFailureReported = true;
       }
     },

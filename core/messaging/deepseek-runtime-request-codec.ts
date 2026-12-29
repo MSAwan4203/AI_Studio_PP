@@ -39,8 +39,7 @@ export interface MaterializedDeepSeekImageUploadRequest {
 }
 
 export type DecodedMultimodalAnalyzeRequest =
-  | { ok: true; request: MultimodalMediaAnalyzeRequest }
-  | { ok: false; error: string };
+  { ok: true; request: MultimodalMediaAnalyzeRequest } | { ok: false; error: string };
 
 interface DecodedDeepSeekRuntimePayloads {
   SAVE_DEEPSEEK_API_KEY: { apiKey: string };
@@ -59,9 +58,8 @@ interface DecodedDeepSeekRuntimePayloads {
 
 export type DeepSeekRuntimePayloadCommandType = keyof DecodedDeepSeekRuntimePayloads;
 
-export type DeepSeekRuntimeDecodedPayload<
-  TType extends DeepSeekRuntimePayloadCommandType,
-> = DecodedDeepSeekRuntimePayloads[TType];
+export type DeepSeekRuntimeDecodedPayload<TType extends DeepSeekRuntimePayloadCommandType> =
+  DecodedDeepSeekRuntimePayloads[TType];
 
 type DeepSeekRuntimePayloadDecoderMap = {
   [TType in DeepSeekRuntimePayloadCommandType]: (
@@ -123,9 +121,10 @@ export const DEEPSEEK_RUNTIME_PAYLOAD_DECODERS: DeepSeekRuntimePayloadDecoderMap
   },
   EXPORT_DEEPSEEK_CONVERSATIONS(value) {
     const payload = isPlainRuntimeRecord(value) ? value : {};
-    const exportId = typeof payload.exportId === 'string' && payload.exportId.trim()
-      ? payload.exportId.trim()
-      : undefined;
+    const exportId =
+      typeof payload.exportId === 'string' && payload.exportId.trim()
+        ? payload.exportId.trim()
+        : undefined;
     return {
       ...(exportId ? { exportId } : {}),
       request: normalizeConversationExportRequest(payload.request),
@@ -139,9 +138,7 @@ export const DEEPSEEK_RUNTIME_PAYLOAD_DECODERS: DeepSeekRuntimePayloadDecoderMap
   },
 };
 
-export function decodeDeepSeekRuntimePayload<
-  TType extends DeepSeekRuntimePayloadCommandType,
->(
+export function decodeDeepSeekRuntimePayload<TType extends DeepSeekRuntimePayloadCommandType>(
   type: TType,
   value: unknown,
 ): DeepSeekRuntimeDecodedPayload<TType> {
@@ -155,19 +152,19 @@ export function materializeDeepSeekImageUpload(
     throw new Error('UPLOAD_DEEPSEEK_IMAGE.payload must be a plain object.');
   }
   const dataUrl = typeof staged.dataUrl === 'string' ? staged.dataUrl : '';
-  const name = typeof staged.name === 'string' && staged.name.trim()
-    ? staged.name.trim()
-    : 'image';
-  const mimeType = typeof staged.mimeType === 'string' && staged.mimeType.trim()
-    ? staged.mimeType.trim()
-    : typeof staged.alternateMimeType === 'string' && staged.alternateMimeType.trim()
-      ? staged.alternateMimeType.trim()
-      : '';
-  const sizeBytes = typeof staged.sizeBytes === 'number' && Number.isFinite(staged.sizeBytes)
-    ? staged.sizeBytes
-    : typeof staged.alternateSizeBytes === 'number' && Number.isFinite(staged.alternateSizeBytes)
-      ? staged.alternateSizeBytes
-      : 0;
+  const name = typeof staged.name === 'string' && staged.name.trim() ? staged.name.trim() : 'image';
+  const mimeType =
+    typeof staged.mimeType === 'string' && staged.mimeType.trim()
+      ? staged.mimeType.trim()
+      : typeof staged.alternateMimeType === 'string' && staged.alternateMimeType.trim()
+        ? staged.alternateMimeType.trim()
+        : '';
+  const sizeBytes =
+    typeof staged.sizeBytes === 'number' && Number.isFinite(staged.sizeBytes)
+      ? staged.sizeBytes
+      : typeof staged.alternateSizeBytes === 'number' && Number.isFinite(staged.alternateSizeBytes)
+        ? staged.alternateSizeBytes
+        : 0;
 
   if (!dataUrl.startsWith('data:')) {
     throw new Error('Image upload payload must include a data URL.');
@@ -272,10 +269,10 @@ const MULTIMODAL_SETTINGS_FIELDS = [
   'geminiBaseUrl',
 ] as const satisfies readonly (keyof MultimodalSettingsPatch)[];
 
-type _AllDeepSeekRuntimePayloadCommandsAreDecoded = Exclude<
-  DeepSeekRuntimePayloadCommandType,
-  DeepSeekRuntimeCommandType
-> extends never ? true : never;
+type _AllDeepSeekRuntimePayloadCommandsAreDecoded =
+  Exclude<DeepSeekRuntimePayloadCommandType, DeepSeekRuntimeCommandType> extends never
+    ? true
+    : never;
 
 const _allDeepSeekRuntimePayloadCommandsAreDecoded: _AllDeepSeekRuntimePayloadCommandsAreDecoded = true;
 void _allDeepSeekRuntimePayloadCommandsAreDecoded;

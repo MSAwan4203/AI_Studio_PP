@@ -1,5 +1,13 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { PassThrough } from 'node:stream';
@@ -7,7 +15,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { copyHostRuntime } from '../packages/shell-host/lib/installer.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
-import { REQUIRED_HOST_RUNTIME_FILES, getMissingHostRuntimeFiles } from '../packages/shell-host/lib/host-files.mjs';
+import * as hostFiles from '../packages/shell-host/lib/host-files.mjs';
+
+const { REQUIRED_HOST_RUNTIME_FILES, getMissingHostRuntimeFiles } = hostFiles;
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { TOOL_DEFINITIONS } from '../packages/shell-host/native/contracts.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
@@ -19,7 +29,9 @@ import { formatErrorForLog } from '../packages/shell-host/native/logger.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { createPickerToolHandlers } from '../packages/shell-host/native/picker-provider.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
-import { createProcessToolHandlers, detectPythonStatus, readDirectoryEntries } from '../packages/shell-host/native/process-provider.mjs';
+import * as processProvider from '../packages/shell-host/native/process-provider.mjs';
+
+const { createProcessToolHandlers, detectPythonStatus, readDirectoryEntries } = processProvider;
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { createNativeRouter, createToolRegistry } from '../packages/shell-host/native/router.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
@@ -43,7 +55,9 @@ describe('Shell Host modular runtime ownership', () => {
       input,
       output,
       logLine: (message: unknown) => logs.push(String(message)),
-      onInvalidFrame: () => { throw new Error('unexpected invalid frame'); },
+      onInvalidFrame: () => {
+        throw new Error('unexpected invalid frame');
+      },
     });
     const first = { sequence: 1, text: '分片' };
     const second = { sequence: 2, text: 'queued' };
@@ -65,18 +79,27 @@ describe('Shell Host modular runtime ownership', () => {
     const definitions = [{ name: 'one' }, { name: 'two' }];
     const handler = () => ({ content: [] });
 
-    expect(() => createToolRegistry(definitions, [[{ name: 'one', handle: handler }]]))
-      .toThrow('Shell tool handlers missing: two');
-    expect(() => createToolRegistry(definitions, [[
-      { name: 'one', handle: handler },
-      { name: 'one', handle: handler },
-      { name: 'two', handle: handler },
-    ]])).toThrow('Shell tool handler registered more than once: one');
-    expect(() => createToolRegistry(definitions, [[
-      { name: 'one', handle: handler },
-      { name: 'two', handle: handler },
-      { name: 'future', handle: handler },
-    ]])).toThrow('Shell tool handler is not declared in the catalog: future');
+    expect(() => createToolRegistry(definitions, [[{ name: 'one', handle: handler }]])).toThrow(
+      'Shell tool handlers missing: two',
+    );
+    expect(() =>
+      createToolRegistry(definitions, [
+        [
+          { name: 'one', handle: handler },
+          { name: 'one', handle: handler },
+          { name: 'two', handle: handler },
+        ],
+      ]),
+    ).toThrow('Shell tool handler registered more than once: one');
+    expect(() =>
+      createToolRegistry(definitions, [
+        [
+          { name: 'one', handle: handler },
+          { name: 'two', handle: handler },
+          { name: 'future', handle: handler },
+        ],
+      ]),
+    ).toThrow('Shell tool handler is not declared in the catalog: future');
   });
 
   it('copies the complete modular runtime and executes the installed entrypoint', async () => {
@@ -89,17 +112,19 @@ describe('Shell Host modular runtime ownership', () => {
       expect(existsSync(join(installDir, moduleName)), moduleName).toBe(true);
     }
 
-    await expect(callHost(hostPath, {
-      protocol: 'deepseek-pp-mcp-native',
-      version: 1,
-      server: { id: 'installed-runtime' },
-      message: {
-        jsonrpc: '2.0',
-        id: 'initialize',
-        method: 'initialize',
-        params: { protocolVersion: '2025-06-18' },
-      },
-    })).resolves.toMatchObject({
+    await expect(
+      callHost(hostPath, {
+        protocol: 'deepseek-pp-mcp-native',
+        version: 1,
+        server: { id: 'installed-runtime' },
+        message: {
+          jsonrpc: '2.0',
+          id: 'initialize',
+          method: 'initialize',
+          params: { protocolVersion: '2025-06-18' },
+        },
+      }),
+    ).resolves.toMatchObject({
       jsonrpc: '2.0',
       id: 'initialize',
       result: { serverInfo: { name: 'deepseek-pp-shell', version: shellPackage.version } },
@@ -115,44 +140,45 @@ describe('Shell Host modular runtime ownership', () => {
     const packDir = tempRoot;
     const installDir = join(tempRoot, 'installed');
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const packOutput = execFileSync(npm, [
-      'pack',
-      '--json',
-      '--pack-destination',
-      packDir,
-    ], {
+    const packOutput = execFileSync(npm, ['pack', '--json', '--pack-destination', packDir], {
       cwd: resolve('packages/shell-host'),
       encoding: 'utf8',
     });
     const [{ filename }] = JSON.parse(packOutput) as Array<{ filename: string }>;
     const tarball = resolve(packDir, filename);
-    execFileSync(npm, [
-      'install',
-      '--ignore-scripts',
-      '--no-audit',
-      '--no-fund',
-      '--package-lock=false',
-      '--prefix',
-      installDir,
-      tarball,
-    ], { stdio: 'pipe' });
+    execFileSync(
+      npm,
+      [
+        'install',
+        '--ignore-scripts',
+        '--no-audit',
+        '--no-fund',
+        '--package-lock=false',
+        '--prefix',
+        installDir,
+        tarball,
+      ],
+      { stdio: 'pipe' },
+    );
 
     const installedRoot = join(installDir, 'node_modules', shellPackage.name);
     const installedPackage = readJson(join(installedRoot, 'package.json'));
     const hostPath = join(installedRoot, 'native', 'shell-mcp-host.mjs');
     expect(existsSync(hostPath)).toBe(true);
 
-    await expect(callHost(hostPath, {
-      protocol: 'deepseek-pp-mcp-native',
-      version: 1,
-      server: { id: 'npm-layout' },
-      message: {
-        jsonrpc: '2.0',
-        id: 'initialize',
-        method: 'initialize',
-        params: { protocolVersion: '2025-06-18' },
-      },
-    })).resolves.toMatchObject({
+    await expect(
+      callHost(hostPath, {
+        protocol: 'deepseek-pp-mcp-native',
+        version: 1,
+        server: { id: 'npm-layout' },
+        message: {
+          jsonrpc: '2.0',
+          id: 'initialize',
+          method: 'initialize',
+          params: { protocolVersion: '2025-06-18' },
+        },
+      }),
+    ).resolves.toMatchObject({
       jsonrpc: '2.0',
       id: 'initialize',
       result: { serverInfo: { name: 'deepseek-pp-shell', version: installedPackage.version } },
@@ -185,25 +211,28 @@ describe('Shell Host modular runtime ownership', () => {
 
   it('serves control requests while a long tool call remains in the tool FIFO', async () => {
     const command = process.platform === 'win32' ? 'Start-Sleep -Milliseconds 1200' : 'sleep 1.2';
-    const responses = await callHostResponses(resolve('packages/shell-host/native/shell-mcp-host.mjs'), [
-      {
-        protocol: 'deepseek-pp-mcp-native',
-        version: 1,
-        server: { id: 'concurrent-runtime' },
-        message: {
-          jsonrpc: '2.0',
-          id: 'slow',
-          method: 'tools/call',
-          params: { name: 'shell_exec', arguments: { command, timeout_ms: 3_000 } },
+    const responses = await callHostResponses(
+      resolve('packages/shell-host/native/shell-mcp-host.mjs'),
+      [
+        {
+          protocol: 'deepseek-pp-mcp-native',
+          version: 1,
+          server: { id: 'concurrent-runtime' },
+          message: {
+            jsonrpc: '2.0',
+            id: 'slow',
+            method: 'tools/call',
+            params: { name: 'shell_exec', arguments: { command, timeout_ms: 3_000 } },
+          },
         },
-      },
-      {
-        protocol: 'deepseek-pp-mcp-native',
-        version: 1,
-        server: { id: 'concurrent-runtime' },
-        message: { jsonrpc: '2.0', id: 'tools', method: 'tools/list' },
-      },
-    ]);
+        {
+          protocol: 'deepseek-pp-mcp-native',
+          version: 1,
+          server: { id: 'concurrent-runtime' },
+          message: { jsonrpc: '2.0', id: 'tools', method: 'tools/list' },
+        },
+      ],
+    );
 
     expect(responses.map((response) => response.id)).toEqual(['tools', 'slow']);
   });
@@ -239,11 +268,7 @@ describe('Shell Host modular runtime ownership', () => {
     await dispatcher.settle();
 
     expect(handled).toEqual(['control', 'tool-1', 'tool-2']);
-    expect(responses).toEqual([
-      { id: 'control' },
-      { id: 'tool-1' },
-      { id: 'tool-2' },
-    ]);
+    expect(responses).toEqual([{ id: 'control' }, { id: 'tool-1' }, { id: 'tool-2' }]);
   });
 
   it('formats Error stack traces, non-Error values, and truncates oversized error logs', () => {
@@ -257,7 +282,13 @@ describe('Shell Host modular runtime ownership', () => {
 
     expect(formatErrorForLog('plain string failure')).toBe('plain string failure');
     expect(formatErrorForLog(null)).toBe('null');
-    expect(formatErrorForLog({ toString() { throw new Error('bad toString'); } })).toBe('[unserializable error]');
+    expect(
+      formatErrorForLog({
+        toString() {
+          throw new Error('bad toString');
+        },
+      }),
+    ).toBe('[unserializable error]');
 
     const longText = formatErrorForLog('x'.repeat(500), 100);
     expect(longText.length).toBeLessThan(130);
@@ -347,8 +378,20 @@ describe('Shell Host modular runtime ownership', () => {
     });
     expect(statResponse.result?.isError).toBe(true);
 
-    expect(logs.some((line) => line.includes('tools/call ERROR name=local_file_read') && line.includes('Local file is not readable'))).toBe(true);
-    expect(logs.some((line) => line.includes('tools/call ERROR name=local_file_stat') && line.includes('path is required'))).toBe(true);
+    expect(
+      logs.some(
+        (line) =>
+          line.includes('tools/call ERROR name=local_file_read') &&
+          line.includes('Local file is not readable'),
+      ),
+    ).toBe(true);
+    expect(
+      logs.some(
+        (line) =>
+          line.includes('tools/call ERROR name=local_file_stat') &&
+          line.includes('path is required'),
+      ),
+    ).toBe(true);
     expect(logs.join('\n')).not.toContain('SUPER_SECRET_ARG');
   });
 
@@ -358,21 +401,33 @@ describe('Shell Host modular runtime ownership', () => {
     expect(() => createPickerToolHandlers()).not.toThrow();
 
     const skillLogs: string[] = [];
-    const skillHandler = createSkillToolHandlers({ logLine: (line: string) => skillLogs.push(line) })[0].handle;
+    const skillHandler = createSkillToolHandlers({
+      logLine: (line: string) => skillLogs.push(line),
+    })[0].handle;
     const missingSkillRoot = join(tmpdir(), 'missing-skill-root-for-log-test');
     const skillResult = skillHandler({ rootPath: missingSkillRoot });
     expect(skillResult.isError).toBe(true);
-    expect(skillLogs.some((line) => line.includes('local_skill_preview ERROR:') && line.includes('not a readable directory'))).toBe(true);
+    expect(
+      skillLogs.some(
+        (line) =>
+          line.includes('local_skill_preview ERROR:') && line.includes('not a readable directory'),
+      ),
+    ).toBe(true);
 
     const processLogs: string[] = [];
-    const shellExec = createProcessToolHandlers({ logLine: (line: string) => processLogs.push(line) })
-      .find((entry: any) => entry.name === 'shell_exec').handle;
+    const shellExec = createProcessToolHandlers({
+      logLine: (line: string) => processLogs.push(line),
+    }).find((entry: any) => entry.name === 'shell_exec').handle;
     const shellResult = await shellExec({
       command: 'echo hi',
       cwd: join(tmpdir(), 'nonexistent-cwd-for-shell-exec-log-test'),
     });
     expect(shellResult.isError).toBe(true);
-    expect(processLogs.some((line) => line.includes('shell_exec ERROR:') && line.includes('Failed to spawn command'))).toBe(true);
+    expect(
+      processLogs.some(
+        (line) => line.includes('shell_exec ERROR:') && line.includes('Failed to spawn command'),
+      ),
+    ).toBe(true);
   });
 
   it('skips ENOENT/ENOTDIR in readDirectoryEntries and logs non-ENOENT errors such as EACCES', () => {
@@ -387,14 +442,24 @@ describe('Shell Host modular runtime ownership', () => {
     expect(readDirectoryEntries(regularFile, (line: string) => silentLogs.push(line))).toEqual([]);
     expect(silentLogs).toEqual([]);
 
-    if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
+    if (
+      process.platform !== 'win32' &&
+      typeof process.getuid === 'function' &&
+      process.getuid() !== 0
+    ) {
       const restrictedDir = join(tempRoot, 'restricted');
       mkdirSync(restrictedDir);
       chmodSync(restrictedDir, 0o000);
       try {
         const errorLogs: string[] = [];
-        expect(readDirectoryEntries(restrictedDir, (line: string) => errorLogs.push(line))).toEqual([]);
-        expect(errorLogs.some((line) => line.includes('python_discovery readdir failed') && line.includes('EACCES'))).toBe(true);
+        expect(readDirectoryEntries(restrictedDir, (line: string) => errorLogs.push(line))).toEqual(
+          [],
+        );
+        expect(
+          errorLogs.some(
+            (line) => line.includes('python_discovery readdir failed') && line.includes('EACCES'),
+          ),
+        ).toBe(true);
       } finally {
         chmodSync(restrictedDir, 0o700);
       }
@@ -415,17 +480,24 @@ describe('Shell Host modular runtime ownership', () => {
       expect(enoentLogs.some((line) => line.includes(missingBin))).toBe(false);
 
       // 2. Non-executable file (EACCES on POSIX) should log version probe failure with candidate label.
-      if (process.platform !== 'win32' && typeof process.getuid === 'function' && process.getuid() !== 0) {
+      if (
+        process.platform !== 'win32' &&
+        typeof process.getuid === 'function' &&
+        process.getuid() !== 0
+      ) {
         const nonExecBin = join(tempRoot, 'non-exec-python');
         writeFileSync(nonExecBin, '#!/bin/sh\necho Python 3.12.0\n', { mode: 0o644 });
         process.env.DEEPSEEK_PP_PYTHON = nonExecBin;
         const accessLogs: string[] = [];
         await detectPythonStatus((line: string) => accessLogs.push(line));
-        expect(accessLogs.some((line) => (
-          line.includes('python_discovery version probe failed')
-          && line.includes(nonExecBin)
-          && line.includes('EACCES')
-        ))).toBe(true);
+        expect(
+          accessLogs.some(
+            (line) =>
+              line.includes('python_discovery version probe failed') &&
+              line.includes(nonExecBin) &&
+              line.includes('EACCES'),
+          ),
+        ).toBe(true);
       }
 
       // 3. Executable returning valid --version but invalid JSON on probe should log JSON probe failure.
@@ -439,10 +511,11 @@ describe('Shell Host modular runtime ownership', () => {
         process.env.DEEPSEEK_PP_PYTHON = badJsonBin;
         const probeLogs: string[] = [];
         await detectPythonStatus((line: string) => probeLogs.push(line));
-        expect(probeLogs.some((line) => (
-          line.includes('python_discovery probe failed')
-          && line.includes(badJsonBin)
-        ))).toBe(true);
+        expect(
+          probeLogs.some(
+            (line) => line.includes('python_discovery probe failed') && line.includes(badJsonBin),
+          ),
+        ).toBe(true);
       }
     } finally {
       if (previousEnv === undefined) delete process.env.DEEPSEEK_PP_PYTHON;
@@ -492,8 +565,10 @@ function callHost(hostPath: string, envelope: unknown): Promise<any> {
       child.kill();
       callback();
     };
-    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
-    child.on('error', error => finish(() => reject(error)));
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+    });
+    child.on('error', (error) => finish(() => reject(error)));
     child.stdout.on('data', (chunk: Buffer) => {
       stdout = Buffer.concat([stdout, chunk]);
       if (stdout.length < 4) return;

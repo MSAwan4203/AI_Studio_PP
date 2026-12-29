@@ -17,7 +17,9 @@ import { createSkillToolHandlers } from './skill-provider.mjs';
 const packageRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const packageMetadata = readShellHostPackageMetadata();
 const logger = createHostLogger();
-const hostEnvironmentReady = Promise.resolve(initializeHostEnvironment(packageRoot, logger.logLine));
+const hostEnvironmentReady = Promise.resolve(
+  initializeHostEnvironment(packageRoot, logger.logLine),
+);
 
 const sessionProvider = createSessionProvider({ logLine: logger.logLine });
 const router = createNativeRouter({
@@ -50,7 +52,7 @@ async function main() {
   sessionProvider.shutdown();
 }
 
-main().catch(error => {
+main().catch((error) => {
   logger.logLine(`Fatal: ${formatErrorForLog(error)}`);
   sessionProvider.shutdown();
   process.exit(1);

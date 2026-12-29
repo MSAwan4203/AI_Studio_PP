@@ -33,11 +33,11 @@ beforeEach(() => {
   vi.stubGlobal('chrome', {
     storage: {
       local: {
-        get: vi.fn(async (key: string) => (
+        get: vi.fn(async (key: string) =>
           Object.prototype.hasOwnProperty.call(storage, key)
             ? { [key]: structuredClone(storage[key]) }
-            : {}
-        )),
+            : {},
+        ),
         set: vi.fn(async (patch: Record<string, unknown>) => {
           storage = { ...storage, ...structuredClone(patch) };
         }),
@@ -67,15 +67,19 @@ describe('remaining local-state stores', () => {
       name: 'updated',
     });
 
-    expect(storage[SKILLS_STORAGE_KEY]).toEqual([{
-      ...LEGACY_CUSTOM_SKILL,
-      description: 'updated',
-      enabled: true,
-    }]);
-    expect(storage[PRESETS_STORAGE_KEY]).toEqual([{
-      ...LEGACY_PRESET,
-      name: 'updated',
-    }]);
+    expect(storage[SKILLS_STORAGE_KEY]).toEqual([
+      {
+        ...LEGACY_CUSTOM_SKILL,
+        description: 'updated',
+        enabled: true,
+      },
+    ]);
+    expect(storage[PRESETS_STORAGE_KEY]).toEqual([
+      {
+        ...LEGACY_PRESET,
+        name: 'updated',
+      },
+    ]);
   });
 
   it('updates only the current GitHub source check timestamp instead of replaying a stale source snapshot', async () => {
@@ -90,28 +94,36 @@ describe('remaining local-state stores', () => {
       ...currentSource,
       lastCheckedAt: 99,
     });
-    expect(storage[SKILL_SOURCES_STORAGE_KEY]).toEqual([{
-      ...currentSource,
-      lastCheckedAt: 99,
-    }]);
+    expect(storage[SKILL_SOURCES_STORAGE_KEY]).toEqual([
+      {
+        ...currentSource,
+        lastCheckedAt: 99,
+      },
+    ]);
   });
 
   it('rejects a GitHub update plan when its selected source paths became stale during network I/O', async () => {
     storage[SKILLS_STORAGE_KEY] = [LEGACY_REMOTE_SKILL];
-    storage[SKILL_SOURCES_STORAGE_KEY] = [{
-      ...LEGACY_GITHUB_SKILL_SOURCE,
-      skillPaths: ['new-selection/SKILL.md'],
-    }];
+    storage[SKILL_SOURCES_STORAGE_KEY] = [
+      {
+        ...LEGACY_GITHUB_SKILL_SOURCE,
+        skillPaths: ['new-selection/SKILL.md'],
+      },
+    ];
 
-    await expect(stageUpsertGitHubSkillSourceAlreadyLocked(
-      LEGACY_GITHUB_SKILL_SOURCE,
-      [LEGACY_REMOTE_SKILL],
-      LEGACY_GITHUB_SKILL_SOURCE.skillPaths,
-    )).rejects.toThrow('changed while its update was loading');
-    expect(storage[SKILL_SOURCES_STORAGE_KEY]).toEqual([{
-      ...LEGACY_GITHUB_SKILL_SOURCE,
-      skillPaths: ['new-selection/SKILL.md'],
-    }]);
+    await expect(
+      stageUpsertGitHubSkillSourceAlreadyLocked(
+        LEGACY_GITHUB_SKILL_SOURCE,
+        [LEGACY_REMOTE_SKILL],
+        LEGACY_GITHUB_SKILL_SOURCE.skillPaths,
+      ),
+    ).rejects.toThrow('changed while its update was loading');
+    expect(storage[SKILL_SOURCES_STORAGE_KEY]).toEqual([
+      {
+        ...LEGACY_GITHUB_SKILL_SOURCE,
+        skillPaths: ['new-selection/SKILL.md'],
+      },
+    ]);
   });
 
   it('cleans every linked source when historical duplicate Skill names are deleted', async () => {
@@ -153,10 +165,12 @@ describe('remaining local-state stores', () => {
     ];
     storage[SKILLS_STORAGE_KEY] = duplicateSkills;
 
-    await expect(saveSkill({
-      ...LEGACY_CUSTOM_SKILL,
-      description: 'ambiguous edit',
-    })).rejects.toThrow('ambiguous');
+    await expect(
+      saveSkill({
+        ...LEGACY_CUSTOM_SKILL,
+        description: 'ambiguous edit',
+      }),
+    ).rejects.toThrow('ambiguous');
     expect(storage[SKILLS_STORAGE_KEY]).toEqual(duplicateSkills);
   });
 
@@ -177,10 +191,14 @@ describe('remaining local-state stores', () => {
   it('rejects malformed enabled mutations without defaulting them into a write', async () => {
     storage[SKILLS_STORAGE_KEY] = [LEGACY_CUSTOM_SKILL];
 
-    await expect(setSkillsEnabled([{
-      name: LEGACY_CUSTOM_SKILL.name,
-      enabled: undefined as unknown as boolean,
-    }])).rejects.toThrow('must be a boolean');
+    await expect(
+      setSkillsEnabled([
+        {
+          name: LEGACY_CUSTOM_SKILL.name,
+          enabled: undefined as unknown as boolean,
+        },
+      ]),
+    ).rejects.toThrow('must be a boolean');
     expect(storage[SKILLS_STORAGE_KEY]).toEqual([LEGACY_CUSTOM_SKILL]);
   });
 
@@ -191,10 +209,9 @@ describe('remaining local-state stores', () => {
     ];
     storage[SKILL_SOURCES_STORAGE_KEY] = duplicateSources;
 
-    await expect(updateGitHubSkillSourceLastCheckedAt(
-      LEGACY_GITHUB_SKILL_SOURCE.id,
-      99,
-    )).rejects.toThrow('duplicated');
+    await expect(
+      updateGitHubSkillSourceLastCheckedAt(LEGACY_GITHUB_SKILL_SOURCE.id, 99),
+    ).rejects.toThrow('duplicated');
     expect(storage[SKILL_SOURCES_STORAGE_KEY]).toEqual(duplicateSources);
   });
 
@@ -205,16 +222,18 @@ describe('remaining local-state stores', () => {
     ];
     storage[PRESETS_STORAGE_KEY] = duplicatePresets;
 
-    await expect(savePreset({ ...LEGACY_PRESET, name: 'ambiguous edit' }))
-      .rejects.toThrow('ambiguous');
+    await expect(savePreset({ ...LEGACY_PRESET, name: 'ambiguous edit' })).rejects.toThrow(
+      'ambiguous',
+    );
     expect(storage[PRESETS_STORAGE_KEY]).toEqual(duplicatePresets);
   });
 
   it('rejects malformed Preset delete ids before staging a successful no-op', async () => {
     storage[PRESETS_STORAGE_KEY] = [LEGACY_PRESET];
 
-    await expect(stageDeletePresetAlreadyLocked(42 as unknown as string))
-      .rejects.toThrow('Preset id is required');
+    await expect(stageDeletePresetAlreadyLocked(42 as unknown as string)).rejects.toThrow(
+      'Preset id is required',
+    );
     expect(storage[PRESETS_STORAGE_KEY]).toEqual([LEGACY_PRESET]);
   });
 
@@ -239,7 +258,9 @@ describe('remaining local-state stores', () => {
     storage[PRESETS_STORAGE_KEY] = futurePresets;
 
     await expect(replaceAllCustomSkillsForSyncApply([LEGACY_CUSTOM_SKILL])).rejects.toThrow();
-    await expect(replaceAllSkillSourcesForSyncApply([LEGACY_GITHUB_SKILL_SOURCE])).rejects.toThrow();
+    await expect(
+      replaceAllSkillSourcesForSyncApply([LEGACY_GITHUB_SKILL_SOURCE]),
+    ).rejects.toThrow();
     await expect(replacePresetCollectionForSyncApply([LEGACY_PRESET])).rejects.toThrow();
 
     expect(storage[SKILLS_STORAGE_KEY]).toEqual(futureSkills);

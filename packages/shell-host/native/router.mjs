@@ -6,30 +6,40 @@ export function createNativeRouter({ toolDefinitions, toolHandlerGroups, logger,
   }
   const toolHandlers = createToolRegistry(toolDefinitions, toolHandlerGroups);
   const methodHandlers = new Map([
-    ['initialize', id => jsonRpcResult(id, {
-      protocolVersion: MCP_PROTOCOL_VERSION,
-      capabilities: { tools: {} },
-      serverInfo: { name: 'deepseek-pp-shell', version: serverVersion },
-      instructions: 'General-purpose shell execution host. Use shell_exec for local commands and python_exec only for short computation or validation snippets.',
-    })],
-    ['tools/list', id => jsonRpcResult(id, { tools: toolDefinitions })],
-    ['tools/call', async (id, params) => {
-      const name = params?.name;
-      const args = params?.arguments ?? {};
-      if (logger.hasFile) {
-        const contentLength = typeof args?.content === 'string' ? args.content.length : 0;
-        const argumentBytes = Buffer.byteLength(JSON.stringify(args), 'utf8');
-        logger.logLine(`tools/call name=${name} argsBytes=${argumentBytes}${contentLength > 0 ? ` contentChars=${contentLength}` : ''}`);
-      }
-      const handler = toolHandlers.get(name);
-      if (!handler) return jsonRpcError(id, -32602, `Unknown tool: ${name}`);
-      const result = await handler(args);
-      if (result?.isError === true) {
-        const summary = summarizeToolError(result);
-        logger.logLine(`tools/call ERROR name=${name}${summary ? ` message=${summary}` : ''}`);
-      }
-      return jsonRpcResult(id, result);
-    }],
+    [
+      'initialize',
+      (id) =>
+        jsonRpcResult(id, {
+          protocolVersion: MCP_PROTOCOL_VERSION,
+          capabilities: { tools: {} },
+          serverInfo: { name: 'deepseek-pp-shell', version: serverVersion },
+          instructions:
+            'General-purpose shell execution host. Use shell_exec for local commands and python_exec only for short computation or validation snippets.',
+        }),
+    ],
+    ['tools/list', (id) => jsonRpcResult(id, { tools: toolDefinitions })],
+    [
+      'tools/call',
+      async (id, params) => {
+        const name = params?.name;
+        const args = params?.arguments ?? {};
+        if (logger.hasFile) {
+          const contentLength = typeof args?.content === 'string' ? args.content.length : 0;
+          const argumentBytes = Buffer.byteLength(JSON.stringify(args), 'utf8');
+          logger.logLine(
+            `tools/call name=${name} argsBytes=${argumentBytes}${contentLength > 0 ? ` contentChars=${contentLength}` : ''}`,
+          );
+        }
+        const handler = toolHandlers.get(name);
+        if (!handler) return jsonRpcError(id, -32602, `Unknown tool: ${name}`);
+        const result = await handler(args);
+        if (result?.isError === true) {
+          const summary = summarizeToolError(result);
+          logger.logLine(`tools/call ERROR name=${name}${summary ? ` message=${summary}` : ''}`);
+        }
+        return jsonRpcResult(id, result);
+      },
+    ],
   ]);
 
   return {
@@ -38,7 +48,12 @@ export function createNativeRouter({ toolDefinitions, toolHandlerGroups, logger,
         return jsonRpcError(null, -32600, 'Invalid envelope: expected deepseek-pp-mcp-native v1');
       }
       const message = envelope.message;
-      if (!message || typeof message !== 'object' || message.jsonrpc !== '2.0' || typeof message.method !== 'string') {
+      if (
+        !message ||
+        typeof message !== 'object' ||
+        message.jsonrpc !== '2.0' ||
+        typeof message.method !== 'string'
+      ) {
         return jsonRpcError(null, -32600, 'Invalid JSON-RPC request.');
       }
       if (!('id' in message)) return null;
@@ -52,9 +67,10 @@ export function createNativeRouter({ toolDefinitions, toolHandlerGroups, logger,
 }
 
 export function createToolRegistry(toolDefinitions, toolHandlerGroups) {
-  const expectedNames = toolDefinitions.map(definition => definition.name);
+  const expectedNames = toolDefinitions.map((definition) => definition.name);
   const expected = new Set(expectedNames);
-  if (expected.size !== expectedNames.length) throw new Error('Shell tool catalog contains duplicate names.');
+  if (expected.size !== expectedNames.length)
+    throw new Error('Shell tool catalog contains duplicate names.');
 
   const handlers = new Map();
   for (const group of toolHandlerGroups) {
@@ -69,7 +85,7 @@ export function createToolRegistry(toolDefinitions, toolHandlerGroups) {
     }
   }
 
-  const missing = expectedNames.filter(name => !handlers.has(name));
+  const missing = expectedNames.filter((name) => !handlers.has(name));
   if (missing.length > 0) throw new Error(`Shell tool handlers missing: ${missing.join(', ')}`);
   return handlers;
 }
@@ -84,7 +100,9 @@ export function jsonRpcError(id, code, message, data) {
 
 function summarizeToolError(result, maxChars = 300) {
   const firstText = Array.isArray(result?.content)
-    ? result.content.find(item => item && typeof item.text === 'string' && item.text.trim().length > 0)?.text
+    ? result.content.find(
+        (item) => item && typeof item.text === 'string' && item.text.trim().length > 0,
+      )?.text
     : '';
   if (!firstText) return '';
   const singleLine = firstText.replace(/\s+/g, ' ').trim();

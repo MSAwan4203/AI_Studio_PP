@@ -50,14 +50,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [preference, setPreferenceState] = useState<LocalePreference>(DEFAULT_LOCALE_PREFERENCE);
   const [ready, setReady] = useState(false);
 
-  const resolved = useMemo(
-    () => resolveLocalePreference(preference),
-    [preference],
-  );
-  const translator = useMemo(
-    () => createTranslator(resolved.locale),
-    [resolved.locale],
-  );
+  const resolved = useMemo(() => resolveLocalePreference(preference), [preference]);
+  const translator = useMemo(() => createTranslator(resolved.locale), [resolved.locale]);
 
   useEffect(() => {
     let cancelled = false;
@@ -84,15 +78,26 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     setPreferenceState(normalized);
   }, []);
 
-  const value = useMemo<I18nContextValue>(() => ({
-    locale: resolved.locale,
-    preference,
-    fallback: resolved.fallback,
-    ready,
-    t: translator.t,
-    ta: translator.ta,
-    setPreference,
-  }), [preference, ready, resolved.fallback, resolved.locale, setPreference, translator.t, translator.ta]);
+  const value = useMemo<I18nContextValue>(
+    () => ({
+      locale: resolved.locale,
+      preference,
+      fallback: resolved.fallback,
+      ready,
+      t: translator.t,
+      ta: translator.ta,
+      setPreference,
+    }),
+    [
+      preference,
+      ready,
+      resolved.fallback,
+      resolved.locale,
+      setPreference,
+      translator.t,
+      translator.ta,
+    ],
+  );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

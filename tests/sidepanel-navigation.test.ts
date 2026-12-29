@@ -18,17 +18,21 @@ beforeEach(() => {
   root = null;
   // jsdom has no ResizeObserver; SubTabs uses it to recompute overflow
   // chevrons. Browsers always provide it.
-  vi.stubGlobal('ResizeObserver', class {
-    observe(): void {}
-    disconnect(): void {}
-    unobserve(): void {}
-  });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe(): void {}
+      disconnect(): void {}
+      unobserve(): void {}
+    },
+  );
 
   vi.stubGlobal('chrome', {
     runtime: {
       getManifest: vi.fn(() => ({ version: '0.7.0' })),
       sendMessage: vi.fn(async (message: { type?: string }) => {
-        if (message.type === 'GET_AUTH_STATUS') return { available: true, provider: 'deepseek-web' };
+        if (message.type === 'GET_AUTH_STATUS')
+          return { available: true, provider: 'deepseek-web' };
         if (message.type === 'GET_VOICE_SETTINGS') return {};
         if (message.type === 'GET_USAGE_SUMMARY') return createUsageSummary();
         if (message.type === 'CLEAR_USAGE_STATS') return { ok: true };
@@ -42,11 +46,9 @@ beforeEach(() => {
     },
     storage: {
       local: {
-        get: vi.fn(async (key: string) => (
-          key === 'deepseek_pp_chat_enabled'
-            ? { deepseek_pp_chat_enabled: true }
-            : {}
-        )),
+        get: vi.fn(async (key: string) =>
+          key === 'deepseek_pp_chat_enabled' ? { deepseek_pp_chat_enabled: true } : {},
+        ),
         remove: vi.fn(async () => {}),
       },
       onChanged: {
@@ -83,12 +85,18 @@ describe('sidepanel navigation', () => {
 
     unmountRoot();
     await renderElement(React.createElement(CapabilitiesPage));
-    expect(navButtonLabels('能力子导航')).toEqual(['Skill', 'MCP', '工具', '浏览器', '预设', '自动化']);
+    expect(navButtonLabels('能力子导航')).toEqual([
+      'Skill',
+      'MCP',
+      '工具',
+      '浏览器',
+      '预设',
+      '自动化',
+    ]);
     await clickNavButton('能力子导航', 'MCP');
-    await vi.waitFor(
-      () => expect(container.textContent).toContain('连接本机或远程 MCP 服务'),
-      { timeout: 5000 },
-    );
+    await vi.waitFor(() => expect(container.textContent).toContain('连接本机或远程 MCP 服务'), {
+      timeout: 5000,
+    });
   });
 
   it('keeps the voice settings surface reachable from Settings', async () => {
@@ -140,9 +148,9 @@ describe('sidepanel navigation', () => {
   it('renders usage statistics from the Settings sub-navigation', async () => {
     await renderElement(React.createElement(SettingsPage));
 
-    const usageTab = Array.from(container.querySelectorAll('nav[aria-label="设置子导航"] button')).find(
-      (button) => (button.textContent ?? '') === '用量',
-    );
+    const usageTab = Array.from(
+      container.querySelectorAll('nav[aria-label="设置子导航"] button'),
+    ).find((button) => (button.textContent ?? '') === '用量');
     expect(usageTab).toBeTruthy();
 
     await act(async () => {
@@ -187,8 +195,9 @@ function navButtonLabels(label: string): string[] {
 
 async function clickNavButton(navLabel: string, buttonLabel: string) {
   const nav = container.querySelector(`nav[aria-label="${navLabel}"]`);
-  const button = Array.from(nav?.querySelectorAll('button') ?? [])
-    .find((candidate) => candidate.textContent === buttonLabel);
+  const button = Array.from(nav?.querySelectorAll('button') ?? []).find(
+    (candidate) => candidate.textContent === buttonLabel,
+  );
   expect(button).toBeTruthy();
   await act(async () => {
     button!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -260,14 +269,16 @@ function createUsageSummary() {
       tokens: day.tokens,
       level: day.tokens > 0 ? 5 : 0,
     })),
-    modelUsage: [{
-      modelKey: 'vision',
-      modelLabel: 'DeepSeek Vision',
-      totalTokens: 3302,
-      turnCount: 3,
-      messageCount: 6,
-      sessionCount: 2,
-      share: 1,
-    }],
+    modelUsage: [
+      {
+        modelKey: 'vision',
+        modelLabel: 'DeepSeek Vision',
+        totalTokens: 3302,
+        turnCount: 3,
+        messageCount: 6,
+        sessionCount: 2,
+        share: 1,
+      },
+    ],
   };
 }

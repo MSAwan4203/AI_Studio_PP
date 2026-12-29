@@ -1,7 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocaleMessageKey, MessageParams, SupportedLocale } from '../../../core/i18n';
-import type { GitHubSkillSource, GitHubSkillUpdatePreview, Skill, SkillImportSource } from '../../../core/types';
-import { DEFAULT_SKILL_AUTO_ACTIVATION_SETTINGS, normalizeSkillAutoActivationSettings, type SkillAutoActivationSettings } from '../../../core/skill/auto-activation-settings';
+import type {
+  GitHubSkillSource,
+  GitHubSkillUpdatePreview,
+  Skill,
+  SkillImportSource,
+} from '../../../core/types';
+import {
+  DEFAULT_SKILL_AUTO_ACTIVATION_SETTINGS,
+  normalizeSkillAutoActivationSettings,
+  type SkillAutoActivationSettings,
+} from '../../../core/skill/auto-activation-settings';
 import { decodeSkillLibrary, decodeSkillSourceCollection } from '../../../core/skill/codec';
 import GitHubSkillImportPanel from '../components/GitHubSkillImportPanel';
 import LocalSkillImportPanel from '../components/LocalSkillImportPanel';
@@ -44,12 +53,15 @@ function SkillSection({ title, skills, onEdit, onDelete, onToggleEnabled }: Skil
   if (skills.length === 0) return null;
   return (
     <div className="space-y-2">
-      <h3 className="text-[11px] font-medium uppercase tracking-wider" style={{ color: 'var(--ds-text-tertiary)' }}>
+      <h3
+        className="text-[11px] font-medium uppercase tracking-wider"
+        style={{ color: 'var(--ds-text-tertiary)' }}
+      >
         {title}
       </h3>
-      {skills.map((s, index) => (
+      {skills.map((s) => (
         <SkillCard
-          key={`${s.source}:${s.name}:${index}`}
+          key={`${s.source}:${s.name}`}
           skill={s}
           onEdit={onEdit ? () => onEdit(s) : undefined}
           onDelete={onDelete ? () => onDelete(s.name) : undefined}
@@ -68,18 +80,25 @@ export default function SkillPage() {
   const [importMode, setImportMode] = useState<'github' | 'local' | null>(null);
   const [editingSkill, setEditingSkill] = useState<Skill | null>(null);
   const [sourceActions, setSourceActions] = useState<Record<string, SourceActionState>>({});
-  const [expandedThirdPartyGroups, setExpandedThirdPartyGroups] = useState<Record<string, boolean>>({});
+  const [expandedThirdPartyGroups, setExpandedThirdPartyGroups] = useState<Record<string, boolean>>(
+    {},
+  );
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [autoActivation, setAutoActivation] = useState<SkillAutoActivationSettings>(DEFAULT_SKILL_AUTO_ACTIVATION_SETTINGS);
+  const [autoActivation, setAutoActivation] = useState<SkillAutoActivationSettings>(
+    DEFAULT_SKILL_AUTO_ACTIVATION_SETTINGS,
+  );
   const loadFence = useRef(createRequestGenerationFence());
   const banner = useBanner();
   const { confirm, node: confirmNode } = useConfirm();
 
   const showOperationError = (error: unknown) => {
-    banner.show('error', t('sidepanel.skillPage.operationFailed', {
-      error: getRuntimeErrorMessage(error),
-    }));
+    banner.show(
+      'error',
+      t('sidepanel.skillPage.operationFailed', {
+        error: getRuntimeErrorMessage(error),
+      }),
+    );
   };
 
   const load = async () => {
@@ -114,23 +133,34 @@ export default function SkillPage() {
     }
   };
 
+  const loadRef = useRef(load);
+  loadRef.current = load;
+
   useEffect(() => {
-    void load();
+    void locale;
+    void loadRef.current();
     return () => loadFence.current.invalidate();
   }, [locale]);
 
   useEffect(() => {
     let cancelled = false;
-    sidepanelRuntimeClient.request(
-      { type: 'GET_SKILL_AUTO_ACTIVATION_SETTINGS' },
-      {
-        unavailableMessage: t('sidepanel.skillPage.backendUnavailable'),
-        decode: (value) => normalizeSkillAutoActivationSettings(value),
-      },
-    )
-      .then((loaded) => { if (!cancelled) setAutoActivation(loaded); })
-      .catch(() => { if (!cancelled) setAutoActivation(DEFAULT_SKILL_AUTO_ACTIVATION_SETTINGS); });
-    return () => { cancelled = true; };
+    sidepanelRuntimeClient
+      .request(
+        { type: 'GET_SKILL_AUTO_ACTIVATION_SETTINGS' },
+        {
+          unavailableMessage: t('sidepanel.skillPage.backendUnavailable'),
+          decode: (value) => normalizeSkillAutoActivationSettings(value),
+        },
+      )
+      .then((loaded) => {
+        if (!cancelled) setAutoActivation(loaded);
+      })
+      .catch(() => {
+        if (!cancelled) setAutoActivation(DEFAULT_SKILL_AUTO_ACTIVATION_SETTINGS);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [t]);
 
   const handleSaveAutoActivation = async (patch: Partial<SkillAutoActivationSettings>) => {
@@ -255,10 +285,13 @@ export default function SkillPage() {
     try {
       const granted = await requestGitHubApiPermission();
       if (!granted) throw new Error(t('sidepanel.skillPage.checkPermissionError'));
-      const update = await sidepanelRuntimeClient.request({
+      const update = await sidepanelRuntimeClient.request(
+        {
           type: 'CHECK_GITHUB_SKILL_SOURCE_UPDATES',
           payload: { sourceId: source.id },
-        }, { unavailableMessage: t('sidepanel.skillPage.checkFailed') });
+        },
+        { unavailableMessage: t('sidepanel.skillPage.checkFailed') },
+      );
       setSourceActions((current) => ({
         ...current,
         [source.id]: {
@@ -287,10 +320,13 @@ export default function SkillPage() {
     try {
       const granted = await requestGitHubApiPermission();
       if (!granted) throw new Error(t('sidepanel.skillPage.syncPermissionError'));
-      const response = await sidepanelRuntimeClient.request({
+      const response = await sidepanelRuntimeClient.request(
+        {
           type: 'UPDATE_GITHUB_SKILL_SOURCE',
           payload: { sourceId: source.id },
-        }, { unavailableMessage: t('sidepanel.skillPage.syncFailed') });
+        },
+        { unavailableMessage: t('sidepanel.skillPage.syncFailed') },
+      );
       setSourceActions((current) => ({
         ...current,
         [source.id]: {
@@ -314,10 +350,13 @@ export default function SkillPage() {
 
   const pickNewLocalFolder = async (defaultPath: string): Promise<string | null> => {
     try {
-      const response = await sidepanelRuntimeClient.request({
-        type: 'PICK_LOCAL_SKILL_FOLDER',
-        payload: defaultPath ? { defaultPath } : {},
-      }, { unavailableMessage: t('sidepanel.skillPage.backendUnavailable') });
+      const response = await sidepanelRuntimeClient.request(
+        {
+          type: 'PICK_LOCAL_SKILL_FOLDER',
+          payload: defaultPath ? { defaultPath } : {},
+        },
+        { unavailableMessage: t('sidepanel.skillPage.backendUnavailable') },
+      );
       const pickedPath = typeof response?.path === 'string' ? response.path.trim() : '';
       return pickedPath || null;
     } catch {
@@ -335,16 +374,19 @@ export default function SkillPage() {
       [sourceId]: { status: 'updating', message: t('sidepanel.skillPage.syncing') },
     }));
     try {
-      const response = await sidepanelRuntimeClient.request({
-        type: 'UPDATE_LOCAL_SKILL_SOURCE',
-        payload: { sourceId },
-      }, {
-        unavailableMessage: t('sidepanel.skillPage.backendUnavailable'),
-        // Key point: when the folder is moved/invalid, updateLocalSkillSource returns {ok:false, error} (not a thrown exception).
-        // Omitting acceptFailure would make runtime-client treat ok:false as a fault and throw, skipping the
-        // !response.ok relocation branch below and the re-pick dialog. Passing true lets the response return normally into relocation.
-        acceptFailure: true,
-      });
+      const response = await sidepanelRuntimeClient.request(
+        {
+          type: 'UPDATE_LOCAL_SKILL_SOURCE',
+          payload: { sourceId },
+        },
+        {
+          unavailableMessage: t('sidepanel.skillPage.backendUnavailable'),
+          // Key point: when the folder is moved/invalid, updateLocalSkillSource returns {ok:false, error} (not a thrown exception).
+          // Omitting acceptFailure would make runtime-client treat ok:false as a fault and throw, skipping the
+          // !response.ok relocation branch below and the re-pick dialog. Passing true lets the response return normally into relocation.
+          acceptFailure: true,
+        },
+      );
       if (response && !response.ok) {
         // Original folder moved/invalid: guide the user to re-pick a new path and relocate (keep source.id, link unbroken).
         const newRootPath = await pickNewLocalFolder(defaultPath);
@@ -358,13 +400,16 @@ export default function SkillPage() {
           showOperationError(new Error(t('sidepanel.skillPage.relocatePrompt')));
           return;
         }
-        const relocateResponse = await sidepanelRuntimeClient.request({
-          type: 'RELOCATE_LOCAL_SKILL_SOURCE',
-          payload: { sourceId, newRootPath },
-        }, {
-          acceptFailure: true,
-          unavailableMessage: t('sidepanel.skillPage.backendUnavailable'),
-        });
+        const relocateResponse = await sidepanelRuntimeClient.request(
+          {
+            type: 'RELOCATE_LOCAL_SKILL_SOURCE',
+            payload: { sourceId, newRootPath },
+          },
+          {
+            acceptFailure: true,
+            unavailableMessage: t('sidepanel.skillPage.backendUnavailable'),
+          },
+        );
         if (relocateResponse && !relocateResponse.ok) {
           // Relocation failed: clear loading state, then surface the specific error via the top banner (consistent with prior behavior).
           setSourceActions((current) => {
@@ -433,7 +478,9 @@ export default function SkillPage() {
   };
 
   const builtin = skills.filter((s) => s.source === 'builtin');
-  const githubSources = skillSources.filter((source): source is GitHubSkillSource => source.provider === 'github');
+  const githubSources = skillSources.filter(
+    (source): source is GitHubSkillSource => source.provider === 'github',
+  );
   const thirdPartyGroups = createThirdPartySkillGroups(
     skills.filter((s) => isThirdPartySkillSource(s.source)),
     skillSources,
@@ -448,38 +495,70 @@ export default function SkillPage() {
         title={t('sidepanel.skillPage.title')}
         description={t('sidepanel.skillPage.description')}
         meta={t('sidepanel.skillPage.summary', { total: skills.length, enabled: enabledCount })}
-        actions={(
+        actions={
           <>
             <button
+              type="button"
               onClick={() => handleImport('github')}
               className="ds-btn-secondary px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center gap-1"
             >
-              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.4}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14" />
+              <svg
+                aria-hidden="true"
+                className="w-3 h-3"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.4}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 3v12m0 0l-4-4m4 4l4-4M5 19h14"
+                />
               </svg>
               GitHub
             </button>
             <button
+              type="button"
               onClick={() => handleImport('local')}
               className="ds-btn-secondary px-3 py-1.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center gap-1"
             >
-              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.3}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3 7.5h6l2 2h10v8.5a2 2 0 01-2 2H5a2 2 0 01-2-2V7.5z" />
+              <svg
+                aria-hidden="true"
+                className="w-3 h-3"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.3}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 7.5h6l2 2h10v8.5a2 2 0 01-2 2H5a2 2 0 01-2-2V7.5z"
+                />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 12v5m0 0l-2-2m2 2l2-2" />
               </svg>
               {t('sidepanel.skillPage.importLocal')}
             </button>
             <button
+              type="button"
               onClick={handleCreate}
               className="ds-btn-primary px-3 py-1.5 text-xs font-medium text-white rounded-lg transition-all duration-150 flex items-center gap-1"
             >
-              <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <svg
+                aria-hidden="true"
+                className="w-3 h-3"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2.5}
+              >
                 <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
               </svg>
               {t('sidepanel.skillPage.createCustom')}
             </button>
           </>
-        )}
+        }
       />
 
       <div className="ds-surface-panel rounded-xl p-4 space-y-3">
@@ -530,54 +609,63 @@ export default function SkillPage() {
         <SkeletonList rows={3} />
       ) : loadFailed && skills.length === 0 && skillSources.length === 0 ? null : (
         <>
-      {githubSources.length > 0 && (
-        <GitHubSourceSection
-          sources={githubSources}
-          actions={sourceActions}
-          onCheck={handleCheckSource}
-          onUpdate={handleUpdateSource}
-          onDelete={handleDeleteSource}
-        />
-      )}
+          {githubSources.length > 0 && (
+            <GitHubSourceSection
+              sources={githubSources}
+              actions={sourceActions}
+              onCheck={handleCheckSource}
+              onUpdate={handleUpdateSource}
+              onDelete={handleDeleteSource}
+            />
+          )}
 
-      <SkillSection title={t('sidepanel.skillPage.sectionBuiltin')} skills={builtin} />
-      <ThirdPartySkillSection
-        groups={thirdPartyGroups}
-        expandedGroups={expandedThirdPartyGroups}
-        onToggleGroup={handleToggleThirdPartyGroup}
-        onToggleGroupEnabled={handleToggleGroupEnabled}
-        onDelete={handleDelete}
-        onToggleEnabled={handleToggleEnabled}
-        onUpdateLocal={handleUpdateLocalSkill}
-        sourceActions={sourceActions}
-      />
-      <SkillSection
-        title={t('sidepanel.skillPage.sectionCustom')}
-        skills={custom}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-        onToggleEnabled={handleToggleEnabled}
-      />
+          <SkillSection title={t('sidepanel.skillPage.sectionBuiltin')} skills={builtin} />
+          <ThirdPartySkillSection
+            groups={thirdPartyGroups}
+            expandedGroups={expandedThirdPartyGroups}
+            onToggleGroup={handleToggleThirdPartyGroup}
+            onToggleGroupEnabled={handleToggleGroupEnabled}
+            onDelete={handleDelete}
+            onToggleEnabled={handleToggleEnabled}
+            onUpdateLocal={handleUpdateLocalSkill}
+            sourceActions={sourceActions}
+          />
+          <SkillSection
+            title={t('sidepanel.skillPage.sectionCustom')}
+            skills={custom}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+            onToggleEnabled={handleToggleEnabled}
+          />
 
-      <div className="ds-info-panel rounded-xl p-3.5">
-        <p className="text-xs leading-relaxed" style={{ color: 'var(--ds-text-secondary)' }}>
-          {t('sidepanel.skillPage.usagePrefix')}{' '}
-          <code className="ds-code font-mono text-[11px] px-1.5 py-0.5 rounded">
-            {t('sidepanel.skillPage.usageTrigger')}
-          </code>{' '}
-          {t('sidepanel.skillPage.usageSuffix')}
-          <code className="ds-code font-mono text-[11px] px-1.5 py-0.5 rounded">
-            {t('sidepanel.skillPage.usageExample')}
-          </code>
-        </p>
-      </div>
+          <div className="ds-info-panel rounded-xl p-3.5">
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--ds-text-secondary)' }}>
+              {t('sidepanel.skillPage.usagePrefix')}{' '}
+              <code className="ds-code font-mono text-[11px] px-1.5 py-0.5 rounded">
+                {t('sidepanel.skillPage.usageTrigger')}
+              </code>{' '}
+              {t('sidepanel.skillPage.usageSuffix')}
+              <code className="ds-code font-mono text-[11px] px-1.5 py-0.5 rounded">
+                {t('sidepanel.skillPage.usageExample')}
+              </code>
+            </p>
+          </div>
         </>
       )}
     </div>
   );
 }
 
-function ThirdPartySkillSection({ groups, expandedGroups, onToggleGroup, onToggleGroupEnabled, onDelete, onToggleEnabled, onUpdateLocal, sourceActions }: {
+function ThirdPartySkillSection({
+  groups,
+  expandedGroups,
+  onToggleGroup,
+  onToggleGroupEnabled,
+  onDelete,
+  onToggleEnabled,
+  onUpdateLocal,
+  sourceActions,
+}: {
   groups: ThirdPartySkillGroup[];
   expandedGroups: Record<string, boolean>;
   onToggleGroup: (groupId: string) => void;
@@ -592,7 +680,10 @@ function ThirdPartySkillSection({ groups, expandedGroups, onToggleGroup, onToggl
 
   return (
     <section className="space-y-2">
-      <h3 className="text-[11px] font-medium uppercase tracking-wider" style={{ color: 'var(--ds-text-tertiary)' }}>
+      <h3
+        className="text-[11px] font-medium uppercase tracking-wider"
+        style={{ color: 'var(--ds-text-tertiary)' }}
+      >
         {t('sidepanel.skillPage.sectionThirdParty')}
       </h3>
       {groups.map((group) => {
@@ -606,23 +697,19 @@ function ThirdPartySkillSection({ groups, expandedGroups, onToggleGroup, onToggl
         return (
           <div key={group.id} className="ds-surface-panel rounded-xl overflow-hidden">
             <div className="flex items-center gap-2 p-3">
-              <div
-                role="button"
-                tabIndex={0}
+              <button
+                type="button"
                 aria-expanded={expanded}
-                aria-label={expanded
-                  ? t('sidepanel.skillPage.collapseSource', { source: group.title })
-                  : t('sidepanel.skillPage.expandSource', { source: group.title })}
+                aria-label={
+                  expanded
+                    ? t('sidepanel.skillPage.collapseSource', { source: group.title })
+                    : t('sidepanel.skillPage.expandSource', { source: group.title })
+                }
                 onClick={() => onToggleGroup(group.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onToggleGroup(group.id);
-                  }
-                }}
                 className="min-w-0 flex-1 flex items-center gap-2 text-left rounded-lg focus:outline-none focus:ring-2 focus:ring-[var(--ds-blue)] cursor-pointer"
               >
                 <svg
+                  aria-hidden="true"
                   className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${expanded ? 'rotate-90' : ''}`}
                   fill="none"
                   viewBox="0 0 24 24"
@@ -634,34 +721,40 @@ function ThirdPartySkillSection({ groups, expandedGroups, onToggleGroup, onToggl
                 </svg>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 min-w-0">
-                    {group.url ? (
-                      <a
-                        href={group.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-xs font-semibold truncate hover:underline"
-                        style={{ color: 'var(--ds-blue)' }}
-                      >
-                        {group.title}
-                      </a>
-                    ) : (
-                      <span className="text-xs font-semibold truncate" style={{ color: 'var(--ds-text)' }}>
-                        {group.title}
-                      </span>
-                    )}
+                    <span
+                      className="text-xs font-semibold truncate"
+                      style={{ color: 'var(--ds-text)' }}
+                    >
+                      {group.title}
+                    </span>
                     <span className="ds-badge-warning inline-flex text-[10px] px-1.5 py-0.5 rounded-full font-medium">
                       {t(group.badgeKey)}
                     </span>
                   </span>
-                  <span className="block text-[11px] mt-0.5 truncate" style={{ color: 'var(--ds-text-tertiary)' }}>
-                    {group.subtitle} · {t('sidepanel.skillPage.enabledSkillCount', {
+                  <span
+                    className="block text-[11px] mt-0.5 truncate"
+                    style={{ color: 'var(--ds-text-tertiary)' }}
+                  >
+                    {group.subtitle} ·{' '}
+                    {t('sidepanel.skillPage.enabledSkillCount', {
                       enabled: enabledCount,
                       total: group.skills.length,
                     })}
                   </span>
                 </span>
-              </div>
+              </button>
+              {group.url && (
+                <a
+                  href={group.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={group.title}
+                  className="text-[11px] font-medium shrink-0 hover:underline"
+                  style={{ color: 'var(--ds-blue)' }}
+                >
+                  ↗
+                </a>
+              )}
               <button
                 type="button"
                 onClick={() => onToggleGroupEnabled(group)}
@@ -675,18 +768,25 @@ function ThirdPartySkillSection({ groups, expandedGroups, onToggleGroup, onToggl
                 className="space-y-2 p-3 pt-2 animate-slide-down"
                 style={{ borderTop: '1px solid var(--ds-border)' }}
               >
-                {group.skills.map((skill, index) => {
-                  const localAction = skill.remote?.sourceId ? sourceActions[skill.remote.sourceId] : undefined;
-                  const localBusy = localAction?.status === 'updating' || localAction?.status === 'checking';
+                {group.skills.map((skill) => {
+                  const localAction = skill.remote?.sourceId
+                    ? sourceActions[skill.remote.sourceId]
+                    : undefined;
+                  const localBusy =
+                    localAction?.status === 'updating' || localAction?.status === 'checking';
                   return (
-                  <SkillCard
-                    key={`${group.id}:${skill.name}:${index}`}
-                    skill={skill}
-                    onDelete={skill.source === 'remote' ? () => onDelete(skill.name) : undefined}
-                    onToggleEnabled={() => onToggleEnabled(skill)}
-                    onUpdate={skill.remote?.provider === 'local' && onUpdateLocal ? () => onUpdateLocal(skill) : undefined}
-                    busy={localBusy}
-                  />
+                    <SkillCard
+                      key={`${group.id}:${skill.name}`}
+                      skill={skill}
+                      onDelete={skill.source === 'remote' ? () => onDelete(skill.name) : undefined}
+                      onToggleEnabled={() => onToggleEnabled(skill)}
+                      onUpdate={
+                        skill.remote?.provider === 'local' && onUpdateLocal
+                          ? () => onUpdateLocal(skill)
+                          : undefined
+                      }
+                      busy={localBusy}
+                    />
                   );
                 })}
               </div>
@@ -698,7 +798,13 @@ function ThirdPartySkillSection({ groups, expandedGroups, onToggleGroup, onToggl
   );
 }
 
-function GitHubSourceSection({ sources, actions, onCheck, onUpdate, onDelete }: {
+function GitHubSourceSection({
+  sources,
+  actions,
+  onCheck,
+  onUpdate,
+  onDelete,
+}: {
   sources: GitHubSkillSource[];
   actions: Record<string, SourceActionState>;
   onCheck: (source: GitHubSkillSource) => void;
@@ -709,11 +815,15 @@ function GitHubSourceSection({ sources, actions, onCheck, onUpdate, onDelete }: 
 
   return (
     <section className="space-y-2">
-      <h3 className="text-[11px] font-medium uppercase tracking-wider" style={{ color: 'var(--ds-text-tertiary)' }}>
+      <h3
+        className="text-[11px] font-medium uppercase tracking-wider"
+        style={{ color: 'var(--ds-text-tertiary)' }}
+      >
         {t('sidepanel.skillPage.githubSourceTitle')}
       </h3>
       {sources.map((source, index) => (
         <GitHubSourceCard
+          // biome-ignore lint/suspicious/noArrayIndexKey: contract requires index suffix to disambiguate duplicate source IDs
           key={`${source.id}:${index}`}
           source={source}
           action={actions[source.id]}
@@ -726,7 +836,13 @@ function GitHubSourceSection({ sources, actions, onCheck, onUpdate, onDelete }: 
   );
 }
 
-function GitHubSourceCard({ source, action, onCheck, onUpdate, onDelete }: {
+function GitHubSourceCard({
+  source,
+  action,
+  onCheck,
+  onUpdate,
+  onDelete,
+}: {
   source: GitHubSkillSource;
   action?: SourceActionState;
   onCheck: () => void;
@@ -743,7 +859,8 @@ function GitHubSourceCard({ source, action, onCheck, onUpdate, onDelete }: {
             {source.repository}
           </div>
           <div className="text-[11px] mt-1 truncate" style={{ color: 'var(--ds-text-tertiary)' }}>
-            {source.rootPath || t('sidepanel.skillPage.repoRoot')} · {source.ref} · {shortSha(source.commitSha)}
+            {source.rootPath || t('sidepanel.skillPage.repoRoot')} · {source.ref} ·{' '}
+            {shortSha(source.commitSha)}
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
@@ -774,23 +891,50 @@ function GitHubSourceCard({ source, action, onCheck, onUpdate, onDelete }: {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 text-[10px]" style={{ color: 'var(--ds-text-tertiary)' }}>
-        <span className="ds-tag px-1.5 py-0.5 rounded-full">{t('sidepanel.skillPage.skillCount', { count: source.importedSkillNames.length })}</span>
-        <span className="ds-tag px-1.5 py-0.5 rounded-full">{source.licenseSpdxId ?? source.licenseName ?? t('sidepanel.skillPage.unknownLicense')}</span>
-        {source.packageVersion && <span className="ds-tag px-1.5 py-0.5 rounded-full">v{source.packageVersion}</span>}
-        <span className="ds-tag px-1.5 py-0.5 rounded-full">{t('sidepanel.skillPage.syncedAt', { time: formatTime(source.updatedAt, locale) })}</span>
-        {source.lastCheckedAt && <span className="ds-tag px-1.5 py-0.5 rounded-full">{t('sidepanel.skillPage.checkedAt', { time: formatTime(source.lastCheckedAt, locale) })}</span>}
+      <div
+        className="flex flex-wrap gap-1.5 text-[10px]"
+        style={{ color: 'var(--ds-text-tertiary)' }}
+      >
+        <span className="ds-tag px-1.5 py-0.5 rounded-full">
+          {t('sidepanel.skillPage.skillCount', { count: source.importedSkillNames.length })}
+        </span>
+        <span className="ds-tag px-1.5 py-0.5 rounded-full">
+          {source.licenseSpdxId ?? source.licenseName ?? t('sidepanel.skillPage.unknownLicense')}
+        </span>
+        {source.packageVersion && (
+          <span className="ds-tag px-1.5 py-0.5 rounded-full">v{source.packageVersion}</span>
+        )}
+        <span className="ds-tag px-1.5 py-0.5 rounded-full">
+          {t('sidepanel.skillPage.syncedAt', { time: formatTime(source.updatedAt, locale) })}
+        </span>
+        {source.lastCheckedAt && (
+          <span className="ds-tag px-1.5 py-0.5 rounded-full">
+            {t('sidepanel.skillPage.checkedAt', { time: formatTime(source.lastCheckedAt, locale) })}
+          </span>
+        )}
       </div>
 
       {action && (
         <div
           className="rounded-lg px-3 py-2 text-[11px] leading-relaxed"
           style={{
-            color: action.status === 'error' ? 'var(--ds-danger)' : action.update?.hasUpdates ? 'var(--ds-warning)' : 'var(--ds-success)',
-            background: action.status === 'error' ? 'var(--ds-danger-bg)' : action.update?.hasUpdates ? 'var(--ds-warning-bg)' : 'var(--ds-success-bg)',
+            color:
+              action.status === 'error'
+                ? 'var(--ds-danger)'
+                : action.update?.hasUpdates
+                  ? 'var(--ds-warning)'
+                  : 'var(--ds-success)',
+            background:
+              action.status === 'error'
+                ? 'var(--ds-danger-bg)'
+                : action.update?.hasUpdates
+                  ? 'var(--ds-warning-bg)'
+                  : 'var(--ds-success-bg)',
           }}
         >
-          {busy && <span className="inline-block w-3 h-3 mr-1.5 border-2 border-current border-t-transparent rounded-full animate-spin align-[-2px]" />}
+          {busy && (
+            <span className="inline-block w-3 h-3 mr-1.5 border-2 border-current border-t-transparent rounded-full animate-spin align-[-2px]" />
+          )}
           {action.message}
         </div>
       )}
@@ -831,8 +975,12 @@ function getThirdPartyGroupDescriptor(
     const source = skill.remote?.sourceId ? sourceById.get(skill.remote.sourceId) : undefined;
     if (skill.remote?.provider === 'local') {
       const localSource = source?.provider === 'local' ? source : undefined;
-      const title = localSource?.displayName ?? skill.remote.localDisplayName ?? t('sidepanel.skill.sources.local');
-      const localPath = localSource?.rootPath ?? skill.remote.localRootPath ?? skill.remote.localDirectory;
+      const title =
+        localSource?.displayName ??
+        skill.remote.localDisplayName ??
+        t('sidepanel.skill.sources.local');
+      const localPath =
+        localSource?.rootPath ?? skill.remote.localRootPath ?? skill.remote.localDirectory;
       return {
         id: `local:${localSource?.id ?? skill.remote.sourceId ?? title}`,
         title,
@@ -848,10 +996,7 @@ function getThirdPartyGroupDescriptor(
     return {
       id: `github:${githubSource?.id ?? skill.remote?.sourceId ?? title}`,
       title,
-      subtitle: [
-        rootPath || t('sidepanel.skillPage.repoRoot'),
-        ref,
-      ].filter(Boolean).join(' · '),
+      subtitle: [rootPath || t('sidepanel.skillPage.repoRoot'), ref].filter(Boolean).join(' · '),
       badgeKey: 'sidepanel.skill.sources.remote',
     };
   }

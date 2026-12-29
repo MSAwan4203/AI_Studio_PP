@@ -1,4 +1,4 @@
-import type { Memory, MessageAction, Skill, ToolCall } from './types';
+import type { MessageAction } from './types';
 
 export function sendToBackground(action: MessageAction): Promise<unknown> {
   return chrome.runtime.sendMessage(action);
@@ -9,7 +9,10 @@ export function sendToContentScript(tabId: number, data: unknown): Promise<unkno
 }
 
 export function onMessage(
-  handler: (message: MessageAction, sender: chrome.runtime.MessageSender) => Promise<unknown> | unknown,
+  handler: (
+    message: MessageAction,
+    sender: chrome.runtime.MessageSender,
+  ) => Promise<unknown> | unknown,
 ) {
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const result = handler(message, sender);

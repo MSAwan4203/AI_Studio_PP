@@ -1,12 +1,7 @@
 import { formatErrorForLog } from './logger.mjs';
 import { jsonRpcError } from './router.mjs';
 
-export function createNativeEnvelopeDispatcher({
-  router,
-  channel,
-  logger,
-  hostEnvironmentReady,
-}) {
+export function createNativeEnvelopeDispatcher({ router, channel, logger, hostEnvironmentReady }) {
   const environmentReady = Promise.resolve(hostEnvironmentReady);
   const inFlight = new Set();
   let toolCallTail = Promise.resolve();
@@ -14,11 +9,12 @@ export function createNativeEnvelopeDispatcher({
   function scheduleEnvelope(envelope) {
     const toolCall = isToolCallEnvelope(envelope);
     const run = () => handleEnvelope(envelope, toolCall);
-    const task = toolCall
-      ? toolCallTail.then(run, run)
-      : run();
+    const task = toolCall ? toolCallTail.then(run, run) : run();
     if (toolCall) {
-      toolCallTail = task.then(() => undefined, () => undefined);
+      toolCallTail = task.then(
+        () => undefined,
+        () => undefined,
+      );
     }
     inFlight.add(task);
     void task.then(
@@ -52,8 +48,10 @@ export function createNativeEnvelopeDispatcher({
 }
 
 function isToolCallEnvelope(envelope) {
-  return envelope?.protocol === 'deepseek-pp-mcp-native'
-    && envelope?.version === 1
-    && envelope?.message?.jsonrpc === '2.0'
-    && envelope?.message?.method === 'tools/call';
+  return (
+    envelope?.protocol === 'deepseek-pp-mcp-native' &&
+    envelope?.version === 1 &&
+    envelope?.message?.jsonrpc === '2.0' &&
+    envelope?.message?.method === 'tools/call'
+  );
 }

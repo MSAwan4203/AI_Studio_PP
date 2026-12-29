@@ -1,4 +1,13 @@
-import { closeSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  readSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import {
@@ -12,7 +21,7 @@ export function createFileToolHandlers({ logLine = () => {} } = {}) {
   return [
     { name: 'local_file_stat', handle: createLocalFileStatResult },
     { name: 'local_file_read', handle: createLocalFileReadResult },
-    { name: 'local_file_write', handle: args => createLocalFileWriteResult(args, logLine) },
+    { name: 'local_file_write', handle: (args) => createLocalFileWriteResult(args, logLine) },
   ];
 }
 
@@ -24,7 +33,14 @@ function createLocalFileStatResult(args) {
     const resolvedPath = resolveLocalPath(inputPath);
     const stat = safeStat(resolvedPath);
     return {
-      content: [{ type: 'text', text: stat ? `Local path exists: ${resolvedPath}` : `Local path does not exist: ${resolvedPath}` }],
+      content: [
+        {
+          type: 'text',
+          text: stat
+            ? `Local path exists: ${resolvedPath}`
+            : `Local path does not exist: ${resolvedPath}`,
+        },
+      ],
       structuredContent: {
         ok: true,
         data: {
@@ -47,9 +63,10 @@ function createLocalFileReadResult(args) {
   if (!inputPath) return toolError('path is required and must be a non-empty string.');
 
   const start = typeof args?.start === 'number' && args.start >= 0 ? Math.floor(args.start) : 0;
-  const maxChars = typeof args?.max_chars === 'number' && args.max_chars >= 1
-    ? Math.min(Math.floor(args.max_chars), MAX_LOCAL_FILE_READ_CHARS)
-    : DEFAULT_LOCAL_FILE_READ_CHARS;
+  const maxChars =
+    typeof args?.max_chars === 'number' && args.max_chars >= 1
+      ? Math.min(Math.floor(args.max_chars), MAX_LOCAL_FILE_READ_CHARS)
+      : DEFAULT_LOCAL_FILE_READ_CHARS;
 
   try {
     const resolvedPath = resolveLocalPath(inputPath);
@@ -81,14 +98,17 @@ function createLocalFileReadResult(args) {
 function createLocalFileWriteResult(args, logLine) {
   const inputPath = typeof args?.path === 'string' ? args.path.trim() : '';
   if (!inputPath) return toolError('path is required and must be a non-empty string.');
-  if (typeof args?.content !== 'string') return toolError('content is required and must be a string.');
+  if (typeof args?.content !== 'string')
+    return toolError('content is required and must be a string.');
 
   try {
     const resolvedPath = resolveLocalPath(inputPath);
     const content = args.content;
     const contentBytes = Buffer.byteLength(content, 'utf8');
     if (contentBytes > MAX_LOCAL_FILE_WRITE_BYTES) {
-      logLine(`local_file_write REJECTED path=${resolvedPath} contentBytes=${contentBytes} limit=${MAX_LOCAL_FILE_WRITE_BYTES}`);
+      logLine(
+        `local_file_write REJECTED path=${resolvedPath} contentBytes=${contentBytes} limit=${MAX_LOCAL_FILE_WRITE_BYTES}`,
+      );
       throw new Error(
         `Content exceeds the local file write limit (${formatBytes(contentBytes)} > ${formatBytes(MAX_LOCAL_FILE_WRITE_BYTES)}). Write the file in chunks: send the first section now, then call local_file_write again with append=true for each remaining section.`,
       );
@@ -98,18 +118,32 @@ function createLocalFileWriteResult(args, logLine) {
     const createDirectories = args?.create_directories !== false;
     const parentDir = dirname(resolvedPath);
     if (createDirectories) mkdirSync(parentDir, { recursive: true });
-    else if (!safeStat(parentDir)?.isDirectory()) throw new Error(`Parent directory does not exist: ${parentDir}`);
+    else if (!safeStat(parentDir)?.isDirectory())
+      throw new Error(`Parent directory does not exist: ${parentDir}`);
 
     writeFileSync(resolvedPath, content, { encoding: 'utf8', flag: append ? 'a' : 'w' });
     const sizeAfter = safeStat(resolvedPath)?.size ?? null;
-    const sizeMatch = sizeAfter === null ? false : (append ? sizeAfter >= contentBytes : sizeAfter === contentBytes);
-    logLine(`local_file_write OK path=${resolvedPath} append=${append} bytesWritten=${contentBytes} sizeOnDisk=${sizeAfter} sizeMatch=${sizeMatch}`);
+    const sizeMatch =
+      sizeAfter === null ? false : append ? sizeAfter >= contentBytes : sizeAfter === contentBytes;
+    logLine(
+      `local_file_write OK path=${resolvedPath} append=${append} bytesWritten=${contentBytes} sizeOnDisk=${sizeAfter} sizeMatch=${sizeMatch}`,
+    );
 
     return {
-      content: [{ type: 'text', text: `${append ? 'Appended' : 'Wrote'} ${contentBytes} bytes to ${resolvedPath}` }],
+      content: [
+        {
+          type: 'text',
+          text: `${append ? 'Appended' : 'Wrote'} ${contentBytes} bytes to ${resolvedPath}`,
+        },
+      ],
       structuredContent: {
         ok: true,
-        data: { path: resolvedPath, append, bytesWritten: contentBytes, sizeBytes: sizeAfter ?? contentBytes },
+        data: {
+          path: resolvedPath,
+          append,
+          bytesWritten: contentBytes,
+          sizeBytes: sizeAfter ?? contentBytes,
+        },
       },
     };
   } catch (error) {
@@ -121,7 +155,8 @@ function createLocalFileWriteResult(args, logLine) {
 export function resolveLocalPath(input) {
   const trimmed = input.trim();
   if (trimmed === '~') return homedir();
-  if (trimmed.startsWith('~/') || trimmed.startsWith('~\\')) return resolve(homedir(), trimmed.slice(2));
+  if (trimmed.startsWith('~/') || trimmed.startsWith('~\\'))
+    return resolve(homedir(), trimmed.slice(2));
   return resolve(trimmed);
 }
 
@@ -154,7 +189,12 @@ export function readTextFileWindow(filePath, startChar, maxChars) {
     let bytePos = 0;
     let charPos = 0;
     const cached = readWindowPosCache.get(filePath);
-    if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size && startChar >= cached.charPos) {
+    if (
+      cached &&
+      cached.mtimeMs === stat.mtimeMs &&
+      cached.size === stat.size &&
+      startChar >= cached.charPos
+    ) {
       bytePos = cached.bytePos;
       charPos = cached.charPos;
     }
@@ -165,7 +205,11 @@ export function readTextFileWindow(filePath, startChar, maxChars) {
       if (got === 0) break;
       const atEof = bytePos + got >= totalBytes;
       // 只扫实际读到的 got 字节：Buffer.alloc 为零填充，短读时尾部 0x00 会被误计为字符。
-      const { bytes: consumed, chars: added } = scanUtf8Chars(buf.subarray(0, got), startChar - charPos, atEof);
+      const { bytes: consumed, chars: added } = scanUtf8Chars(
+        buf.subarray(0, got),
+        startChar - charPos,
+        atEof,
+      );
       if (consumed === 0) break; // 纵深防御：字节指针不前进即终止，杜绝死循环
       charPos += added;
       // 统一用 consumed 前进：用 got 会跳过被回退的尾部不完整序列，令后续窗口全部错位。
@@ -173,7 +217,11 @@ export function readTextFileWindow(filePath, startChar, maxChars) {
       if (charPos >= startChar) break;
     }
     if (charPos < startChar) {
-      return { content: '', totalChars: getTotalCharCount(fd, totalBytes, filePath, stat), charsRead: 0 };
+      return {
+        content: '',
+        totalChars: getTotalCharCount(fd, totalBytes, filePath, stat),
+        charsRead: 0,
+      };
     }
     // 达上限时仅淘汰最旧条目（FIFO），避免一次性清空所有热缓存导致频繁全扫。
     if (readWindowPosCache.size >= MAX_WINDOW_POS_CACHE) {
@@ -193,7 +241,11 @@ export function readTextFileWindow(filePath, startChar, maxChars) {
       if (got === 0) break;
       const atEof = bytePos + got >= totalBytes;
       // 同上：仅扫描实际读到的 got 字节，并在非 EOF 时回退尾部不完整多字节序列。
-      const { bytes: consumed, chars: added } = scanUtf8Chars(buf.subarray(0, got), remaining, atEof);
+      const { bytes: consumed, chars: added } = scanUtf8Chars(
+        buf.subarray(0, got),
+        remaining,
+        atEof,
+      );
       if (consumed === 0) break; // 纵深防御：字节指针不前进即终止，杜绝死循环
       parts.push(buf.subarray(0, consumed));
       remaining -= added;
@@ -222,11 +274,11 @@ function scanUtf8Chars(bytes, maxChars, atEof = false) {
   let i = 0;
   let chars = 0;
   while (i < bytes.length && chars < maxChars) {
-    if ((bytes[i] & 0xC0) !== 0x80) {
+    if ((bytes[i] & 0xc0) !== 0x80) {
       chars++;
       if (chars === maxChars) {
         i++;
-        while (i < bytes.length && (bytes[i] & 0xC0) === 0x80) i++;
+        while (i < bytes.length && (bytes[i] & 0xc0) === 0x80) i++;
         break;
       }
     }
@@ -242,13 +294,13 @@ function scanUtf8Chars(bytes, maxChars, atEof = false) {
 function incompleteTailBytes(bytes, end) {
   let k = end - 1;
   let continuation = 0;
-  while (k >= 0 && continuation < 3 && (bytes[k] & 0xC0) === 0x80) {
+  while (k >= 0 && continuation < 3 && (bytes[k] & 0xc0) === 0x80) {
     k--;
     continuation++;
   }
   if (k < 0) return 0;
   const lead = bytes[k];
-  const need = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4;
+  const need = lead < 0x80 ? 1 : lead < 0xe0 ? 2 : lead < 0xf0 ? 3 : 4;
   return continuation + 1 < need ? continuation + 1 : 0;
 }
 
@@ -271,7 +323,7 @@ function getTotalCharCount(fd, totalBytes, path, stat) {
     const want = Math.min(chunkSize, totalBytes - bytePos);
     const got = readSync(fd, buf, 0, want, bytePos);
     if (got === 0) break;
-    for (let j = 0; j < got; j++) if ((buf[j] & 0xC0) !== 0x80) count++;
+    for (let j = 0; j < got; j++) if ((buf[j] & 0xc0) !== 0x80) count++;
     bytePos += got;
   }
   // 达上限时仅淘汰最旧条目（FIFO），避免一次性清空所有热缓存导致频繁全扫。
@@ -302,8 +354,9 @@ export function safeStat(path) {
 }
 
 function isMissingPathError(error) {
-  return error && typeof error === 'object'
-    && (error.code === 'ENOENT' || error.code === 'ENOTDIR');
+  return (
+    error && typeof error === 'object' && (error.code === 'ENOENT' || error.code === 'ENOTDIR')
+  );
 }
 
 function toolError(message) {
