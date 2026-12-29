@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { McpServerConfig } from '../core/mcp/types';
 import { MULTIMODAL_MCP_NATIVE_HOST } from '../core/multimodal/contracts';
 import { saveMultimodalSettings } from '../core/multimodal/settings';
@@ -255,6 +255,136 @@ describe('native messaging payload limits', () => {
     });
 
     expect(postedEnvelopes).toHaveLength(1);
+  });
+});
+
+describe('native messaging diagnostic logging', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  it('records id: null JSON-RPC errors and unmatched rpcId responses without raw payloads', async () => {
+    let onMessageListener: ((msg: unknown) => void) | undefined;
+    vi.stubGlobal('chrome', {
+      runtime: {
+        connectNative: vi.fn(() => ({
+          postMessage: vi.fn(),
+          onMessage: { addListener: vi.fn((fn: (msg: unknown) => void) => { onMessageListener = fn; }) },
+          onDisconnect: { addListener: vi.fn() },
+        })),
+      },
+    });
+
+    const nativeHost = 'com.deepseek_pp.shell.diag-unmatched';
+    const { diagnosticLogBuffer } = await import('../core/diagnostics/log-buffer');
+    diagnosticLogBuffer.clear();
+    const { createMcpNativeMessagingTransport } = await import('../core/mcp/transports/native');
+    await createMcpNativeMessagingTransport(createServer({}, nativeHost)).notify!({
+      jsonrpc: '2.0',
+      method: 'notifications/initialized',
+    });
+
+    expect(onMessageListener).toBeDefined();
+    onMessageListener!({
+      jsonrpc: '2.0',
+      id: null,
+      error: {
+        code: -32600,
+        message: 'Invalid envelope',
+        data: { secret: 'TOP_SECRET_CREDENTIAL' },
+      },
+    });
+    onMessageListener!({
+      jsonrpc: '2.0',
+      id: 'unknown-req-42',
+      result: { secretPayload: 'DO_NOT_LEAK_PAYLOAD' },
+    });
+
+    const entries = diagnosticLogBuffer.snapshot();
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toMatchObject({
+      level: 'error',
+      source: 'mcp-native-transport',
+    });
+    expect(entries[0].details).toContain(`nativeHost=${nativeHost}`);
+    expect(entries[0].details).toContain('rpcId=null');
+    expect(entries[0].details).toContain('code=-32600');
+    expect(entries[0].details).toContain('error=Invalid envelope');
+    expect(entries[0].details).not.toContain('TOP_SECRET_CREDENTIAL');
+
+    expect(entries[1]).toMatchObject({
+      level: 'warn',
+      source: 'mcp-native-transport',
+    });
+    expect(entries[1].details).toContain(`nativeHost=${nativeHost}`);
+    expect(entries[1].details).toContain('rpcId=unknown-req-42');
+    expect(entries[1].details).not.toContain('DO_NOT_LEAK_PAYLOAD');
+  });
+
+  it('records idle and active disconnects with chrome.runtime.lastError and pending count', async () => {
+    let onDisconnectListener: (() => void) | undefined;
+    const postMessage = vi.fn();
+    const runtime: {
+      connectNative: ReturnType<typeof vi.fn>;
+      lastError?: { message: string };
+    } = {
+      connectNative: vi.fn(() => ({
+        postMessage,
+        onMessage: { addListener: vi.fn() },
+        onDisconnect: { addListener: vi.fn((fn: () => void) => { onDisconnectListener = fn; }) },
+      })),
+    };
+    vi.stubGlobal('chrome', { runtime });
+
+    const nativeHost = 'com.deepseek_pp.shell.diag-disconnect';
+    const { diagnosticLogBuffer } = await import('../core/diagnostics/log-buffer');
+    diagnosticLogBuffer.clear();
+    const { createMcpNativeMessagingTransport } = await import('../core/mcp/transports/native');
+    const transport = createMcpNativeMessagingTransport(createServer({}, nativeHost));
+
+    // Idle disconnect (pendingRequests = 0)
+    await transport.notify!({
+      jsonrpc: '2.0',
+      method: 'notifications/initialized',
+    });
+    runtime.lastError = { message: 'Native host has exited.' };
+    onDisconnectListener!();
+
+    // Active disconnect (pendingRequests = 1)
+    runtime.lastError = undefined;
+    const pendingPromise = transport.request({
+      jsonrpc: '2.0',
+      id: 'in-flight-1',
+      method: 'tools/list',
+    }, { timeoutMs: 5_000 });
+    await vi.waitFor(() => expect(postMessage).toHaveBeenCalledTimes(2));
+    runtime.lastError = { message: 'Specified native messaging host not found.' };
+    onDisconnectListener!();
+
+    await expect(pendingPromise).rejects.toMatchObject({
+      code: 'mcp_native_host_disconnected',
+      retryable: true,
+    });
+
+    const entries = diagnosticLogBuffer.snapshot();
+    expect(entries).toHaveLength(2);
+    expect(entries[0]).toMatchObject({
+      level: 'error',
+      source: 'mcp-native-transport',
+      message: 'native host disconnected',
+    });
+    expect(entries[0].details).toContain(`nativeHost=${nativeHost}`);
+    expect(entries[0].details).toContain('pendingRequests=0');
+    expect(entries[0].details).toContain('lastError=Native host has exited.');
+
+    expect(entries[1]).toMatchObject({
+      level: 'error',
+      source: 'mcp-native-transport',
+      message: 'native host disconnected',
+    });
+    expect(entries[1].details).toContain(`nativeHost=${nativeHost}`);
+    expect(entries[1].details).toContain('pendingRequests=1');
+    expect(entries[1].details).toContain('lastError=Specified native messaging host not found.');
   });
 });
 

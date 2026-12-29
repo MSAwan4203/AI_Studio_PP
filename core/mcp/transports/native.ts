@@ -5,6 +5,7 @@ import type {
   McpProtocolTransport,
   McpServerConfig,
 } from '../types';
+import { diagnosticLogBuffer } from '../../diagnostics/log-buffer';
 import { McpTransportError, normalizeJsonRpcResponse } from './common';
 import { MULTIMODAL_MCP_NATIVE_HOST } from '../../multimodal';
 import { getMultimodalNativeEnv } from '../../multimodal/settings';
@@ -70,13 +71,36 @@ function getPortState(nativeHost: string): NativePortState {
         pending.signal.removeEventListener('abort', pending.onAbort);
       }
       pending.resolve(response);
+      return;
     }
+
+    const hasError = response?.error != null;
+    diagnosticLogBuffer.record({
+      level: hasError ? 'error' : 'warn',
+      source: 'mcp-native-transport',
+      message: rpcId == null
+        ? (hasError ? 'native protocol error with null rpcId' : 'native message received with null rpcId')
+        : 'native response received for unmatched rpcId',
+      details: formatUnmatchedNativeMessageDetails(nativeHost, rpcId, response),
+    });
   });
 
   port.onDisconnect.addListener(() => {
+    const lastErrorMessage = chrome.runtime.lastError?.message;
+    const pendingCount = state.pendingRequests.size;
+    diagnosticLogBuffer.record({
+      level: 'error',
+      source: 'mcp-native-transport',
+      message: 'native host disconnected',
+      details: [
+        `nativeHost=${nativeHost}`,
+        `pendingRequests=${pendingCount}`,
+        ...(lastErrorMessage ? [`lastError=${truncateDiagnosticText(lastErrorMessage, 200)}`] : []),
+      ].join(' '),
+    });
     const err = new McpTransportError(
       'mcp_native_host_disconnected',
-      chrome.runtime.lastError?.message || 'Native host disconnected.',
+      lastErrorMessage || 'Native host disconnected.',
       { retryable: true },
     );
     for (const pending of state.pendingRequests.values()) {
@@ -262,6 +286,32 @@ function getLocalFileWriteContent(message: McpJsonRpcRequest<any> | McpJsonRpcNo
   if (params?.name !== 'local_file_write') return null;
   const content = params.arguments?.content;
   return typeof content === 'string' ? content : null;
+}
+
+function formatUnmatchedNativeMessageDetails(
+  nativeHost: string,
+  rpcId: unknown,
+  response: any,
+): string {
+  const parts = [
+    `nativeHost=${nativeHost}`,
+    `rpcId=${rpcId == null ? 'null' : String(rpcId)}`,
+  ];
+  if (response?.error && typeof response.error === 'object') {
+    if (response.error.code != null) {
+      parts.push(`code=${String(response.error.code)}`);
+    }
+    if (typeof response.error.message === 'string' && response.error.message.trim().length > 0) {
+      parts.push(`error=${truncateDiagnosticText(response.error.message, 200)}`);
+    }
+  }
+  return parts.join(' ');
+}
+
+function truncateDiagnosticText(value: string, maxChars: number): string {
+  const singleLine = value.replace(/\s+/g, ' ').trim();
+  if (singleLine.length <= maxChars) return singleLine;
+  return `${singleLine.slice(0, maxChars)}... [truncated]`;
 }
 
 async function createNativeEnv(server: McpServerConfig): Promise<Record<string, string> | undefined> {

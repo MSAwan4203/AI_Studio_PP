@@ -1,3 +1,4 @@
+import { formatErrorForLog } from './logger.mjs';
 import { jsonRpcError } from './router.mjs';
 
 export function createNativeEnvelopeDispatcher({
@@ -33,7 +34,7 @@ export function createNativeEnvelopeDispatcher({
       if (response) await channel.writeMessage(response);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      logger.logLine(`Error: ${message}`);
+      logger.logLine(`Error: ${formatErrorForLog(error)}`);
       // Reply with the request's own id when available: the extension matches
       // native responses by id, and an id:null error for a valid request would
       // otherwise hang until the request timeout instead of failing fast.

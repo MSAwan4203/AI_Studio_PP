@@ -23,6 +23,7 @@ import {
   PYTHON_NOT_FOUND_MESSAGE,
   PYTHON_PACKAGE_CHECKS,
 } from './contracts.mjs';
+import { formatErrorForLog } from './logger.mjs';
 import {
   createChildEnv,
   createPythonChildEnv,
@@ -33,12 +34,12 @@ import {
   splitPath,
 } from './os-adapter.mjs';
 
-export function createProcessToolHandlers() {
+export function createProcessToolHandlers({ logLine = () => {} } = {}) {
   return [
-    { name: 'shell_exec', handle: executeShellTool },
+    { name: 'shell_exec', handle: args => executeShellTool(args, logLine) },
     { name: 'shell_status', handle: createShellStatusResult },
-    { name: 'python_status', handle: createPythonStatusResult },
-    { name: 'python_exec', handle: executePythonTool },
+    { name: 'python_status', handle: () => createPythonStatusResult(logLine) },
+    { name: 'python_exec', handle: args => executePythonTool(args, logLine) },
   ];
 }
 
@@ -66,7 +67,7 @@ function createShellStatusResult() {
   };
 }
 
-async function executeShellTool(args) {
+async function executeShellTool(args, logLine = () => {}) {
   const command = args?.command;
   if (typeof command !== 'string' || command.trim().length === 0) {
     return { isError: true, content: [{ type: 'text', text: 'command is required and must be a non-empty string.' }] };
@@ -84,6 +85,7 @@ async function executeShellTool(args) {
       isError: result.exitCode !== 0,
     };
   } catch (error) {
+    logLine(`shell_exec ERROR: ${formatErrorForLog(error)}`);
     return { isError: true, content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }] };
   }
 }
@@ -156,8 +158,8 @@ function execCommand(command, { cwd, env, timeoutMs }) {
 
 // --- Persistent shell session ---
 
-async function createPythonStatusResult() {
-  const status = await detectPythonStatus();
+async function createPythonStatusResult(logLine = () => {}) {
+  const status = await detectPythonStatus(logLine);
   const text = status.available
     ? `Python ${status.version} ready at ${status.executable}`
     : PYTHON_NOT_FOUND_MESSAGE;
@@ -171,7 +173,7 @@ async function createPythonStatusResult() {
   };
 }
 
-async function executePythonTool(args) {
+async function executePythonTool(args, logLine = () => {}) {
   const code = args?.code;
   if (typeof code !== 'string' || code.trim().length === 0) {
     return {
@@ -191,7 +193,7 @@ async function executePythonTool(args) {
   const timeoutMs = typeof args.timeout_ms === 'number' && args.timeout_ms >= 1000
     ? Math.min(Math.floor(args.timeout_ms), MAX_PYTHON_TIMEOUT_MS)
     : DEFAULT_PYTHON_TIMEOUT_MS;
-  const status = await detectPythonStatus();
+  const status = await detectPythonStatus(logLine);
 
   if (!status.available || !status.command) {
     return {
@@ -226,26 +228,31 @@ async function executePythonTool(args) {
       isError: result.exitCode !== 0,
     };
   } catch (err) {
+    logLine(`python_exec ERROR: ${formatErrorForLog(err)}`);
     return {
       isError: true,
-      content: [{ type: 'text', text: err.message }],
+      content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }],
     };
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
 }
 
-async function detectPythonStatus() {
-  const candidates = getPythonCandidates();
+export async function detectPythonStatus(logLine = () => {}) {
+  const candidates = getPythonCandidates(logLine);
   const candidateLabels = candidates.map(formatPythonCandidate);
 
   for (const candidate of candidates) {
+    const candidateLabel = formatPythonCandidate(candidate);
     let versionText = null;
     try {
       const versionProbe = await execPythonVersionProbe(candidate);
       versionText = parsePythonVersionOutput(versionProbe);
       if (versionProbe.exitCode !== 0 || !versionText) continue;
-    } catch {
+    } catch (error) {
+      if (!isRoutineSpawnNotFound(error)) {
+        logLine(`python_discovery version probe failed candidate=${candidateLabel}: ${formatErrorForLog(error)}`);
+      }
       // Try the next environment value, path, or command name.
       continue;
     }
@@ -267,7 +274,10 @@ async function detectPythonStatus() {
         policy: getPythonPolicy(),
         limits: getPythonLimits(),
       };
-    } catch {
+    } catch (error) {
+      if (!isRoutineSpawnNotFound(error)) {
+        logLine(`python_discovery probe failed candidate=${candidateLabel}: ${formatErrorForLog(error)}`);
+      }
       // --version worked, but the JSON probe failed; try the next common executable name.
     }
   }
@@ -287,9 +297,9 @@ async function detectPythonStatus() {
   };
 }
 
-function getPythonCandidates() {
+function getPythonCandidates(logLine = () => {}) {
   const envCandidates = getPythonEnvCandidates();
-  const pathCandidates = getPythonPathCandidates();
+  const pathCandidates = getPythonPathCandidates(logLine);
   const fallbackCandidates = platform() === 'win32'
     ? [
         { command: 'py', args: [], launcherArgs: ['-3'], source: 'command:py -3 --version' },
@@ -323,11 +333,13 @@ function getPythonEnvCandidates() {
   return candidates;
 }
 
-function getPythonPathCandidates() {
-  return platform() === 'win32' ? getWindowsPythonPathCandidates() : getPosixPythonPathCandidates();
+function getPythonPathCandidates(logLine = () => {}) {
+  return platform() === 'win32'
+    ? getWindowsPythonPathCandidates(logLine)
+    : getPosixPythonPathCandidates(logLine);
 }
 
-function getPosixPythonPathCandidates() {
+function getPosixPythonPathCandidates(logLine = () => {}) {
   const candidates = [];
   const directPaths = [
     resolve(homedir(), '.pyenv', 'shims', 'python3'),
@@ -347,13 +359,13 @@ function getPosixPythonPathCandidates() {
   ];
   for (const pythonPath of directPaths) addPythonPathCandidate(candidates, pythonPath, 'path:file');
   for (const root of ['miniconda3', 'anaconda3', 'miniforge3', 'mambaforge']) {
-    addPythonEnvDirCandidates(candidates, resolve(homedir(), root, 'envs'));
+    addPythonEnvDirCandidates(candidates, resolve(homedir(), root, 'envs'), logLine);
   }
-  addPythonEnvDirCandidates(candidates, resolve(homedir(), '.pyenv', 'versions'));
+  addPythonEnvDirCandidates(candidates, resolve(homedir(), '.pyenv', 'versions'), logLine);
   return candidates;
 }
 
-function getWindowsPythonPathCandidates() {
+function getWindowsPythonPathCandidates(logLine = () => {}) {
   const candidates = [];
   addWindowsPathPythonCandidates(candidates);
   const dirs = [
@@ -362,7 +374,7 @@ function getWindowsPythonPathCandidates() {
     process.env['ProgramFiles(x86)'] ? resolve(process.env['ProgramFiles(x86)']) : '',
   ].filter(Boolean);
   for (const dir of dirs) {
-    for (const entry of readDirectoryEntries(dir)) {
+    for (const entry of readDirectoryEntries(dir, logLine)) {
       if (!/^Python\d+/i.test(entry.name)) continue;
       addPythonPathCandidate(candidates, resolve(dir, entry.name, 'python.exe'), 'path:file');
     }
@@ -378,8 +390,8 @@ function addWindowsPathPythonCandidates(candidates) {
   }
 }
 
-function addPythonEnvDirCandidates(candidates, envsDir) {
-  for (const entry of readDirectoryEntries(envsDir)) {
+function addPythonEnvDirCandidates(candidates, envsDir, logLine = () => {}) {
+  for (const entry of readDirectoryEntries(envsDir, logLine)) {
     if (!entry.isDirectory()) continue;
     const pythonPath = platform() === 'win32'
       ? resolve(envsDir, entry.name, 'python.exe')
@@ -404,12 +416,27 @@ function normalizeWindowsPathForCompare(filePath) {
   return resolve(filePath).replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLowerCase();
 }
 
-function readDirectoryEntries(dir) {
+export function readDirectoryEntries(dir, logLine = () => {}) {
   try {
     return readdirSync(dir, { withFileTypes: true });
-  } catch {
+  } catch (error) {
+    if (!isMissingPathError(error)) {
+      logLine(`python_discovery readdir failed dir=${dir}: ${formatErrorForLog(error)}`);
+    }
     return [];
   }
+}
+
+function isMissingPathError(error) {
+  return Boolean(error && typeof error === 'object'
+    && (error.code === 'ENOENT' || error.code === 'ENOTDIR'));
+}
+
+function isRoutineSpawnNotFound(error) {
+  const code = error && typeof error === 'object'
+    ? (error.code ?? error.cause?.code)
+    : undefined;
+  return code === 'ENOENT';
 }
 function dedupePythonCandidates(candidates) {
   const seen = new Set();
@@ -519,7 +546,11 @@ function execProcess(command, args, { cwd, env, input, timeoutMs, maxOutputBytes
 
     child.on('error', (err) => {
       clearTimers();
-      reject(new Error(`Failed to spawn ${command}: ${err.message}`));
+      const wrapped = new Error(`Failed to spawn ${command}: ${err.message}`, { cause: err });
+      if (err && typeof err === 'object' && 'code' in err) {
+        wrapped.code = err.code;
+      }
+      reject(wrapped);
     });
 
     child.on('close', (exitCode, signal) => {

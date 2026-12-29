@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { TOOL_DEFINITIONS } from './contracts.mjs';
 import { createFileToolHandlers } from './file-provider.mjs';
 import { createNativeMessageChannel, NATIVE_EOF } from './framing.mjs';
-import { createHostLogger } from './logger.mjs';
+import { createHostLogger, formatErrorForLog } from './logger.mjs';
 import { initializeHostEnvironment } from './os-adapter.mjs';
 import { readShellHostPackageMetadata } from './package-metadata.mjs';
 import { createPickerToolHandlers } from './picker-provider.mjs';
@@ -23,9 +23,9 @@ const sessionProvider = createSessionProvider({ logLine: logger.logLine });
 const router = createNativeRouter({
   toolDefinitions: TOOL_DEFINITIONS,
   toolHandlerGroups: [
-    createProcessToolHandlers(),
-    createSkillToolHandlers(),
-    createPickerToolHandlers(),
+    createProcessToolHandlers({ logLine: logger.logLine }),
+    createSkillToolHandlers({ logLine: logger.logLine }),
+    createPickerToolHandlers({ logLine: logger.logLine }),
     createFileToolHandlers({ logLine: logger.logLine }),
     sessionProvider.handlers,
   ],
@@ -51,8 +51,7 @@ async function main() {
 }
 
 main().catch(error => {
-  const message = error instanceof Error ? error.message : String(error);
-  logger.logLine(`Fatal: ${message}`);
+  logger.logLine(`Fatal: ${formatErrorForLog(error)}`);
   sessionProvider.shutdown();
   process.exit(1);
 });

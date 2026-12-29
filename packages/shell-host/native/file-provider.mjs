@@ -8,7 +8,7 @@ import {
 } from './contracts.mjs';
 import { formatBytes } from './logger.mjs';
 
-export function createFileToolHandlers({ logLine }) {
+export function createFileToolHandlers({ logLine = () => {} } = {}) {
   return [
     { name: 'local_file_stat', handle: createLocalFileStatResult },
     { name: 'local_file_read', handle: createLocalFileReadResult },

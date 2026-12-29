@@ -23,7 +23,12 @@ export function createNativeRouter({ toolDefinitions, toolHandlerGroups, logger,
       }
       const handler = toolHandlers.get(name);
       if (!handler) return jsonRpcError(id, -32602, `Unknown tool: ${name}`);
-      return jsonRpcResult(id, await handler(args));
+      const result = await handler(args);
+      if (result?.isError === true) {
+        const summary = summarizeToolError(result);
+        logger.logLine(`tools/call ERROR name=${name}${summary ? ` message=${summary}` : ''}`);
+      }
+      return jsonRpcResult(id, result);
     }],
   ]);
 
@@ -75,4 +80,14 @@ export function jsonRpcResult(id, result) {
 
 export function jsonRpcError(id, code, message, data) {
   return { jsonrpc: '2.0', id, error: { code, message, ...(data ? { data } : {}) } };
+}
+
+function summarizeToolError(result, maxChars = 300) {
+  const firstText = Array.isArray(result?.content)
+    ? result.content.find(item => item && typeof item.text === 'string' && item.text.trim().length > 0)?.text
+    : '';
+  if (!firstText) return '';
+  const singleLine = firstText.replace(/\s+/g, ' ').trim();
+  if (singleLine.length <= maxChars) return singleLine;
+  return `${singleLine.slice(0, maxChars)}... [truncated]`;
 }

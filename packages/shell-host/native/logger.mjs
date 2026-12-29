@@ -3,6 +3,7 @@ import { platform } from 'node:os';
 import { dirname } from 'node:path';
 
 const LOG_PREFIX = '[shell-mcp-host]';
+const MAX_LOG_ERROR_CHARS = 4000;
 
 export function createHostLogger(logFile = process.env.DPP_LOG_FILE || '') {
   let logWriteFailureReported = false;
@@ -16,7 +17,7 @@ export function createHostLogger(logFile = process.env.DPP_LOG_FILE || '') {
         { encoding: 'utf8' },
       );
     } catch (error) {
-      process.stderr.write(`${LOG_PREFIX} failed to initialize log file ${logFile}: ${errorMessage(error)}\n`);
+      process.stderr.write(`${LOG_PREFIX} failed to initialize log file ${logFile}: ${formatErrorForLog(error)}\n`);
       logWriteFailureReported = true;
     }
   }
@@ -31,7 +32,7 @@ export function createHostLogger(logFile = process.env.DPP_LOG_FILE || '') {
         appendFileSync(logFile, `${new Date().toISOString()} ${LOG_PREFIX} ${line}\n`, { encoding: 'utf8' });
       } catch (error) {
         if (logWriteFailureReported) return;
-        process.stderr.write(`${LOG_PREFIX} failed to write log file ${logFile}: ${errorMessage(error)}\n`);
+        process.stderr.write(`${LOG_PREFIX} failed to write log file ${logFile}: ${formatErrorForLog(error)}\n`);
         logWriteFailureReported = true;
       }
     },
@@ -44,6 +45,19 @@ export function formatBytes(bytes) {
   return `${bytes} bytes`;
 }
 
-function errorMessage(error) {
-  return error instanceof Error ? error.message : String(error);
+export function formatErrorForLog(error, maxChars = MAX_LOG_ERROR_CHARS) {
+  let text;
+  if (error instanceof Error) {
+    text = error.stack || error.message || error.name || 'Error';
+  } else {
+    try {
+      text = String(error);
+    } catch {
+      text = '[unserializable error]';
+    }
+  }
+  if (maxChars > 0 && text.length > maxChars) {
+    return `${text.slice(0, maxChars)}... [truncated]`;
+  }
+  return text;
 }

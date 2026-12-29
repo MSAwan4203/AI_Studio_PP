@@ -3,14 +3,15 @@ import { homedir, platform } from 'node:os';
 import { promisify } from 'node:util';
 import { DEFAULT_TIMEOUT_MS, WINDOWS_POWERSHELL_UTF8_PREAMBLE } from './contracts.mjs';
 import { resolveLocalPath, safeStat } from './file-provider.mjs';
+import { formatErrorForLog } from './logger.mjs';
 
 const execFileAsync = promisify(execFile);
 
-export function createPickerToolHandlers() {
-  return [{ name: 'local_folder_pick', handle: createLocalFolderPickResult }];
+export function createPickerToolHandlers({ logLine = () => {} } = {}) {
+  return [{ name: 'local_folder_pick', handle: args => createLocalFolderPickResult(args, logLine) }];
 }
 
-async function createLocalFolderPickResult(args) {
+async function createLocalFolderPickResult(args, logLine = () => {}) {
   const title = typeof args?.title === 'string' && args.title.trim()
     ? args.title.trim()
     : 'Choose a local Skill folder';
@@ -30,6 +31,11 @@ async function createLocalFolderPickResult(args) {
       structuredContent: { ok: true, data: { path: normalizedPath } },
     };
   } catch (error) {
+    if (isFolderPickerCancellation(error)) {
+      logLine('local_folder_pick cancelled by user');
+      return { isError: true, content: [{ type: 'text', text: 'Folder selection was cancelled.' }] };
+    }
+    logLine(`local_folder_pick ERROR: ${formatErrorForLog(error)}`);
     return { isError: true, content: [{ type: 'text', text: normalizeFolderPickerError(error) }] };
   }
 }
@@ -123,9 +129,14 @@ function ensureTrailingPathSeparator(value) {
   return value.endsWith('/') ? value : `${value}/`;
 }
 
+function isFolderPickerCancellation(error) {
+  const message = error instanceof Error ? error.message : String(error);
+  return /User canceled|cancelled|canceled|exit code 2|The operation couldn.?t be completed/i.test(message);
+}
+
 function normalizeFolderPickerError(error) {
   const message = error instanceof Error ? error.message : String(error);
-  return /User canceled|cancelled|canceled|exit code 2|The operation couldn.?t be completed/i.test(message)
+  return isFolderPickerCancellation(error)
     ? 'Folder selection was cancelled.'
     : message;
 }

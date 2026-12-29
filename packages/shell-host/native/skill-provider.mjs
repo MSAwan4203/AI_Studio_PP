@@ -16,11 +16,12 @@ import {
   safeReadDirectory,
   safeStat,
 } from './file-provider.mjs';
+import { formatErrorForLog } from './logger.mjs';
 
-export function createSkillToolHandlers() {
-  return [{ name: 'local_skill_preview', handle: createLocalSkillPreviewResult }];
+export function createSkillToolHandlers({ logLine = () => {} } = {}) {
+  return [{ name: 'local_skill_preview', handle: args => createLocalSkillPreviewResult(args, logLine) }];
 }
-function createLocalSkillPreviewResult(args) {
+function createLocalSkillPreviewResult(args, logLine = () => {}) {
   const rootInput = args?.rootPath;
   if (typeof rootInput !== 'string' || rootInput.trim().length === 0) {
     return {
@@ -42,6 +43,7 @@ function createLocalSkillPreviewResult(args) {
       },
     };
   } catch (err) {
+    logLine(`local_skill_preview ERROR: ${formatErrorForLog(err)}`);
     return {
       isError: true,
       content: [{ type: 'text', text: err instanceof Error ? err.message : String(err) }],
