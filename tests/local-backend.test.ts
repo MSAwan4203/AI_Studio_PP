@@ -38,20 +38,29 @@ describe('main module detection', () => {
 describe('resolveAllowedCorsOrigin', () => {
   it('serializes chrome-extension and moz-extension origins from protocol and hostname', () => {
     const emptyAllowlist = new Set<string>();
-    expect(resolveAllowedCorsOrigin('chrome-extension://abcdefghijklmnop', emptyAllowlist))
-      .toBe('chrome-extension://abcdefghijklmnop');
-    expect(resolveAllowedCorsOrigin('moz-extension://12345678-1234-1234-1234-123456789abc', emptyAllowlist))
-      .toBe('moz-extension://12345678-1234-1234-1234-123456789abc');
+    expect(resolveAllowedCorsOrigin('chrome-extension://abcdefghijklmnop', emptyAllowlist)).toBe(
+      'chrome-extension://abcdefghijklmnop',
+    );
+    expect(
+      resolveAllowedCorsOrigin(
+        'moz-extension://12345678-1234-1234-1234-123456789abc',
+        emptyAllowlist,
+      ),
+    ).toBe('moz-extension://12345678-1234-1234-1234-123456789abc');
   });
 
   it('enforces allowedExtensionIds when configured', () => {
     const allowlist = new Set(['allowedext123', '12345678-1234-1234-1234-123456789abc']);
-    expect(resolveAllowedCorsOrigin('chrome-extension://allowedext123', allowlist))
-      .toBe('chrome-extension://allowedext123');
-    expect(resolveAllowedCorsOrigin('moz-extension://12345678-1234-1234-1234-123456789abc', allowlist))
-      .toBe('moz-extension://12345678-1234-1234-1234-123456789abc');
+    expect(resolveAllowedCorsOrigin('chrome-extension://allowedext123', allowlist)).toBe(
+      'chrome-extension://allowedext123',
+    );
+    expect(
+      resolveAllowedCorsOrigin('moz-extension://12345678-1234-1234-1234-123456789abc', allowlist),
+    ).toBe('moz-extension://12345678-1234-1234-1234-123456789abc');
     expect(resolveAllowedCorsOrigin('chrome-extension://otherext456', allowlist)).toBeNull();
-    expect(resolveAllowedCorsOrigin('moz-extension://99999999-9999-9999-9999-999999999999', allowlist)).toBeNull();
+    expect(
+      resolveAllowedCorsOrigin('moz-extension://99999999-9999-9999-9999-999999999999', allowlist),
+    ).toBeNull();
   });
 
   it('rejects extension origins with empty hostnames or malformed URL components', () => {
@@ -79,12 +88,15 @@ describe('resolveAllowedCorsOrigin', () => {
 
   it('preserves existing origin rules for AI Studio, localhost, missing, and untrusted origins', () => {
     const emptyAllowlist = new Set<string>();
-    expect(resolveAllowedCorsOrigin('https://aistudio.google.com', emptyAllowlist))
-      .toBe('https://aistudio.google.com');
-    expect(resolveAllowedCorsOrigin('http://127.0.0.1:4173', emptyAllowlist))
-      .toBe('http://127.0.0.1:4173');
-    expect(resolveAllowedCorsOrigin('http://localhost:3000', emptyAllowlist))
-      .toBe('http://localhost:3000');
+    expect(resolveAllowedCorsOrigin('https://aistudio.google.com', emptyAllowlist)).toBe(
+      'https://aistudio.google.com',
+    );
+    expect(resolveAllowedCorsOrigin('http://127.0.0.1:4173', emptyAllowlist)).toBe(
+      'http://127.0.0.1:4173',
+    );
+    expect(resolveAllowedCorsOrigin('http://localhost:3000', emptyAllowlist)).toBe(
+      'http://localhost:3000',
+    );
     expect(resolveAllowedCorsOrigin(undefined, emptyAllowlist)).toBeNull();
     expect(resolveAllowedCorsOrigin('https://evil.example.com', emptyAllowlist)).toBeNull();
   });
@@ -189,7 +201,9 @@ describe('AI Studio++ Local Node Backend', () => {
         headers: { Origin: 'chrome-extension://allowedext123' },
       });
       expect(allowedRes.status).toBe(200);
-      expect(allowedRes.headers.get('access-control-allow-origin')).toBe('chrome-extension://allowedext123');
+      expect(allowedRes.headers.get('access-control-allow-origin')).toBe(
+        'chrome-extension://allowedext123',
+      );
 
       const blockedRes = await fetch(`${allowlistedUrl}/api/health`, {
         headers: { Origin: 'chrome-extension://blockedext456' },

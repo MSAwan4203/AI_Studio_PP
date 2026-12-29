@@ -72,7 +72,8 @@ describe('AI Studio content script theme sync', () => {
   let runtimeLastError: { message: string } | undefined;
   let themeResponder: (message: Record<string, unknown>) => Promise<unknown> | unknown;
   let loadedContentScript: ContentScriptDefinition | null = null;
-  let LoadedContextBar: typeof import('../core/aistudio/context-bar').AiStudioContextBar | null = null;
+  let LoadedContextBar: typeof import('../core/aistudio/context-bar').AiStudioContextBar | null =
+    null;
 
   beforeEach(async () => {
     vi.resetModules();
@@ -100,9 +101,9 @@ describe('AI Studio content script theme sync', () => {
           return;
         }
         if (
-          message.type === 'GET_MEMORIES'
-          || message.type === 'GET_SKILLS'
-          || message.type === 'GET_TOOL_DESCRIPTORS'
+          message.type === 'GET_MEMORIES' ||
+          message.type === 'GET_SKILLS' ||
+          message.type === 'GET_TOOL_DESCRIPTORS'
         ) {
           callback?.([]);
           return;
@@ -156,7 +157,8 @@ describe('AI Studio content script theme sync', () => {
       },
     };
 
-    (globalThis as Record<string, unknown>).defineContentScript = (def: ContentScriptDefinition) => def;
+    (globalThis as Record<string, unknown>).defineContentScript = (def: ContentScriptDefinition) =>
+      def;
     const contextBarMod = await import('../core/aistudio/context-bar');
     LoadedContextBar = contextBarMod.AiStudioContextBar;
     const mod = await import('../entrypoints/content');
@@ -253,7 +255,9 @@ describe('AI Studio content script theme sync', () => {
         return { ok: false, error: 'invalid_theme' };
       }
       if (attempt === 2) {
-        runtimeLastError = { message: 'Could not establish connection. Receiving end does not exist.' };
+        runtimeLastError = {
+          message: 'Could not establish connection. Receiving end does not exist.',
+        };
         return undefined;
       }
       runtimeLastError = undefined;
