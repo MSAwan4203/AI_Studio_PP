@@ -45,16 +45,19 @@ describe('sidepanel chat controller', () => {
   });
 
   it('loads and normalizes the full confirmed runtime snapshot once', async () => {
-    const controller = createChatController(createSidepanelRuntimeClient(async (request) => {
-      if (request.type === 'GET_AUTH_STATUS') {
-        return { available: true, provider: 'deepseek-web', hasToken: true, hasApiKey: false };
-      }
-      if (request.type === 'GET_LOCAL_BACKEND_CONFIG') return DEFAULT_LOCAL_BACKEND_CONFIG;
-      if (request.type === 'GET_OFFICIAL_API_CHAT_CONFIG') return DEFAULT_OFFICIAL_API_CHAT_CONFIG;
-      if (request.type === 'GET_MODEL_TYPE') return 'vision';
-      if (request.type === 'GET_VOICE_SETTINGS') return DEFAULT_VOICE_SETTINGS;
-      throw new Error(`Unexpected command: ${request.type}`);
-    }));
+    const controller = createChatController(
+      createSidepanelRuntimeClient(async (request) => {
+        if (request.type === 'GET_AUTH_STATUS') {
+          return { available: true, provider: 'deepseek-web', hasToken: true, hasApiKey: false };
+        }
+        if (request.type === 'GET_LOCAL_BACKEND_CONFIG') return DEFAULT_LOCAL_BACKEND_CONFIG;
+        if (request.type === 'GET_OFFICIAL_API_CHAT_CONFIG')
+          return DEFAULT_OFFICIAL_API_CHAT_CONFIG;
+        if (request.type === 'GET_MODEL_TYPE') return 'vision';
+        if (request.type === 'GET_VOICE_SETTINGS') return DEFAULT_VOICE_SETTINGS;
+        throw new Error(`Unexpected command: ${request.type}`);
+      }),
+    );
 
     await expect(controller.load()).resolves.toMatchObject({
       authStatus: { provider: 'deepseek-web', available: true },
@@ -66,16 +69,19 @@ describe('sidepanel chat controller', () => {
   });
 
   it('keeps independently confirmed chat state while reporting a failed optional read', async () => {
-    const controller = createChatController(createSidepanelRuntimeClient(async (request) => {
-      if (request.type === 'GET_AUTH_STATUS') {
-        return { available: true, provider: 'deepseek-web', hasToken: true, hasApiKey: false };
-      }
-      if (request.type === 'GET_LOCAL_BACKEND_CONFIG') return DEFAULT_LOCAL_BACKEND_CONFIG;
-      if (request.type === 'GET_OFFICIAL_API_CHAT_CONFIG') return DEFAULT_OFFICIAL_API_CHAT_CONFIG;
-      if (request.type === 'GET_MODEL_TYPE') return 'vision';
-      if (request.type === 'GET_VOICE_SETTINGS') throw new Error('voice settings unavailable');
-      throw new Error(`Unexpected command: ${request.type}`);
-    }));
+    const controller = createChatController(
+      createSidepanelRuntimeClient(async (request) => {
+        if (request.type === 'GET_AUTH_STATUS') {
+          return { available: true, provider: 'deepseek-web', hasToken: true, hasApiKey: false };
+        }
+        if (request.type === 'GET_LOCAL_BACKEND_CONFIG') return DEFAULT_LOCAL_BACKEND_CONFIG;
+        if (request.type === 'GET_OFFICIAL_API_CHAT_CONFIG')
+          return DEFAULT_OFFICIAL_API_CHAT_CONFIG;
+        if (request.type === 'GET_MODEL_TYPE') return 'vision';
+        if (request.type === 'GET_VOICE_SETTINGS') throw new Error('voice settings unavailable');
+        throw new Error(`Unexpected command: ${request.type}`);
+      }),
+    );
 
     const snapshot = await controller.load();
 
@@ -112,41 +118,51 @@ describe('sidepanel library controller', () => {
   });
 
   it('rejects malformed confirmed data instead of rendering a fake empty library', async () => {
-    const controller = createLibraryController(createSidepanelRuntimeClient(async () => [{ id: 1 }]));
+    const controller = createLibraryController(
+      createSidepanelRuntimeClient(async () => [{ id: 1 }]),
+    );
     await expect(controller.getMemories()).rejects.toMatchObject({ kind: 'protocol' });
   });
 
   it('decodes structured SAVE_MEMORY created, deduplicated, and failure responses', async () => {
-    const dedupedController = createLibraryController(createSidepanelRuntimeClient(async () => ({
-      ok: true,
-      id: 42,
-      status: 'deduplicated',
-      matchedBy: 'content',
-    })));
-    await expect(dedupedController.saveMemory({
-      type: 'reference',
-      name: 'Remember',
-      content: 'A confirmed memory.',
-      description: '',
-      tags: [],
-      pinned: false,
-    })).resolves.toBe(42);
+    const dedupedController = createLibraryController(
+      createSidepanelRuntimeClient(async () => ({
+        ok: true,
+        id: 42,
+        status: 'deduplicated',
+        matchedBy: 'content',
+      })),
+    );
+    await expect(
+      dedupedController.saveMemory({
+        type: 'reference',
+        name: 'Remember',
+        content: 'A confirmed memory.',
+        description: '',
+        tags: [],
+        pinned: false,
+      }),
+    ).resolves.toBe(42);
 
-    const cappedController = createLibraryController(createSidepanelRuntimeClient(async () => ({
-      ok: false,
-      status: 'cap_exceeded',
-      error: 'Memory library limit reached (500/500).',
-      maxCount: 500,
-      currentCount: 500,
-    })));
-    await expect(cappedController.saveMemory({
-      type: 'reference',
-      name: 'Overflow',
-      content: 'Another memory.',
-      description: '',
-      tags: [],
-      pinned: false,
-    })).rejects.toThrow('Memory library limit reached (500/500).');
+    const cappedController = createLibraryController(
+      createSidepanelRuntimeClient(async () => ({
+        ok: false,
+        status: 'cap_exceeded',
+        error: 'Memory library limit reached (500/500).',
+        maxCount: 500,
+        currentCount: 500,
+      })),
+    );
+    await expect(
+      cappedController.saveMemory({
+        type: 'reference',
+        name: 'Overflow',
+        content: 'Another memory.',
+        description: '',
+        tags: [],
+        pinned: false,
+      }),
+    ).rejects.toThrow('Memory library limit reached (500/500).');
   });
 });
 

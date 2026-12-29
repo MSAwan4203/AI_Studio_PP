@@ -146,11 +146,13 @@ export async function resolveMcpCapabilityLease(input: {
         'MCP capability handle has already been used.',
       );
     }
-    const descriptor = input.currentDescriptors.find((candidate) => candidate.id === lease.descriptor.id);
+    const descriptor = input.currentDescriptors.find(
+      (candidate) => candidate.id === lease.descriptor.id,
+    );
     if (
       !descriptor ||
       !isExecutableDescriptor(descriptor) ||
-      !await toolDescriptorMatchesAuthorizationSnapshot(descriptor, lease.descriptor)
+      !(await toolDescriptorMatchesAuthorizationSnapshot(descriptor, lease.descriptor))
     ) {
       delete state.leases[handle];
       await writeState(state);
@@ -197,23 +199,38 @@ function normalizeHandle(value: unknown): string {
 
 function normalizeCapabilityScope(value: ToolCapabilityScope): ToolCapabilityScope {
   if (value.kind !== 'grant' && value.kind !== 'trusted') {
-    throw new McpCapabilityLeaseError('mcp_capability_scope_invalid', 'Capability scope kind is invalid.');
+    throw new McpCapabilityLeaseError(
+      'mcp_capability_scope_invalid',
+      'Capability scope kind is invalid.',
+    );
   }
   const scopeId = requireIdentity(value.scopeId, 'Capability scope id');
-  const chatSessionId = normalizeNullableIdentity(value.chatSessionId, 'Capability chat session id');
+  const chatSessionId = normalizeNullableIdentity(
+    value.chatSessionId,
+    'Capability chat session id',
+  );
   const trigger = value.trigger;
   if (!['manual_chat', 'agent_run', 'automation', 'test', 'sidepanel_chat'].includes(trigger)) {
-    throw new McpCapabilityLeaseError('mcp_capability_scope_invalid', 'Capability trigger is invalid.');
+    throw new McpCapabilityLeaseError(
+      'mcp_capability_scope_invalid',
+      'Capability trigger is invalid.',
+    );
   }
   if (value.kind === 'grant') {
     if (!value.subject) {
-      throw new McpCapabilityLeaseError('mcp_capability_scope_invalid', 'Granted capability scope is missing its receiver subject.');
+      throw new McpCapabilityLeaseError(
+        'mcp_capability_scope_invalid',
+        'Granted capability scope is missing its receiver subject.',
+      );
     }
     const subject = normalizeSubject(value.subject);
     return { kind: 'grant', scopeId, trigger, chatSessionId, subject };
   }
   if (value.subject !== undefined) {
-    throw new McpCapabilityLeaseError('mcp_capability_scope_invalid', 'Trusted capability scope cannot carry a page subject.');
+    throw new McpCapabilityLeaseError(
+      'mcp_capability_scope_invalid',
+      'Trusted capability scope cannot carry a page subject.',
+    );
   }
   return { kind: 'trusted', scopeId, trigger, chatSessionId };
 }
@@ -245,7 +262,8 @@ function bindAndAssertCapabilityScope(
   }
   if (expected.chatSessionId === null && current.chatSessionId !== null) {
     expected.chatSessionId = current.chatSessionId;
-    if (expected.kind === 'grant' && expected.subject) expected.subject.chatSessionId = current.chatSessionId;
+    if (expected.kind === 'grant' && expected.subject)
+      expected.subject.chatSessionId = current.chatSessionId;
     return true;
   }
   if (expected.chatSessionId !== current.chatSessionId) {
@@ -263,36 +281,58 @@ function isSameCapabilityWorkflow(
   current: ToolCapabilityScope['trigger'],
 ): boolean {
   if (expected === current) return true;
-  return (expected === 'manual_chat' || expected === 'agent_run') &&
-    (current === 'manual_chat' || current === 'agent_run');
+  return (
+    (expected === 'manual_chat' || expected === 'agent_run') &&
+    (current === 'manual_chat' || current === 'agent_run')
+  );
 }
 
 function cloneCapabilityScope(scope: ToolCapabilityScope): ToolCapabilityScope {
   return scope.kind === 'grant'
     ? {
-      ...scope,
-      subject: scope.subject ? { ...scope.subject } : undefined,
-    }
+        ...scope,
+        subject: scope.subject ? { ...scope.subject } : undefined,
+      }
     : { ...scope };
 }
 
-function normalizeSubject(subject: NonNullable<ToolCapabilityScope['subject']>): NonNullable<ToolCapabilityScope['subject']> {
-  const documentSessionId = requireIdentity(subject.documentSessionId, 'Capability document session id');
+function normalizeSubject(
+  subject: NonNullable<ToolCapabilityScope['subject']>,
+): NonNullable<ToolCapabilityScope['subject']> {
+  const documentSessionId = requireIdentity(
+    subject.documentSessionId,
+    'Capability document session id',
+  );
   if (!['deepseek_content', 'extension_context', 'background_workflow'].includes(subject.surface)) {
-    throw new McpCapabilityLeaseError('mcp_capability_scope_invalid', 'Capability subject surface is invalid.');
+    throw new McpCapabilityLeaseError(
+      'mcp_capability_scope_invalid',
+      'Capability subject surface is invalid.',
+    );
   }
   if (subject.tabId !== undefined && (!Number.isInteger(subject.tabId) || subject.tabId < 0)) {
-    throw new McpCapabilityLeaseError('mcp_capability_scope_invalid', 'Capability subject tab id is invalid.');
+    throw new McpCapabilityLeaseError(
+      'mcp_capability_scope_invalid',
+      'Capability subject tab id is invalid.',
+    );
   }
-  if (subject.frameId !== undefined && (!Number.isInteger(subject.frameId) || subject.frameId < 0)) {
-    throw new McpCapabilityLeaseError('mcp_capability_scope_invalid', 'Capability subject frame id is invalid.');
+  if (
+    subject.frameId !== undefined &&
+    (!Number.isInteger(subject.frameId) || subject.frameId < 0)
+  ) {
+    throw new McpCapabilityLeaseError(
+      'mcp_capability_scope_invalid',
+      'Capability subject frame id is invalid.',
+    );
   }
   return {
     surface: subject.surface,
     documentSessionId,
     tabId: subject.tabId,
     frameId: subject.frameId,
-    chatSessionId: normalizeNullableIdentity(subject.chatSessionId, 'Capability subject chat session id'),
+    chatSessionId: normalizeNullableIdentity(
+      subject.chatSessionId,
+      'Capability subject chat session id',
+    ),
   };
 }
 
@@ -300,10 +340,12 @@ function sameReceiverSubject(
   left: NonNullable<ToolCapabilityScope['subject']>,
   right: NonNullable<ToolCapabilityScope['subject']>,
 ): boolean {
-  return left.surface === right.surface &&
+  return (
+    left.surface === right.surface &&
     left.documentSessionId === right.documentSessionId &&
     left.tabId === right.tabId &&
-    left.frameId === right.frameId;
+    left.frameId === right.frameId
+  );
 }
 
 function normalizeNullableIdentity(value: unknown, label: string): string | null {
@@ -313,25 +355,34 @@ function normalizeNullableIdentity(value: unknown, label: string): string | null
 
 function requireIdentity(value: unknown, label: string): string {
   if (typeof value !== 'string' || !value.trim()) {
-    throw new McpCapabilityLeaseError('mcp_capability_scope_invalid', `${label} must be a non-empty string.`);
+    throw new McpCapabilityLeaseError(
+      'mcp_capability_scope_invalid',
+      `${label} must be a non-empty string.`,
+    );
   }
   return value.trim();
 }
 
 function isExecutableDescriptor(descriptor: ToolDescriptor): boolean {
-  return descriptor.provider.kind === 'mcp' &&
+  return (
+    descriptor.provider.kind === 'mcp' &&
     descriptor.execution.enabled &&
-    descriptor.execution.mode !== 'disabled';
+    descriptor.execution.mode !== 'disabled'
+  );
 }
 
 async function readState(): Promise<McpCapabilityLeaseState> {
-  const stored = await chrome.storage.session.get(MCP_CAPABILITY_LEASE_STORAGE_KEY) as Record<string, unknown>;
+  const stored = (await chrome.storage.session.get(MCP_CAPABILITY_LEASE_STORAGE_KEY)) as Record<
+    string,
+    unknown
+  >;
   const value = stored[MCP_CAPABILITY_LEASE_STORAGE_KEY];
   if (value === undefined) {
     return { version: MCP_CAPABILITY_LEASE_STATE_VERSION, leases: {} };
   }
   if (
-    new TextEncoder().encode(JSON.stringify(value)).byteLength > MAX_MCP_CAPABILITY_LEASE_STATE_BYTES ||
+    new TextEncoder().encode(JSON.stringify(value)).byteLength >
+      MAX_MCP_CAPABILITY_LEASE_STATE_BYTES ||
     !isStoredLeaseState(value)
   ) {
     throw new McpCapabilityLeaseError(
@@ -359,24 +410,27 @@ function pruneExpiredLeases(state: McpCapabilityLeaseState, now: number): boolea
 
 function isStoredLeaseState(value: unknown): value is McpCapabilityLeaseState {
   if (!isPlainRecord(value) || !isPlainRecord(value.leases)) return false;
-  return hasOnlyKeys(value, ['version', 'leases']) &&
+  return (
+    hasOnlyKeys(value, ['version', 'leases']) &&
     value.version === MCP_CAPABILITY_LEASE_STATE_VERSION &&
     Object.keys(value.leases).length <= MAX_ACTIVE_MCP_CAPABILITY_LEASES &&
-    Object.entries(value.leases).every(([handle, lease]) => isStoredLease(handle, lease));
+    Object.entries(value.leases).every(([handle, lease]) => isStoredLease(handle, lease))
+  );
 }
 
 function isStoredLease(handle: string, value: unknown): value is StoredMcpCapabilityLease {
   if (!isPlainRecord(value)) return false;
   const lease = value as Partial<StoredMcpCapabilityLease>;
-  return hasOnlyKeys(value, [
-    'id',
-    'owner',
-    'descriptor',
-    'state',
-    'issuedAt',
-    'expiresAt',
-    'consumedAt',
-  ]) &&
+  return (
+    hasOnlyKeys(value, [
+      'id',
+      'owner',
+      'descriptor',
+      'state',
+      'issuedAt',
+      'expiresAt',
+      'consumedAt',
+    ]) &&
     lease.id === handle &&
     /^mcp_cap_[A-Za-z0-9-]{16,}$/.test(handle) &&
     isStoredCapabilityScope(lease.owner) &&
@@ -385,41 +439,56 @@ function isStoredLease(handle: string, value: unknown): value is StoredMcpCapabi
     isFiniteNumber(lease.issuedAt) &&
     isFiniteNumber(lease.expiresAt) &&
     lease.expiresAt > lease.issuedAt &&
-    (
-      (lease.state === 'active' && lease.consumedAt === undefined) ||
-      (lease.state === 'consumed' && isFiniteNumber(lease.consumedAt) && lease.consumedAt >= lease.issuedAt)
-    );
+    ((lease.state === 'active' && lease.consumedAt === undefined) ||
+      (lease.state === 'consumed' &&
+        isFiniteNumber(lease.consumedAt) &&
+        lease.consumedAt >= lease.issuedAt))
+  );
 }
 
 function isStoredCapabilityScope(value: unknown): value is ToolCapabilityScope {
   if (!isPlainRecord(value)) return false;
   const scope = value as Partial<ToolCapabilityScope>;
-  const common = hasOnlyKeys(value, ['kind', 'scopeId', 'trigger', 'chatSessionId', 'subject']) &&
+  const common =
+    hasOnlyKeys(value, ['kind', 'scopeId', 'trigger', 'chatSessionId', 'subject']) &&
     (scope.kind === 'grant' || scope.kind === 'trusted') &&
-    typeof scope.scopeId === 'string' && scope.scopeId.trim().length > 0 &&
-    ['manual_chat', 'agent_run', 'automation', 'test', 'sidepanel_chat'].includes(String(scope.trigger)) &&
-    (scope.chatSessionId === null || (typeof scope.chatSessionId === 'string' && scope.chatSessionId.trim().length > 0));
+    typeof scope.scopeId === 'string' &&
+    scope.scopeId.trim().length > 0 &&
+    ['manual_chat', 'agent_run', 'automation', 'test', 'sidepanel_chat'].includes(
+      String(scope.trigger),
+    ) &&
+    (scope.chatSessionId === null ||
+      (typeof scope.chatSessionId === 'string' && scope.chatSessionId.trim().length > 0));
   if (!common) return false;
-  return scope.kind === 'grant'
-    ? isStoredSubject(scope.subject)
-    : scope.subject === undefined;
+  return scope.kind === 'grant' ? isStoredSubject(scope.subject) : scope.subject === undefined;
 }
 
 function isStoredSubject(value: unknown): boolean {
   if (!isPlainRecord(value)) return false;
-  return hasOnlyKeys(value, ['surface', 'documentSessionId', 'tabId', 'frameId', 'chatSessionId']) &&
-    ['deepseek_content', 'extension_context', 'background_workflow'].includes(String(value.surface)) &&
-    typeof value.documentSessionId === 'string' && value.documentSessionId.trim().length > 0 &&
-    (value.tabId === undefined || (Number.isInteger(value.tabId) && (value.tabId as number) >= 0)) &&
-    (value.frameId === undefined || (Number.isInteger(value.frameId) && (value.frameId as number) >= 0)) &&
-    (value.chatSessionId === null || value.chatSessionId === undefined || (
-      typeof value.chatSessionId === 'string' && value.chatSessionId.trim().length > 0
-    ));
+  return (
+    hasOnlyKeys(value, ['surface', 'documentSessionId', 'tabId', 'frameId', 'chatSessionId']) &&
+    ['deepseek_content', 'extension_context', 'background_workflow'].includes(
+      String(value.surface),
+    ) &&
+    typeof value.documentSessionId === 'string' &&
+    value.documentSessionId.trim().length > 0 &&
+    (value.tabId === undefined ||
+      (Number.isInteger(value.tabId) && (value.tabId as number) >= 0)) &&
+    (value.frameId === undefined ||
+      (Number.isInteger(value.frameId) && (value.frameId as number) >= 0)) &&
+    (value.chatSessionId === null ||
+      value.chatSessionId === undefined ||
+      (typeof value.chatSessionId === 'string' && value.chatSessionId.trim().length > 0))
+  );
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
-    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+  return (
+    Boolean(value) &&
+    typeof value === 'object' &&
+    !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
+  );
 }
 
 function hasOnlyKeys(value: Record<string, unknown>, allowed: readonly string[]): boolean {

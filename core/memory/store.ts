@@ -1,9 +1,6 @@
 import type { Memory, NewMemory } from '../types';
 import { withSyncLocalStateLock } from '../persistence/local-state-lock';
-import {
-  IndexedDb,
-  type IndexedDbTransaction,
-} from '../persistence/indexeddb';
+import { IndexedDb, type IndexedDbTransaction } from '../persistence/indexeddb';
 import {
   MEMORY_DATABASE_NAME,
   MEMORY_DATABASE_VERSION,
@@ -12,10 +9,7 @@ import {
   migrateMemoryV1RecordToV2,
   migrateMemoryV2RecordToV3,
 } from './schema';
-import {
-  decodeImportedMemory,
-  decodePersistedMemoryRecord,
-} from './codec';
+import { decodeImportedMemory, decodePersistedMemoryRecord } from './codec';
 import {
   MEMORY_DEFAULT_MAX_COUNT,
   createMemoryCapExceededError,
@@ -78,10 +72,7 @@ export async function getMemoryById(id: number): Promise<Memory | undefined> {
   return (await readValidatedMemoryRecords()).find((memory) => memory.id === id);
 }
 
-export async function saveMemory(
-  mem: NewMemory,
-  options?: SaveMemoryOptions,
-): Promise<number> {
+export async function saveMemory(mem: NewMemory, options?: SaveMemoryOptions): Promise<number> {
   const [id] = await importMemoriesAtomically([mem], options);
   if (id === undefined) throw new Error('Memory save did not create a record');
   return id;
@@ -126,76 +117,80 @@ export async function importMemoriesWithOutcomes(
   });
   await assertCurrentMemoryDatabaseVersion();
 
-  return withSyncLocalStateLock(() => db.transaction('rw', memories, async (tx) => {
-    const table = tx.table(MEMORY_TABLE_NAME);
-    const workingRows = await readValidatedMemoryRecords(tx);
-    const now = Date.now();
-    const outcomes: MemorySaveSuccessOutcome[] = [];
+  return withSyncLocalStateLock(() =>
+    db.transaction('rw', memories, async (tx) => {
+      const table = tx.table(MEMORY_TABLE_NAME);
+      const workingRows = await readValidatedMemoryRecords(tx);
+      const now = Date.now();
+      const outcomes: MemorySaveSuccessOutcome[] = [];
 
-    for (const memory of validated) {
-      const match = findMatchingMemory(workingRows, memory);
-      if (match) {
-        const { index: matchIndex, matchedBy } = match;
-        const existing = workingRows[matchIndex];
-        if (existing.id === undefined) {
-          throw new Error('Matched memory record is missing id');
+      for (const memory of validated) {
+        const match = findMatchingMemory(workingRows, memory);
+        if (match) {
+          const { index: matchIndex, matchedBy } = match;
+          const existing = workingRows[matchIndex];
+          if (existing.id === undefined) {
+            throw new Error('Matched memory record is missing id');
+          }
+          const mergedScope: Memory['scope'] =
+            matchedBy === 'sync_id' ? (memory.scope ?? 'global') : existing.scope;
+          const mergedProjectId =
+            mergedScope === 'project'
+              ? matchedBy === 'sync_id'
+                ? memory.projectId
+                : existing.projectId
+              : undefined;
+          const merged: Memory = {
+            ...existing,
+            ...memory,
+            id: existing.id,
+            syncId: existing.syncId,
+            scope: mergedScope,
+            projectId: mergedProjectId,
+            description: memory.description || existing.description,
+            tags: mergeMemoryTags(existing.tags, memory.tags),
+            pinned: matchedBy === 'sync_id' ? memory.pinned : existing.pinned || memory.pinned,
+            createdAt: existing.createdAt,
+            updatedAt: now,
+            accessCount: existing.accessCount,
+            lastAccessedAt: existing.lastAccessedAt,
+          };
+          await table.put(merged);
+          workingRows[matchIndex] = merged;
+          outcomes.push({
+            ok: true,
+            id: existing.id,
+            status: 'deduplicated',
+            matchedBy,
+          });
+          continue;
         }
-        const mergedScope: Memory['scope'] = matchedBy === 'sync_id'
-          ? (memory.scope ?? 'global')
-          : existing.scope;
-        const mergedProjectId = mergedScope === 'project'
-          ? (matchedBy === 'sync_id' ? memory.projectId : existing.projectId)
-          : undefined;
-        const merged: Memory = {
-          ...existing,
+
+        if (workingRows.length >= maxCount) {
+          throw createMemoryCapExceededError(maxCount, workingRows.length);
+        }
+
+        const syncId = memory.syncId ?? crypto.randomUUID();
+        const record: Memory = {
           ...memory,
-          id: existing.id,
-          syncId: existing.syncId,
-          scope: mergedScope,
-          projectId: mergedProjectId,
-          description: memory.description || existing.description,
-          tags: mergeMemoryTags(existing.tags, memory.tags),
-          pinned: matchedBy === 'sync_id' ? memory.pinned : (existing.pinned || memory.pinned),
-          createdAt: existing.createdAt,
+          syncId,
+          createdAt: now,
           updatedAt: now,
-          accessCount: existing.accessCount,
-          lastAccessedAt: existing.lastAccessedAt,
-        };
-        await table.put(merged);
-        workingRows[matchIndex] = merged;
+          accessCount: 0,
+          lastAccessedAt: now,
+        } as Memory;
+        const id = await table.add(record);
+        const numericId = id as number;
+        workingRows.push({ ...record, id: numericId });
         outcomes.push({
           ok: true,
-          id: existing.id,
-          status: 'deduplicated',
-          matchedBy,
+          id: numericId,
+          status: 'created',
         });
-        continue;
       }
-
-      if (workingRows.length >= maxCount) {
-        throw createMemoryCapExceededError(maxCount, workingRows.length);
-      }
-
-      const syncId = memory.syncId ?? crypto.randomUUID();
-      const record: Memory = {
-        ...memory,
-        syncId,
-        createdAt: now,
-        updatedAt: now,
-        accessCount: 0,
-        lastAccessedAt: now,
-      } as Memory;
-      const id = await table.add(record);
-      const numericId = id as number;
-      workingRows.push({ ...record, id: numericId });
-      outcomes.push({
-        ok: true,
-        id: numericId,
-        status: 'created',
-      });
-    }
-    return outcomes;
-  }));
+      return outcomes;
+    }),
+  );
 }
 
 export async function updateMemory(mem: Memory): Promise<void> {
@@ -204,18 +199,24 @@ export async function updateMemory(mem: Memory): Promise<void> {
   const id = validated.id;
   if (id === undefined) throw new Error('Memory id is required');
   await assertCurrentMemoryDatabaseVersion();
-  await withSyncLocalStateLock(() => db.transaction('rw', memories, async (tx) => {
-    await readValidatedMemoryRecords(tx);
-    await tx.table(MEMORY_TABLE_NAME).update(id, { ...validated, content, updatedAt: Date.now() });
-  }));
+  await withSyncLocalStateLock(() =>
+    db.transaction('rw', memories, async (tx) => {
+      await readValidatedMemoryRecords(tx);
+      await tx
+        .table(MEMORY_TABLE_NAME)
+        .update(id, { ...validated, content, updatedAt: Date.now() });
+    }),
+  );
 }
 
 export async function deleteMemory(id: number): Promise<void> {
   await assertCurrentMemoryDatabaseVersion();
-  await withSyncLocalStateLock(() => db.transaction('rw', memories, async (tx) => {
-    await readValidatedMemoryRecords(tx);
-    await tx.table(MEMORY_TABLE_NAME).delete(id);
-  }));
+  await withSyncLocalStateLock(() =>
+    db.transaction('rw', memories, async (tx) => {
+      await readValidatedMemoryRecords(tx);
+      await tx.table(MEMORY_TABLE_NAME).delete(id);
+    }),
+  );
 }
 
 export async function deleteMemoriesForProject(projectId: string): Promise<number> {
@@ -261,10 +262,12 @@ export async function replaceAllMemories(memoriesToReplace: readonly Memory[]): 
   await withSyncLocalStateLock(() => replaceAllMemoriesForSyncApply(memoriesToReplace));
 }
 
-export async function replaceAllMemoriesForSyncApply(memoriesToReplace: readonly Memory[]): Promise<void> {
-  const validated = memoriesToReplace.map((memory, index) => (
-    decodePersistedMemoryRecord(memory, `memories[${index}]`)
-  ));
+export async function replaceAllMemoriesForSyncApply(
+  memoriesToReplace: readonly Memory[],
+): Promise<void> {
+  const validated = memoriesToReplace.map((memory, index) =>
+    decodePersistedMemoryRecord(memory, `memories[${index}]`),
+  );
   await assertCurrentMemoryDatabaseVersion();
   await db.transaction('rw', memories, async (tx) => {
     const table = tx.table(MEMORY_TABLE_NAME);
@@ -302,11 +305,12 @@ export async function archiveStaleMemories(): Promise<number> {
       const threshold = Date.now() - STALE_THRESHOLD_DAYS * 86_400_000;
       const current = await readValidatedMemoryRecords(tx);
       const ids = current
-        .filter((memory) => (
-          memory.lastAccessedAt < threshold
-          && !memory.pinned
-          && memory.accessCount < MIN_ACCESS_FOR_RETENTION
-        ))
+        .filter(
+          (memory) =>
+            memory.lastAccessedAt < threshold &&
+            !memory.pinned &&
+            memory.accessCount < MIN_ACCESS_FOR_RETENTION,
+        )
         .map((memory) => memory.id)
         .filter((id): id is number => id !== undefined);
 
@@ -339,10 +343,10 @@ function findMatchingMemory(
 
   const incomingContentKey = dedupeKey(incoming.content);
   if (incomingContentKey) {
-    const contentIndex = rows.findIndex((record) => (
-      isSameMemoryScope(record, incoming)
-      && dedupeKey(record.content) === incomingContentKey
-    ));
+    const contentIndex = rows.findIndex(
+      (record) =>
+        isSameMemoryScope(record, incoming) && dedupeKey(record.content) === incomingContentKey,
+    );
     if (contentIndex >= 0) {
       return { index: contentIndex, matchedBy: 'content' };
     }
@@ -350,11 +354,12 @@ function findMatchingMemory(
 
   const incomingTitleKey = titleDedupeKey(incoming.name);
   if (incomingTitleKey) {
-    const titleIndex = rows.findIndex((record) => (
-      isSameMemoryScope(record, incoming)
-      && record.type === incoming.type
-      && titleDedupeKey(record.name) === incomingTitleKey
-    ));
+    const titleIndex = rows.findIndex(
+      (record) =>
+        isSameMemoryScope(record, incoming) &&
+        record.type === incoming.type &&
+        titleDedupeKey(record.name) === incomingTitleKey,
+    );
     if (titleIndex >= 0) {
       return { index: titleIndex, matchedBy: 'title_and_type' };
     }
@@ -366,10 +371,8 @@ function findMatchingMemory(
 async function readValidatedMemoryRecords(tx?: IndexedDbTransaction): Promise<Memory[]> {
   await assertCurrentMemoryDatabaseVersion();
   const table = tx ? tx.table(MEMORY_TABLE_NAME) : memories;
-  const records = await table.toArray() as unknown[];
-  return records.map((record, index) => (
-    decodePersistedMemoryRecord(record, `memories[${index}]`)
-  ));
+  const records = (await table.toArray()) as unknown[];
+  return records.map((record, index) => decodePersistedMemoryRecord(record, `memories[${index}]`));
 }
 
 async function assertCurrentMemoryDatabaseVersion(): Promise<void> {

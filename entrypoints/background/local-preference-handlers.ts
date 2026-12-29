@@ -2,15 +2,8 @@ import {
   definePayloadlessRuntimeCommandHandler,
   type RuntimeCommandHandler,
 } from '../../core/messaging/runtime-command-registry';
-import type {
-  BackgroundConfig,
-  DeepSeekTheme,
-  ModelType,
-  PetConfig,
-} from '../../core/types';
-import {
-  definePersistencePayloadRuntimeCommandHandler,
-} from './runtime-handler';
+import type { BackgroundConfig, DeepSeekTheme, ModelType, PetConfig } from '../../core/types';
+import { definePersistencePayloadRuntimeCommandHandler } from './runtime-handler';
 
 export interface LocalPreferenceRuntimeHandlerDependencies {
   getDeepSeekTheme(): Promise<DeepSeekTheme | null>;
@@ -37,22 +30,23 @@ export function createLocalPreferenceRuntimeHandlers(
   dependencies: LocalPreferenceRuntimeHandlerDependencies,
 ): readonly RuntimeCommandHandler[] {
   return Object.freeze([
-    definePayloadlessRuntimeCommandHandler('GET_DEEPSEEK_THEME', () => (
-      dependencies.getDeepSeekTheme()
-    )),
-    definePersistencePayloadRuntimeCommandHandler('SET_DEEPSEEK_THEME', async (payload, context) => {
-      if (payload.theme !== 'light' && payload.theme !== 'dark') {
-        return { ok: false as const, error: 'invalid_theme' as const };
-      }
-      const current = await dependencies.getDeepSeekTheme();
-      if (current === payload.theme) return { ok: true as const };
-      await dependencies.saveDeepSeekTheme(payload.theme);
-      await dependencies.broadcastThemeUpdate(payload.theme, context.tabId);
-      return { ok: true as const };
-    }),
-    definePayloadlessRuntimeCommandHandler('GET_MODEL_TYPE', () => (
-      dependencies.getModelType()
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_DEEPSEEK_THEME', () =>
+      dependencies.getDeepSeekTheme(),
+    ),
+    definePersistencePayloadRuntimeCommandHandler(
+      'SET_DEEPSEEK_THEME',
+      async (payload, context) => {
+        if (payload.theme !== 'light' && payload.theme !== 'dark') {
+          return { ok: false as const, error: 'invalid_theme' as const };
+        }
+        const current = await dependencies.getDeepSeekTheme();
+        if (current === payload.theme) return { ok: true as const };
+        await dependencies.saveDeepSeekTheme(payload.theme);
+        await dependencies.broadcastThemeUpdate(payload.theme, context.tabId);
+        return { ok: true as const };
+      },
+    ),
+    definePayloadlessRuntimeCommandHandler('GET_MODEL_TYPE', () => dependencies.getModelType()),
     definePersistencePayloadRuntimeCommandHandler('SET_MODEL_TYPE', async (modelType, context) => {
       const current = await dependencies.getModelType();
       if (modelType === current) return { ok: true as const };
@@ -60,9 +54,9 @@ export function createLocalPreferenceRuntimeHandlers(
       await dependencies.broadcastStateUpdate(context.tabId);
       return { ok: true as const };
     }),
-    definePayloadlessRuntimeCommandHandler('GET_BACKGROUND', () => (
-      dependencies.getBackgroundConfig()
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_BACKGROUND', () =>
+      dependencies.getBackgroundConfig(),
+    ),
     definePersistencePayloadRuntimeCommandHandler('SAVE_BACKGROUND', async (config) => {
       await dependencies.saveBackgroundConfig(config);
       await dependencies.broadcastBackgroundUpdate(config);
@@ -73,9 +67,7 @@ export function createLocalPreferenceRuntimeHandlers(
       await dependencies.broadcastBackgroundUpdate(null);
       return { ok: true as const };
     }),
-    definePayloadlessRuntimeCommandHandler('GET_PET', () => (
-      dependencies.getPetConfig()
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_PET', () => dependencies.getPetConfig()),
     definePersistencePayloadRuntimeCommandHandler('SAVE_PET', async (config) => {
       await dependencies.savePetConfig(config);
       await dependencies.broadcastPetUpdate(config);
@@ -86,9 +78,9 @@ export function createLocalPreferenceRuntimeHandlers(
       await dependencies.broadcastPetUpdate(await dependencies.getPetConfig());
       return { ok: true as const };
     }),
-    definePayloadlessRuntimeCommandHandler('GET_MCP_REQUEST_TIMEOUT', async () => (
-      dependencies.getMcpRequestTimeoutMs()
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_MCP_REQUEST_TIMEOUT', async () =>
+      dependencies.getMcpRequestTimeoutMs(),
+    ),
     definePersistencePayloadRuntimeCommandHandler('SET_MCP_REQUEST_TIMEOUT', async (payload) => {
       await dependencies.saveMcpRequestTimeoutMs(payload.requestTimeoutMs);
       const saved = await dependencies.getMcpRequestTimeoutMs();

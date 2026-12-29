@@ -2,10 +2,7 @@ import { decodePersistedMemoryRecord } from '../../../core/memory/codec';
 import { decodeSavedItem, decodeSavedItemsState } from '../../../core/saved-items/codec';
 import type { SavedItem, SavedItemInput } from '../../../core/saved-items/types';
 import type { Memory, NewMemory } from '../../../core/types';
-import {
-  sidepanelRuntimeClient,
-  type SidepanelRuntimeClient,
-} from '../runtime-client';
+import { sidepanelRuntimeClient, type SidepanelRuntimeClient } from '../runtime-client';
 
 export interface LibraryController {
   getMemories(): Promise<Memory[]>;
@@ -20,9 +17,7 @@ export interface LibraryController {
 
 export function decodeMemoryList(value: unknown, path: string): Memory[] {
   if (!Array.isArray(value)) throw new Error(`${path} must be an array.`);
-  return value.map((memory, index) => (
-    decodePersistedMemoryRecord(memory, `${path}[${index}]`)
-  ));
+  return value.map((memory, index) => decodePersistedMemoryRecord(memory, `${path}[${index}]`));
 }
 
 export function decodeSavedItemList(value: unknown, path: string): SavedItem[] {
@@ -33,10 +28,11 @@ export function createLibraryController(
   runtimeClient: SidepanelRuntimeClient = sidepanelRuntimeClient,
 ): LibraryController {
   const controller: LibraryController = {
-    getMemories: () => runtimeClient.request(
-      { type: 'GET_MEMORIES' },
-      { decode: (value) => decodeMemoryList(value, 'GET_MEMORIES response') },
-    ),
+    getMemories: () =>
+      runtimeClient.request(
+        { type: 'GET_MEMORIES' },
+        { decode: (value) => decodeMemoryList(value, 'GET_MEMORIES response') },
+      ),
     async saveMemory(memory) {
       return runtimeClient.request(
         { type: 'SAVE_MEMORY', payload: memory },
@@ -44,7 +40,9 @@ export function createLibraryController(
           decode(value) {
             const record = requireRecord(value, 'SAVE_MEMORY response');
             if (record.ok === false) {
-              throw new Error(typeof record.error === 'string' ? record.error : 'Failed to save memory.');
+              throw new Error(
+                typeof record.error === 'string' ? record.error : 'Failed to save memory.',
+              );
             }
             if (!Number.isSafeInteger(record.id)) {
               throw new Error('SAVE_MEMORY response.id must be an integer.');
@@ -66,14 +64,16 @@ export function createLibraryController(
         { decode: decodeAck },
       );
     },
-    getSavedItems: () => runtimeClient.request(
-      { type: 'GET_SAVED_ITEMS' },
-      { decode: (value) => decodeSavedItemList(value, 'GET_SAVED_ITEMS response') },
-    ),
-    saveSavedItem: (item) => runtimeClient.request(
-      { type: 'SAVE_SAVED_ITEM', payload: item },
-      { decode: (value) => decodeSavedItem(value, 'SAVE_SAVED_ITEM response') },
-    ),
+    getSavedItems: () =>
+      runtimeClient.request(
+        { type: 'GET_SAVED_ITEMS' },
+        { decode: (value) => decodeSavedItemList(value, 'GET_SAVED_ITEMS response') },
+      ),
+    saveSavedItem: (item) =>
+      runtimeClient.request(
+        { type: 'SAVE_SAVED_ITEM', payload: item },
+        { decode: (value) => decodeSavedItem(value, 'SAVE_SAVED_ITEM response') },
+      ),
     async deleteSavedItem(id) {
       await runtimeClient.request(
         { type: 'DELETE_SAVED_ITEM', payload: { id } },

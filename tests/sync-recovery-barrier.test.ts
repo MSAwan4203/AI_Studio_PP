@@ -3,7 +3,8 @@ import { createSyncRecoveryBarrier } from '../core/sync/recovery-barrier';
 
 describe('sync recovery barrier', () => {
   it('retries durable recovery after a transient failure', async () => {
-    const recover = vi.fn()
+    const recover = vi
+      .fn()
       .mockRejectedValueOnce(new Error('transient recovery failure'))
       .mockResolvedValueOnce({ recovered: false });
     const onRecoveryFailure = vi.fn();
@@ -52,9 +53,12 @@ describe('sync recovery barrier', () => {
 
   it('blocks later dispatch on recovery after a failed apply', async () => {
     let finishRecovery!: (result: { recovered: boolean }) => void;
-    const recover = vi.fn(() => new Promise<{ recovered: boolean }>((resolve) => {
-      finishRecovery = resolve;
-    }));
+    const recover = vi.fn(
+      () =>
+        new Promise<{ recovered: boolean }>((resolve) => {
+          finishRecovery = resolve;
+        }),
+    );
     const barrier = createSyncRecoveryBarrier({
       recover,
       notifyRecovered: vi.fn().mockResolvedValue(undefined),

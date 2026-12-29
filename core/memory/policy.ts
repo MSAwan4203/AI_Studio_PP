@@ -88,7 +88,10 @@ export function toMemorySaveFailureOutcome(error: MemoryPolicyError): MemorySave
 }
 
 export function normalizeMemoryTitle(value: string, fallback = 'Imported memory'): string {
-  const title = value.replace(/^#+\s*/, '').replace(/\s+/g, ' ').trim();
+  const title = value
+    .replace(/^#+\s*/, '')
+    .replace(/\s+/g, ' ')
+    .trim();
   return (title || fallback).slice(0, MEMORY_MAX_TITLE_LENGTH);
 }
 
@@ -102,17 +105,21 @@ export function dedupeKey(content: string): string {
 
 export function normalizeMemoryTags(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return [...new Set(value
-    .filter((tag): tag is string => typeof tag === 'string')
-    .map((tag) => tag.trim())
-    .filter(Boolean))];
+  return [
+    ...new Set(
+      value
+        .filter((tag): tag is string => typeof tag === 'string')
+        .map((tag) => tag.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
-export function mergeMemoryTags(existing: readonly string[], incoming: readonly string[]): string[] {
-  return [...new Set([
-    ...normalizeMemoryTags(existing),
-    ...normalizeMemoryTags(incoming),
-  ])];
+export function mergeMemoryTags(
+  existing: readonly string[],
+  incoming: readonly string[],
+): string[] {
+  return [...new Set([...normalizeMemoryTags(existing), ...normalizeMemoryTags(incoming)])];
 }
 
 export function isSameMemoryScope(

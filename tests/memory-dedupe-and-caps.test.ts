@@ -243,7 +243,9 @@ describe('Centralized memory deduplication and caps in storage layer', () => {
   });
 
   it('rejects content longer than 8000 characters after trimming without writing to IndexedDB', async () => {
-    const { db, saveMemory, saveMemoryWithOutcome, updateMemory } = await import('../core/memory/store');
+    const { db, saveMemory, saveMemoryWithOutcome, updateMemory } = await import(
+      '../core/memory/store'
+    );
     const table = db.table(MEMORY_TABLE_NAME);
 
     const oversized = 'x'.repeat(MEMORY_MAX_CONTENT_LENGTH + 1);
@@ -262,14 +264,16 @@ describe('Centralized memory deduplication and caps in storage layer', () => {
       maxLength: 8000,
       actualLength: 8001,
     });
-    await expect(saveMemory({
-      type: 'reference',
-      name: 'Oversized memory',
-      content: oversized,
-      description: '',
-      tags: [],
-      pinned: false,
-    })).rejects.toBeInstanceOf(MemoryPolicyError);
+    await expect(
+      saveMemory({
+        type: 'reference',
+        name: 'Oversized memory',
+        content: oversized,
+        description: '',
+        tags: [],
+        pinned: false,
+      }),
+    ).rejects.toBeInstanceOf(MemoryPolicyError);
     expect(await table.toArray()).toEqual([]);
 
     // Exactly 8000 characters after trimming succeeds
@@ -284,14 +288,16 @@ describe('Centralized memory deduplication and caps in storage layer', () => {
     });
     expect(created).toEqual({ ok: true, id: 1, status: 'created' });
 
-    const [saved] = await table.toArray() as Memory[];
+    const [saved] = (await table.toArray()) as Memory[];
     expect(saved.content.length).toBe(MEMORY_MAX_CONTENT_LENGTH);
 
     // updateMemory also rejects >8000 chars
-    await expect(updateMemory({
-      ...saved,
-      content: oversized,
-    })).rejects.toBeInstanceOf(MemoryPolicyError);
+    await expect(
+      updateMemory({
+        ...saved,
+        content: oversized,
+      }),
+    ).rejects.toBeInstanceOf(MemoryPolicyError);
   });
 
   it('enforces the library count cap for new inserts while allowing updates, deduplicated merges, and sync apply', async () => {
@@ -304,12 +310,16 @@ describe('Centralized memory deduplication and caps in storage layer', () => {
     } = await import('../core/memory/store');
 
     const first = await saveMemoryWithOutcome(makeDraft('First', 'First content'), { maxCount: 2 });
-    const second = await saveMemoryWithOutcome(makeDraft('Second', 'Second content'), { maxCount: 2 });
+    const second = await saveMemoryWithOutcome(makeDraft('Second', 'Second content'), {
+      maxCount: 2,
+    });
     expect(first).toEqual({ ok: true, id: 1, status: 'created' });
     expect(second).toEqual({ ok: true, id: 2, status: 'created' });
 
     // Distinct insert at cap fails with clear pruning guidance
-    const rejected = await saveMemoryWithOutcome(makeDraft('Third', 'Third content'), { maxCount: 2 });
+    const rejected = await saveMemoryWithOutcome(makeDraft('Third', 'Third content'), {
+      maxCount: 2,
+    });
     expect(rejected).toMatchObject({
       ok: false,
       status: 'cap_exceeded',
@@ -320,8 +330,9 @@ describe('Centralized memory deduplication and caps in storage layer', () => {
       expect(rejected.error).toMatch(/limit reached/i);
       expect(rejected.error).toMatch(/delete|prune/i);
     }
-    await expect(saveMemory(makeDraft('Third', 'Third content'), { maxCount: 2 }))
-      .rejects.toBeInstanceOf(MemoryPolicyError);
+    await expect(
+      saveMemory(makeDraft('Third', 'Third content'), { maxCount: 2 }),
+    ).rejects.toBeInstanceOf(MemoryPolicyError);
 
     // Deduplicated merge at cap still succeeds
     const mergedAtCap = await saveMemoryWithOutcome(
@@ -337,42 +348,41 @@ describe('Centralized memory deduplication and caps in storage layer', () => {
 
     // Explicit update at cap still succeeds
     const rowsBeforeUpdate = await getAllMemories();
-    await expect(updateMemory({
-      ...rowsBeforeUpdate[1],
-      content: 'Second content updated',
-    })).resolves.toBeUndefined();
+    await expect(
+      updateMemory({
+        ...rowsBeforeUpdate[1],
+        content: 'Second content updated',
+      }),
+    ).resolves.toBeUndefined();
 
     // Sync apply remains exempt from interactive count caps
     const now = Date.now();
-    await expect(replaceAllMemoriesForSyncApply([
-      ...rowsBeforeUpdate,
-      {
-        id: 3,
-        syncId: 'sync-restored-3',
-        scope: 'global',
-        type: 'reference',
-        name: 'Restored 3',
-        content: 'Restored from cloud sync',
-        description: '',
-        tags: ['sync'],
-        pinned: false,
-        createdAt: now,
-        updatedAt: now,
-        accessCount: 0,
-        lastAccessedAt: now,
-      },
-    ])).resolves.toBeUndefined();
+    await expect(
+      replaceAllMemoriesForSyncApply([
+        ...rowsBeforeUpdate,
+        {
+          id: 3,
+          syncId: 'sync-restored-3',
+          scope: 'global',
+          type: 'reference',
+          name: 'Restored 3',
+          content: 'Restored from cloud sync',
+          description: '',
+          tags: ['sync'],
+          pinned: false,
+          createdAt: now,
+          updatedAt: now,
+          accessCount: 0,
+          lastAccessedAt: now,
+        },
+      ]),
+    ).resolves.toBeUndefined();
     expect(await getAllMemories()).toHaveLength(3);
   });
 
   it('prevents duplicate rows on concurrent memory_save calls through withSyncLocalStateLock', async () => {
-    const {
-      deleteMemory,
-      getAllMemories,
-      getMemoryById,
-      saveMemoryWithOutcome,
-      updateMemory,
-    } = await import('../core/memory/store');
+    const { deleteMemory, getAllMemories, getMemoryById, saveMemoryWithOutcome, updateMemory } =
+      await import('../core/memory/store');
 
     const runtime: MemoryToolRuntime = {
       saveMemory: (input) => saveMemoryWithOutcome(input),
@@ -382,36 +392,46 @@ describe('Centralized memory deduplication and caps in storage layer', () => {
     };
 
     const [firstResult, secondResult] = await Promise.all([
-      executeMemoryToolCall(runtime, {
-        name: 'memory_save',
-        payload: {
-          type: 'user',
-          name: 'Workspace stack',
-          content: 'Uses WXT with React 19 and Vitest.',
-          tags: ['wxt'],
+      executeMemoryToolCall(
+        runtime,
+        {
+          name: 'memory_save',
+          payload: {
+            type: 'user',
+            name: 'Workspace stack',
+            content: 'Uses WXT with React 19 and Vitest.',
+            tags: ['wxt'],
+          },
+          raw: '<memory_save />',
         },
-        raw: '<memory_save />',
-      }, 'en'),
-      executeMemoryToolCall(runtime, {
-        name: 'memory_save',
-        payload: {
-          type: 'user',
-          name: 'Workspace stack',
-          content: '  uses wxt with react 19 and vitest.  ',
-          tags: ['react'],
+        'en',
+      ),
+      executeMemoryToolCall(
+        runtime,
+        {
+          name: 'memory_save',
+          payload: {
+            type: 'user',
+            name: 'Workspace stack',
+            content: '  uses wxt with react 19 and vitest.  ',
+            tags: ['react'],
+          },
+          raw: '<memory_save />',
         },
-        raw: '<memory_save />',
-      }, 'en'),
+        'en',
+      ),
     ]);
 
     expect(firstResult.ok).toBe(true);
     expect(secondResult.ok).toBe(true);
     expect((firstResult.output as { id: number }).id).toBe(1);
     expect((secondResult.output as { id: number }).id).toBe(1);
-    expect([
-      (firstResult.output as { status: string }).status,
-      (secondResult.output as { status: string }).status,
-    ].sort()).toEqual(['created', 'deduplicated']);
+    expect(
+      [
+        (firstResult.output as { status: string }).status,
+        (secondResult.output as { status: string }).status,
+      ].sort(),
+    ).toEqual(['created', 'deduplicated']);
 
     const rows = await getAllMemories();
     expect(rows).toHaveLength(1);

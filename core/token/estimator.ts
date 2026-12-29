@@ -3,7 +3,7 @@
 export function estimateTokenUnits(text: string): number {
   let tokens = 0;
   for (const char of text) {
-    tokens += char.charCodeAt(0) > 0x7F ? 0.6 : 0.3;
+    tokens += char.charCodeAt(0) > 0x7f ? 0.6 : 0.3;
   }
   return tokens;
 }
