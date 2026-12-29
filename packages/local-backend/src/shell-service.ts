@@ -71,7 +71,8 @@ export const LOCAL_SHELL_TOOLS: readonly LocalToolDefinition[] = [
   },
   {
     name: 'local_workspace_write',
-    description: 'Write UTF-8 text content to a file inside the configured local workspace directory (requires approval).',
+    description:
+      'Write UTF-8 text content to a file inside the configured local workspace directory (requires approval).',
     provider: 'local-shell',
     risk: 'write',
     requiresApproval: true,
@@ -92,7 +93,8 @@ export const LOCAL_SHELL_TOOLS: readonly LocalToolDefinition[] = [
   },
   {
     name: 'local_shell_exec',
-    description: 'Run a local command without shell interpolation inside the configured workspace directory (requires approval).',
+    description:
+      'Run a local command without shell interpolation inside the configured workspace directory (requires approval).',
     provider: 'local-shell',
     risk: 'exec',
     requiresApproval: true,
@@ -197,19 +199,19 @@ async function runWorkspaceList(
   const dirArg = typeof rawArgs.dir === 'string' ? rawArgs.dir : '.';
   const resolved = resolveConfinedPath(shellRoot, dirArg);
   const entries = await fs.readdir(resolved, { withFileTypes: true });
-  const items = entries
-    .slice(0, 200)
-    .map((entry) => ({
-      name: entry.name,
-      kind: entry.isDirectory() ? 'directory' : 'file',
-    }));
+  const items = entries.slice(0, 200).map((entry) => ({
+    name: entry.name,
+    kind: entry.isDirectory() ? 'directory' : 'file',
+  }));
   const truncated = entries.length > 200;
   return {
     ok: true,
     name: 'local_workspace_list',
     provider: 'local-shell',
     summary: `Listed ${items.length} entries in ${path.relative(shellRoot, resolved) || '.'}`,
-    detail: items.map((item) => `${item.kind === 'directory' ? '[dir] ' : ''}${item.name}`).join('\n'),
+    detail: items
+      .map((item) => `${item.kind === 'directory' ? '[dir] ' : ''}${item.name}`)
+      .join('\n'),
     output: { dir: path.relative(shellRoot, resolved) || '.', items, truncated },
     truncated,
     durationMs: Date.now() - startedAt,
@@ -235,7 +237,12 @@ async function runWorkspaceRead(
     provider: 'local-shell',
     summary: `Read ${path.relative(shellRoot, resolved)} (${buffer.byteLength} bytes)`,
     detail: content,
-    output: { path: path.relative(shellRoot, resolved), content, bytes: buffer.byteLength, truncated },
+    output: {
+      path: path.relative(shellRoot, resolved),
+      content,
+      bytes: buffer.byteLength,
+      truncated,
+    },
     truncated,
     durationMs: Date.now() - startedAt,
   };
@@ -284,9 +291,10 @@ async function runShellExec(
   const cwdArg = typeof rawArgs.cwd === 'string' ? rawArgs.cwd : '.';
   const cwd = resolveConfinedPath(shellRoot, cwdArg);
 
-  const requestedTimeout = typeof rawArgs.timeoutMs === 'number' && Number.isFinite(rawArgs.timeoutMs)
-    ? Math.floor(rawArgs.timeoutMs)
-    : DEFAULT_EXEC_TIMEOUT_MS;
+  const requestedTimeout =
+    typeof rawArgs.timeoutMs === 'number' && Number.isFinite(rawArgs.timeoutMs)
+      ? Math.floor(rawArgs.timeoutMs)
+      : DEFAULT_EXEC_TIMEOUT_MS;
   const timeoutMs = Math.max(1_000, Math.min(MAX_EXEC_TIMEOUT_MS, requestedTimeout));
 
   if (signal?.aborted) {
@@ -385,7 +393,9 @@ async function runShellExec(
     child.on('close', (code) => {
       finish(
         code === 0,
-        code === 0 ? `Executed "${command}" (exit 0)` : `"${command}" exited with code ${code ?? 'unknown'}`,
+        code === 0
+          ? `Executed "${command}" (exit 0)`
+          : `"${command}" exited with code ${code ?? 'unknown'}`,
         code,
       );
     });

@@ -22,8 +22,9 @@ describe('prompt visibility cleanup', () => {
   });
 
   it('preserves a marked slash command exactly', () => {
-    expect(sanitizeInternalPromptText(markVisibleUserPrompt('/shell 查看项目目录')))
-      .toBe('/shell 查看项目目录');
+    expect(sanitizeInternalPromptText(markVisibleUserPrompt('/shell 查看项目目录'))).toBe(
+      '/shell 查看项目目录',
+    );
   });
 
   it('does not trust visible prompt metadata quoted inside ordinary user text', () => {

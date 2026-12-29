@@ -15,17 +15,11 @@ export const SUPPORTED_GEMINI_MODELS = [
   'gemini-4-carbon',
 ] as const;
 
-export type SupportedGeminiModel = typeof SUPPORTED_GEMINI_MODELS[number];
+export type SupportedGeminiModel = (typeof SUPPORTED_GEMINI_MODELS)[number];
 
-export const SUPPORTED_THINKING_LEVELS = [
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-] as const;
+export const SUPPORTED_THINKING_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh'] as const;
 
-export type SupportedThinkingLevel = typeof SUPPORTED_THINKING_LEVELS[number];
+export type SupportedThinkingLevel = (typeof SUPPORTED_THINKING_LEVELS)[number];
 
 export interface ChatTurnMessage {
   role: 'user' | 'assistant';
@@ -140,9 +134,8 @@ export async function runGeminiInteractionStream(
   const ai = context.aiClient ?? getGeminiClient();
   const model = normalizeGeminiModel(request.model);
   const thinkingLevel = normalizeThinkingLevel(model, request.thinkingLevel);
-  const allLocalTools = request.enableLocalTools === false
-    ? []
-    : listAllLocalTools(context.mcpManager);
+  const allLocalTools =
+    request.enableLocalTools === false ? [] : listAllLocalTools(context.mcpManager);
 
   const toolDeclarations = allLocalTools.map((tool) => ({
     type: 'function' as const,
@@ -251,7 +244,9 @@ export async function runGeminiInteractionStream(
     ) => Promise<AsyncIterable<Record<string, unknown>>>;
     let stream: AsyncIterable<Record<string, unknown>>;
     try {
-      stream = await createInteraction.call(ai.interactions, createPayload, { signal: context.signal });
+      stream = await createInteraction.call(ai.interactions, createPayload, {
+        signal: context.signal,
+      });
     } catch (error) {
       if (context.signal.aborted) return;
       throw error;
@@ -281,23 +276,25 @@ export async function runGeminiInteractionStream(
         }
 
         const nextPromise = iterator.next();
-        const nextResult = await new Promise<IteratorResult<Record<string, unknown>> | null>((resolve, reject) => {
-          if (context.signal.aborted) {
-            resolve(null);
-            return;
-          }
-          unblockPendingNext = () => resolve(null);
-          nextPromise.then(
-            (value) => {
-              unblockPendingNext = null;
-              resolve(value);
-            },
-            (err) => {
-              unblockPendingNext = null;
-              reject(err);
-            },
-          );
-        });
+        const nextResult = await new Promise<IteratorResult<Record<string, unknown>> | null>(
+          (resolve, reject) => {
+            if (context.signal.aborted) {
+              resolve(null);
+              return;
+            }
+            unblockPendingNext = () => resolve(null);
+            nextPromise.then(
+              (value) => {
+                unblockPendingNext = null;
+                resolve(value);
+              },
+              (err) => {
+                unblockPendingNext = null;
+                reject(err);
+              },
+            );
+          },
+        );
 
         if (!nextResult || nextResult.done || context.signal.aborted) {
           if (context.signal.aborted) {
@@ -318,20 +315,32 @@ export async function runGeminiInteractionStream(
             fullText += delta.text;
             context.emitter.emit('text', { text: delta.text });
           } else if (
-            (delta.type === 'thought' || delta.type === 'thought_summary')
-            && typeof delta.text === 'string'
-            && delta.text.length > 0
+            (delta.type === 'thought' || delta.type === 'thought_summary') &&
+            typeof delta.text === 'string' &&
+            delta.text.length > 0
           ) {
             fullReasoning += delta.text;
             context.emitter.emit('reasoning', { text: delta.text });
-          } else if (delta.type === 'thought_summary' && delta.content && typeof delta.content === 'object') {
+          } else if (
+            delta.type === 'thought_summary' &&
+            delta.content &&
+            typeof delta.content === 'object'
+          ) {
             const content = delta.content as Record<string, unknown>;
-            if (content.type === 'text' && typeof content.text === 'string' && content.text.length > 0) {
+            if (
+              content.type === 'text' &&
+              typeof content.text === 'string' &&
+              content.text.length > 0
+            ) {
               fullReasoning += content.text;
               context.emitter.emit('reasoning', { text: content.text });
             }
           }
-        } else if (eventType === 'interaction.completed' && event.interaction && typeof event.interaction === 'object') {
+        } else if (
+          eventType === 'interaction.completed' &&
+          event.interaction &&
+          typeof event.interaction === 'object'
+        ) {
           const interaction = event.interaction as { steps?: Array<Record<string, unknown>> };
           if (Array.isArray(interaction.steps)) {
             completedSteps = interaction.steps;
@@ -370,9 +379,12 @@ export async function runGeminiInteractionStream(
       if (context.signal.aborted) return;
       const callId = typeof rawCall.id === 'string' ? rawCall.id : `call_${Date.now()}`;
       const name = String(rawCall.name);
-      const args = (rawCall.arguments && typeof rawCall.arguments === 'object' && !Array.isArray(rawCall.arguments))
-        ? (rawCall.arguments as Record<string, unknown>)
-        : {};
+      const args =
+        rawCall.arguments &&
+        typeof rawCall.arguments === 'object' &&
+        !Array.isArray(rawCall.arguments)
+          ? (rawCall.arguments as Record<string, unknown>)
+          : {};
       const toolDef = allLocalTools.find((item) => item.name === name);
 
       if (!toolDef) {
@@ -403,7 +415,10 @@ export async function runGeminiInteractionStream(
           risk: toolDef.risk,
         };
         pendingApprovals.push(approval);
-        context.emitter.emit('tool_approval_required', approval as unknown as Record<string, unknown>);
+        context.emitter.emit(
+          'tool_approval_required',
+          approval as unknown as Record<string, unknown>,
+        );
         continue;
       }
 

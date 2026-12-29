@@ -11,15 +11,17 @@ describe('runtime update broadcasting', () => {
     const sendTabMessage = vi.fn(async () => undefined);
     const reportError = vi.fn();
 
-    await expect(broadcastRuntimeUpdate(payload, undefined, {
-      tabUrlPattern: '*://chat.deepseek.com/*',
-      sendRuntimeMessage,
-      queryTabsByUrl: vi.fn(async () => {
-        throw new Error('tabs permission unavailable');
+    await expect(
+      broadcastRuntimeUpdate(payload, undefined, {
+        tabUrlPattern: '*://chat.deepseek.com/*',
+        sendRuntimeMessage,
+        queryTabsByUrl: vi.fn(async () => {
+          throw new Error('tabs permission unavailable');
+        }),
+        sendTabMessage,
+        reportError,
       }),
-      sendTabMessage,
-      reportError,
-    })).resolves.toBeUndefined();
+    ).resolves.toBeUndefined();
 
     expect(sendRuntimeMessage).toHaveBeenCalledWith(payload);
     expect(reportError).toHaveBeenCalledWith('broadcast_tabs_query_failed', expect.any(Error));
@@ -64,7 +66,9 @@ describe('runtime update broadcasting', () => {
 
   it('bounds missing receivers as expected best-effort delivery failures', async () => {
     const reportError = vi.fn();
-    const missingReceiver = new Error('Could not establish connection. Receiving end does not exist.');
+    const missingReceiver = new Error(
+      'Could not establish connection. Receiving end does not exist.',
+    );
 
     await broadcastRuntimeUpdate({ type: 'PROJECT_CONTEXT_UPDATED' }, undefined, {
       tabUrlPattern: '*://chat.deepseek.com/*',

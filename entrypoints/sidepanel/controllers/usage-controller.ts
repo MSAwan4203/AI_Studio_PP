@@ -1,9 +1,6 @@
 import type { UsageRangeDays, UsageSummary } from '../../../core/types';
 import { isUsageSummary } from '../../../core/usage/summary-codec';
-import {
-  sidepanelRuntimeClient,
-  type SidepanelRuntimeClient,
-} from '../runtime-client';
+import { sidepanelRuntimeClient, type SidepanelRuntimeClient } from '../runtime-client';
 
 export interface UsageController {
   getSummary(rangeDays: UsageRangeDays): Promise<UsageSummary>;
@@ -14,17 +11,18 @@ export function createUsageController(
   runtimeClient: SidepanelRuntimeClient = sidepanelRuntimeClient,
 ): UsageController {
   return Object.freeze({
-    getSummary: (rangeDays: UsageRangeDays) => runtimeClient.request(
-      { type: 'GET_USAGE_SUMMARY', payload: { rangeDays } },
-      {
-        decode(value) {
-          if (!isUsageSummary(value) || value.rangeDays !== rangeDays) {
-            throw new Error('Invalid GET_USAGE_SUMMARY response.');
-          }
-          return value;
+    getSummary: (rangeDays: UsageRangeDays) =>
+      runtimeClient.request(
+        { type: 'GET_USAGE_SUMMARY', payload: { rangeDays } },
+        {
+          decode(value) {
+            if (!isUsageSummary(value) || value.rangeDays !== rangeDays) {
+              throw new Error('Invalid GET_USAGE_SUMMARY response.');
+            }
+            return value;
+          },
         },
-      },
-    ),
+      ),
     async clear() {
       await runtimeClient.request(
         { type: 'CLEAR_USAGE_STATS' },

@@ -10,21 +10,28 @@ describe('sidepanel runtime client', () => {
     const transport = vi.fn(async () => ({ version: '1.10.0' }));
     const client = createSidepanelRuntimeClient(transport);
 
-    await expect(client.request(
-      { type: 'GET_CONFIG' },
-      {
-        decode(value) {
-          const version = (value as { version?: unknown }).version;
-          if (typeof version !== 'string') throw new Error('invalid version');
-          return version;
+    await expect(
+      client.request(
+        { type: 'GET_CONFIG' },
+        {
+          decode(value) {
+            const version = (value as { version?: unknown }).version;
+            if (typeof version !== 'string') throw new Error('invalid version');
+            return version;
+          },
         },
-      },
-    )).resolves.toBe('1.10.0');
+      ),
+    ).resolves.toBe('1.10.0');
     expect(transport).toHaveBeenCalledWith({ type: 'GET_CONFIG' });
   });
 
   it.each([
-    ['transport', async (): Promise<unknown> => { throw new Error('extension context invalidated'); }],
+    [
+      'transport',
+      async (): Promise<unknown> => {
+        throw new Error('extension context invalidated');
+      },
+    ],
     ['unavailable', async (): Promise<unknown> => undefined],
     ['command', async (): Promise<unknown> => ({ ok: false, error: 'denied' })],
   ] as const)('projects %s failures through one stable error type', async (kind, transport) => {
@@ -38,10 +45,16 @@ describe('sidepanel runtime client', () => {
   it('projects decoder failures as protocol errors', async () => {
     const client = createSidepanelRuntimeClient(async () => ({ version: 1 }));
 
-    const error = await client.request(
-      { type: 'GET_CONFIG' },
-      { decode: () => { throw new Error('invalid config'); } },
-    ).catch((caught) => caught);
+    const error = await client
+      .request(
+        { type: 'GET_CONFIG' },
+        {
+          decode: () => {
+            throw new Error('invalid config');
+          },
+        },
+      )
+      .catch((caught) => caught);
     expect(error).toMatchObject({ kind: 'protocol', command: 'GET_CONFIG' });
     expect(error.message).toBe('invalid config');
   });
@@ -61,13 +74,15 @@ describe('sidepanel runtime client', () => {
   it('lets a controller decode commands whose typed status can be ok false', async () => {
     const client = createSidepanelRuntimeClient(async () => ({ ok: false, origins: [] }));
 
-    await expect(client.request(
-      { type: 'REQUEST_HOST_PERMISSION', payload: { origins: ['https://example.com/*'] } },
-      {
-        acceptFailure: true,
-        decode: (value) => (value as { ok: boolean }).ok,
-      },
-    )).resolves.toBe(false);
+    await expect(
+      client.request(
+        { type: 'REQUEST_HOST_PERMISSION', payload: { origins: ['https://example.com/*'] } },
+        {
+          acceptFailure: true,
+          decode: (value) => (value as { ok: boolean }).ok,
+        },
+      ),
+    ).resolves.toBe(false);
   });
 });
 

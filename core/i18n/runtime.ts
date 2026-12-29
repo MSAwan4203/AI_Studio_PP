@@ -101,7 +101,11 @@ export function getBrowserLanguageCandidates(): string[] {
 
   if (typeof navigator !== 'undefined') {
     if (Array.isArray(navigator.languages)) {
-      candidates.push(...navigator.languages.filter((language): language is string => typeof language === 'string'));
+      candidates.push(
+        ...navigator.languages.filter(
+          (language): language is string => typeof language === 'string',
+        ),
+      );
     }
     if (typeof navigator.language === 'string') {
       candidates.push(navigator.language);
@@ -166,7 +170,10 @@ export function translateArrayIn(
   return resolveMessageArrayIn(resources, localeInput, key).value;
 }
 
-export function createTranslatorIn(resources: LocaleResourceSet, localeInput: unknown): {
+export function createTranslatorIn(
+  resources: LocaleResourceSet,
+  localeInput: unknown,
+): {
   locale: SupportedLocale;
   fallback: boolean;
   t: (key: string, params?: MessageParams) => string;
@@ -215,11 +222,17 @@ export function resolveMessageArrayIn(
   };
 }
 
-export function getLocaleStringKeysIn(resources: LocaleResourceSet, locale: SupportedLocale = DEFAULT_LOCALE): string[] {
+export function getLocaleStringKeysIn(
+  resources: LocaleResourceSet,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string[] {
   return collectLocaleKeys(resources[locale], 'string');
 }
 
-export function getLocaleArrayKeysIn(resources: LocaleResourceSet, locale: SupportedLocale = DEFAULT_LOCALE): string[] {
+export function getLocaleArrayKeysIn(
+  resources: LocaleResourceSet,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string[] {
   return collectLocaleKeys(resources[locale], 'array');
 }
 
