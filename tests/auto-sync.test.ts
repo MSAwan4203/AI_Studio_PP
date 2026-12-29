@@ -10,13 +10,15 @@ import type { SyncConfig } from '../core/types';
 describe('Google Drive & Cloud Auto-Sync', () => {
   it('normalizes auto-sync settings with safe bounds', () => {
     expect(normalizeAutoSyncSettings(null)).toEqual(DEFAULT_AUTO_SYNC_SETTINGS);
-    expect(normalizeAutoSyncSettings({
-      enabled: false,
-      intervalMinutes: 1,
-      debounceMs: 500_000,
-      lastAutoSyncAt: 1700000000000,
-      lastAutoSyncError: '  network timeout  ',
-    })).toEqual({
+    expect(
+      normalizeAutoSyncSettings({
+        enabled: false,
+        intervalMinutes: 1,
+        debounceMs: 500_000,
+        lastAutoSyncAt: 1700000000000,
+        lastAutoSyncError: '  network timeout  ',
+      }),
+    ).toEqual({
       enabled: false,
       intervalMinutes: 5,
       debounceMs: 120_000,
@@ -40,7 +42,9 @@ describe('Google Drive & Cloud Auto-Sync', () => {
 
     expect(shouldRunAutoSync(unauthorizedGdrive, DEFAULT_AUTO_SYNC_SETTINGS)).toBe(false);
     expect(shouldRunAutoSync(authorizedGdrive, DEFAULT_AUTO_SYNC_SETTINGS)).toBe(true);
-    expect(shouldRunAutoSync(authorizedGdrive, { ...DEFAULT_AUTO_SYNC_SETTINGS, enabled: false })).toBe(false);
+    expect(
+      shouldRunAutoSync(authorizedGdrive, { ...DEFAULT_AUTO_SYNC_SETTINGS, enabled: false }),
+    ).toBe(false);
     expect(shouldRunAutoSync(null, DEFAULT_AUTO_SYNC_SETTINGS)).toBe(false);
   });
 

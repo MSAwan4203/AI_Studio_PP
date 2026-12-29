@@ -21,11 +21,7 @@ import {
   normalizeSkillSlug,
   type ExistingSkillContext,
 } from './import-shared';
-import {
-  parentDirectory,
-  parseSkillDoc,
-  type ParsedSkillDoc,
-} from './skill-doc-parser';
+import { parentDirectory, parseSkillDoc, type ParsedSkillDoc } from './skill-doc-parser';
 
 const GITHUB_API_BASE = 'https://api.github.com';
 const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com';
@@ -36,14 +32,7 @@ const MAX_RESOURCE_BYTES_PER_SKILL = 100_000;
 const MAX_RESOURCE_FILE_BYTES = 40_000;
 const REQUEST_TIMEOUT_MS = 20_000;
 
-const TEXT_RESOURCE_EXTENSIONS = new Set([
-  '.md',
-  '.txt',
-  '.yaml',
-  '.yml',
-  '.json',
-  '.tex',
-]);
+const TEXT_RESOURCE_EXTENSIONS = new Set(['.md', '.txt', '.yaml', '.yml', '.json', '.tex']);
 
 interface ParsedGitHubUrl {
   owner: string;
@@ -126,17 +115,14 @@ export async function importGitHubSkillSource(
       emptySelection: '选中的 Skill 路径在 GitHub 源中不存在',
     },
     deps,
-    stageUpsert: (source, incomingSkills) => (
-      stageUpsertGitHubSkillSourceAlreadyLocked(
-        source,
-        incomingSkills,
-        options.expectedSkillPaths,
-      )
-    ),
+    stageUpsert: (source, incomingSkills) =>
+      stageUpsertGitHubSkillSourceAlreadyLocked(source, incomingSkills, options.expectedSkillPaths),
   });
 }
 
-export async function checkGitHubSkillSourceUpdates(sourceId: string): Promise<GitHubSkillUpdatePreview> {
+export async function checkGitHubSkillSourceUpdates(
+  sourceId: string,
+): Promise<GitHubSkillUpdatePreview> {
   const source = await getGitHubSkillSourceById(sourceId);
   if (!source) throw new Error('找不到 GitHub Skill 源');
 
@@ -157,7 +143,11 @@ export async function checkGitHubSkillSourceUpdates(sourceId: string): Promise<G
     source: checkedSource,
     latestCommitSha: loaded.preview.source.commitSha,
     latestVersion,
-    hasUpdates: hasCommitUpdates || missingPaths.length > 0 || newPaths.length > 0 || latestVersion !== source.packageVersion,
+    hasUpdates:
+      hasCommitUpdates ||
+      missingPaths.length > 0 ||
+      newPaths.length > 0 ||
+      latestVersion !== source.packageVersion,
     changedPaths: hasCommitUpdates ? existingPaths : [],
     missingPaths,
     newPaths,
@@ -179,19 +169,24 @@ export async function updateGitHubSkillSource(
   if (selectedPaths.length === 0) {
     throw new Error('上游已不包含这个源当前导入的 Skill，已停止更新以避免清空本地内容');
   }
-  return importGitHubSkillSource(
-    { url: source.url, selectedPaths },
-    deps,
-    { expectedSkillPaths: source.skillPaths },
-  );
+  return importGitHubSkillSource({ url: source.url, selectedPaths }, deps, {
+    expectedSkillPaths: source.skillPaths,
+  });
 }
 
-async function loadGitHubSkillSource(url: string, selectedPaths?: Set<string>): Promise<LoadedGitHubSource> {
+async function loadGitHubSkillSource(
+  url: string,
+  selectedPaths?: Set<string>,
+): Promise<LoadedGitHubSource> {
   const parsedUrl = parseGitHubUrl(url);
-  const repo = await fetchGitHubJson<GitHubRepoResponse>(`/repos/${parsedUrl.owner}/${parsedUrl.repo}`);
+  const repo = await fetchGitHubJson<GitHubRepoResponse>(
+    `/repos/${parsedUrl.owner}/${parsedUrl.repo}`,
+  );
   const resolved = await resolveSourceLocation(parsedUrl, repo.default_branch);
   const [tree, packageInfo] = await Promise.all([
-    fetchGitHubJson<GitHubTreeResponse>(`/repos/${parsedUrl.owner}/${parsedUrl.repo}/git/trees/${encodeURIComponent(resolved.ref)}?recursive=1`),
+    fetchGitHubJson<GitHubTreeResponse>(
+      `/repos/${parsedUrl.owner}/${parsedUrl.repo}/git/trees/${encodeURIComponent(resolved.ref)}?recursive=1`,
+    ),
     fetchPackageInfo(parsedUrl.owner, parsedUrl.repo, resolved.commit.sha),
   ]);
   const sourceId = createSourceId(parsedUrl.owner, parsedUrl.repo, resolved.ref, resolved.rootPath);
@@ -237,11 +232,23 @@ async function loadGitHubSkillSource(url: string, selectedPaths?: Set<string>): 
   const loadedSkills: LoadedGitHubSkill[] = [];
   for (const skillPath of limitedPaths) {
     if (selectedPaths && !selectedPaths.has(skillPath)) continue;
-    loadedSkills.push(await loadGitHubSkill(parsedUrl.owner, parsedUrl.repo, source.commitSha, source, tree, skillPath, existingContext));
+    loadedSkills.push(
+      await loadGitHubSkill(
+        parsedUrl.owner,
+        parsedUrl.repo,
+        source.commitSha,
+        source,
+        tree,
+        skillPath,
+        existingContext,
+      ),
+    );
   }
 
   const previewSkills = selectedPaths
-    ? limitedPaths.map((skillPath) => loadedSkills.find((skill) => skill.item.path === skillPath)?.item).filter((item): item is GitHubSkillPreviewItem => Boolean(item))
+    ? limitedPaths
+        .map((skillPath) => loadedSkills.find((skill) => skill.item.path === skillPath)?.item)
+        .filter((item): item is GitHubSkillPreviewItem => Boolean(item))
     : loadedSkills.map((skill) => skill.item);
 
   return {
@@ -283,7 +290,9 @@ async function loadGitHubSkill(
 
   const existingRemoteSkill = existingContext.bySourcePath.get(`${source.id}:${skillPath}`);
   const baseImportName = existingRemoteSkill?.name ?? parsed.name;
-  const importName = existingRemoteSkill?.name ?? createUniqueSkillName(baseImportName, existingContext.occupiedNames);
+  const importName =
+    existingRemoteSkill?.name ??
+    createUniqueSkillName(baseImportName, existingContext.occupiedNames);
   existingContext.occupiedNames.add(importName);
 
   const now = Date.now();
@@ -379,7 +388,8 @@ function parseGitHubUrl(input: string): ParsedGitHubUrl {
 
   if (url.hostname === 'raw.githubusercontent.com') {
     const [owner, repo, ...refPathParts] = url.pathname.split('/').filter(Boolean);
-    if (!owner || !repo || refPathParts.length < 2) throw new Error('raw GitHub 链接缺少仓库或路径');
+    if (!owner || !repo || refPathParts.length < 2)
+      throw new Error('raw GitHub 链接缺少仓库或路径');
     const [ref, ...pathParts] = refPathParts;
     const path = pathParts.join('/');
     return {
@@ -487,11 +497,17 @@ function dedupeSourceLocationCandidates(
   });
 }
 
-function findSkillPaths(tree: GitHubTreeResponse, rootPath: string, mode: ParsedGitHubUrl['mode']): string[] {
+function findSkillPaths(
+  tree: GitHubTreeResponse,
+  rootPath: string,
+  mode: ParsedGitHubUrl['mode'],
+): string[] {
   const normalizedRoot = trimSlashes(rootPath);
   if (mode === 'blob') {
     if (!normalizedRoot.endsWith('SKILL.md')) throw new Error('单文件导入只支持 SKILL.md');
-    const exists = tree.tree.some((entry) => entry.type === 'blob' && entry.path === normalizedRoot);
+    const exists = tree.tree.some(
+      (entry) => entry.type === 'blob' && entry.path === normalizedRoot,
+    );
     if (!exists) throw new Error(`GitHub 源中不存在 ${normalizedRoot}`);
     return [normalizedRoot];
   }
@@ -500,7 +516,10 @@ function findSkillPaths(tree: GitHubTreeResponse, rootPath: string, mode: Parsed
   return tree.tree
     .filter((entry) => entry.type === 'blob')
     .map((entry) => entry.path)
-    .filter((path) => path === `${prefix}SKILL.md` || (path.startsWith(prefix) && path.endsWith('/SKILL.md')))
+    .filter(
+      (path) =>
+        path === `${prefix}SKILL.md` || (path.startsWith(prefix) && path.endsWith('/SKILL.md')),
+    )
     .sort((a, b) => a.localeCompare(b));
 }
 
@@ -519,7 +538,11 @@ async function fetchResourceBundle(
     .filter((entry) => entry.path.startsWith(prefix))
     .filter((entry) => entry.path !== skillPath)
     .filter((entry) => isTextResource(entry.path))
-    .sort((a, b) => rankResource(a.path, skillBody) - rankResource(b.path, skillBody) || a.path.localeCompare(b.path));
+    .sort(
+      (a, b) =>
+        rankResource(a.path, skillBody) - rankResource(b.path, skillBody) ||
+        a.path.localeCompare(b.path),
+    );
 
   const included: ResourceBundle['included'] = [];
   const omitted: RemoteSkillFile[] = [];
@@ -575,38 +598,44 @@ function buildImportedInstructions(input: {
     parsed.lastUpdated ? `- Upstream updated: ${parsed.lastUpdated}` : '',
     `- Bundled supporting files: ${resources.included.length}`,
     resources.omitted.length > 0 ? `- Omitted supporting files: ${resources.omitted.length}` : '',
-  ].filter(Boolean).join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 
-  const body = [
-    '## Upstream SKILL.md',
-    '',
-    parsed.body.trim(),
-  ].join('\n');
+  const body = ['## Upstream SKILL.md', '', parsed.body.trim()].join('\n');
 
-  const resourceDocs = resources.included.length === 0 ? '' : [
-    '## Bundled Supporting Files',
-    '',
-    '这些文件来自同一个上游 Skill 目录，用于补齐原始 SKILL.md 中引用的 agents、references、templates 或 examples。',
-    '',
-    ...resources.included.map((resource) => [
-      `### ${resource.path}`,
-      '',
-      resource.content.trim(),
-    ].join('\n')),
-  ].join('\n\n');
+  const resourceDocs =
+    resources.included.length === 0
+      ? ''
+      : [
+          '## Bundled Supporting Files',
+          '',
+          '这些文件来自同一个上游 Skill 目录，用于补齐原始 SKILL.md 中引用的 agents、references、templates 或 examples。',
+          '',
+          ...resources.included.map((resource) =>
+            [`### ${resource.path}`, '', resource.content.trim()].join('\n'),
+          ),
+        ].join('\n\n');
 
-  const omitted = resources.omitted.length === 0 ? '' : [
-    '## Omitted Supporting Files',
-    '',
-    '以下文件因为数量或大小限制没有合并进 prompt；需要时请参考上游仓库。',
-    '',
-    ...resources.omitted.map((file) => `- ${file.path} (${file.bytes} bytes)`),
-  ].join('\n');
+  const omitted =
+    resources.omitted.length === 0
+      ? ''
+      : [
+          '## Omitted Supporting Files',
+          '',
+          '以下文件因为数量或大小限制没有合并进 prompt；需要时请参考上游仓库。',
+          '',
+          ...resources.omitted.map((file) => `- ${file.path} (${file.bytes} bytes)`),
+        ].join('\n');
 
   return [header, body, resourceDocs, omitted].filter(Boolean).join('\n\n---\n\n');
 }
 
-async function fetchPackageInfo(owner: string, repo: string, ref: string): Promise<{ version?: string; description?: string }> {
+async function fetchPackageInfo(
+  owner: string,
+  repo: string,
+  ref: string,
+): Promise<{ version?: string; description?: string }> {
   for (const path of ['.codex-plugin/plugin.json', '.claude-plugin/plugin.json', 'package.json']) {
     const raw = await fetchOptionalGitHubContent(owner, repo, ref, path);
     if (raw === null) {
@@ -626,7 +655,12 @@ async function fetchPackageInfo(owner: string, repo: string, ref: string): Promi
   return {};
 }
 
-async function fetchOptionalGitHubContent(owner: string, repo: string, ref: string, path: string): Promise<string | null> {
+async function fetchOptionalGitHubContent(
+  owner: string,
+  repo: string,
+  ref: string,
+  path: string,
+): Promise<string | null> {
   try {
     return await fetchGitHubContent(owner, repo, ref, path);
   } catch (error) {
@@ -644,7 +678,12 @@ async function fetchOptionalGitHubJson<T>(path: string): Promise<T | null> {
   }
 }
 
-async function fetchGitHubContent(owner: string, repo: string, ref: string, path: string): Promise<string> {
+async function fetchGitHubContent(
+  owner: string,
+  repo: string,
+  ref: string,
+  path: string,
+): Promise<string> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
@@ -656,7 +695,9 @@ async function fetchGitHubContent(owner: string, repo: string, ref: string, path
     });
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
-      throw new Error(`GitHub raw content request failed (HTTP ${response.status})${detail ? `: ${detail.slice(0, 180)}` : ''}`);
+      throw new Error(
+        `GitHub raw content request failed (HTTP ${response.status})${detail ? `: ${detail.slice(0, 180)}` : ''}`,
+      );
     }
     return await response.text();
   } catch (error) {
@@ -664,7 +705,9 @@ async function fetchGitHubContent(owner: string, repo: string, ref: string, path
       throw new Error('GitHub raw content request timed out');
     }
     if (error instanceof TypeError) {
-      throw new Error('Unable to access GitHub raw content. Grant raw.githubusercontent.com access and confirm the network is available.');
+      throw new Error(
+        'Unable to access GitHub raw content. Grant raw.githubusercontent.com access and confirm the network is available.',
+      );
     }
     throw error;
   } finally {
@@ -686,11 +729,15 @@ async function fetchGitHubJson<T>(path: string): Promise<T> {
     if (!response.ok) {
       const detail = await response.text().catch(() => '');
       if ((response.status === 403 || response.status === 429) && /rate limit/i.test(detail)) {
-        throw new Error('GitHub API rate limit exceeded while reading repository metadata. Wait for the GitHub rate-limit window to reset, then retry.');
+        throw new Error(
+          'GitHub API rate limit exceeded while reading repository metadata. Wait for the GitHub rate-limit window to reset, then retry.',
+        );
       }
-      throw new Error(`GitHub 请求失败 (HTTP ${response.status})${detail ? `: ${detail.slice(0, 180)}` : ''}`);
+      throw new Error(
+        `GitHub 请求失败 (HTTP ${response.status})${detail ? `: ${detail.slice(0, 180)}` : ''}`,
+      );
     }
-    return await response.json() as T;
+    return (await response.json()) as T;
   } catch (error) {
     if (error instanceof DOMException && error.name === 'AbortError') {
       throw new Error('GitHub 请求超时');

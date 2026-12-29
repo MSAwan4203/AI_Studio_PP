@@ -78,10 +78,15 @@ describe('sync configuration codec and store', () => {
     });
     const loaded = (await store.read())!;
     const loadedConfig = requireWebdav(loaded.config);
-    const first = await store.replace(createSyncCommandTarget({
-      ...loadedConfig,
-      remotePath: 'First',
-    }, loaded.revision));
+    const first = await store.replace(
+      createSyncCommandTarget(
+        {
+          ...loadedConfig,
+          remotePath: 'First',
+        },
+        loaded.revision,
+      ),
+    );
 
     expect(first.revision).toBe(1);
     expect(storage.value).toMatchObject({
@@ -92,10 +97,17 @@ describe('sync configuration codec and store', () => {
       futureCompatible: { retained: true },
     });
 
-    await expect(store.replace(createSyncCommandTarget({
-      ...loadedConfig,
-      remotePath: 'Stale',
-    }, loaded.revision))).rejects.toMatchObject({
+    await expect(
+      store.replace(
+        createSyncCommandTarget(
+          {
+            ...loadedConfig,
+            remotePath: 'Stale',
+          },
+          loaded.revision,
+        ),
+      ),
+    ).rejects.toMatchObject({
       name: 'SyncConfigConflictError',
       code: 'sync_config_conflict',
       message: '配置已变化',
@@ -104,10 +116,15 @@ describe('sync configuration codec and store', () => {
     });
     expect(requireWebdav(storage.value as VersionedSyncConfig).remotePath).toBe('First');
 
-    const second = await store.replace(createSyncCommandTarget({
-      ...requireWebdav(first.config),
-      remotePath: 'Second',
-    }, first.revision));
+    const second = await store.replace(
+      createSyncCommandTarget(
+        {
+          ...requireWebdav(first.config),
+          remotePath: 'Second',
+        },
+        first.revision,
+      ),
+    );
     expect(second.revision).toBe(2);
     expect(requireWebdav(storage.value as VersionedSyncConfig).remotePath).toBe('Second');
   });
@@ -119,8 +136,9 @@ describe('sync configuration codec and store', () => {
 
     const created = await store.replace(createSyncCommandTarget(webdav('Created'), null));
     expect(created.revision).toBe(1);
-    await expect(store.replace(createSyncCommandTarget(webdav('Wrong baseline'), null)))
-      .rejects.toBeInstanceOf(SyncConfigConflictError);
+    await expect(
+      store.replace(createSyncCommandTarget(webdav('Wrong baseline'), null)),
+    ).rejects.toBeInstanceOf(SyncConfigConflictError);
   });
 
   it.each([
@@ -128,7 +146,10 @@ describe('sync configuration codec and store', () => {
     [{ ...LEGACY_WEBDAV, provider: 'future-provider' }, 'provider is not supported'],
     [{ ...LEGACY_WEBDAV, lastSyncAt: -1 }, 'lastSyncAt'],
     [{ ...LEGACY_WEBDAV, revision: 2 }, 'Versionless'],
-    [{ provider: 'webdav', url: 'https://dav', username: 'u', password: 'p', lastSyncAt: null }, 'remotePath'],
+    [
+      { provider: 'webdav', url: 'https://dav', username: 'u', password: 'p', lastSyncAt: null },
+      'remotePath',
+    ],
   ] as const)('rejects corrupt/future storage without rewriting it', async (value, message) => {
     const storage = new MemorySyncConfigStorage(value);
     const store = createSyncConfigStore(storage);
@@ -145,24 +166,28 @@ describe('sync configuration codec and store', () => {
     await expect(store.read()).rejects.toThrow('JSON-compatible');
     expect(storage.value).toEqual(corrupt);
     expect(storage.writes).toBe(0);
-    expect(() => decodeSyncCommandTarget({
-      config: { ...webdav('Undefined target'), additive: undefined },
-      expectedRevision: null,
-    })).toThrow('JSON-compatible');
+    expect(() =>
+      decodeSyncCommandTarget({
+        config: { ...webdav('Undefined target'), additive: undefined },
+        expectedRevision: null,
+      }),
+    ).toThrow('JSON-compatible');
   });
 
   it('verifies a lost write response and rejects an unverifiable outcome', async () => {
     const committed = new MemorySyncConfigStorage();
     committed.commitThenFailWrites.add(1);
     const committedStore = createSyncConfigStore(committed);
-    await expect(committedStore.replace(createSyncCommandTarget(webdav('Committed'), null)))
-      .resolves.toMatchObject({ revision: 1 });
+    await expect(
+      committedStore.replace(createSyncCommandTarget(webdav('Committed'), null)),
+    ).resolves.toMatchObject({ revision: 1 });
 
     const unknown = new MemorySyncConfigStorage();
     unknown.failBeforeWrites.add(1);
     unknown.failReads.add(2);
     const unknownStore = createSyncConfigStore(unknown);
-    const error = await unknownStore.replace(createSyncCommandTarget(webdav('Unknown'), null))
+    const error = await unknownStore
+      .replace(createSyncCommandTarget(webdav('Unknown'), null))
       .catch((failure) => failure);
     expect(error).toBeInstanceOf(SyncConfigCommitIndeterminateError);
     expect(error).toMatchObject({
@@ -185,26 +210,32 @@ describe('sync configuration codec and store', () => {
     source.config.remotePath = 'Mutated';
     source.config.additive.nested[0] = 'mutated';
 
-    const targetConfig = requireWebdav(target.config) as Extract<SyncConfig, { provider: 'webdav' }>
-      & { additive: { nested: string[] } };
+    const targetConfig = requireWebdav(target.config) as Extract<
+      SyncConfig,
+      { provider: 'webdav' }
+    > & { additive: { nested: string[] } };
     expect(targetConfig.remotePath).toBe('Immutable');
-    expect(targetConfig.additive.nested)
-      .toEqual(['original']);
+    expect(targetConfig.additive.nested).toEqual(['original']);
     expect(Object.isFrozen(target.config)).toBe(true);
     expect(Object.isFrozen(targetConfig.additive)).toBe(true);
-    expect(() => decodeSyncCommandTarget({ config: webdav('Missing revision') }))
-      .toThrow('expectedRevision is required');
-    expect(() => decodeSyncCommandTarget({
-      config: { ...webdav('Mismatch'), schemaVersion: 1, revision: 2 },
-      expectedRevision: 1,
-    })).toThrow('does not match expectedRevision');
+    expect(() => decodeSyncCommandTarget({ config: webdav('Missing revision') })).toThrow(
+      'expectedRevision is required',
+    );
+    expect(() =>
+      decodeSyncCommandTarget({
+        config: { ...webdav('Mismatch'), schemaVersion: 1, revision: 2 },
+        expectedRevision: 1,
+      }),
+    ).toThrow('does not match expectedRevision');
   });
 
   it('preserves additive __proto__ data without mutating the clone prototype', () => {
-    const source = JSON.parse(JSON.stringify({
-      config: webdav('Prototype-safe'),
-      expectedRevision: null,
-    })) as { config: Record<string, unknown>; expectedRevision: null };
+    const source = JSON.parse(
+      JSON.stringify({
+        config: webdav('Prototype-safe'),
+        expectedRevision: null,
+      }),
+    ) as { config: Record<string, unknown>; expectedRevision: null };
     Object.defineProperty(source.config, '__proto__', {
       value: { polluted: true },
       enumerable: true,
@@ -214,8 +245,9 @@ describe('sync configuration codec and store', () => {
 
     expect(Object.getPrototypeOf(target.config)).toBe(Object.prototype);
     expect(Object.prototype.hasOwnProperty.call(target.config, '__proto__')).toBe(true);
-    expect((target.config as SyncConfig & { __proto__: { polluted: boolean } }).__proto__)
-      .toEqual({ polluted: true });
+    expect((target.config as SyncConfig & { __proto__: { polluted: boolean } }).__proto__).toEqual({
+      polluted: true,
+    });
     expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
   });
 
@@ -296,10 +328,14 @@ describe('sync configuration codec and store', () => {
 
   it('decodes and validates disconnect payloads', () => {
     expect(decodeSyncDisconnectPayload({ expectedRevision: 4 })).toEqual({ expectedRevision: 4 });
-    expect(decodeSyncDisconnectPayload({ expectedRevision: null })).toEqual({ expectedRevision: null });
+    expect(decodeSyncDisconnectPayload({ expectedRevision: null })).toEqual({
+      expectedRevision: null,
+    });
     expect(() => decodeSyncDisconnectPayload({})).toThrow('expectedRevision is required');
     expect(() => decodeSyncDisconnectPayload({ expectedRevision: -1 })).toThrow('expectedRevision');
-    expect(() => decodeSyncDisconnectPayload({ expectedRevision: 1, extra: true })).toThrow('unsupported field');
+    expect(() => decodeSyncDisconnectPayload({ expectedRevision: 1, extra: true })).toThrow(
+      'unsupported field',
+    );
   });
 });
 
@@ -314,9 +350,7 @@ function webdav(remotePath: string): Extract<SyncConfig, { provider: 'webdav' }>
   };
 }
 
-function requireWebdav(
-  config: SyncConfig,
-): Extract<SyncConfig, { provider: 'webdav' }> {
+function requireWebdav(config: SyncConfig): Extract<SyncConfig, { provider: 'webdav' }> {
   if (config.provider !== 'webdav') throw new Error('Expected WebDAV sync config');
   return config;
 }
@@ -346,7 +380,8 @@ class MemorySyncConfigStorage implements SyncConfigStoragePort {
 
   async write(value: VersionedSyncConfig) {
     this.writes += 1;
-    if (this.failBeforeWrites.has(this.writes)) throw new Error('Injected sync config write failure');
+    if (this.failBeforeWrites.has(this.writes))
+      throw new Error('Injected sync config write failure');
     this.present = true;
     this.value = clone(value);
     if (this.commitThenFailWrites.has(this.writes)) {
@@ -356,7 +391,8 @@ class MemorySyncConfigStorage implements SyncConfigStoragePort {
 
   async remove() {
     this.removes += 1;
-    if (this.failBeforeRemoves.has(this.removes)) throw new Error('Injected sync config remove failure');
+    if (this.failBeforeRemoves.has(this.removes))
+      throw new Error('Injected sync config remove failure');
     this.present = false;
     this.value = undefined;
     if (this.commitThenFailRemoves.has(this.removes)) {

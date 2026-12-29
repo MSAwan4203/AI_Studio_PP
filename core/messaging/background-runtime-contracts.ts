@@ -5,16 +5,8 @@ import type {
   AutomationStatus,
   AutomationUpdateInput,
 } from '../automation/types';
-import type {
-  MessageAction,
-  SyncConfig,
-  SyncCounts,
-  SyncDisconnectResult,
-} from '../types';
-import type {
-  UsageSummary,
-  UsageTurnRecord,
-} from '../usage/types';
+import type { MessageAction, SyncConfig, SyncCounts, SyncDisconnectResult } from '../types';
+import type { UsageSummary, UsageTurnRecord } from '../usage/types';
 import type { ScenarioRuntimeRequest } from '../scenario/runtime-request-codec';
 import type { ScenarioConfig } from '../types';
 
@@ -86,7 +78,7 @@ export interface BackgroundRuntimeCommandContracts {
   };
   SYNC_AUTHORIZE: {
     request: DeclaredRuntimeRequest<'SYNC_AUTHORIZE'>;
-    response: ({ ok: true; refreshToken: string; revision: number }) | SyncRuntimeErrorResponse;
+    response: { ok: true; refreshToken: string; revision: number } | SyncRuntimeErrorResponse;
   };
   WEBDAV_UPLOAD_LOCAL: {
     request: DeclaredRuntimeRequest<'WEBDAV_UPLOAD_LOCAL'>;

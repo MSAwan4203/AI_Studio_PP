@@ -1,12 +1,13 @@
-import { buildAttachmentManifest, collectAttachmentIds, normalizeDeepSeekFileMetadata } from './attachments';
+import {
+  buildAttachmentManifest,
+  collectAttachmentIds,
+  normalizeDeepSeekFileMetadata,
+} from './attachments';
 import { createConversationExportHtmlArtifact } from './artifact-html';
 import { createConversationExportMarkdownArtifact } from './artifact-markdown';
 import { createConversationExportPdfArtifact } from './artifact-pdf';
 import { createConversationImageManifestArtifact } from './secondary-artifacts';
-import {
-  normalizeConversationExportRequest,
-  validateConversationExport,
-} from './schema';
+import { normalizeConversationExportRequest, validateConversationExport } from './schema';
 import { sanitizeConversationExport } from './sanitize';
 import { applyConversationExportContentScope } from './scope';
 import {
@@ -17,10 +18,7 @@ import {
   type ConversationExportProgress,
   type ConversationExportRequest,
 } from './types';
-import {
-  type DeepSeekSessionSummary,
-  normalizeDeepSeekHistory,
-} from './normalize';
+import { type DeepSeekSessionSummary, normalizeDeepSeekHistory } from './normalize';
 
 export interface ConversationExportTransport {
   listSessions(input: {
@@ -52,7 +50,9 @@ export interface RunConversationExportInput {
   onProgress?: (progress: ConversationExportProgress) => void | Promise<void>;
 }
 
-export async function runConversationExport(input: RunConversationExportInput): Promise<ConversationExport> {
+export async function runConversationExport(
+  input: RunConversationExportInput,
+): Promise<ConversationExport> {
   const request = normalizeConversationExportRequest(input.request);
   const now = input.now ?? (() => new Date());
   const startedAt = now().toISOString();
@@ -68,40 +68,73 @@ export async function runConversationExport(input: RunConversationExportInput): 
 
   for (const [index, session] of sessionSummaries.entries()) {
     assertNotCancelled(input.signal);
-    await report(input, 'fetching_history', 'running', index + 1, sessionSummaries.length, `读取会话 ${index + 1}/${sessionSummaries.length}`);
+    await report(
+      input,
+      'fetching_history',
+      'running',
+      index + 1,
+      sessionSummaries.length,
+      `读取会话 ${index + 1}/${sessionSummaries.length}`,
+    );
     try {
-      const rawHistory = await input.transport.fetchHistory({ session, includeRaw, signal: input.signal });
+      const rawHistory = await input.transport.fetchHistory({
+        session,
+        includeRaw,
+        signal: input.signal,
+      });
       assertNotCancelled(input.signal);
       sessions.push(normalizeDeepSeekHistory(session, rawHistory, { includeRaw }));
     } catch (error) {
       rethrowCancellation(error, input.signal);
-      failures.push(toFailure(error, {
-        code: 'session_history_failed',
-        sessionId: session.id,
-        retryable: true,
-      }));
+      failures.push(
+        toFailure(error, {
+          code: 'session_history_failed',
+          sessionId: session.id,
+          retryable: true,
+        }),
+      );
     }
   }
 
   const metadataById = new Map();
   const attachmentIds = request.includeAttachmentMetadata ? collectAttachmentIds(sessions) : [];
   if (attachmentIds.length > 0) {
-    await report(input, 'fetching_attachments', 'running', 0, attachmentIds.length, '读取附件元数据');
+    await report(
+      input,
+      'fetching_attachments',
+      'running',
+      0,
+      attachmentIds.length,
+      '读取附件元数据',
+    );
     try {
-      const rawFiles = await input.transport.fetchFiles({ fileIds: attachmentIds, includeRaw, signal: input.signal });
+      const rawFiles = await input.transport.fetchFiles({
+        fileIds: attachmentIds,
+        includeRaw,
+        signal: input.signal,
+      });
       assertNotCancelled(input.signal);
       for (const rawFile of rawFiles) {
         assertNotCancelled(input.signal);
         const attachment = normalizeDeepSeekFileMetadata(rawFile, includeRaw);
         if (attachment) metadataById.set(attachment.id, attachment);
       }
-      await report(input, 'fetching_attachments', 'running', attachmentIds.length, attachmentIds.length, '附件元数据读取完成');
+      await report(
+        input,
+        'fetching_attachments',
+        'running',
+        attachmentIds.length,
+        attachmentIds.length,
+        '附件元数据读取完成',
+      );
     } catch (error) {
       rethrowCancellation(error, input.signal);
-      failures.push(toFailure(error, {
-        code: 'attachment_metadata_failed',
-        retryable: true,
-      }));
+      failures.push(
+        toFailure(error, {
+          code: 'attachment_metadata_failed',
+          retryable: true,
+        }),
+      );
     }
   }
 
@@ -110,7 +143,9 @@ export async function runConversationExport(input: RunConversationExportInput): 
     : [];
   const completedAt = now().toISOString();
   const messageCount = sessions.reduce((total, session) => total + session.messages.length, 0);
-  const failedSessionCount = failures.filter((failure) => failure.code === 'session_history_failed').length;
+  const failedSessionCount = failures.filter(
+    (failure) => failure.code === 'session_history_failed',
+  ).length;
 
   const exportData: ConversationExport = {
     schemaVersion: CONVERSATION_EXPORT_SCHEMA_VERSION,
@@ -140,7 +175,8 @@ export async function runConversationExport(input: RunConversationExportInput): 
     failures,
   };
 
-  const modeExport = request.mode === 'sanitized' ? sanitizeConversationExport(exportData) : exportData;
+  const modeExport =
+    request.mode === 'sanitized' ? sanitizeConversationExport(exportData) : exportData;
   // Apply the requested range after sanitization and before the returned stats
   // are validated/observed by the background coordinator. This makes
   // projected-empty current-session exports fail visibly and keeps the response
@@ -160,7 +196,14 @@ async function getSessionSummaries(
   includeRaw: boolean,
 ): Promise<DeepSeekSessionSummary[]> {
   if (request.sessionIds?.length) {
-    await report(input, 'listing_sessions', 'running', 0, request.sessionIds.length, '读取当前会话');
+    await report(
+      input,
+      'listing_sessions',
+      'running',
+      0,
+      request.sessionIds.length,
+      '读取当前会话',
+    );
     return request.sessionIds.map((id) => ({
       id,
       title: '当前对话',
@@ -182,8 +225,13 @@ async function getSessionSummaries(
   });
 }
 
-export function buildConversationExportArtifacts(exportData: ConversationExport): ConversationExportArtifact[] {
-  const scopedData = applyConversationExportContentScope(exportData, exportData.request.contentScope);
+export function buildConversationExportArtifacts(
+  exportData: ConversationExport,
+): ConversationExportArtifact[] {
+  const scopedData = applyConversationExportContentScope(
+    exportData,
+    exportData.request.contentScope,
+  );
   const artifacts: ConversationExportArtifact[] = [];
   for (const format of scopedData.request.formats) {
     artifacts.push(createConversationExportArtifact(scopedData, format));
@@ -195,7 +243,10 @@ export async function buildConversationExportArtifactsCancellable(
   exportData: ConversationExport,
   signal?: AbortSignal,
 ): Promise<ConversationExportArtifact[]> {
-  const scopedData = applyConversationExportContentScope(exportData, exportData.request.contentScope);
+  const scopedData = applyConversationExportContentScope(
+    exportData,
+    exportData.request.contentScope,
+  );
   const artifacts: ConversationExportArtifact[] = [];
   for (const format of scopedData.request.formats) {
     await yieldToRuntime();
@@ -257,7 +308,12 @@ function toFailure(
   error: unknown,
   fallback: { code: string; sessionId?: string; endpoint?: string; retryable: boolean },
 ): ConversationExportFailure {
-  const value = error as { code?: unknown; endpoint?: unknown; retryable?: unknown; message?: unknown };
+  const value = error as {
+    code?: unknown;
+    endpoint?: unknown;
+    retryable?: unknown;
+    message?: unknown;
+  };
   return {
     code: typeof value?.code === 'string' ? value.code : fallback.code,
     message: error instanceof Error ? error.message : String(error),

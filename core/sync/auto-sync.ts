@@ -29,23 +29,27 @@ export function normalizeAutoSyncSettings(raw: unknown): AutoSyncSettings {
     return { ...DEFAULT_AUTO_SYNC_SETTINGS };
   }
   const obj = raw as Record<string, unknown>;
-  const intervalRaw = typeof obj.intervalMinutes === 'number' && Number.isFinite(obj.intervalMinutes)
-    ? Math.round(obj.intervalMinutes)
-    : DEFAULT_AUTO_SYNC_INTERVAL_MINUTES;
-  const debounceRaw = typeof obj.debounceMs === 'number' && Number.isFinite(obj.debounceMs)
-    ? Math.round(obj.debounceMs)
-    : DEFAULT_AUTO_SYNC_DEBOUNCE_MS;
+  const intervalRaw =
+    typeof obj.intervalMinutes === 'number' && Number.isFinite(obj.intervalMinutes)
+      ? Math.round(obj.intervalMinutes)
+      : DEFAULT_AUTO_SYNC_INTERVAL_MINUTES;
+  const debounceRaw =
+    typeof obj.debounceMs === 'number' && Number.isFinite(obj.debounceMs)
+      ? Math.round(obj.debounceMs)
+      : DEFAULT_AUTO_SYNC_DEBOUNCE_MS;
 
   return {
     enabled: typeof obj.enabled === 'boolean' ? obj.enabled : DEFAULT_AUTO_SYNC_SETTINGS.enabled,
     intervalMinutes: Math.min(240, Math.max(5, intervalRaw)),
     debounceMs: Math.min(120_000, Math.max(1_000, debounceRaw)),
-    lastAutoSyncAt: typeof obj.lastAutoSyncAt === 'number' && Number.isFinite(obj.lastAutoSyncAt)
-      ? obj.lastAutoSyncAt
-      : null,
-    lastAutoSyncError: typeof obj.lastAutoSyncError === 'string' && obj.lastAutoSyncError.trim().length > 0
-      ? obj.lastAutoSyncError.trim().slice(0, 300)
-      : null,
+    lastAutoSyncAt:
+      typeof obj.lastAutoSyncAt === 'number' && Number.isFinite(obj.lastAutoSyncAt)
+        ? obj.lastAutoSyncAt
+        : null,
+    lastAutoSyncError:
+      typeof obj.lastAutoSyncError === 'string' && obj.lastAutoSyncError.trim().length > 0
+        ? obj.lastAutoSyncError.trim().slice(0, 300)
+        : null,
   };
 }
 
@@ -81,7 +85,12 @@ export function getAutoSyncSettings(): Promise<AutoSyncSettings> {
 }
 
 export function updateAutoSyncSettings(
-  patch: Partial<Pick<AutoSyncSettings, 'enabled' | 'intervalMinutes' | 'debounceMs' | 'lastAutoSyncAt' | 'lastAutoSyncError'>>,
+  patch: Partial<
+    Pick<
+      AutoSyncSettings,
+      'enabled' | 'intervalMinutes' | 'debounceMs' | 'lastAutoSyncAt' | 'lastAutoSyncError'
+    >
+  >,
 ): Promise<AutoSyncSettings> {
   return autoSyncStoreQueue.run(async () => {
     const current = await readSettingsUnlocked();

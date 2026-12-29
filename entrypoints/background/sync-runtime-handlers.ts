@@ -12,40 +12,37 @@ import { defineBackgroundPayloadRuntimeCommandHandler } from './runtime-handler'
 
 export interface SyncRuntimeHandlerDependencies {
   coordinator: SyncOperationCoordinator;
-  notifyDownloadedState(
-    result: SyncDownloadResult,
-    context: RuntimeMessageContext,
-  ): Promise<void>;
+  notifyDownloadedState(result: SyncDownloadResult, context: RuntimeMessageContext): Promise<void>;
 }
 
 export function createSyncRuntimeHandlers(
   dependencies: SyncRuntimeHandlerDependencies,
 ): readonly RuntimeCommandHandler[] {
   return Object.freeze([
-    definePayloadlessRuntimeCommandHandler('GET_SYNC_CONFIG', () => (
-      dependencies.coordinator.getConfig()
-    )),
-    defineBackgroundPayloadRuntimeCommandHandler('SAVE_SYNC_CONFIG', (target) => (
-      runSyncCommand(() => dependencies.coordinator.save(target))
-    )),
-    defineBackgroundPayloadRuntimeCommandHandler('DISCONNECT_SYNC', ({ expectedRevision }) => (
-      runSyncCommand(() => dependencies.coordinator.disconnect(expectedRevision))
-    )),
-    defineBackgroundPayloadRuntimeCommandHandler('WEBDAV_TEST', (target) => (
-      runSyncCommand(() => dependencies.coordinator.test(target))
-    )),
-    defineBackgroundPayloadRuntimeCommandHandler('SYNC_AUTHORIZE', (target) => (
-      runSyncCommand(() => dependencies.coordinator.authorize(target))
-    )),
-    defineBackgroundPayloadRuntimeCommandHandler('WEBDAV_UPLOAD_LOCAL', (target) => (
-      runSyncCommand(() => dependencies.coordinator.upload(target))
-    )),
-    defineBackgroundPayloadRuntimeCommandHandler(
-      'WEBDAV_DOWNLOAD_REMOTE',
-      (target, context) => runSyncCommand(() => dependencies.coordinator.download(
-        target,
-        (result) => dependencies.notifyDownloadedState(result, context),
-      )),
+    definePayloadlessRuntimeCommandHandler('GET_SYNC_CONFIG', () =>
+      dependencies.coordinator.getConfig(),
+    ),
+    defineBackgroundPayloadRuntimeCommandHandler('SAVE_SYNC_CONFIG', (target) =>
+      runSyncCommand(() => dependencies.coordinator.save(target)),
+    ),
+    defineBackgroundPayloadRuntimeCommandHandler('DISCONNECT_SYNC', ({ expectedRevision }) =>
+      runSyncCommand(() => dependencies.coordinator.disconnect(expectedRevision)),
+    ),
+    defineBackgroundPayloadRuntimeCommandHandler('WEBDAV_TEST', (target) =>
+      runSyncCommand(() => dependencies.coordinator.test(target)),
+    ),
+    defineBackgroundPayloadRuntimeCommandHandler('SYNC_AUTHORIZE', (target) =>
+      runSyncCommand(() => dependencies.coordinator.authorize(target)),
+    ),
+    defineBackgroundPayloadRuntimeCommandHandler('WEBDAV_UPLOAD_LOCAL', (target) =>
+      runSyncCommand(() => dependencies.coordinator.upload(target)),
+    ),
+    defineBackgroundPayloadRuntimeCommandHandler('WEBDAV_DOWNLOAD_REMOTE', (target, context) =>
+      runSyncCommand(() =>
+        dependencies.coordinator.download(target, (result) =>
+          dependencies.notifyDownloadedState(result, context),
+        ),
+      ),
     ),
   ]);
 }

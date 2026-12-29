@@ -1,35 +1,17 @@
+import type { McpServerCreateInput, McpServerId, McpServerUpdateInput } from './mcp/types';
+import type { McpCapabilityExposureMode, McpCapabilitySettingsPatch } from './mcp/capability-types';
 import type {
-  McpServerCreateInput,
-  McpServerId,
-  McpServerUpdateInput,
-} from './mcp/types';
-import type {
-  McpCapabilityExposureMode,
-  McpCapabilitySettings,
-  McpCapabilitySettingsPatch,
-} from './mcp/capability-types';
-import type {
-  CurrentDeepSeekConversation,
   ProjectContextCreateInput,
-  ProjectContextState,
   ProjectContextUpdateInput,
   ProjectConversationInput,
 } from './project/types';
 import type { PromptInjectionSettings as PromptInjectionSettingsType } from './prompt/settings';
 import type { SkillAutoActivationSettings } from './skill/auto-activation-settings';
 import type { SandboxRunRequest as SandboxRunRequestType } from './sandbox/types';
-import type {
-  SavedItemInput,
-} from './saved-items/types';
-import type {
-  OfficialApiChatConfig as OfficialApiChatConfigType,
-} from './chat/official-api-config';
-import type {
-  MultimodalSettingsPatch as MultimodalSettingsPatchType,
-} from './multimodal/settings';
-import type {
-  MultimodalMediaAnalyzeRequest as MultimodalMediaAnalyzeRequestType,
-} from './multimodal/media';
+import type { SavedItemInput } from './saved-items/types';
+import type { OfficialApiChatConfig as OfficialApiChatConfigType } from './chat/official-api-config';
+import type { MultimodalSettingsPatch as MultimodalSettingsPatchType } from './multimodal/settings';
+import type { MultimodalMediaAnalyzeRequest as MultimodalMediaAnalyzeRequestType } from './multimodal/media';
 import type { VoiceSettings as VoiceSettingsType } from './voice/settings';
 import type {
   ToolCall as GenericToolCall,
@@ -239,7 +221,14 @@ export interface Memory {
 
 export type NewMemory = Omit<
   Memory,
-  'id' | 'syncId' | 'scope' | 'projectId' | 'createdAt' | 'updatedAt' | 'accessCount' | 'lastAccessedAt'
+  | 'id'
+  | 'syncId'
+  | 'scope'
+  | 'projectId'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'accessCount'
+  | 'lastAccessedAt'
 > & {
   syncId?: string;
   scope?: MemoryScope;
@@ -288,11 +277,7 @@ export interface SyncDisconnectPayload {
   expectedRevision: number | null;
 }
 
-export type SyncTokenRevocationStatus =
-  | 'not_applicable'
-  | 'revoked'
-  | 'failed'
-  | 'manual_required';
+export type SyncTokenRevocationStatus = 'not_applicable' | 'revoked' | 'failed' | 'manual_required';
 
 export interface SyncDisconnectResult {
   ok: true;
@@ -435,9 +420,7 @@ export interface GitHubSkillImportResult {
 }
 
 export type LocalSkillImportBlockCode =
-  | 'shell_host_update_required'
-  | 'shell_reader_unavailable'
-  | 'shell_discovery_failed';
+  'shell_host_update_required' | 'shell_reader_unavailable' | 'shell_discovery_failed';
 
 export interface LocalSkillImportBlock {
   code: LocalSkillImportBlockCode;
@@ -513,10 +496,19 @@ export interface SkillInvocation {
 
 export interface ToolCall extends GenericToolCall {}
 
-export interface ToolCardResult extends Pick<
-  GenericToolResult,
-  'ok' | 'summary' | 'detail' | 'output' | 'truncated' | 'error' | 'descriptorId' | 'provider' | 'name'
-> {}
+export interface ToolCardResult
+  extends Pick<
+    GenericToolResult,
+    | 'ok'
+    | 'summary'
+    | 'detail'
+    | 'output'
+    | 'truncated'
+    | 'error'
+    | 'descriptorId'
+    | 'provider'
+    | 'name'
+  > {}
 
 export interface ToolExecutionRecord {
   callId?: string;
@@ -609,13 +601,13 @@ export type MessageAction =
   | { type: 'GET_MCP_CAPABILITY_SETTINGS' }
   | { type: 'UPDATE_MCP_CAPABILITY_SETTINGS'; payload: McpCapabilitySettingsPatch }
   | {
-    type: 'SET_MCP_CAPABILITY_SERVER_EXPOSURE';
-    payload: {
-      serverId: McpServerId;
-      mode: McpCapabilityExposureMode;
-      pinnedDescriptorIds?: string[];
-    };
-  }
+      type: 'SET_MCP_CAPABILITY_SERVER_EXPOSURE';
+      payload: {
+        serverId: McpServerId;
+        mode: McpCapabilityExposureMode;
+        pinnedDescriptorIds?: string[];
+      };
+    }
   | { type: 'GET_MCP_SERVER'; payload: { id: McpServerId } }
   | { type: 'CREATE_MCP_SERVER'; payload: McpServerCreateInput }
   | { type: 'UPDATE_MCP_SERVER'; payload: { id: McpServerId; patch: McpServerUpdateInput } }
@@ -629,20 +621,23 @@ export type MessageAction =
   | { type: 'GET_TOOL_DESCRIPTORS' }
   | { type: 'REFRESH_TOOL_DESCRIPTORS' }
   | {
-    type: 'CREATE_TOOL_AUTHORIZATION';
-    payload: {
-      requestId: string;
-      trigger: 'manual_chat' | 'agent_run';
-      chatSessionId: string | null;
-      runId?: string;
-      descriptorIds?: string[];
-      toolIntent?: string;
-      /** Background-validated local-skill directory; page/model untrusted, written to grant by background after validation (Review #2) */
-      localSkillDir?: string;
-    };
-  }
+      type: 'CREATE_TOOL_AUTHORIZATION';
+      payload: {
+        requestId: string;
+        trigger: 'manual_chat' | 'agent_run';
+        chatSessionId: string | null;
+        runId?: string;
+        descriptorIds?: string[];
+        toolIntent?: string;
+        /** Background-validated local-skill directory; page/model untrusted, written to grant by background after validation (Review #2) */
+        localSkillDir?: string;
+      };
+    }
   | { type: 'CLOSE_TOOL_AUTHORIZATION'; payload: { authorizationId: string } }
-  | { type: 'APPEND_EXTERNAL_TOOL_PAYLOAD_CHUNK'; payload: { authorizationId: string; callId: string; invocationName: string; chunk: string } }
+  | {
+      type: 'APPEND_EXTERNAL_TOOL_PAYLOAD_CHUNK';
+      payload: { authorizationId: string; callId: string; invocationName: string; chunk: string };
+    }
   | { type: 'EXECUTE_TOOL_CALL'; payload: ToolCall & { authorizationId?: string } }
   | { type: 'RUN_ARTIFACT_CODE'; payload: SandboxRunRequestType }
   | { type: 'GET_TOOL_CALL_HISTORY'; payload?: { limit?: number } }
@@ -650,13 +645,22 @@ export type MessageAction =
   | { type: 'GET_PLATFORM_CAPABILITIES' }
   | { type: 'GET_PROJECT_CONTEXT_STATE' }
   | { type: 'CREATE_PROJECT_CONTEXT'; payload: ProjectContextCreateInput }
-  | { type: 'UPDATE_PROJECT_CONTEXT'; payload: { projectId: string; patch: ProjectContextUpdateInput } }
+  | {
+      type: 'UPDATE_PROJECT_CONTEXT';
+      payload: { projectId: string; patch: ProjectContextUpdateInput };
+    }
   | { type: 'DELETE_PROJECT_CONTEXT'; payload: { projectId: string } }
-  | { type: 'ADD_CONVERSATION_TO_PROJECT'; payload: { projectId: string; conversation: ProjectConversationInput } }
+  | {
+      type: 'ADD_CONVERSATION_TO_PROJECT';
+      payload: { projectId: string; conversation: ProjectConversationInput };
+    }
   | { type: 'REMOVE_CONVERSATION_FROM_PROJECT'; payload: { conversationId: string } }
   | { type: 'SET_PENDING_PROJECT_CONTEXT'; payload: { projectId: string | null } }
   | { type: 'GET_CURRENT_DEEPSEEK_CONVERSATION' }
-  | { type: 'GET_PROJECT_CONTEXT_FOR_CONVERSATION'; payload: { conversation: ProjectConversationInput; bindPendingProject?: boolean } }
+  | {
+      type: 'GET_PROJECT_CONTEXT_FOR_CONVERSATION';
+      payload: { conversation: ProjectConversationInput; bindPendingProject?: boolean };
+    }
   | { type: 'GET_ARTIFACT'; payload: { id: string } }
   | { type: 'GET_CONFIG' }
   | { type: 'GET_DEEPSEEK_THEME' }

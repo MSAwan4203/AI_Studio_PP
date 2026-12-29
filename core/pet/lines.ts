@@ -1,19 +1,7 @@
-import {
-  DEFAULT_LOCALE,
-  translateArray,
-  type LocaleArrayKey,
-  type SupportedLocale,
-} from '../i18n';
+import { DEFAULT_LOCALE, translateArray, type LocaleArrayKey, type SupportedLocale } from '../i18n';
 
 export type PetState =
-  | 'idle'
-  | 'thinking'
-  | 'speaking'
-  | 'working'
-  | 'confused'
-  | 'success'
-  | 'error'
-  | 'sleepy';
+  'idle' | 'thinking' | 'speaking' | 'working' | 'confused' | 'success' | 'error' | 'sleepy';
 
 const PET_LINE_KEYS: Record<PetState, LocaleArrayKey> = {
   thinking: 'pet.lines.thinking',

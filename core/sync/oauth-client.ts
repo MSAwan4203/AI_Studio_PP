@@ -1,8 +1,10 @@
-import { DEFAULT_LOCALE, translate, type LocaleMessageKey, type MessageParams } from '../i18n/background';
 import {
-  getCurrentSyncIdentityPort,
-  type SyncIdentityPort,
-} from './identity-port';
+  DEFAULT_LOCALE,
+  translate,
+  type LocaleMessageKey,
+  type MessageParams,
+} from '../i18n/background';
+import { getCurrentSyncIdentityPort, type SyncIdentityPort } from './identity-port';
 
 /**
  * Shared OAuth helpers for cloud-sync providers (Google Drive, OneDrive).
@@ -129,7 +131,11 @@ export async function getAccessToken(
   }
   if (cached) tokenCache.delete(cacheKey);
 
-  const body = new URLSearchParams({ ...tokenParams, refresh_token: refreshToken, grant_type: 'refresh_token' });
+  const body = new URLSearchParams({
+    ...tokenParams,
+    refresh_token: refreshToken,
+    grant_type: 'refresh_token',
+  });
   const res = await fetch(refreshUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -137,12 +143,14 @@ export async function getAccessToken(
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
-    throw new Error(t('background.sync.oauthRefreshFailed', {
-      status: res.status,
-      detail: detail ? `: ${detail}` : '',
-    }));
+    throw new Error(
+      t('background.sync.oauthRefreshFailed', {
+        status: res.status,
+        detail: detail ? `: ${detail}` : '',
+      }),
+    );
   }
-  const token = await res.json() as { access_token: string; expires_in: number };
+  const token = (await res.json()) as { access_token: string; expires_in: number };
   const entry: CachedToken = {
     accessToken: token.access_token,
     expiresAt: Date.now() + token.expires_in * 1000,
@@ -189,14 +197,20 @@ export async function authedFetch(
   const token = await getAccessToken(cacheKey, refreshToken, refreshUrl, refreshParams, t);
   const res = await fetch(input, {
     ...init,
-    headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${token}` },
+    headers: {
+      ...(init.headers as Record<string, string> | undefined),
+      Authorization: `Bearer ${token}`,
+    },
   });
   if (res.status === 401) {
     invalidateToken(cacheKey);
     const fresh = await getAccessToken(cacheKey, refreshToken, refreshUrl, refreshParams, t);
     return fetch(input, {
       ...init,
-      headers: { ...(init.headers as Record<string, string> | undefined), Authorization: `Bearer ${fresh}` },
+      headers: {
+        ...(init.headers as Record<string, string> | undefined),
+        Authorization: `Bearer ${fresh}`,
+      },
     });
   }
   return res;
@@ -218,12 +232,14 @@ export async function exchangeCodeForTokens(
   });
   if (!res.ok) {
     const detail = await res.text().catch(() => '');
-    throw new Error(t('background.sync.oauthTokenExchangeFailed', {
-      status: res.status,
-      detail: detail ? `: ${detail}` : '',
-    }));
+    throw new Error(
+      t('background.sync.oauthTokenExchangeFailed', {
+        status: res.status,
+        detail: detail ? `: ${detail}` : '',
+      }),
+    );
   }
-  const token = await res.json() as {
+  const token = (await res.json()) as {
     access_token: string;
     expires_in: number;
     refresh_token?: string;
