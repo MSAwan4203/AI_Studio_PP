@@ -1,3 +1,7 @@
+> **Historical Upstream Archive (`zhu1090093659/deepseek-pp`, Apache-2.0)**
+>
+> This document is preserved for historical reference from the upstream DeepSeek++ repository. It reviews the former DeepSeek web inline-agent UI on `chat.deepseek.com`, **not** the active AI Studio++ runtime on `aistudio.google.com`. For current architecture truth sources, see `AGENTS.md` and `docs/refactor-current-architecture.md`.
+
 # Inline Agent 运行面板 UI/UX 把关报告
 
 - 日期：2026-08-05

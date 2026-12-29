@@ -9,6 +9,7 @@ Protect `main` and require the `Quality gates` job from `.github/workflows/ci.ym
 before merge. The job runs:
 
 - GitHub Actions workflow lint via `actionlint`.
+- Truth-source documentation link and upstream-drift guard (`npm run verify:truth-sources`).
 - Production dependency audit: `npm audit --audit-level=high --omit=dev`.
 - Prompt contract freeze check.
 - TypeScript compile.

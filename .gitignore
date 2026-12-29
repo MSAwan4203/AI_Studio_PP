@@ -40,6 +40,8 @@ docs/archives/*
 !docs/archives/deepseek-official-conversation-export/**
 !docs/archives/better-deepseek-capability-adoption/
 !docs/archives/better-deepseek-capability-adoption/**
+!docs/archives/upstream-deepseek-inline-agent-analysis/
+!docs/archives/upstream-deepseek-inline-agent-analysis/**
 
 # Local-only secret config (kept on disk, never committed)
 firebase-applet-config.json

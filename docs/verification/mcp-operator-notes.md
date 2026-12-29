@@ -23,7 +23,7 @@ After source changes:
 1. Run the build command for the target browser.
 2. Open the browser extension management page.
 3. Reload the matching unpacked extension directory.
-4. Refresh existing `https://chat.deepseek.com/` tabs so the content and main-world scripts pick up the new bundle.
+4. Refresh existing `https://aistudio.google.com/` tabs so the content script picks up the new bundle.
 
 | Browser | Command | Reload target |
 |:--|:--|:--|

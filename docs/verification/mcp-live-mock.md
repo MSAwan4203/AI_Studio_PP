@@ -51,7 +51,7 @@ Observed result:
 Full DeepSeek UI verification requires a user browser profile with:
 
 - the matching unpacked build reloaded in the browser extension manager
-- an active authenticated `https://chat.deepseek.com/` session
+- an active authenticated `https://aistudio.google.com/` session
 - explicit host permission approval for the MCP server origin from the MCP sidepanel
 
 The CLI verification cannot grant browser extension host permissions or assert the user's DeepSeek login state. To reproduce manually:

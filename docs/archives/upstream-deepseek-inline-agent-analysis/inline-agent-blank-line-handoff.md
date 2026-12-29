@@ -1,3 +1,7 @@
+> **Historical Upstream Archive (`zhu1090093659/deepseek-pp`, Apache-2.0)**
+>
+> This document is preserved for historical reference from the upstream DeepSeek++ repository. It describes the former DeepSeek web inline-agent renderer and `chat.deepseek.com` fetch-interception pipeline, **not** the active AI Studio++ runtime on `aistudio.google.com`. For current architecture truth sources, see `AGENTS.md` and `docs/refactor-current-architecture.md`.
+
 # Inline Agent 空行渲染问题 — 任务交接文档
 
 > 状态：**✅ 已解决（2026-08-06，真实浏览器复现 + 修复 + 验证）**，本文件保留为排查记录。
