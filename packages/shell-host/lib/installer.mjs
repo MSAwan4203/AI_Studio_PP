@@ -75,7 +75,7 @@ export function parseArgs(argv) {
 }
 
 function printHelp() {
-  console.log(`DeepSeek++ Shell Native Host installer
+  console.log(`AI Studio++ Shell Native Host installer
 
 Usage:
   deepseek-pp-shell-host install --browser chrome --extension-id <extension-id>
@@ -164,7 +164,7 @@ function status(args) {
   const isReady = Boolean(manifest && missingRuntimeFiles.length === 0 && existsSync(manifest.path ?? wrapperPath));
   const logFile = detectLogFile(wrapperPath);
 
-  console.log('DeepSeek++ Shell Native Host status');
+  console.log('AI Studio++ Shell Native Host status');
   console.log(`Browser:      ${args.browser}`);
   console.log(`Host name:    ${HOST_NAME}`);
   console.log(`Install dir:  ${installDir}`);

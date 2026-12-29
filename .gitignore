@@ -11,8 +11,10 @@ node_modules
 .output
 .codegraph/
 .env
+.env.local
 .env.submit
 .env.chrome-web-store
+.aistudio-mcp-servers.json
 stats.html
 stats-*.json
 .wxt

@@ -38,8 +38,8 @@ export function loadDotEnvFile(envFilePath: string): void {
 }
 
 export function loadLocalBackendConfig(cwd: string = process.cwd()): LocalBackendConfig {
-  loadDotEnvFile(path.resolve(cwd, '.env'));
   loadDotEnvFile(path.resolve(cwd, '.env.local'));
+  loadDotEnvFile(path.resolve(cwd, '.env'));
 
   const rawPort = Number.parseInt(process.env.AISTUDIO_BACKEND_PORT ?? '', 10);
   const port = Number.isInteger(rawPort) && rawPort >= 1024 && rawPort <= 65535

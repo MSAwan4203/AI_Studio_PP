@@ -23,7 +23,7 @@
 ### Prerequisites
 
 - **Node.js 20+** and **npm**
-- **Google Chrome** or **Microsoft Edge** (desktop)
+- **Google Chrome**, **Microsoft Edge**, or **Mozilla Firefox** (desktop)
 
 ### 1. Install dependencies & configure environment
 
@@ -55,12 +55,18 @@ In a second terminal:
 npm run build:chrome
 ```
 
-*(For Microsoft Edge, you can also run `npm run build:edge` and load `dist/edge-mv3`.)*
+*(You can also build for Microsoft Edge with `npm run build:edge` -> `dist/edge-mv3`, for Mozilla Firefox MV3 with `npm run build:firefox` -> `dist/firefox-mv3`, build all targets with `npm run build:all`, or run `npm run dev:extension` for live extension development.)*
 
+**Chrome / Edge:**
 1. Open `chrome://extensions` in Chrome (or `edge://extensions` in Edge).
 2. Turn on **Developer mode** in the top-right corner.
-3. Click **Load unpacked** and select the `dist/chrome-mv3` folder inside this repository.
+3. Click **Load unpacked** and select the `dist/chrome-mv3` (or `dist/edge-mv3`) folder inside this repository.
 4. Pin **AI Studio++** to your toolbar and click its icon to open the Side Panel.
+
+**Firefox (MV3):**
+1. Open `about:debugging#/runtime/this-firefox` in Firefox.
+2. Click **Load Temporary Add-on...** and select `dist/firefox-mv3/manifest.json`.
+3. Open the **AI Studio++** sidebar from the toolbar icon or Firefox's sidebar switcher.
 
 ### 4. Pair once
 
@@ -114,48 +120,50 @@ When **Strict Read-Only Mode** is enabled on an MCP server:
 
 Servers you add through the UI are automatically saved to `.aistudio-mcp-servers.json` in your backend directory (or the path set in `AISTUDIO_MCP_SERVERS_FILE`) so they reconnect automatically whenever you restart `npm run backend`.
 
-You can also pre-populate `.aistudio-mcp-servers.json` directly:
+You can also pre-populate `.aistudio-mcp-servers.json` directly using the `{ "servers": [...] }` schema written by the backend (legacy top-level JSON arrays `[...]` are also accepted on load, and are rewritten to `{ "servers": [...] }` when saved from the UI):
 
 ```json
-[
-  {
-    "name": "github",
-    "transport": "http",
-    "url": "https://api.githubcopilot.com/mcp/",
-    "headers": {
-      "Authorization": "Bearer ghp_your_readonly_token"
+{
+  "servers": [
+    {
+      "name": "github",
+      "transport": "http",
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {
+        "Authorization": "Bearer ghp_your_readonly_token"
+      },
+      "readOnly": true
     },
-    "readOnly": true
-  },
-  {
-    "name": "sentry",
-    "transport": "http",
-    "url": "https://mcp.sentry.dev/mcp",
-    "headers": {
-      "Authorization": "Bearer sntrys_your_readonly_token"
+    {
+      "name": "sentry",
+      "transport": "http",
+      "url": "https://mcp.sentry.dev/mcp",
+      "headers": {
+        "Authorization": "Bearer sntrys_your_readonly_token"
+      },
+      "readOnly": true
     },
-    "readOnly": true
-  },
-  {
-    "name": "cloudflare",
-    "transport": "http",
-    "url": "https://docs.mcp.cloudflare.com/mcp",
-    "readOnly": true
-  },
-  {
-    "name": "my-custom-mcp",
-    "transport": "stdio",
-    "command": "npx",
-    "args": ["-y", "my-custom-mcp-package"],
-    "env": {
-      "MY_API_TOKEN": "readonly_token_here"
+    {
+      "name": "cloudflare",
+      "transport": "http",
+      "url": "https://docs.mcp.cloudflare.com/mcp",
+      "readOnly": true
     },
-    "readOnly": true
-  }
-]
+    {
+      "name": "my-custom-mcp",
+      "transport": "stdio",
+      "command": "npx",
+      "args": ["-y", "my-custom-mcp-package"],
+      "env": {
+        "MY_API_TOKEN": "readonly_token_here"
+      },
+      "readOnly": true
+    }
+  ]
+}
 ```
 
-> **Keep credentials private:** Never commit `.env` or `.aistudio-mcp-servers.json` to Git. Access tokens and headers stay on your local machine and are never returned to the browser UI.
+> **Keep credentials private:** Never commit `.env`, `.env.local`, `.aistudio-mcp-servers.json`, or `firebase-applet-config.json` to Git (all are listed in `.gitignore`). Access tokens and headers stay on your local machine and are never returned to the browser UI.
 
 ---
 
@@ -181,7 +189,7 @@ You can also pre-populate `.aistudio-mcp-servers.json` directly:
 AI Studio++ stores backups in a **private Google Drive app data folder** — it cannot see, edit, or delete your personal Drive files.
 
 - **Extension Side Panel (Memories, Skills, Presets, Projects & Saved Items):** Open **Settings → Data**, choose **Google Drive**, authorize your account, and leave **Auto-Sync to Google Drive** enabled. Any time a memory, skill, rule/preset, or project changes, AI Studio++ automatically backs it up in the background (and checks every 15 minutes).
-- **Local Workspace Console (Read-Only MCP Server Catalog):** Open the **Google Drive Sync** tab in the console (`http://localhost:3000`) and click **Sign in with Google**. Your non-secret MCP server definitions auto-sync whenever you add or remove a server, with API tokens and auth headers stripped locally so secrets never leave your machine. Manual overwrites, restores, and backup deletions always ask for explicit confirmation first.
+- **Local Workspace Console (Read-Only MCP Server Catalog):** Place your local Firebase web app config in `firebase-applet-config.json` in the repository root (`apiKey`, `authDomain`, `projectId`, `appId`, and optional `storageBucket`/`messagingSenderId` — gitignored so it stays local), then open the **Google Drive Sync** tab in the console (`http://localhost:3000`) and click **Sign in with Google**. Your non-secret MCP server definitions auto-sync whenever you add or remove a server, with API tokens and auth headers stripped locally so secrets never leave your machine. Manual overwrites, restores, and backup deletions always ask for explicit confirmation first.
 
 ---
 
@@ -200,8 +208,12 @@ AI Studio++ stores backups in a **private Google Drive app data folder** — it 
 | --- | --- |
 | `npm run backend` | Start the local companion backend (`127.0.0.1:3456`) |
 | `npm run dev` | Start the local Workspace Console + backend (`http://localhost:3000`) |
+| `npm run dev:extension` | Run WXT in live development mode for the browser extension |
 | `npm run build:chrome` | Build the Chrome MV3 extension (`dist/chrome-mv3`) |
 | `npm run build:edge` | Build the Edge MV3 extension (`dist/edge-mv3`) |
+| `npm run build:firefox` | Build the Firefox MV3 extension (`dist/firefox-mv3`) |
+| `npm run build:all` | Build Chrome, Edge, and Firefox MV3 extensions |
+| `npm run shell:install` | Run the Native Messaging Shell Host installer (`packages/shell-host`) |
 | `npm run compile` | Run TypeScript type checks |
 | `npm test` | Run automated tests |
 
@@ -214,7 +226,8 @@ AI Studio++ stores backups in a **private Google Drive app data folder** — it 
 ### How This Project Was Built
 
 - **Upstream Foundation:** Reuses and builds upon DeepSeek++'s WXT + React + TypeScript MV3 extension architecture, including persistent IndexedDB memories, Skills & slash-command workflows, prompt presets, project context, saved snippets, side panel UI, sandbox runner, and browser control capabilities.
-- **Rebuilt for Google AI Studio:** Replaced the target platform with a zero-click `aistudio.google.com` page integration, added a local Node.js companion backend (`packages/local-backend`) with a visual Workspace Console, integrated the `@google/genai` SDK, added 1-click **Strict Read-Only MCP** server presets (GitHub, Sentry, Cloudflare, and custom HTTP/stdio servers), added private Google Drive `appDataFolder` sync, and completely rebranded all visuals, icons, locales, and documentation for **AI Studio++**.
+- **Rebuilt for Google AI Studio:** Replaced the target platform with a zero-click `aistudio.google.com` page integration, added a local Node.js companion backend (`packages/local-backend`) with a visual Workspace Console, integrated the `@google/genai` SDK, added 1-click **Strict Read-Only MCP** server presets (GitHub, Sentry, Cloudflare, and custom HTTP/stdio servers), added private Google Drive `appDataFolder` sync, and rebranded the extension visuals, icons, locales, CLI headers, and documentation for **AI Studio++**.
+- **Compatibility Note:** Published npm package and native messaging identities (`deepseek-pp-shell-host` in `packages/shell-host` and `deepseek-pp-multimodal-mcp`) are intentionally preserved so existing installations, release workflows, and external native-host contracts remain compatible.
 
 See [NOTICE](NOTICE) for full Apache-2.0 attribution details. AI Studio++ is an independent open-source project and is not affiliated with Google or DeepSeek.
 

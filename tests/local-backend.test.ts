@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import {
   buildHealthPayload,
@@ -12,6 +12,10 @@ import {
   readJsonBody,
   sendJson,
 } from '../packages/local-backend/src/api-routes';
+import {
+  DEFAULT_LOCAL_BACKEND_PORT,
+  loadLocalBackendConfig,
+} from '../packages/local-backend/src/config';
 import { isMcpToolReadOnly, LocalMcpManager } from '../packages/local-backend/src/mcp-manager';
 import {
   isMainModuleUrl,
@@ -36,6 +40,103 @@ describe('main module detection', () => {
         'C:\\app\\other.ts',
       ),
     ).toBe(false);
+  });
+});
+
+describe('loadLocalBackendConfig', () => {
+  const managedEnvKeys = [
+    'GEMINI_API_KEY',
+    'AISTUDIO_BACKEND_PORT',
+    'AISTUDIO_BACKEND_TOKEN',
+    'AISTUDIO_SHELL_ROOT',
+    'AISTUDIO_MCP_SERVERS_FILE',
+    'AISTUDIO_ALLOWED_EXTENSION_IDS',
+  ] as const;
+
+  let savedEnv: Record<string, string | undefined>;
+  let tempDir: string;
+
+  beforeEach(() => {
+    savedEnv = {};
+    for (const key of managedEnvKeys) {
+      savedEnv[key] = process.env[key];
+      delete process.env[key];
+    }
+    tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-config-test-'));
+  });
+
+  afterEach(() => {
+    for (const key of managedEnvKeys) {
+      if (savedEnv[key] === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = savedEnv[key];
+      }
+    }
+    rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('lets process.env override .env.local and lets .env.local override .env', () => {
+    writeFileSync(
+      join(tempDir, '.env'),
+      [
+        'AISTUDIO_BACKEND_PORT=4001',
+        'AISTUDIO_BACKEND_TOKEN=from-dotenv',
+        'AISTUDIO_ALLOWED_EXTENSION_IDS=ext-from-dotenv',
+      ].join('\n'),
+      'utf8',
+    );
+    writeFileSync(
+      join(tempDir, '.env.local'),
+      [
+        'AISTUDIO_BACKEND_PORT=4002',
+        'AISTUDIO_BACKEND_TOKEN=from-dotenv-local',
+      ].join('\n'),
+      'utf8',
+    );
+    process.env.AISTUDIO_BACKEND_TOKEN = 'from-process-env';
+
+    const config = loadLocalBackendConfig(tempDir);
+    expect(config.authToken).toBe('from-process-env');
+    expect(config.authTokenGenerated).toBe(false);
+    expect(config.port).toBe(4002);
+    expect([...config.allowedExtensionIds]).toEqual(['ext-from-dotenv']);
+  });
+
+  it('allows empty values in .env.local to fall back to non-empty values in .env', () => {
+    writeFileSync(
+      join(tempDir, '.env'),
+      'AISTUDIO_BACKEND_TOKEN=fallback-token\nAISTUDIO_BACKEND_PORT=4123\n',
+      'utf8',
+    );
+    writeFileSync(
+      join(tempDir, '.env.local'),
+      'AISTUDIO_BACKEND_TOKEN=\nAISTUDIO_BACKEND_PORT=\n',
+      'utf8',
+    );
+
+    const config = loadLocalBackendConfig(tempDir);
+    expect(config.authToken).toBe('fallback-token');
+    expect(config.port).toBe(4123);
+  });
+
+  it('falls back to port 3456 for invalid AISTUDIO_BACKEND_PORT values and accepts 1024-65535', () => {
+    for (const invalidPort of ['0', '80', '1023', '65536', 'abc', '']) {
+      process.env.AISTUDIO_BACKEND_PORT = invalidPort;
+      expect(loadLocalBackendConfig(tempDir).port).toBe(DEFAULT_LOCAL_BACKEND_PORT);
+    }
+
+    process.env.AISTUDIO_BACKEND_PORT = '1024';
+    expect(loadLocalBackendConfig(tempDir).port).toBe(1024);
+
+    process.env.AISTUDIO_BACKEND_PORT = '65535';
+    expect(loadLocalBackendConfig(tempDir).port).toBe(65535);
+  });
+
+  it('resolves blank AISTUDIO_MCP_SERVERS_FILE to .aistudio-mcp-servers.json in cwd', () => {
+    process.env.AISTUDIO_MCP_SERVERS_FILE = '   ';
+    const config = loadLocalBackendConfig(tempDir);
+    expect(config.mcpServersFile).toBe(resolve(tempDir, '.aistudio-mcp-servers.json'));
   });
 });
 
