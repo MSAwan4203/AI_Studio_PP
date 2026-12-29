@@ -76,8 +76,10 @@ export const content = {
       backgroundFailed: '后台工具执行失败',
     },
     missingResultDetail: '后台没有返回工具执行结果。请刷新当前 Google AI Studio 页面后重试。',
-    missingSandboxResultDetail: '沙箱工具没有返回执行结果。请重载 AI Studio++ 扩展并刷新当前 Google AI Studio 页面后重试；它不依赖 MCP 或 Shell Local。',
-    missingMcpResultDetail: '后台没有返回 MCP 工具执行结果。请刷新当前 Google AI Studio 页面后重试；如果仍失败，在 MCP 页重新测试 Shell Local。',
+    missingSandboxResultDetail:
+      '沙箱工具没有返回执行结果。请重载 AI Studio++ 扩展并刷新当前 Google AI Studio 页面后重试；它不依赖 MCP 或 Shell Local。',
+    missingMcpResultDetail:
+      '后台没有返回 MCP 工具执行结果。请刷新当前 Google AI Studio 页面后重试；如果仍失败，在 MCP 页重新测试 Shell Local。',
     invalidResultDetail: '后台返回的工具结果结构无效：{preview}',
   },
   agent: {
@@ -91,7 +93,8 @@ export const content = {
     starting: '启动中…',
     interrupted: '已中断',
     startFailed: 'Agent 启动失败，请重试',
-    budgetReached: 'AI Studio++ 已执行 {count} 轮自动工具续跑并暂停，避免把未完成任务伪装成最终答案。请发送“继续”让当前对话接着处理剩余工作。',
+    budgetReached:
+      'AI Studio++ 已执行 {count} 轮自动工具续跑并暂停，避免把未完成任务伪装成最终答案。请发送“继续”让当前对话接着处理剩余工作。',
     error: '执行出错',
     process: '过程',
     tools: '工具调用',
@@ -107,7 +110,8 @@ export const content = {
     codeRunning: '运行中…',
     codeRunFailed: '运行失败',
     codeRunnerUnavailable: '代码运行器不可用',
-    concurrencyGuard: 'Agent 正在执行中，已忽略此消息触发的重复任务。如需中断，请点击 Agent 面板的「停止」。',
+    concurrencyGuard:
+      'Agent 正在执行中，已忽略此消息触发的重复任务。如需中断，请点击 Agent 面板的「停止」。',
   },
   permission: {
     webFetch: 'AI Studio++ 需要访问 {origin} 的权限以获取该页面内容',
@@ -119,7 +123,8 @@ export const content = {
     hint: '↑↓ 导航 · Enter 选择 · Esc 关闭',
   },
   tokenSpeed: {
-    title: '累计 Token：{tokens}；Token 输出速度：{speed}{idle}。Token 来源：{tokenSource}；速度来源：{speedSource}',
+    title:
+      '累计 Token：{tokens}；Token 输出速度：{speed}{idle}。Token 来源：{tokenSource}；速度来源：{speedSource}',
     idleSuffix: '（空闲）',
     sourceServer: '服务端',
     sourceEstimated: '本地估算',

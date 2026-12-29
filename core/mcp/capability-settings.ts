@@ -24,8 +24,7 @@ const MAX_ADAPTIVE_PROMPT_BYTES = 256_000;
 const capabilitySettingsOperations = createSerialOperationQueue();
 
 export type McpCapabilitySettingsErrorCode =
-  | 'mcp_capability_settings_corrupt'
-  | 'mcp_capability_settings_version_unsupported';
+  'mcp_capability_settings_corrupt' | 'mcp_capability_settings_version_unsupported';
 
 export class McpCapabilitySettingsError extends Error {
   constructor(
@@ -53,14 +52,20 @@ export function decodeMcpCapabilitySettings(raw: unknown): McpCapabilitySettings
   const value = requireRecord(raw, '$');
   if (value.version !== MCP_CAPABILITY_SETTINGS_VERSION) {
     throw new McpCapabilitySettingsError(
-      typeof value.version === 'number' && Number.isInteger(value.version) && value.version > MCP_CAPABILITY_SETTINGS_VERSION
+      typeof value.version === 'number' &&
+        Number.isInteger(value.version) &&
+        value.version > MCP_CAPABILITY_SETTINGS_VERSION
         ? 'mcp_capability_settings_version_unsupported'
         : 'mcp_capability_settings_corrupt',
       '$.version',
       `Unsupported MCP capability settings version: ${String(value.version)}.`,
     );
   }
-  assertOnlyKeys(value, ['version', 'adaptiveMaxDirectTools', 'adaptiveMaxPromptBytes', 'servers'], '$');
+  assertOnlyKeys(
+    value,
+    ['version', 'adaptiveMaxDirectTools', 'adaptiveMaxPromptBytes', 'servers'],
+    '$',
+  );
   const adaptiveMaxDirectTools = boundedInteger(
     value.adaptiveMaxDirectTools,
     '$.adaptiveMaxDirectTools',
@@ -76,7 +81,8 @@ export function decodeMcpCapabilitySettings(raw: unknown): McpCapabilitySettings
   const servers = requireRecord(value.servers, '$.servers');
   const decodedServers: Record<string, McpCapabilityServerSettings> = {};
   for (const [serverId, rawSettings] of Object.entries(servers)) {
-    if (!isIdentity(serverId)) fail(`$.servers.${serverId}`, 'MCP server id must be a non-empty string.');
+    if (!isIdentity(serverId))
+      fail(`$.servers.${serverId}`, 'MCP server id must be a non-empty string.');
     decodedServers[serverId] = decodeServerSettings(rawSettings, `$.servers.${serverId}`);
   }
   return {
@@ -87,7 +93,9 @@ export function decodeMcpCapabilitySettings(raw: unknown): McpCapabilitySettings
   };
 }
 
-export function encodeMcpCapabilitySettings(settings: McpCapabilitySettings): McpCapabilitySettings {
+export function encodeMcpCapabilitySettings(
+  settings: McpCapabilitySettings,
+): McpCapabilitySettings {
   return decodeMcpCapabilitySettings(settings);
 }
 
@@ -123,10 +131,13 @@ export async function setMcpCapabilityServerExposure(input: {
     const serverId = requireIdentity(input.serverId, 'serverId');
     const current = await readSettings();
     const previous = current.servers[serverId];
-    const nextServer = decodeServerSettings({
-      mode: input.mode,
-      pinnedDescriptorIds: input.pinnedDescriptorIds ?? previous?.pinnedDescriptorIds ?? [],
-    }, '$.servers[mutation]');
+    const nextServer = decodeServerSettings(
+      {
+        mode: input.mode,
+        pinnedDescriptorIds: input.pinnedDescriptorIds ?? previous?.pinnedDescriptorIds ?? [],
+      },
+      '$.servers[mutation]',
+    );
     const servers = { ...current.servers, [serverId]: nextServer };
     const next = { ...current, servers };
     await writeSettings(next);
@@ -145,7 +156,10 @@ export function getMcpCapabilityServerSettings(
 }
 
 async function readSettings(): Promise<McpCapabilitySettings> {
-  const data = await chrome.storage.local.get(MCP_CAPABILITY_SETTINGS_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(MCP_CAPABILITY_SETTINGS_STORAGE_KEY)) as Record<
+    string,
+    unknown
+  >;
   return decodeMcpCapabilitySettings(data[MCP_CAPABILITY_SETTINGS_STORAGE_KEY]);
 }
 
@@ -161,8 +175,10 @@ function decodeServerSettings(value: unknown, path: string): McpCapabilityServer
   if (!(MCP_CAPABILITY_EXPOSURE_MODES as readonly string[]).includes(String(settings.mode))) {
     fail(`${path}.mode`, 'Unsupported MCP capability exposure mode.');
   }
-  const pinnedDescriptorIds = requireArray(settings.pinnedDescriptorIds, `${path}.pinnedDescriptorIds`)
-    .map((item, index) => requireIdentity(item, `${path}.pinnedDescriptorIds[${index}]`));
+  const pinnedDescriptorIds = requireArray(
+    settings.pinnedDescriptorIds,
+    `${path}.pinnedDescriptorIds`,
+  ).map((item, index) => requireIdentity(item, `${path}.pinnedDescriptorIds[${index}]`));
   if (new Set(pinnedDescriptorIds).size !== pinnedDescriptorIds.length) {
     fail(`${path}.pinnedDescriptorIds`, 'Pinned descriptor ids must be unique.');
   }
@@ -196,7 +212,11 @@ function requireArray(value: unknown, path: string): unknown[] {
   return value;
 }
 
-function assertOnlyKeys(value: Record<string, unknown>, allowed: readonly string[], path: string): void {
+function assertOnlyKeys(
+  value: Record<string, unknown>,
+  allowed: readonly string[],
+  path: string,
+): void {
   for (const key of Object.keys(value)) {
     if (!allowed.includes(key)) fail(`${path}.${key}`, 'Unexpected property.');
   }

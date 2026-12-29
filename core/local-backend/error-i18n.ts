@@ -37,10 +37,7 @@ export function translateLocalBackendErrorCode(
   }
 }
 
-export function localizeLocalBackendError(
-  error: unknown,
-  translate: BackgroundTranslator,
-): string {
+export function localizeLocalBackendError(error: unknown, translate: BackgroundTranslator): string {
   if (error instanceof LocalBackendClientError) {
     if (error.fromServer) return error.message;
     return translateLocalBackendErrorCode(error.code, translate, error.status);

@@ -55,13 +55,14 @@ function asPlainRecord(value: unknown): Record<string, unknown> {
 export function createLocalBackendRuntimeHandlers(
   dependencies: LocalBackendRuntimeHandlerDependencies,
 ): readonly RuntimeCommandHandler[] {
-  const t = (key: LocaleMessageKey, params?: MessageParams): string => (
-    dependencies.translate ? dependencies.translate(key, params) : translateBackground('en', key, params)
-  );
+  const t = (key: LocaleMessageKey, params?: MessageParams): string =>
+    dependencies.translate
+      ? dependencies.translate(key, params)
+      : translateBackground('en', key, params);
   return Object.freeze([
-    definePayloadlessRuntimeCommandHandler('GET_LOCAL_BACKEND_CONFIG', () => (
-      getLocalBackendConfig()
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_LOCAL_BACKEND_CONFIG', () =>
+      getLocalBackendConfig(),
+    ),
 
     defineRuntimeCommandHandler({
       type: 'SAVE_LOCAL_BACKEND_CONFIG',
@@ -100,7 +101,8 @@ export function createLocalBackendRuntimeHandlers(
           return { ok: false as const, error: t('background.localBackend.toolNameRequired') };
         }
         try {
-          const isLocalBackendTool = payload.name.startsWith('local_') || payload.name.startsWith('mcp_');
+          const isLocalBackendTool =
+            payload.name.startsWith('local_') || payload.name.startsWith('mcp_');
           if (isLocalBackendTool) {
             const config = await getLocalBackendConfig();
             const result = await executeLocalBackendTool(config, {
@@ -119,8 +121,8 @@ export function createLocalBackendRuntimeHandlers(
             source: { trigger: 'manual_chat' },
           });
           if (
-            extResult.ok
-            && (payload.name.startsWith('memory_') || payload.name === 'skill_draft_create')
+            extResult.ok &&
+            (payload.name.startsWith('memory_') || payload.name === 'skill_draft_create')
           ) {
             await dependencies.broadcastStateUpdate?.().catch(() => {});
           }
@@ -133,7 +135,7 @@ export function createLocalBackendRuntimeHandlers(
             detail: extResult.detail ?? '',
             output: extResult.output,
             truncated: extResult.truncated,
-            durationMs: extResult.durationMs ?? (Date.now() - startedAt),
+            durationMs: extResult.durationMs ?? Date.now() - startedAt,
           };
           return { ok: true as const, result: mapped };
         } catch (error) {
@@ -174,7 +176,8 @@ export function createLocalBackendRuntimeHandlers(
         return { id: typeof payload.id === 'string' ? payload.id.trim() : '' };
       },
       async handle(payload, context) {
-        if (!payload.id) return { ok: false as const, error: t('background.localBackend.serverIdRequired') };
+        if (!payload.id)
+          return { ok: false as const, error: t('background.localBackend.serverIdRequired') };
         try {
           const config = await getLocalBackendConfig();
           await removeLocalBackendMcpServer(config, payload.id);
@@ -200,7 +203,8 @@ export function createLocalBackendRuntimeHandlers(
         return { id: typeof payload.id === 'string' ? payload.id.trim() : '' };
       },
       async handle(payload, context) {
-        if (!payload.id) return { ok: false as const, error: t('background.localBackend.serverIdRequired') };
+        if (!payload.id)
+          return { ok: false as const, error: t('background.localBackend.serverIdRequired') };
         try {
           const config = await getLocalBackendConfig();
           const server = await refreshLocalBackendMcpServer(config, payload.id);
@@ -237,13 +241,15 @@ export function createLocalBackendRuntimeHandlers(
         const payload = asPlainRecord(message.payload);
         const approvedCalls = Array.isArray(payload.approvedCalls)
           ? payload.approvedCalls
-            .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
-            .map((item) => ({
-              callId: String(item.callId ?? ''),
-              name: String(item.name ?? ''),
-              arguments: asPlainRecord(item.arguments),
-            }))
-            .filter((item) => item.callId.length > 0 && item.name.length > 0)
+              .filter((item): item is Record<string, unknown> =>
+                Boolean(item && typeof item === 'object'),
+              )
+              .map((item) => ({
+                callId: String(item.callId ?? ''),
+                name: String(item.name ?? ''),
+                arguments: asPlainRecord(item.arguments),
+              }))
+              .filter((item) => item.callId.length > 0 && item.name.length > 0)
           : [];
         const deniedCallIds = Array.isArray(payload.deniedCallIds)
           ? payload.deniedCallIds.filter((id): id is string => typeof id === 'string')

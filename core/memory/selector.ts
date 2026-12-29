@@ -19,13 +19,13 @@ export function segmentText(text: string): string[] {
 
   const words = segmenter
     ? [...segmenter.segment(text)]
-      .filter((s) => s.isWordLike)
-      .map((s) => s.segment.toLowerCase())
-      .filter((w) => w.length > 1 && !STOP_WORDS.has(w))
+        .filter((s) => s.isWordLike)
+        .map((s) => s.segment.toLowerCase())
+        .filter((w) => w.length > 1 && !STOP_WORDS.has(w))
     : text
-      .toLowerCase()
-      .split(/[\s,，。！？；：、\-_/]+/)
-      .filter((w) => w.length > 1 && !STOP_WORDS.has(w));
+        .toLowerCase()
+        .split(/[\s,，。！？；：、\-_/]+/)
+        .filter((w) => w.length > 1 && !STOP_WORDS.has(w));
 
   if (segmentCache.size >= SEGMENT_CACHE_LIMIT) {
     const firstKey = segmentCache.keys().next().value;

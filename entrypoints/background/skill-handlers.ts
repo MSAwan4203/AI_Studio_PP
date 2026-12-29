@@ -15,9 +15,7 @@ import type {
   Skill,
   SkillImportSource,
 } from '../../core/types';
-import {
-  definePersistencePayloadRuntimeCommandHandler,
-} from './runtime-handler';
+import { definePersistencePayloadRuntimeCommandHandler } from './runtime-handler';
 
 export interface SkillRuntimeHandlerDependencies {
   getLocale(): SupportedLocale;
@@ -34,7 +32,10 @@ export interface SkillRuntimeHandlerDependencies {
   pickLocalSkillFolder(defaultPath?: string): Promise<string>;
   importLocalSkillSource(request: LocalSkillImportRequest): Promise<LocalSkillImportResponse>;
   updateLocalSkillSource(sourceId: string): Promise<LocalSkillImportResponse>;
-  relocateLocalSkillSource(sourceId: string, newRootPath: string): Promise<LocalSkillImportResponse>;
+  relocateLocalSkillSource(
+    sourceId: string,
+    newRootPath: string,
+  ): Promise<LocalSkillImportResponse>;
   checkGitHubSkillSourceUpdates(sourceId: string): Promise<GitHubSkillUpdatePreview>;
   updateGitHubSkillSource(sourceId: string): Promise<GitHubSkillImportResult>;
   deleteGitHubSkillSource(sourceId: string): Promise<void>;
@@ -45,18 +46,18 @@ export function createSkillRuntimeHandlers(
   dependencies: SkillRuntimeHandlerDependencies,
 ): readonly RuntimeCommandHandler[] {
   return Object.freeze([
-    definePayloadlessRuntimeCommandHandler('GET_SKILLS', () => (
-      dependencies.getAllSkills(dependencies.getLocale())
-    )),
-    definePayloadlessRuntimeCommandHandler('GET_SKILL_LIBRARY', () => (
-      dependencies.getSkillLibrary(dependencies.getLocale())
-    )),
-    definePayloadlessRuntimeCommandHandler('GET_SKILL_SOURCES', () => (
-      dependencies.getAllSkillSources()
-    )),
-    definePayloadlessRuntimeCommandHandler('GET_GITHUB_SKILL_SOURCES', async () => (
-      (await dependencies.getAllSkillSources()).filter((source) => source.provider === 'github')
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_SKILLS', () =>
+      dependencies.getAllSkills(dependencies.getLocale()),
+    ),
+    definePayloadlessRuntimeCommandHandler('GET_SKILL_LIBRARY', () =>
+      dependencies.getSkillLibrary(dependencies.getLocale()),
+    ),
+    definePayloadlessRuntimeCommandHandler('GET_SKILL_SOURCES', () =>
+      dependencies.getAllSkillSources(),
+    ),
+    definePayloadlessRuntimeCommandHandler('GET_GITHUB_SKILL_SOURCES', async () =>
+      (await dependencies.getAllSkillSources()).filter((source) => source.provider === 'github'),
+    ),
     definePersistencePayloadRuntimeCommandHandler('SAVE_SKILL', async (payload, context) => {
       const { skill, previousName } = splitSaveSkillPayload(payload);
       await dependencies.saveSkill(skill, previousName);
@@ -73,56 +74,80 @@ export function createSkillRuntimeHandlers(
       await dependencies.broadcastStateUpdate(context.tabId);
       return { ok: true as const };
     }),
-    definePersistencePayloadRuntimeCommandHandler('SET_SKILLS_ENABLED', async (payload, context) => {
-      await dependencies.setSkillsEnabled(payload.updates);
-      await dependencies.broadcastStateUpdate(context.tabId);
-      return { ok: true as const };
-    }),
-    definePersistencePayloadRuntimeCommandHandler('PREVIEW_GITHUB_SKILL_SOURCE', (payload) => (
-      dependencies.previewGitHubSkillSource(payload.url)
-    )),
-    definePersistencePayloadRuntimeCommandHandler('IMPORT_GITHUB_SKILL_SOURCE', async (request, context) => {
-      const result = await dependencies.importGitHubSkillSource(request);
-      await dependencies.broadcastStateUpdate(context.tabId);
-      return result;
-    }),
-    definePersistencePayloadRuntimeCommandHandler('PREVIEW_LOCAL_SKILL_SOURCE', (payload) => (
-      dependencies.previewLocalSkillSource(payload.rootPath)
-    )),
+    definePersistencePayloadRuntimeCommandHandler(
+      'SET_SKILLS_ENABLED',
+      async (payload, context) => {
+        await dependencies.setSkillsEnabled(payload.updates);
+        await dependencies.broadcastStateUpdate(context.tabId);
+        return { ok: true as const };
+      },
+    ),
+    definePersistencePayloadRuntimeCommandHandler('PREVIEW_GITHUB_SKILL_SOURCE', (payload) =>
+      dependencies.previewGitHubSkillSource(payload.url),
+    ),
+    definePersistencePayloadRuntimeCommandHandler(
+      'IMPORT_GITHUB_SKILL_SOURCE',
+      async (request, context) => {
+        const result = await dependencies.importGitHubSkillSource(request);
+        await dependencies.broadcastStateUpdate(context.tabId);
+        return result;
+      },
+    ),
+    definePersistencePayloadRuntimeCommandHandler('PREVIEW_LOCAL_SKILL_SOURCE', (payload) =>
+      dependencies.previewLocalSkillSource(payload.rootPath),
+    ),
     definePersistencePayloadRuntimeCommandHandler('PICK_LOCAL_SKILL_FOLDER', async (payload) => ({
       path: await dependencies.pickLocalSkillFolder(payload?.defaultPath),
     })),
-    definePersistencePayloadRuntimeCommandHandler('IMPORT_LOCAL_SKILL_SOURCE', async (request, context) => {
-      const result = await dependencies.importLocalSkillSource(request);
-      if (!result.ok) return result;
-      await dependencies.broadcastStateUpdate(context.tabId);
-      return result;
-    }),
-    definePersistencePayloadRuntimeCommandHandler('UPDATE_LOCAL_SKILL_SOURCE', async (payload, context) => {
-      const result = await dependencies.updateLocalSkillSource(payload.sourceId);
-      if (!result.ok) return result;
-      await dependencies.broadcastStateUpdate(context.tabId);
-      return result;
-    }),
-    definePersistencePayloadRuntimeCommandHandler('RELOCATE_LOCAL_SKILL_SOURCE', async (payload, context) => {
-      const result = await dependencies.relocateLocalSkillSource(payload.sourceId, payload.newRootPath);
-      if (!result.ok) return result;
-      await dependencies.broadcastStateUpdate(context.tabId);
-      return result;
-    }),
-    definePersistencePayloadRuntimeCommandHandler('CHECK_GITHUB_SKILL_SOURCE_UPDATES', (payload) => (
-      dependencies.checkGitHubSkillSourceUpdates(payload.sourceId)
-    )),
-    definePersistencePayloadRuntimeCommandHandler('UPDATE_GITHUB_SKILL_SOURCE', async (payload, context) => {
-      const result = await dependencies.updateGitHubSkillSource(payload.sourceId);
-      await dependencies.broadcastStateUpdate(context.tabId);
-      return result;
-    }),
-    definePersistencePayloadRuntimeCommandHandler('DELETE_GITHUB_SKILL_SOURCE', async (payload, context) => {
-      await dependencies.deleteGitHubSkillSource(payload.sourceId);
-      await dependencies.broadcastStateUpdate(context.tabId);
-      return { ok: true as const };
-    }),
+    definePersistencePayloadRuntimeCommandHandler(
+      'IMPORT_LOCAL_SKILL_SOURCE',
+      async (request, context) => {
+        const result = await dependencies.importLocalSkillSource(request);
+        if (!result.ok) return result;
+        await dependencies.broadcastStateUpdate(context.tabId);
+        return result;
+      },
+    ),
+    definePersistencePayloadRuntimeCommandHandler(
+      'UPDATE_LOCAL_SKILL_SOURCE',
+      async (payload, context) => {
+        const result = await dependencies.updateLocalSkillSource(payload.sourceId);
+        if (!result.ok) return result;
+        await dependencies.broadcastStateUpdate(context.tabId);
+        return result;
+      },
+    ),
+    definePersistencePayloadRuntimeCommandHandler(
+      'RELOCATE_LOCAL_SKILL_SOURCE',
+      async (payload, context) => {
+        const result = await dependencies.relocateLocalSkillSource(
+          payload.sourceId,
+          payload.newRootPath,
+        );
+        if (!result.ok) return result;
+        await dependencies.broadcastStateUpdate(context.tabId);
+        return result;
+      },
+    ),
+    definePersistencePayloadRuntimeCommandHandler('CHECK_GITHUB_SKILL_SOURCE_UPDATES', (payload) =>
+      dependencies.checkGitHubSkillSourceUpdates(payload.sourceId),
+    ),
+    definePersistencePayloadRuntimeCommandHandler(
+      'UPDATE_GITHUB_SKILL_SOURCE',
+      async (payload, context) => {
+        const result = await dependencies.updateGitHubSkillSource(payload.sourceId);
+        await dependencies.broadcastStateUpdate(context.tabId);
+        return result;
+      },
+    ),
+    definePersistencePayloadRuntimeCommandHandler(
+      'DELETE_GITHUB_SKILL_SOURCE',
+      async (payload, context) => {
+        await dependencies.deleteGitHubSkillSource(payload.sourceId);
+        await dependencies.broadcastStateUpdate(context.tabId);
+        return { ok: true as const };
+      },
+    ),
   ]);
 }
 

@@ -16,7 +16,8 @@ export const tool = {
     providerName: 'AI Studio++ Memory',
     saveTitle: '保存记忆',
     saveDescription: '保存一条新的长期记忆',
-    typeDescription: '记忆类型：user=身份角色偏好, feedback=行为纠正, topic=讨论要点, reference=外部资源链接',
+    typeDescription:
+      '记忆类型：user=身份角色偏好, feedback=行为纠正, topic=讨论要点, reference=外部资源链接',
     nameDescription: '简短标题',
     contentDescription: '要保存的内容',
     tagsDescription: '标签列表',
@@ -56,7 +57,8 @@ export const tool = {
     searchComplete: '搜索完成，找到 {count} 条结果',
     searchNoResults: '搜索无结果',
     searchFailed: '搜索失败',
-    permissionDenied: '扩展没有访问必应的权限。请完全移除扩展后重新加载 dist/chrome-mv3 目录，或在 chrome://extensions → AI Studio++ 详情中确认 cn.bing.com 已列入网站访问权限。',
+    permissionDenied:
+      '扩展没有访问必应的权限。请完全移除扩展后重新加载 dist/chrome-mv3 目录，或在 chrome://extensions → AI Studio++ 详情中确认 cn.bing.com 已列入网站访问权限。',
     noParseableResults: '未找到可解析搜索结果: {error}',
     searchFailedDetail: '搜索失败: {error}',
     emptyUrl: 'URL 不能为空',
@@ -73,15 +75,18 @@ export const tool = {
   },
   artifact: {
     createTitle: '创建可下载文件',
-    createDescription: '为用户创建可下载的 UTF-8 文本 artifact 或可运行代码 artifact。生成 HTML 时用它预览网页，生成 JavaScript、TypeScript 或 Python 时用它提供运行按钮。不要嵌入 Office、PDF、图片、压缩包等二进制或 Base64 数据；Shell 或 OfficeCLI 生成的文件应保留在本地路径并把路径告知用户。',
+    createDescription:
+      '为用户创建可下载的 UTF-8 文本 artifact 或可运行代码 artifact。生成 HTML 时用它预览网页，生成 JavaScript、TypeScript 或 Python 时用它提供运行按钮。不要嵌入 Office、PDF、图片、压缩包等二进制或 Base64 数据；Shell 或 OfficeCLI 生成的文件应保留在本地路径并把路径告知用户。',
     bundleTitle: '创建可下载项目包',
     bundleDescription: '把多个生成的文本文件打包为 ZIP。适合多文件项目和脚手架。',
     filenameDescription: '安全的相对文件名，例如 report.md 或 src/index.ts',
     bundleFilenameDescription: 'ZIP 文件名，例如 project.zip',
     contentDescription: '完整 UTF-8 文本内容；不得放入二进制或 Base64 文件数据',
     mimeTypeDescription: 'MIME 类型，例如 text/markdown 或 application/json',
-    previewModeDescription: 'artifact 展示方式：auto 自动推断，html 预览网页，code 显示运行按钮，none 仅下载。',
-    languageDescription: 'artifact 内容语言：html、javascript、typescript、python 或 text。未提供时根据文件名和 MIME 类型推断。',
+    previewModeDescription:
+      'artifact 展示方式：auto 自动推断，html 预览网页，code 显示运行按钮，none 仅下载。',
+    languageDescription:
+      'artifact 内容语言：html、javascript、typescript、python 或 text。未提供时根据文件名和 MIME 类型推断。',
     filesDescription: '要放入压缩包的文件。每项包含 path、content 和可选 mimeType。',
     failed: '生成文件失败',
     unsupported: '不支持的 artifact 工具',
@@ -110,7 +115,8 @@ export const tool = {
   },
   sandbox: {
     runTitle: '在浏览器沙箱中运行代码',
-    runDescription: '在隔离的扩展沙箱中执行 JavaScript、TypeScript、Python 或 HTML，不会在 Google AI Studio 页面里执行。',
+    runDescription:
+      '在隔离的扩展沙箱中执行 JavaScript、TypeScript、Python 或 HTML，不会在 Google AI Studio 页面里执行。',
     languageDescription: '运行语言：javascript、typescript、python 或 html',
     codeDescription: '要在隔离浏览器沙箱中执行的代码',
     inputDescription: '可选输入字符串，代码中可读取',
@@ -119,7 +125,8 @@ export const tool = {
     failed: '沙箱执行失败',
     invalidRequest: '沙箱请求无效',
     offscreenUnavailable: '浏览器沙箱不可用',
-    offscreenUnavailableDetail: '当前浏览器没有暴露隔离执行 JavaScript 和 TypeScript 所需的 MV3 offscreen API。',
+    offscreenUnavailableDetail:
+      '当前浏览器没有暴露隔离执行 JavaScript 和 TypeScript 所需的 MV3 offscreen API。',
     runtimeUnavailableDetail: '浏览器沙箱执行器只能从扩展 background runtime 调用。',
     pythonUnavailable: 'Python 沙箱不可用',
     pythonUnavailableDetail: '内置 Pyodide 运行时无法在隔离的浏览器沙箱中启动。',
@@ -162,11 +169,13 @@ export const tool = {
   mcpCapability: {
     providerName: 'MCP 能力目录',
     discoverTitle: '检索 MCP 能力目录',
-    discoverDescription: '按任务检索当前可用但未直接展示的 MCP 工具。先拿 capability，再调用或查看说明。',
+    discoverDescription:
+      '按任务检索当前可用但未直接展示的 MCP 工具。先拿 capability，再调用或查看说明。',
     describeTitle: '查看 MCP 能力说明',
     describeDescription: '使用 capability 查看一个 MCP 工具的完整说明和参数 Schema；不会执行工具。',
     invokeTitle: '调用已发现的 MCP 能力',
-    invokeDescription: '只能用 mcp_discover 返回的 capability 调用目标工具。不能传工具名或绕过授权。',
+    invokeDescription:
+      '只能用 mcp_discover 返回的 capability 调用目标工具。不能传工具名或绕过授权。',
     discoverQueryDescription: '要完成的任务或需要的工具能力。',
     discoverLimitDescription: '最多返回的候选数。',
     capabilityDescription: 'mcp_discover 返回的 capability。',
@@ -176,7 +185,8 @@ export const tool = {
   browser: {
     providerName: 'AI Studio++ 浏览器控制',
     navigateTitle: '打开网页',
-    navigateDescription: '默认在新标签页打开 URL；只有明确要替换当前受控标签页时才传 newTab=false。',
+    navigateDescription:
+      '默认在新标签页打开 URL；只有明确要替换当前受控标签页时才传 newTab=false。',
     goBackTitle: '后退',
     goBackDescription: '让受控标签页回到上一条浏览历史。',
     goForwardTitle: '前进',

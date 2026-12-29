@@ -38,7 +38,8 @@ export const background = {
     onedriveUploadFailed: '上传 {key} 失败 (HTTP {status})',
   },
   chat: {
-    continueWithToolResults: '[TOOL_RESULTS]\n{toolResults}\n[/TOOL_RESULTS]\n\n请根据上述工具执行结果继续回答。',
+    continueWithToolResults:
+      '[TOOL_RESULTS]\n{toolResults}\n[/TOOL_RESULTS]\n\n请根据上述工具执行结果继续回答。',
     maxToolSteps: '(达到最大工具调用步数，对话结束)',
     interrupted: '助手被中断，请重新发送你的消息。',
     turnAborted: '用户已中止当前对话轮次。',
@@ -48,7 +49,8 @@ export const background = {
   localBackend: {
     offlineOrUnpaired: '本地后端未运行或尚未配对。请先启动本地后端服务并在设置中完成配对。',
     pairingTokenMismatch: '配对令牌不匹配。请复制本地后端打印的令牌。',
-    pairingTokenMismatchSettings: '配对令牌不匹配。请将本地后端打印的令牌复制到 设置 -> 本地后端 中。',
+    pairingTokenMismatchSettings:
+      '配对令牌不匹配。请将本地后端打印的令牌复制到 设置 -> 本地后端 中。',
     missingGeminiApiKey: '本地后端的 .env 文件中未设置 GEMINI_API_KEY。',
     httpError: '本地后端返回 HTTP {status}。',
     unreachable: '无法连接到本地后端。',

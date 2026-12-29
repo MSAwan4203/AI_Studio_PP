@@ -7,24 +7,36 @@ export const prompt = {
   forceResponseLanguage: '## Response Language\nReply in {language}.',
   responseLanguageChinese: 'Simplified Chinese',
   responseLanguageEnglish: 'English',
-  skillUserInputWrapper: '{instructions}\n\n---\n\nThe following is the user input for this turn. Follow the instructions above when handling it:\n\n{userInput}',
+  skillUserInputWrapper:
+    '{instructions}\n\n---\n\nThe following is the user input for this turn. Follow the instructions above when handling it:\n\n{userInput}',
   localSkillSystemContextHeader: '## Local Skill Activated',
-  localSkillActivationDirective: 'Local Skill "{skillName}" has been auto-activated. Before taking any action, you MUST complete the following prerequisite steps; otherwise you are forbidden from starting the task: use the `local_file_read` tool to read the entire contents of {skillMdPath}; understand its SOP, tool boundaries, and constraints section by section. Only after reading and understanding that file may you strictly follow its instructions to execute the user\'s request; before that, do not call any business tool and do not begin work directly.',
+  localSkillActivationDirective:
+    'Local Skill "{skillName}" has been auto-activated. Before taking any action, you MUST complete the following prerequisite steps; otherwise you are forbidden from starting the task: use the `local_file_read` tool to read the entire contents of {skillMdPath}; understand its SOP, tool boundaries, and constraints section by section. Only after reading and understanding that file may you strictly follow its instructions to execute the user\'s request; before that, do not call any business tool and do not begin work directly.',
   inlineAgent: {
-    continuationIntro: 'These are the tool results just executed for the tool-continuation task. Continue like a real agent, using the original task and these tool results to move the work forward.',
-    continuationEnough: 'If the results are enough, output the final answer. Only call more tools when more information, verification, or file changes are truly needed.',
-    continuationNoPseudo: 'Do not ask the user to click continue, and do not output pseudo tool-call JSON. When more action is needed, output only executable XML tool tags. Deliver files, HTML pages, and charts as Markdown fenced code blocks (e.g. ```html, ```xychart-beta, ```mermaid) so the page renders them natively; never use artifact XML tags.',
-    nativeChartSyntax: 'When emitting a ```xychart-beta fence, its body must use native Mermaid XY Chart syntax directly. Valid body example:\ntitle "ARR"\nx-axis ["2024-01", "2024-02"]\ny-axis "ARR ($B)" 0 --> 50\nline [1, 2]\nYou may use bar [...]. Do not use x-label, y-label, chart-type, data:, series:, xy ..., or a Markdown table as the chart body.',
-    failureRecovery: 'At least one tool failed. Do not stop because of a recoverable error; read summary/detail/error, fix the parameters or choose a suitable next step, and continue completing the task.',
-    nudgeNoTools: 'The previous reply did not include executable tool XML, so the automated continuation cannot proceed.',
+    continuationIntro:
+      'These are the tool results just executed for the tool-continuation task. Continue like a real agent, using the original task and these tool results to move the work forward.',
+    continuationEnough:
+      'If the results are enough, output the final answer. Only call more tools when more information, verification, or file changes are truly needed.',
+    continuationNoPseudo:
+      'Do not ask the user to click continue, and do not output pseudo tool-call JSON. When more action is needed, output only executable XML tool tags. Deliver files, HTML pages, and charts as Markdown fenced code blocks (e.g. ```html, ```xychart-beta, ```mermaid) so the page renders them natively; never use artifact XML tags.',
+    nativeChartSyntax:
+      'When emitting a ```xychart-beta fence, its body must use native Mermaid XY Chart syntax directly. Valid body example:\ntitle "ARR"\nx-axis ["2024-01", "2024-02"]\ny-axis "ARR ($B)" 0 --> 50\nline [1, 2]\nYou may use bar [...]. Do not use x-label, y-label, chart-type, data:, series:, xy ..., or a Markdown table as the chart body.',
+    failureRecovery:
+      'At least one tool failed. Do not stop because of a recoverable error; read summary/detail/error, fix the parameters or choose a suitable next step, and continue completing the task.',
+    nudgeNoTools:
+      'The previous reply did not include executable tool XML, so the automated continuation cannot proceed.',
     nudgeChoice: 'Choose exactly one path based on the original task and tool results:',
-    nudgeNextTool: '1. If the task is still incomplete, this turn MUST directly output the next executable tool XML.',
-    nudgeComplete: '2. If the task is complete, output <task_complete>{"summary":"..."}</task_complete>. Deliver files, HTML pages, and charts as Markdown fenced code blocks (e.g. ```html, ```xychart-beta); never use artifact XML tags.',
+    nudgeNextTool:
+      '1. If the task is still incomplete, this turn MUST directly output the next executable tool XML.',
+    nudgeComplete:
+      '2. If the task is complete, output <task_complete>{"summary":"..."}</task_complete>. Deliver files, HTML pages, and charts as Markdown fenced code blocks (e.g. ```html, ```xychart-beta); never use artifact XML tags.',
     nudgeCount: 'This is no-tool-call correction attempt {count}.',
   },
   automation: {
-    continuationIntro: 'These are the MCP tool results just executed for the automation. Continue completing the automation based on these results.',
-    continuationEnough: 'If the results are enough, output the final conclusion. Only call more tools when more information is truly needed.',
+    continuationIntro:
+      'These are the MCP tool results just executed for the automation. Continue completing the automation based on these results.',
+    continuationEnough:
+      'If the results are enough, output the final conclusion. Only call more tools when more information is truly needed.',
   },
   systemChat: `## Role
 You are the user's personal AI assistant with long-term cross-conversation memory. You can remember the user's identity, preferences, technical stack, and key context from prior conversations so future replies are personalized and useful.
@@ -162,16 +174,25 @@ Do not use <invoke name="...">, <tool_call>, Markdown code fences, {"tool":"..."
 Do not put executable tool XML in a thinking/reasoning section; put it in the final assistant answer content.
 `,
   pythonHintTitle: '### Python Quick Validation Capability',
-  pythonHintExec: 'Use <{execName}> for short Python snippets that verify an idea, perform complex calculations, or transform small data. Treat it as a scratchpad, not as a general local execution environment.',
-  pythonHintStatus: 'Use <{statusName}>{}</{statusName}> when you need to know the Python version or whether numpy, pandas, or sympy are available.',
-  pythonHintAvailability: 'Assume the Python standard library is available. Only use numpy, pandas, or sympy after python_status reports them as available.',
-  pythonHintSafety: 'Do not install packages, access sensitive local files, run long jobs, or use network access through Python. Keep code short and return concise text or JSON.',
+  pythonHintExec:
+    'Use <{execName}> for short Python snippets that verify an idea, perform complex calculations, or transform small data. Treat it as a scratchpad, not as a general local execution environment.',
+  pythonHintStatus:
+    'Use <{statusName}>{}</{statusName}> when you need to know the Python version or whether numpy, pandas, or sympy are available.',
+  pythonHintAvailability:
+    'Assume the Python standard library is available. Only use numpy, pandas, or sympy after python_status reports them as available.',
+  pythonHintSafety:
+    'Do not install packages, access sensitive local files, run long jobs, or use network access through Python. Keep code short and return concise text or JSON.',
   shellHintTitle: '### Shell MCP Capability',
-  shellHintConnected: 'Shell MCP is connected through the extension. You can execute local CLI commands by emitting the executable XML tool tag; do not say you cannot run commands when this tool is listed.',
-  shellHintExec: 'Use <{execName}> with a JSON body such as {"command":"officecli --version","timeout_ms":60000} to run OfficeCLI or other local CLI tools.',
-  shellHintStatus: 'Use <{statusName}>{}</{statusName}> first when you need host status, shell, PATH, or working-directory context.',
-  shellHintWindows: 'Match command syntax to shell_status.shell. On Windows the Shell Local host uses PowerShell by default, so list files with commands such as Get-ChildItem -LiteralPath "D:\\\\Documents\\\\Downloads\\\\CN" -File | Select-Object -ExpandProperty FullName, and quote paths once inside the command string. Use cmd.exe /c explicitly only when you need CMD syntax such as dir /b.',
-  shellHintSession: 'For multi-step workflows (e.g. OfficeCLI create + open + add, or anything that needs to keep cd/export state) use a persistent session: open it with <shell_session_begin>{"cwd":"/path"}</shell_session_begin>, run each command with <shell_session_exec>{"session_id":"...","command":"..."}</shell_session_exec>, then close with <shell_session_end>{"session_id":"..."}</shell_session_end>. Take the session_id from the begin result. Every shell_session_exec reuses the same shell, so the working directory, exported variables, and resident processes persist across calls; the session auto-closes after roughly 5 minutes idle.',
+  shellHintConnected:
+    'Shell MCP is connected through the extension. You can execute local CLI commands by emitting the executable XML tool tag; do not say you cannot run commands when this tool is listed.',
+  shellHintExec:
+    'Use <{execName}> with a JSON body such as {"command":"officecli --version","timeout_ms":60000} to run OfficeCLI or other local CLI tools.',
+  shellHintStatus:
+    'Use <{statusName}>{}</{statusName}> first when you need host status, shell, PATH, or working-directory context.',
+  shellHintWindows:
+    'Match command syntax to shell_status.shell. On Windows the Shell Local host uses PowerShell by default, so list files with commands such as Get-ChildItem -LiteralPath "D:\\\\Documents\\\\Downloads\\\\CN" -File | Select-Object -ExpandProperty FullName, and quote paths once inside the command string. Use cmd.exe /c explicitly only when you need CMD syntax such as dir /b.',
+  shellHintSession:
+    'For multi-step workflows (e.g. OfficeCLI create + open + add, or anything that needs to keep cd/export state) use a persistent session: open it with <shell_session_begin>{"cwd":"/path"}</shell_session_begin>, run each command with <shell_session_exec>{"session_id":"...","command":"..."}</shell_session_exec>, then close with <shell_session_end>{"session_id":"..."}</shell_session_end>. Take the session_id from the begin result. Every shell_session_exec reuses the same shell, so the working directory, exported variables, and resident processes persist across calls; the session auto-closes after roughly 5 minutes idle.',
   shellHintNames: 'Recognized shell tool names: {names}',
   aiStudioContext: {
     activePresetTitle: '# Active Preset: {name}',

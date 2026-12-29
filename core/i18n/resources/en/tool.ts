@@ -3,20 +3,27 @@ export const tool = {
     invalidFormat: 'Invalid tool format',
     unknownTool: 'Unknown tool',
     authorizationRejected: 'Tool authorization rejected',
-    authorizationMissingHint: 'The authorization is closed or was never confirmed. Re-run the action and allow this tool in the authorization prompt.',
+    authorizationMissingHint:
+      'The authorization is closed or was never confirmed. Re-run the action and allow this tool in the authorization prompt.',
     authorizationStaleHint: 'The authorization expired. Re-run the action to refresh it.',
-    authorizationSessionMismatchHint: 'The authorization belongs to another chat session. Re-run the action in this conversation.',
-    authorizationDisabledHint: 'This tool is currently disabled. Enable it in tool settings and retry.',
-    authorizationIdentityMissingHint: 'Identity information required for execution is missing. Re-run the action.',
-    authorizationGenericHint: 'To continue, re-run the action and complete the authorization confirmation.',
-    sessionBindingUnavailable: 'The new conversation did not receive a browser-owned session route in time. Please wait for the chat URL to update and try again.',
+    authorizationSessionMismatchHint:
+      'The authorization belongs to another chat session. Re-run the action in this conversation.',
+    authorizationDisabledHint:
+      'This tool is currently disabled. Enable it in tool settings and retry.',
+    authorizationIdentityMissingHint:
+      'Identity information required for execution is missing. Re-run the action.',
+    authorizationGenericHint:
+      'To continue, re-run the action and complete the authorization confirmation.',
+    sessionBindingUnavailable:
+      'The new conversation did not receive a browser-owned session route in time. Please wait for the chat URL to update and try again.',
     incomplete: 'The response ended before this tool call completed.',
   },
   memory: {
     providerName: 'AI Studio++ Memory',
     saveTitle: 'Save memory',
     saveDescription: 'Save a new long-term memory',
-    typeDescription: 'Memory type: user=identity, role, or preference; feedback=behavior correction; topic=discussion notes; reference=external resource link',
+    typeDescription:
+      'Memory type: user=identity, role, or preference; feedback=behavior correction; topic=discussion notes; reference=external resource link',
     nameDescription: 'Short title',
     contentDescription: 'Content to save',
     tagsDescription: 'Tag list',
@@ -49,21 +56,24 @@ export const tool = {
     queryDescription: 'Search query keywords',
     topKDescription: 'Number of results to return, default 5',
     fetchTitle: 'Fetch web page',
-    fetchDescription: 'Download the specified URL and return visible text after removing navigation, scripts, and styles',
+    fetchDescription:
+      'Download the specified URL and return visible text after removing navigation, scripts, and styles',
     urlDescription: 'Full URL to fetch (http:// or https://)',
     unsupported: 'Unsupported web tool',
     emptyQuery: 'Search query cannot be empty',
     searchComplete: 'Search completed with {count} results',
     searchNoResults: 'No search results',
     searchFailed: 'Search failed',
-    permissionDenied: 'The extension does not have permission to access Bing. Remove and reload the dist/chrome-mv3 extension directory, or confirm cn.bing.com is listed under site access in chrome://extensions -> AI Studio++ details.',
+    permissionDenied:
+      'The extension does not have permission to access Bing. Remove and reload the dist/chrome-mv3 extension directory, or confirm cn.bing.com is listed under site access in chrome://extensions -> AI Studio++ details.',
     noParseableResults: 'No parseable search results found: {error}',
     searchFailedDetail: 'Search failed: {error}',
     emptyUrl: 'URL cannot be empty',
     invalidUrl: 'Invalid URL',
     invalidUrlDetail: 'Could not parse URL: {url}',
     contentType: 'Page type: {contentType}',
-    contentTypeDetail: 'Content-Type: {contentType}\nURL: {url}\n(Content is not text and cannot be displayed)',
+    contentTypeDetail:
+      'Content-Type: {contentType}\nURL: {url}\n(Content is not text and cannot be displayed)',
     truncated: '\n\n... [Content truncated, {count} characters total]',
     fetchComplete: 'Fetched {url}',
     fetchTruncatedDetail: 'Page length {length} characters, truncated to {maxLength} characters',
@@ -73,16 +83,21 @@ export const tool = {
   },
   artifact: {
     createTitle: 'Create downloadable file',
-    createDescription: 'Create a downloadable UTF-8 text artifact or runnable code artifact. Use it for HTML previews and JavaScript, TypeScript, or Python runners. Never embed binary or base64 Office, PDF, image, or archive data; keep files produced by Shell or OfficeCLI at their local path and report that path.',
+    createDescription:
+      'Create a downloadable UTF-8 text artifact or runnable code artifact. Use it for HTML previews and JavaScript, TypeScript, or Python runners. Never embed binary or base64 Office, PDF, image, or archive data; keep files produced by Shell or OfficeCLI at their local path and report that path.',
     bundleTitle: 'Create downloadable project bundle',
-    bundleDescription: 'Create a ZIP bundle from multiple generated text files. Use this for multi-file projects and scaffolds.',
+    bundleDescription:
+      'Create a ZIP bundle from multiple generated text files. Use this for multi-file projects and scaffolds.',
     filenameDescription: 'Safe relative file name, for example report.md or src/index.ts',
     bundleFilenameDescription: 'ZIP filename, for example project.zip',
     contentDescription: 'Complete UTF-8 text content; never binary or base64 file data',
     mimeTypeDescription: 'MIME type, for example text/markdown or application/json',
-    previewModeDescription: 'Artifact view mode: auto infers from content, html previews a page, code shows a run button, none keeps it download-only.',
-    languageDescription: 'Artifact language: html, javascript, typescript, python, or text. Inferred from filename and MIME type when omitted.',
-    filesDescription: 'Files to include in the bundle. Each item has path, content, and optional mimeType.',
+    previewModeDescription:
+      'Artifact view mode: auto infers from content, html previews a page, code shows a run button, none keeps it download-only.',
+    languageDescription:
+      'Artifact language: html, javascript, typescript, python, or text. Inferred from filename and MIME type when omitted.',
+    filesDescription:
+      'Files to include in the bundle. Each item has path, content, and optional mimeType.',
     failed: 'Artifact failed',
     unsupported: 'Unsupported artifact tool',
     fileReady: 'File ready',
@@ -110,7 +125,8 @@ export const tool = {
   },
   sandbox: {
     runTitle: 'Run code in browser sandbox',
-    runDescription: 'Execute JavaScript, TypeScript, Python, or HTML in an isolated extension sandbox, not in the Google AI Studio page.',
+    runDescription:
+      'Execute JavaScript, TypeScript, Python, or HTML in an isolated extension sandbox, not in the Google AI Studio page.',
     languageDescription: 'Runtime language: javascript, typescript, python, or html',
     codeDescription: 'Code to run in the isolated browser sandbox',
     inputDescription: 'Optional input string available to the code',
@@ -119,14 +135,18 @@ export const tool = {
     failed: 'Sandbox failed',
     invalidRequest: 'Invalid sandbox request',
     offscreenUnavailable: 'Browser sandbox unavailable',
-    offscreenUnavailableDetail: 'This browser does not expose the MV3 offscreen API needed for isolated JavaScript and TypeScript sandbox execution.',
-    runtimeUnavailableDetail: 'The browser sandbox executor is only available from the extension background runtime.',
+    offscreenUnavailableDetail:
+      'This browser does not expose the MV3 offscreen API needed for isolated JavaScript and TypeScript sandbox execution.',
+    runtimeUnavailableDetail:
+      'The browser sandbox executor is only available from the extension background runtime.',
     pythonUnavailable: 'Python sandbox unavailable',
-    pythonUnavailableDetail: 'The bundled Pyodide runtime could not start in the isolated browser sandbox.',
+    pythonUnavailableDetail:
+      'The bundled Pyodide runtime could not start in the isolated browser sandbox.',
   },
   skillCreator: {
     title: 'Draft a Skill',
-    description: 'Create a custom Skill draft for user review. The draft is not saved until the user approves it.',
+    description:
+      'Create a custom Skill draft for user review. The draft is not saved until the user approves it.',
     nameDescription: 'Lowercase Skill trigger name',
     descriptionDescription: 'When this Skill should be used',
     instructionsDescription: 'Markdown instructions for the Skill',
@@ -144,7 +164,8 @@ export const tool = {
   },
   memoryImport: {
     title: 'Preview memory import',
-    description: 'Convert another AI workflow export or notes into memory drafts. Nothing is saved until the user imports the preview.',
+    description:
+      'Convert another AI workflow export or notes into memory drafts. Nothing is saved until the user imports the preview.',
     contentDescription: 'JSON, Markdown, or plain-text memory source',
     typeDescription: 'Default memory type: user, feedback, topic, or reference',
     tagsDescription: 'Tags to add to imported memories',
@@ -162,11 +183,14 @@ export const tool = {
   mcpCapability: {
     providerName: 'MCP Capability Catalog',
     discoverTitle: 'Discover MCP capabilities',
-    discoverDescription: 'Search available MCP tools that were not directly shown. Discover a capability before describing or invoking it.',
+    discoverDescription:
+      'Search available MCP tools that were not directly shown. Discover a capability before describing or invoking it.',
     describeTitle: 'Describe an MCP capability',
-    describeDescription: 'Use a capability from discovery to inspect one MCP tool and its full input schema without executing it.',
+    describeDescription:
+      'Use a capability from discovery to inspect one MCP tool and its full input schema without executing it.',
     invokeTitle: 'Invoke a discovered MCP capability',
-    invokeDescription: 'Invoke only a capability returned by mcp_discover. A raw tool name cannot bypass authorization.',
+    invokeDescription:
+      'Invoke only a capability returned by mcp_discover. A raw tool name cannot bypass authorization.',
     discoverQueryDescription: 'Task or capability to search for.',
     discoverLimitDescription: 'Maximum number of candidates.',
     capabilityDescription: 'Capability returned by mcp_discover.',
@@ -176,7 +200,8 @@ export const tool = {
   browser: {
     providerName: 'AI Studio++ Browser Control',
     navigateTitle: 'Navigate',
-    navigateDescription: 'Open a URL in a new tab by default; set newTab=false only to replace the current controlled tab.',
+    navigateDescription:
+      'Open a URL in a new tab by default; set newTab=false only to replace the current controlled tab.',
     goBackTitle: 'Go back',
     goBackDescription: 'Move the controlled tab back in browser history.',
     goForwardTitle: 'Go forward',
@@ -190,7 +215,8 @@ export const tool = {
     closeTabTitle: 'Close tab',
     closeTabDescription: 'Close a tab; defaults to the current controlled tab.',
     snapshotTitle: 'Read page snapshot',
-    snapshotDescription: 'Return an Accessibility Tree text snapshot with interactable element ids.',
+    snapshotDescription:
+      'Return an Accessibility Tree text snapshot with interactable element ids.',
     clickTitle: 'Click element',
     clickDescription: 'Click a page element by snapshot uid or CSS selector.',
     hoverTitle: 'Hover element',
@@ -208,9 +234,11 @@ export const tool = {
     waitForTitle: 'Wait for condition',
     waitForDescription: 'Wait until a selector, text, or JavaScript expression matches.',
     handleDialogTitle: 'Handle dialog',
-    handleDialogDescription: 'Accept or dismiss the current JavaScript alert/confirm/prompt dialog.',
+    handleDialogDescription:
+      'Accept or dismiss the current JavaScript alert/confirm/prompt dialog.',
     evaluateScriptTitle: 'Evaluate script',
-    evaluateScriptDescription: 'Run JavaScript in the controlled page and return a serializable result.',
+    evaluateScriptDescription:
+      'Run JavaScript in the controlled page and return a serializable result.',
   },
   localBackend: {
     mcpProviderName: 'Local Backend MCP',
