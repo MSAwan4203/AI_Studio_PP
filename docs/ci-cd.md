@@ -5,41 +5,41 @@ release packaging, and Chrome Web Store uploads.
 
 ## Required Checks
 
-Protect `main` and require the `Quality gates` job from `.github/workflows/ci.yml`
-before merge. The job runs `npm run ci:quality`, which chains all 22 sequential checks
-defined in `package.json`:
+Protect `main` and require the `Quality gates` aggregator job from
+`.github/workflows/ci.yml` before merge. CI runs three independent jobs in
+parallel (covering all 22 checks in `npm run ci:quality`) and fails
+`Quality gates` unless all three succeed:
 
-1. `npm run verify:workflows` — lint GitHub Actions workflows with `actionlint`.
-2. `npm run audit:prod` — production dependency audit (`npm audit --audit-level=high --omit=dev`).
-3. `npm run lint` — Biome lint check (`biome lint .`).
-4. `npm run format:check` — Biome formatting check (`biome format .`).
-5. `npm run prompt:freeze` — prompt contract freeze check.
-6. `npm run compile` — TypeScript typecheck (`tsc --noEmit` and `packages/local-backend` compile).
-7. `npm test` — Vitest unit and contract test suite (`vitest run`).
-8. `npm run verify:persistence-burst` — persistence burst budget test (`tests/persistence-burst-budget.test.ts`).
-9. `npm run verify:i18n` — locale message parity and i18n coverage audit.
-10. `npm run verify:automation` — automation contract smoke check.
-11. `npm run smoke:mcp` — MCP smoke check.
-12. `npm run verify:mcp:mock` — live mock MCP verification.
-13. `npm run smoke:shell` — local shell host smoke check.
-14. `npm run smoke:pow` — PoW solver smoke check.
-15. `npm run build:all` — Chrome, Edge, and Firefox extension builds.
-16. `npm run verify:bundled-skills` — bundled Skill package and budget check.
-17. `npm run verify:sidepanel-chunks` — sidepanel initial shell chunk budget check.
-18. `npm run verify:extension-utf8` — UTF-8 encoding verification for built extension assets.
-19. `npm run verify:manifest-policy` — manifest permissions and Web Store documentation alignment check.
-20. `npm run zip:all` — Chrome, Edge, Firefox, and source zip packaging.
-21. `npm run verify:release-assets` — release zip, manifest, Pyodide, bundled Skill, release note heading/branding, and `WHATS_NEW_VERSION` parity validation.
-22. `npm run smoke:pyodide` — offline Pyodide smoke check.
+- **Static & security checks** (`static-checks`):
+  - GitHub Actions workflow lint via `actionlint` (`verify:workflows`).
+  - Production dependency audit (`audit:prod`: `npm audit --audit-level=high --omit=dev`).
+  - Biome linting and formatting checks (`lint`, `format:check`).
+  - Prompt contract freeze check (`prompt:freeze`).
+  - TypeScript compile (`compile`).
+  - Locale and i18n coverage checks (`verify:i18n`).
+- **Tests & runtime smokes** (`tests`):
+  - Unit tests (`test`) and persistence burst budget (`verify:persistence-burst`).
+  - Automation contract, MCP, MCP live mock, shell host, and PoW smoke checks
+    (`verify:automation`, `smoke:mcp`, `verify:mcp:mock`, `smoke:shell`, `smoke:pow`).
+- **Build & packaging** (`build-and-package`):
+  - Chrome, Edge, and Firefox builds (`build:all`).
+  - Bundled skill package, sidepanel chunk budget, UTF-8, and manifest policy checks
+    (`verify:bundled-skills`, `verify:sidepanel-chunks`, `verify:extension-utf8`, `verify:manifest-policy`).
+  - Chrome, Edge, Firefox, and source zip packaging with release asset validation
+    (including release note heading/branding and `WHATS_NEW_VERSION` parity checks)
+    and Pyodide offline smoke (`zip:all`, `verify:release-assets`, `smoke:pyodide`).
+
+Concurrency cancellation applies only to `pull_request` runs so pushes to `main`
+complete without canceling in-flight `main` checks.
 
 ## Release Flow
 
 1. Update the version truth sources (`package.json`, `package-lock.json`, `packages/shell-host/package.json`), `WHATS_NEW_VERSION` in `core/whats-new.ts`, and `docs/releases/<version>.md`.
 2. Push a `v*.*.*` tag (or trigger `.github/workflows/release.yml` via `workflow_dispatch` with the tag).
-3. `.github/workflows/release.yml` runs the same quality gates (`npm run ci:quality`) as CI in an isolated read-only `build` job, verifies the checked-out commit matches the tag and that both `package.json` and `packages/shell-host/package.json` match the release tag version, packs `deepseek-pp-shell-host` (`packages/shell-host`), and uploads verified release artifacts.
+3. `.github/workflows/release.yml` runs the same quality gates (`npm run ci:quality`) as CI in an isolated read-only `build` job, verifies the checked-out commit matches the tag and that both `package.json` and `packages/shell-host/package.json` match the release tag version, generates and verifies `SHA256SUMS` for the four release zip packages, packs `deepseek-pp-shell-host` (`packages/shell-host`), and uploads verified release artifacts.
 4. Separate `publish-npm` (`npm-release` environment) and `publish-github-release` (`github-release` environment) jobs download the verified artifacts:
-   - `publish-npm` publishes `deepseek-pp-shell-host` with `--access public` using the `NPM_TOKEN` secret (skipping publish if that exact version is already live on npm, and polling the registry to confirm availability).
-   - `publish-github-release` publishes the GitHub Release titled `AI Studio++ <version>` using `docs/releases/<version>.md` and attaches exactly four zip assets: Chrome zip, Edge zip, Firefox zip, and source zip.
+   - `publish-npm` publishes `deepseek-pp-shell-host` with `--access public --provenance` using the `NPM_TOKEN` secret (skipping publish if that exact version is already live on npm, and polling the registry to confirm availability).
+   - `publish-github-release` verifies `SHA256SUMS`, generates build provenance attestations (`actions/attest-build-provenance@v2`), publishes the GitHub Release titled `AI Studio++ <version>` using `docs/releases/<version>.md`, and attaches the four zip assets (Chrome, Edge, Firefox, and source zip) plus `SHA256SUMS`.
 5. Confirm the remote GitHub Release, attached assets, and npm package before treating the release as closed.
 
 ## Governance Workflows
