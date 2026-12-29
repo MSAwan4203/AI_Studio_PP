@@ -113,10 +113,19 @@ describe('sandbox compatibility contract', () => {
       offscreenResult: SANDBOX_ENVELOPE_TYPES.backgroundPort.response,
       frameRun: SANDBOX_ENVELOPE_TYPES.frame.request,
       frameResult: SANDBOX_ENVELOPE_TYPES.frame.response,
+      frameCrash: SANDBOX_ENVELOPE_TYPES.frame.crash,
       htmlLog: SANDBOX_ENVELOPE_TYPES.html.log,
       htmlError: SANDBOX_ENVELOPE_TYPES.html.error,
       htmlDone: SANDBOX_ENVELOPE_TYPES.html.done,
     });
+    expect(parseSandboxEnvelope(
+      {
+        type: SANDBOX_MESSAGE_TYPES.frameCrash,
+        requestId: 'cr_bad',
+        payload: { runtime: 'unknown-runtime', kind: 'error', name: 'Error', message: 'boom' },
+      },
+      SANDBOX_MESSAGE_TYPES.frameCrash,
+    )).toBeNull();
     expect(SANDBOX_LEGAL_ENVELOPES.map((envelope) => envelope.type))
       .toEqual(Object.values(SANDBOX_MESSAGE_TYPES));
     for (const envelope of SANDBOX_LEGAL_ENVELOPES) {

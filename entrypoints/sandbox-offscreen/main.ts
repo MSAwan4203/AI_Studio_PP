@@ -12,6 +12,12 @@ import {
   type SandboxRunRequest,
 } from '../../core/sandbox';
 import {
+  createCrashRateLimiter,
+  decodeRuntimeCrashReport,
+  installGlobalCrashCapture,
+  sendCrashReportViaRuntime,
+} from '../../core/diagnostics/crash-capture';
+import {
   BACKGROUND_RUNTIME_PATHNAMES,
   createExtensionRuntimeMessageContext,
 } from '../../core/messaging/runtime-boundary';
@@ -25,6 +31,12 @@ const pendingRuns = new Map<string, {
   resolve: (result: SandboxExecutionResult) => void;
   timeout: ReturnType<typeof setTimeout>;
 }>();
+const runnerCrashRateLimiter = createCrashRateLimiter();
+
+installGlobalCrashCapture({
+  runtime: 'sandbox-offscreen',
+  onCrash: sendCrashReportViaRuntime,
+});
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== SANDBOX_OFFSCREEN_PORT) return;
@@ -77,6 +89,15 @@ window.addEventListener('message', (event) => {
     event.origin,
     SANDBOX_OPAQUE_EVENT_ORIGIN,
   )) return;
+
+  const crashEnvelope = parseSandboxEnvelope(event.data, SANDBOX_MESSAGE_TYPES.frameCrash);
+  if (crashEnvelope) {
+    const report = decodeRuntimeCrashReport(crashEnvelope.payload);
+    if (report && report.runtime === 'sandbox-runner' && runnerCrashRateLimiter.allow(report)) {
+      sendCrashReportViaRuntime(report);
+    }
+    return;
+  }
 
   const envelope = parseSandboxEnvelope(event.data, SANDBOX_MESSAGE_TYPES.frameResult);
   if (!envelope) {

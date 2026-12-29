@@ -1,3 +1,4 @@
+import { installGlobalCrashCapture } from '../../core/diagnostics/crash-capture';
 import { runWorkerSandbox } from '../../core/sandbox/worker-runner';
 import {
   isTrustedSandboxMessageEvent,
@@ -21,6 +22,17 @@ const HTML_LOG_LINE_MAX_CHARS = 8_000;
 const HTML_LOG_BUFFER_MAX_CHARS = 128_000;
 const runnerUrl = new URL(window.location.href);
 const EXTENSION_ORIGIN = `${runnerUrl.protocol}//${runnerUrl.host}`;
+
+installGlobalCrashCapture({
+  runtime: 'sandbox-runner',
+  onCrash(report) {
+    parent.postMessage({
+      type: SANDBOX_MESSAGE_TYPES.frameCrash,
+      requestId: report.reportId,
+      payload: report,
+    }, SANDBOX_FRAME_TARGET_ORIGIN);
+  },
+});
 
 window.addEventListener('message', (event) => {
   if (!isTrustedSandboxMessageEvent(event.source, parent, event.origin, EXTENSION_ORIGIN)) return;

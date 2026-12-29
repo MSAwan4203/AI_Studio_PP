@@ -1,3 +1,4 @@
+import { decodeRuntimeCrashReport } from '../diagnostics/crash-capture';
 import { normalizeSandboxRunRequest } from './tool';
 import type { SandboxExecutionResult, SandboxRunRequest } from './types';
 
@@ -15,6 +16,7 @@ export const SANDBOX_MESSAGE_TYPES = {
   offscreenResult: 'OFFSCREEN_SANDBOX_RESULT',
   frameRun: 'DPP_SANDBOX_RUN',
   frameResult: 'DPP_SANDBOX_RESULT',
+  frameCrash: 'DPP_SANDBOX_CRASH',
   htmlLog: 'DPP_HTML_LOG',
   htmlError: 'DPP_HTML_ERROR',
   htmlDone: 'DPP_HTML_DONE',
@@ -117,6 +119,7 @@ const SANDBOX_ENVELOPE_VALIDATORS: Record<
   OFFSCREEN_SANDBOX_RESULT: (envelope) => isSandboxExecutionResult(envelope.result),
   DPP_SANDBOX_RUN: (envelope) => isPlainRecord(envelope.payload),
   DPP_SANDBOX_RESULT: (envelope) => isSandboxExecutionResult(envelope.result),
+  DPP_SANDBOX_CRASH: (envelope) => decodeRuntimeCrashReport(envelope.payload) !== null,
   DPP_HTML_LOG: (envelope) => (
     ['log', 'info', 'warn', 'error'].includes(String(envelope.level)) &&
     Array.isArray(envelope.values) &&

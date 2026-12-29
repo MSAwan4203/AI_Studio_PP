@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import type { LocaleMessageKey } from '../../core/i18n';
 import { getChatEnabled } from '../../core/chat/store';
+import ErrorBoundary from './components/ErrorBoundary';
 import RouteFallback from './components/RouteFallback';
 import WhatsNewPanel from './components/WhatsNewPanel';
 import {
@@ -100,13 +101,21 @@ export default function App() {
 
       <main className="ds-app-main">
         {!isFloatingChat && <WhatsNewPanel />}
-        <Suspense fallback={<RouteFallback />}>
-          {(isFloatingChat || tab === 'chat') && <ChatPage />}
-          {!isFloatingChat && tab === 'library' && <LibraryPage />}
-          {!isFloatingChat && tab === 'projects' && <ProjectsPage />}
-          {!isFloatingChat && tab === 'capabilities' && <CapabilitiesPage />}
-          {!isFloatingChat && tab === 'settings' && <SettingsPage />}
-        </Suspense>
+        <ErrorBoundary
+          key={isFloatingChat ? 'floating-chat' : tab}
+          scope="route"
+          viewName={t(TABS.find((item) => item.key === (isFloatingChat ? 'chat' : tab))?.labelKey ?? 'app.tabs.chat')}
+          routePath={isFloatingChat ? '/floating-chat/chat' : `/sidepanel/${tab}`}
+          compact={isFloatingChat}
+        >
+          <Suspense fallback={<RouteFallback />}>
+            {(isFloatingChat || tab === 'chat') && <ChatPage />}
+            {!isFloatingChat && tab === 'library' && <LibraryPage />}
+            {!isFloatingChat && tab === 'projects' && <ProjectsPage />}
+            {!isFloatingChat && tab === 'capabilities' && <CapabilitiesPage />}
+            {!isFloatingChat && tab === 'settings' && <SettingsPage />}
+          </Suspense>
+        </ErrorBoundary>
       </main>
     </div>
   );

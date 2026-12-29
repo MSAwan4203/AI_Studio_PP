@@ -1,5 +1,6 @@
 import { lazy, Suspense, useState } from 'react';
 import type { LocaleMessageKey } from '../../../core/i18n';
+import ErrorBoundary from '../components/ErrorBoundary';
 import PageIntro from '../components/PageIntro';
 import RouteFallback from '../components/RouteFallback';
 import { SkeletonList, SubTabs } from '../components/settings/primitives';
@@ -68,17 +69,24 @@ export default function SettingsPage() {
         {state.loading ? (
           <SkeletonList rows={3} />
         ) : (
-          <Suspense fallback={<RouteFallback />}>
-            {sub === 'general' && <GeneralSubPage state={state} />}
-            {sub === 'api' && <ApiSubPage state={state} />}
-            {sub === 'prompt' && <PromptSubPage />}
-            {sub === 'voice' && <VoiceSubPage />}
-            {sub === 'appearance' && <AppearanceSubPage state={state} />}
-            {sub === 'usage' && <UsageSubPage />}
-            {sub === 'data' && <DataSubPage state={state} />}
-            {sub === 'projectFiles' && <ProjectFilesSubPage />}
-            {sub === 'about' && <AboutSubPage state={state} />}
-          </Suspense>
+          <ErrorBoundary
+            key={sub}
+            scope="subpage"
+            viewName={t(SUB_TABS.find((item) => item.key === sub)?.labelKey ?? 'sidepanel.settings.tabs.general')}
+            routePath={`/sidepanel/settings/${sub}`}
+          >
+            <Suspense fallback={<RouteFallback />}>
+              {sub === 'general' && <GeneralSubPage state={state} />}
+              {sub === 'api' && <ApiSubPage state={state} />}
+              {sub === 'prompt' && <PromptSubPage />}
+              {sub === 'voice' && <VoiceSubPage />}
+              {sub === 'appearance' && <AppearanceSubPage state={state} />}
+              {sub === 'usage' && <UsageSubPage />}
+              {sub === 'data' && <DataSubPage state={state} />}
+              {sub === 'projectFiles' && <ProjectFilesSubPage />}
+              {sub === 'about' && <AboutSubPage state={state} />}
+            </Suspense>
+          </ErrorBoundary>
         )}
       </div>
     </div>

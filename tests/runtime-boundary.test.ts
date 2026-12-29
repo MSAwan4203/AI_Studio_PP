@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   authorizeRuntimeMessage,
   BACKGROUND_RUNTIME_PATHNAMES,
+  createCrashReportRuntimeContext,
   createExtensionRuntimeMessageContext,
   createRuntimeBoundaryErrorResponse,
   createRuntimeMessageContext,
@@ -182,11 +183,45 @@ describe('runtime sender and envelope boundary', () => {
   it('authorizes only the frozen content command surface before routing', () => {
     const extensionContext = createRuntimeMessageContext(EXTENSION_SENDER, POLICY);
     const contentContext = createRuntimeMessageContext(DEEPSEEK_SENDER, POLICY);
-    expect(DEEPSEEK_CONTENT_RUNTIME_COMMANDS.size).toBe(31);
+    expect(DEEPSEEK_CONTENT_RUNTIME_COMMANDS.size).toBe(32);
     expect(() => authorizeRuntimeMessage({ type: 'GET_MEMORIES' }, contentContext)).not.toThrow();
+    expect(() => authorizeRuntimeMessage({ type: 'REPORT_RUNTIME_CRASH' }, contentContext)).not.toThrow();
     expect(() => authorizeRuntimeMessage({ type: 'GET_SYNC_CONFIG' }, contentContext))
       .toThrow('not authorized for DeepSeek content');
     expect(() => authorizeRuntimeMessage({ type: 'GET_SYNC_CONFIG' }, extensionContext)).not.toThrow();
+  });
+
+  it('allows REPORT_RUNTIME_CRASH from floating-chat web origins without granting privileged commands', () => {
+    const floatingChatSender: RuntimeMessageSenderLike = {
+      id: POLICY.runtimeId,
+      url: 'https://example.com/article?token=secret',
+      origin: 'https://example.com',
+      frameId: 0,
+      documentId: 'floating-doc-1',
+      documentLifecycle: 'active',
+      tab: { id: 42, url: 'https://example.com/article?token=secret' },
+    };
+
+    // Standard context still rejects arbitrary web origins.
+    expect(() => createRuntimeMessageContext(floatingChatSender, POLICY)).toThrow();
+
+    // Narrow crash-only context accepts active http/https tab senders from this extension.
+    const crashContext = createCrashReportRuntimeContext(floatingChatSender, POLICY);
+    expect(crashContext.surface).toBe('content_crash_only');
+    expect(() => authorizeRuntimeMessage({ type: 'REPORT_RUNTIME_CRASH' }, crashContext)).not.toThrow();
+
+    // No other command is authorized on content_crash_only.
+    expect(() => authorizeRuntimeMessage({ type: 'GET_MEMORIES' }, crashContext))
+      .toThrow('not authorized for crash-report-only content');
+    expect(() => authorizeRuntimeMessage({ type: 'EXPORT_DIAGNOSTIC_LOGS' }, crashContext))
+      .toThrow('not authorized for crash-report-only content');
+    expect(() => authorizeRuntimeMessage({ type: 'EXECUTE_TOOL_CALL' }, crashContext))
+      .toThrow('not authorized for crash-report-only content');
+
+    // Rejects invalid senders even for crash reports.
+    expect(() => createCrashReportRuntimeContext({ ...floatingChatSender, id: 'other-ext' }, POLICY)).toThrow();
+    expect(() => createCrashReportRuntimeContext({ ...floatingChatSender, tab: undefined }, POLICY)).toThrow();
+    expect(() => createCrashReportRuntimeContext({ ...floatingChatSender, url: 'file:///etc/passwd', origin: undefined }, POLICY)).toThrow();
   });
 
   it('authorizes every command literal emitted by content producers', () => {

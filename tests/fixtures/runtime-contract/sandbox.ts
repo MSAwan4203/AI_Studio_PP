@@ -59,6 +59,7 @@ export const SANDBOX_ENVELOPE_TYPES = {
   frame: {
     request: 'DPP_SANDBOX_RUN',
     response: 'DPP_SANDBOX_RESULT',
+    crash: 'DPP_SANDBOX_CRASH',
   },
   html: {
     log: 'DPP_HTML_LOG',
@@ -92,6 +93,17 @@ export const SANDBOX_LEGAL_ENVELOPES = [
     type: 'DPP_SANDBOX_RESULT',
     requestId: 'sandbox-frame-1',
     result: SANDBOX_EXECUTION_RESULT,
+  },
+  {
+    type: 'DPP_SANDBOX_CRASH',
+    requestId: 'cr_1234abcd',
+    payload: {
+      runtime: 'sandbox-runner',
+      kind: 'error',
+      name: 'TypeError',
+      message: 'Runner failed',
+      reportId: 'cr_1234abcd',
+    },
   },
   {
     type: 'DPP_HTML_LOG',

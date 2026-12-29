@@ -5,6 +5,11 @@ import {
   type ErrorInfo,
   type ReactNode,
 } from 'react';
+import {
+  buildCrashReportFromError,
+  sendCrashReportViaRuntime,
+  type RuntimeCrashReport,
+} from '../../../core/diagnostics/crash-capture';
 import type { ChatMessage as ChatMessageType } from '../../../core/types';
 import { useI18n } from '../i18n';
 
@@ -19,6 +24,7 @@ interface ChatMessageProps {
 interface RichMessageErrorBoundaryProps {
   children: ReactNode;
   text: string;
+  onReportCrash?: (report: RuntimeCrashReport) => void;
 }
 
 interface RichMessageErrorBoundaryState {
@@ -37,6 +43,20 @@ export class RichMessageErrorBoundary extends Component<
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Rich message rendering failed; using plain text.', error, info);
+    const report = buildCrashReportFromError({
+      runtime: 'sidepanel',
+      kind: 'react-error-boundary',
+      error,
+      fallbackMessage: 'Rich markdown render error',
+      context: 'rich-message-markdown',
+      componentStack: info.componentStack ?? undefined,
+    });
+    const reporter = this.props.onReportCrash ?? sendCrashReportViaRuntime;
+    try {
+      reporter(report);
+    } catch {
+      // Never throw inside error boundary reporting.
+    }
   }
 
   render() {

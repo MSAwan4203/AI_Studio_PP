@@ -18,6 +18,11 @@ import type {
   ToolDescriptor,
   ToolResult,
 } from '../core/types';
+import {
+  installGlobalCrashCapture,
+  sendCrashReportViaRuntime,
+  type GlobalCrashCaptureHandle,
+} from '../core/diagnostics/crash-capture';
 import { initSkillPopup, stopSkillPopup } from '../core/ui/skill-popup';
 
 const PAGE_AUTOMATION_STORAGE_KEY = 'aistudio_pp_page_automation';
@@ -45,6 +50,7 @@ let runtimeListener: ((
   sender: chrome.runtime.MessageSender,
   sendResponse: (response?: unknown) => void,
 ) => boolean | void) | null = null;
+let crashCaptureHandle: GlobalCrashCaptureHandle | null = null;
 
 let cachedMemories: Memory[] = [];
 let cachedSkills: Skill[] = [];
@@ -90,6 +96,12 @@ async function savePageAutomationPrefs(patch: Partial<PageAutomationPrefs>): Pro
 }
 
 async function startAiStudioContent(): Promise<void> {
+  crashCaptureHandle = installGlobalCrashCapture({
+    runtime: 'content',
+    filterToExtensionOrigin: true,
+    extensionOrigin: typeof chrome !== 'undefined' && chrome.runtime?.getURL ? chrome.runtime.getURL('/') : undefined,
+    onCrash: sendCrashReportViaRuntime,
+  });
   const prefs = await loadPageAutomationPrefs();
   autoInjectEnabled = prefs.autoInjectEnabled;
   contextSynced = false;
@@ -183,6 +195,8 @@ async function startAiStudioContent(): Promise<void> {
 }
 
 function stopAiStudioContent(): void {
+  crashCaptureHandle?.dispose();
+  crashCaptureHandle = null;
   stopSkillPopup();
   if (autoInjectTimer) {
     clearTimeout(autoInjectTimer);

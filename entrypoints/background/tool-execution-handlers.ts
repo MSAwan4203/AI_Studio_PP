@@ -249,6 +249,9 @@ export function createToolExecutionRuntimeHandlers(
 export function createToolAuthorizationSubject(
   context: RuntimeMessageContext,
 ): ToolAuthorizationSubject {
+  if (context.surface === 'content_crash_only') {
+    throw new Error('Crash-report-only content is not authorized for tool execution.');
+  }
   // Firefox may omit MessageSender.documentId. Keep the receiver-owned
   // tab/frame identity stable across DeepSeek SPA route changes; a full
   // navigation destroys the content runtime and revokes its in-memory grant.

@@ -250,7 +250,14 @@ import {
 } from '../core/messaging/broadcast';
 import { createBackgroundErrorResponse } from '../core/messaging/background-error';
 import {
+  createCrashRateLimiter,
+  installGlobalCrashCapture,
+  recordCrashToBuffer,
+} from '../core/diagnostics/crash-capture';
+import { diagnosticLogBuffer } from '../core/diagnostics/log-buffer';
+import {
   authorizeRuntimeMessage,
+  createCrashReportRuntimeContext,
   createRuntimeBoundaryErrorResponse,
   createRuntimeMessageContext,
   decodeRuntimeMessageEnvelope,
@@ -757,6 +764,13 @@ type ActionApi = {
 };
 
 export default defineBackground(() => {
+  const backgroundCrashRateLimiter = createCrashRateLimiter();
+  installGlobalCrashCapture({
+    runtime: 'background',
+    onCrash(report) {
+      recordCrashToBuffer(diagnosticLogBuffer, report, backgroundCrashRateLimiter);
+    },
+  });
   void syncLocalRecoveryBarrier.ensureReady().catch(acknowledgeReportedSyncRecoveryFailure);
   enableSidePanelActionClick();
   registerContextMenuClickListener();
@@ -795,11 +809,20 @@ export default defineBackground(() => {
     let context: RuntimeMessageContext;
     try {
       envelope = decodeRuntimeMessageEnvelope(message);
-      context = createRuntimeMessageContext(sender, {
+      const trustPolicy = {
         runtimeId: chrome.runtime.id,
         extensionOrigin: chrome.runtime.getURL('/'),
         deepSeekOrigin: new URL(DEEPSEEK_HOME_URL).origin,
-      });
+      };
+      try {
+        context = createRuntimeMessageContext(sender, trustPolicy);
+      } catch (senderError) {
+        if (envelope.type === 'REPORT_RUNTIME_CRASH') {
+          context = createCrashReportRuntimeContext(sender, trustPolicy);
+        } else {
+          throw senderError;
+        }
+      }
       authorizeRuntimeMessage(envelope, context);
     } catch (error) {
       sendResponse(createRuntimeBoundaryErrorResponse(error, envelope));

@@ -1,3 +1,4 @@
+import type { RuntimeCrashReport } from '../diagnostics/crash-capture';
 import type {
   Automation,
   AutomationCreateInput,
@@ -54,6 +55,10 @@ export interface BackgroundRuntimeCommandContracts {
   EXPORT_DIAGNOSTIC_LOGS: {
     request: { type: 'EXPORT_DIAGNOSTIC_LOGS' };
     response: { exportedAt: string; extensionVersion: string; entries: readonly unknown[] };
+  };
+  REPORT_RUNTIME_CRASH: {
+    request: { type: 'REPORT_RUNTIME_CRASH'; payload: RuntimeCrashReport };
+    response: Ack;
   };
   RECORD_USAGE_TURN: {
     request: DeclaredRuntimeRequest<'RECORD_USAGE_TURN'>;

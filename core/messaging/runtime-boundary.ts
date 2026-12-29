@@ -34,7 +34,7 @@ export interface RuntimeBrowserTabLike {
   url?: string;
 }
 
-export type RuntimeMessageSurface = 'extension_context' | 'deepseek_content';
+export type RuntimeMessageSurface = 'extension_context' | 'deepseek_content' | 'content_crash_only';
 
 export interface RuntimeMessageContext {
   runtimeId: string;
@@ -82,6 +82,7 @@ export const DEEPSEEK_CONTENT_RUNTIME_COMMANDS: ReadonlySet<string> = new Set([
   'LOCAL_BACKEND_EXECUTE_TOOL',
   'RECORD_USAGE_TURN',
   'REMOVE_CONVERSATION_FROM_PROJECT',
+  'REPORT_RUNTIME_CRASH',
   'REQUEST_HOST_PERMISSION',
   'SAVE_MEMORY',
   'SAVE_PET',
@@ -238,11 +239,57 @@ export function createExtensionRuntimeMessageContext(
   return context;
 }
 
+export function createCrashReportRuntimeContext(
+  sender: RuntimeMessageSenderLike,
+  policy: Pick<RuntimeTrustPolicy, 'runtimeId'>,
+): RuntimeMessageContext {
+  if (sender.id !== policy.runtimeId || sender.nativeApplication) {
+    throwUnauthorized('Runtime sender does not belong to this extension.');
+  }
+  if (sender.documentLifecycle && sender.documentLifecycle !== 'active') {
+    throwUnauthorized('Runtime sender document is not active.');
+  }
+
+  const senderUrl = requiredUrl(sender.url);
+  const parsedUrl = new URL(senderUrl);
+  if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+    throwUnauthorized('Crash report content sender must be an http/https document.');
+  }
+  const senderOrigin = readUrlOrigin(senderUrl);
+  if (sender.origin && sender.origin !== senderOrigin) {
+    throwUnauthorized('Runtime sender origin does not match its URL.');
+  }
+
+  const tabId = validTabId(sender.tab?.id);
+  if (tabId === undefined) {
+    throwUnauthorized('Crash report content sender must belong to a browser tab.');
+  }
+  const frameId = validOptionalFrameId(sender.frameId);
+  const tabUrl = sender.tab?.url ? requiredUrl(sender.tab.url) : undefined;
+
+  return {
+    runtimeId: policy.runtimeId,
+    surface: 'content_crash_only',
+    senderUrl,
+    senderOrigin,
+    tabId,
+    tabUrl,
+    frameId,
+    documentId: validDocumentId(sender.documentId),
+    documentLifecycle: sender.documentLifecycle,
+    documentSessionId: createDocumentSessionId('content_crash_only', sender, senderUrl, frameId),
+  };
+}
+
 export function authorizeRuntimeMessage(
   envelope: RuntimeMessageEnvelope,
   context: RuntimeMessageContext,
 ): void {
   if (context.surface === 'extension_context') return;
+  if (context.surface === 'content_crash_only') {
+    if (envelope.type === 'REPORT_RUNTIME_CRASH') return;
+    throwUnauthorized(`Runtime command ${envelope.type} is not authorized for crash-report-only content.`);
+  }
   if (DEEPSEEK_CONTENT_RUNTIME_COMMANDS.has(envelope.type)) return;
   throwUnauthorized(`Runtime command ${envelope.type} is not authorized for DeepSeek content.`);
 }
