@@ -17,7 +17,7 @@ const output = resolve(distDir, `aistudio-plus-plus-${version}-sources.zip`);
 
 execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: root, stdio: 'ignore' });
 
-const status = execFileSync('git', ['status', '--porcelain', '--', '.', ':!dist'], {
+const status = execFileSync('git', ['status', '--porcelain', '--', '.', ':(exclude)dist'], {
   cwd: root,
   encoding: 'utf8',
 }).trim();
@@ -30,9 +30,13 @@ if (status) {
 
 mkdirSync(distDir, { recursive: true });
 rmSync(output, { force: true });
-execFileSync('git', ['archive', '--format=zip', '--output', output, 'HEAD'], {
-  cwd: root,
-  stdio: 'inherit',
-});
+execFileSync(
+  'git',
+  ['archive', '--format=zip', '--output', output, 'HEAD', '--', '.', ':(exclude)dist'],
+  {
+    cwd: root,
+    stdio: 'inherit',
+  },
+);
 
 console.log(`Created ${output}`);
