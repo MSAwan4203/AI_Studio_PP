@@ -56,23 +56,32 @@ describe('runtime sender and envelope boundary', () => {
       documentLifecycle: 'active',
       documentSessionId: 'extension-document-1',
     });
-    expect(createExtensionRuntimeMessageContext(EXTENSION_SENDER, POLICY).surface)
-      .toBe('extension_context');
-    expect(() => createExtensionRuntimeMessageContext(DEEPSEEK_SENDER, POLICY))
-      .toThrow('not an extension context');
-    expect(() => createExtensionRuntimeMessageContext(EXTENSION_SENDER, {
-      ...POLICY,
-      allowedPathnames: BACKGROUND_RUNTIME_PATHNAMES,
-    })).toThrow('path is not authorized');
-    expect(createExtensionRuntimeMessageContext({
-      ...EXTENSION_SENDER,
-      url: 'moz-extension://runtime-contract/_generated_background_page.html',
-      origin: 'moz-extension://runtime-contract',
-    }, {
-      runtimeId: POLICY.runtimeId,
-      extensionOrigin: 'moz-extension://runtime-contract/',
-      allowedPathnames: BACKGROUND_RUNTIME_PATHNAMES,
-    }).senderUrl).toBe('moz-extension://runtime-contract/_generated_background_page.html');
+    expect(createExtensionRuntimeMessageContext(EXTENSION_SENDER, POLICY).surface).toBe(
+      'extension_context',
+    );
+    expect(() => createExtensionRuntimeMessageContext(DEEPSEEK_SENDER, POLICY)).toThrow(
+      'not an extension context',
+    );
+    expect(() =>
+      createExtensionRuntimeMessageContext(EXTENSION_SENDER, {
+        ...POLICY,
+        allowedPathnames: BACKGROUND_RUNTIME_PATHNAMES,
+      }),
+    ).toThrow('path is not authorized');
+    expect(
+      createExtensionRuntimeMessageContext(
+        {
+          ...EXTENSION_SENDER,
+          url: 'moz-extension://runtime-contract/_generated_background_page.html',
+          origin: 'moz-extension://runtime-contract',
+        },
+        {
+          runtimeId: POLICY.runtimeId,
+          extensionOrigin: 'moz-extension://runtime-contract/',
+          allowedPathnames: BACKGROUND_RUNTIME_PATHNAMES,
+        },
+      ).senderUrl,
+    ).toBe('moz-extension://runtime-contract/_generated_background_page.html');
   });
 
   it('preserves a legal DeepSeek top-frame sender and derives its route session', () => {
@@ -92,14 +101,17 @@ describe('runtime sender and envelope boundary', () => {
   });
 
   it('uses the browser-owned current tab route across a same-origin DeepSeek SPA navigation', () => {
-    const context = createRuntimeMessageContext({
-      ...DEEPSEEK_SENDER,
-      url: 'https://chat.deepseek.com/',
-      tab: {
-        id: 17,
-        url: 'https://chat.deepseek.com/a/chat/s/new-session',
+    const context = createRuntimeMessageContext(
+      {
+        ...DEEPSEEK_SENDER,
+        url: 'https://chat.deepseek.com/',
+        tab: {
+          id: 17,
+          url: 'https://chat.deepseek.com/a/chat/s/new-session',
+        },
       },
-    }, POLICY);
+      POLICY,
+    );
 
     expect(context).toMatchObject({
       surface: 'deepseek_content',
@@ -111,19 +123,26 @@ describe('runtime sender and envelope boundary', () => {
   });
 
   it('refreshes a stale sender tab snapshot from the current browser tab before grant binding', () => {
-    const staleContext = createRuntimeMessageContext({
-      ...DEEPSEEK_SENDER,
-      url: 'https://chat.deepseek.com/',
-      tab: {
-        id: 17,
+    const staleContext = createRuntimeMessageContext(
+      {
+        ...DEEPSEEK_SENDER,
         url: 'https://chat.deepseek.com/',
+        tab: {
+          id: 17,
+          url: 'https://chat.deepseek.com/',
+        },
       },
-    }, POLICY);
+      POLICY,
+    );
 
-    const context = refreshDeepSeekContentRuntimeContext(staleContext, {
-      id: 17,
-      url: 'https://chat.deepseek.com/a/chat/s/live-session',
-    }, POLICY);
+    const context = refreshDeepSeekContentRuntimeContext(
+      staleContext,
+      {
+        id: 17,
+        url: 'https://chat.deepseek.com/a/chat/s/live-session',
+      },
+      POLICY,
+    );
 
     expect(context).toMatchObject({
       senderUrl: 'https://chat.deepseek.com/',
@@ -145,11 +164,16 @@ describe('runtime sender and envelope boundary', () => {
   it('accepts a missing Firefox frameId only with matching top-level tab evidence', () => {
     const context = createRuntimeMessageContext({ ...DEEPSEEK_SENDER, frameId: undefined }, POLICY);
     expect(context.frameId).toBe(0);
-    expect(() => createRuntimeMessageContext({
-      ...DEEPSEEK_SENDER,
-      frameId: undefined,
-      tab: { id: 17 },
-    }, POLICY)).toThrow('no top-level frame evidence');
+    expect(() =>
+      createRuntimeMessageContext(
+        {
+          ...DEEPSEEK_SENDER,
+          frameId: undefined,
+          tab: { id: 17 },
+        },
+        POLICY,
+      ),
+    ).toThrow('no top-level frame evidence');
   });
 
   it.each([
@@ -159,40 +183,47 @@ describe('runtime sender and envelope boundary', () => {
     ['origin mismatch', { ...EXTENSION_SENDER, origin: 'chrome-extension://other-extension' }],
     ['invalid document id', { ...EXTENSION_SENDER, documentId: '' }],
     ['invalid extension tab id', { ...EXTENSION_SENDER, tab: { id: -1 } }],
-    ['web origin', { ...EXTENSION_SENDER, url: 'https://example.test/sidepanel.html', origin: 'https://example.test' }],
+    [
+      'web origin',
+      {
+        ...EXTENSION_SENDER,
+        url: 'https://example.test/sidepanel.html',
+        origin: 'https://example.test',
+      },
+    ],
     ['DeepSeek child frame', { ...DEEPSEEK_SENDER, frameId: 2 }],
-    ['DeepSeek non-DeepSeek tab', { ...DEEPSEEK_SENDER, tab: { id: 17, url: 'https://example.test/a/chat/s/other' } }],
+    [
+      'DeepSeek non-DeepSeek tab',
+      { ...DEEPSEEK_SENDER, tab: { id: 17, url: 'https://example.test/a/chat/s/other' } },
+    ],
   ] as const)('rejects unauthorized sender context: %s', (_name, sender) => {
     expect(() => createRuntimeMessageContext(sender, POLICY)).toThrow();
   });
 
-  it.each([
-    null,
-    [],
-    'GET_MEMORIES',
-    {},
-    { type: '' },
-    { type: 7 },
-  ])('rejects malformed runtime envelope: %j', (message) => {
-    expect(() => decodeRuntimeMessageEnvelope(message)).toThrow(
-      'Runtime message must be a plain object with a non-empty type.',
-    );
-  });
+  it.each([null, [], 'GET_MEMORIES', {}, { type: '' }, { type: 7 }])(
+    'rejects malformed runtime envelope: %j',
+    (message) => {
+      expect(() => decodeRuntimeMessageEnvelope(message)).toThrow(
+        'Runtime message must be a plain object with a non-empty type.',
+      );
+    },
+  );
 
   it('authorizes only the frozen content command surface before routing', () => {
     const extensionContext = createRuntimeMessageContext(EXTENSION_SENDER, POLICY);
     const contentContext = createRuntimeMessageContext(DEEPSEEK_SENDER, POLICY);
     expect(DEEPSEEK_CONTENT_RUNTIME_COMMANDS.size).toBe(31);
     expect(() => authorizeRuntimeMessage({ type: 'GET_MEMORIES' }, contentContext)).not.toThrow();
-    expect(() => authorizeRuntimeMessage({ type: 'GET_SYNC_CONFIG' }, contentContext))
-      .toThrow('not authorized for DeepSeek content');
-    expect(() => authorizeRuntimeMessage({ type: 'GET_SYNC_CONFIG' }, extensionContext)).not.toThrow();
+    expect(() => authorizeRuntimeMessage({ type: 'GET_SYNC_CONFIG' }, contentContext)).toThrow(
+      'not authorized for DeepSeek content',
+    );
+    expect(() =>
+      authorizeRuntimeMessage({ type: 'GET_SYNC_CONFIG' }, extensionContext),
+    ).not.toThrow();
   });
 
   it('authorizes every command literal emitted by content producers', () => {
-    const producerFiles = [
-      'entrypoints/content.ts',
-    ];
+    const producerFiles = ['entrypoints/content.ts'];
     const produced = new Set(producerFiles.flatMap(extractContentRuntimeCommands));
 
     for (const command of produced) {
@@ -222,7 +253,10 @@ describe('runtime sender and envelope boundary', () => {
 
   it('gates background and offscreen dispatch before their privileged handlers', () => {
     const background = readFileSync('entrypoints/background.ts', 'utf8');
-    const lifecycleController = readFileSync('entrypoints/background/lifecycle-controller.ts', 'utf8');
+    const lifecycleController = readFileSync(
+      'entrypoints/background/lifecycle-controller.ts',
+      'utf8',
+    );
     const offscreen = readFileSync('entrypoints/sandbox-offscreen/main.ts', 'utf8');
 
     expect(background).toContain('createBackgroundLifecycleController({');
@@ -241,9 +275,7 @@ describe('runtime sender and envelope boundary', () => {
 function expectInOrder(source: string, fragments: Array<string | RegExp>): void {
   let previous = -1;
   for (const fragment of fragments) {
-    const index = typeof fragment === 'string'
-      ? source.indexOf(fragment)
-      : source.search(fragment);
+    const index = typeof fragment === 'string' ? source.indexOf(fragment) : source.search(fragment);
     expect(index, `missing ${String(fragment)}`).toBeGreaterThan(previous);
     previous = index;
   }
@@ -260,10 +292,10 @@ function extractContentRuntimeCommands(path: string): string[] {
       if (t.isObjectExpression(message)) {
         for (const property of message.properties) {
           if (
-            t.isObjectProperty(property)
-            && !property.computed
-            && t.isIdentifier(property.key, { name: 'type' })
-            && t.isStringLiteral(property.value)
+            t.isObjectProperty(property) &&
+            !property.computed &&
+            t.isIdentifier(property.key, { name: 'type' }) &&
+            t.isStringLiteral(property.value)
           ) {
             commands.push(property.value.value);
           }
@@ -276,15 +308,19 @@ function extractContentRuntimeCommands(path: string): string[] {
 
 function isContentRuntimeSend(expression: t.CallExpression['callee']): boolean {
   if (t.isIdentifier(expression)) {
-    return expression.name === 'sendRuntimeMessage' ||
+    return (
+      expression.name === 'sendRuntimeMessage' ||
       expression.name === 'sendRuntimeMessageStrict' ||
-      expression.name === 'sendMessage';
+      expression.name === 'sendMessage'
+    );
   }
-  return t.isMemberExpression(expression)
-    && !expression.computed
-    && t.isIdentifier(expression.property, { name: 'sendMessage' })
-    && t.isMemberExpression(expression.object)
-    && !expression.object.computed
-    && t.isIdentifier(expression.object.property, { name: 'runtime' })
-    && t.isIdentifier(expression.object.object, { name: 'chrome' });
+  return (
+    t.isMemberExpression(expression) &&
+    !expression.computed &&
+    t.isIdentifier(expression.property, { name: 'sendMessage' }) &&
+    t.isMemberExpression(expression.object) &&
+    !expression.object.computed &&
+    t.isIdentifier(expression.object.property, { name: 'runtime' }) &&
+    t.isIdentifier(expression.object.object, { name: 'chrome' })
+  );
 }

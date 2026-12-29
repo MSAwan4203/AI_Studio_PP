@@ -47,18 +47,15 @@ describe('Side Panel runtime transport contract', () => {
   });
 
   it('accepts only plain, explicitly named invalidation and theme events', () => {
-    expect(isSidepanelRuntimeEvent(
-      { type: 'AUTOMATIONS_UPDATED' },
-      ['AUTOMATIONS_UPDATED'] as const,
-    )).toBe(true);
-    expect(isSidepanelRuntimeEvent(
-      Object.assign(Object.create({}), { type: 'AUTOMATIONS_UPDATED' }),
-      ['AUTOMATIONS_UPDATED'] as const,
-    )).toBe(false);
-    expect(isSidepanelRuntimeEvent(
-      { type: 1 },
-      ['AUTOMATIONS_UPDATED'] as const,
-    )).toBe(false);
+    expect(
+      isSidepanelRuntimeEvent({ type: 'AUTOMATIONS_UPDATED' }, ['AUTOMATIONS_UPDATED'] as const),
+    ).toBe(true);
+    expect(
+      isSidepanelRuntimeEvent(Object.assign(Object.create({}), { type: 'AUTOMATIONS_UPDATED' }), [
+        'AUTOMATIONS_UPDATED',
+      ] as const),
+    ).toBe(false);
+    expect(isSidepanelRuntimeEvent({ type: 1 }, ['AUTOMATIONS_UPDATED'] as const)).toBe(false);
 
     expect(decodeThemeUpdatedEvent({ type: 'THEME_UPDATED', theme: 'dark' })).toBe('dark');
     expect(decodeThemeUpdatedEvent({ type: 'THEME_UPDATED', theme: 'system' })).toBeNull();

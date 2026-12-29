@@ -41,7 +41,11 @@ import {
 } from '../core/preset/store';
 import { getModelType, setModelType } from '../core/model/store';
 import { getDeepSeekTheme, saveDeepSeekTheme } from '../core/theme/store';
-import { getBackgroundConfig, saveBackgroundConfig, clearBackgroundConfig } from '../core/background/store';
+import {
+  getBackgroundConfig,
+  saveBackgroundConfig,
+  clearBackgroundConfig,
+} from '../core/background/store';
 import { getPetConfig, savePetConfig, clearPetConfig } from '../core/pet/store';
 import {
   getMcpRequestTimeoutMs,
@@ -120,12 +124,7 @@ import {
   updateProjectContext,
 } from '../core/project';
 import { getArtifact } from '../core/artifact';
-import {
-  deleteSavedItem,
-  getAllSavedItems,
-  getSavedItemsState,
-  saveSavedItem,
-} from '../core/saved-items';
+import { deleteSavedItem, getAllSavedItems, saveSavedItem } from '../core/saved-items';
 import {
   getPromptInjectionSettings,
   savePromptInjectionSettings,
@@ -148,15 +147,10 @@ import {
   SANDBOX_OFFSCREEN_PORT,
   type SandboxExecutionResult,
   type SandboxRunRequest,
-  type SandboxToolRuntime,
 } from '../core/sandbox';
 import { getCurrentPlatformEnvironment } from '../core/platform';
 import { readOptionalChromeApi } from '../core/platform/chrome-api';
-import {
-  dismissWhatsNew,
-  hasPendingWhatsNew,
-  markWhatsNewPending,
-} from '../core/whats-new';
+import { dismissWhatsNew, hasPendingWhatsNew, markWhatsNewPending } from '../core/whats-new';
 import {
   createMcpServer,
   deleteMcpServer,
@@ -172,10 +166,7 @@ import {
   createShellMcpPresetInput,
   isShellMcpServer,
 } from '../core/shell';
-import {
-  createMultimodalMcpPresetInput,
-  isMultimodalMcpServer,
-} from '../core/multimodal';
+import { createMultimodalMcpPresetInput, isMultimodalMcpServer } from '../core/multimodal';
 import {
   clearMultimodalSettings,
   getMultimodalSettingsStatus,
@@ -273,7 +264,6 @@ import { refreshDeepSeekAuthFromTabs } from './background/deepseek-auth-refresh'
 import { createSyncRuntimeService } from './background/sync-runtime-service';
 import {
   AI_STUDIO_HOME_URL,
-  AI_STUDIO_ORIGIN,
   AI_STUDIO_TAB_URL_PATTERN,
   isAiStudioUrl,
 } from '../core/aistudio/dom-adapter';
@@ -290,10 +280,7 @@ import {
   type MessageParams,
   type SupportedLocale,
 } from '../core/i18n/background';
-import {
-  getResolvedLocaleState,
-  watchLocalePreference,
-} from '../core/i18n/store';
+import { getResolvedLocaleState, watchLocalePreference } from '../core/i18n/store';
 import type {
   BackgroundConfig,
   CurrentDeepSeekConversation,
@@ -334,19 +321,12 @@ const chatRuntimeService = createChatRuntimeService({
   loadClientHeaders: loadOrRefreshClientHeaders,
   getModelType,
   buildPrompt: buildSidepanelPrompt,
-  executeToolCall: (call, options) => executeBackgroundRuntimeToolCall(
-    call,
-    'sidepanel_chat',
-    options,
-  ),
+  executeToolCall: (call, options) =>
+    executeBackgroundRuntimeToolCall(call, 'sidepanel_chat', options),
   createChatSession: (headers, signal) => createChatSession(headers, signal),
   createPowHeaders: (headers, signal) => createPowHeaders(headers, undefined, signal),
-  createUploadPowHeaders: (headers, signal) => createPowHeadersForPath(
-    headers,
-    DEEPSEEK_FILE_UPLOAD_PATH,
-    undefined,
-    signal,
-  ),
+  createUploadPowHeaders: (headers, signal) =>
+    createPowHeadersForPath(headers, DEEPSEEK_FILE_UPLOAD_PATH, undefined, signal),
   submitWebPrompt: submitPromptStreaming,
   submitOfficialPrompt: submitOfficialDeepSeekStreaming,
   uploadFile: uploadDeepSeekFile,
@@ -359,10 +339,8 @@ const chatRuntimeService = createChatRuntimeService({
   markChatLoopFinished,
   reconcileInterruptedChatLoop,
   broadcastChunk: broadcastChatChunk,
-  continueWithToolResults: (toolResults) => backgroundT(
-    'background.chat.continueWithToolResults',
-    { toolResults },
-  ),
+  continueWithToolResults: (toolResults) =>
+    backgroundT('background.chat.continueWithToolResults', { toolResults }),
   maxToolStepsMessage: () => backgroundT('background.chat.maxToolSteps'),
   missingAuthMessage: () => backgroundT('background.auth.missingDeepSeek'),
   interruptedMessage: () => backgroundT('background.chat.interrupted'),
@@ -401,13 +379,10 @@ const persistenceMutations = createPersistenceMutationBindings({
   updateGitHubSkillSource,
   executeLocalSkillImporterToolCall,
 });
-const syncConfigStore = createSyncConfigStore(
-  createBrowserSyncConfigStoragePort(),
-  {
-    conflictMessage: () => backgroundT('background.sync.configChanged'),
-    commitIndeterminateMessage: () => backgroundT('background.sync.configCommitIndeterminate'),
-  },
-);
+const syncConfigStore = createSyncConfigStore(createBrowserSyncConfigStoragePort(), {
+  conflictMessage: () => backgroundT('background.sync.configChanged'),
+  commitIndeterminateMessage: () => backgroundT('background.sync.configCommitIndeterminate'),
+});
 const syncRuntimeService = createSyncRuntimeService({
   translate: (key, params) => backgroundT(key, params),
   beginLocalApply(stage) {
@@ -430,9 +405,6 @@ const autoSyncScheduler = new AutoSyncScheduler({
   },
 });
 const SANDBOX_OFFSCREEN_URL = 'sandbox-offscreen.html';
-const browserSandboxRuntime: SandboxToolRuntime = {
-  runSandbox: (request) => runBrowserSandboxToolResult(request),
-};
 const runtimeCommandRegistry = createRuntimeCommandRegistry({
   typedHandlers: [
     ...createBootstrapRuntimeHandlers({
@@ -465,14 +437,10 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
         setSkillsEnabled,
         previewGitHubSkillSource,
         importGitHubSkillSource: persistenceMutations.importGitHubSkillSource,
-        previewLocalSkillSource: (rootPath) => previewLocalSkillSource(
-          rootPath,
-          { executeToolCall: executeLocalSkillImporterToolCall },
-        ),
-        pickLocalSkillFolder: (defaultPath) => pickLocalSkillFolder(
-          defaultPath,
-          { executeToolCall: executeLocalSkillImporterToolCall },
-        ),
+        previewLocalSkillSource: (rootPath) =>
+          previewLocalSkillSource(rootPath, { executeToolCall: executeLocalSkillImporterToolCall }),
+        pickLocalSkillFolder: (defaultPath) =>
+          pickLocalSkillFolder(defaultPath, { executeToolCall: executeLocalSkillImporterToolCall }),
         importLocalSkillSource: persistenceMutations.importLocalSkillSource,
         updateLocalSkillSource: persistenceMutations.updateLocalSkillSource,
         relocateLocalSkillSource: persistenceMutations.relocateLocalSkillSource,
@@ -590,9 +558,7 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
           // is required because activeLocalSkillDir is set to the skill's
           // localDirectory (e.g. rootPath/subSkill) rather than the source
           // rootPath when a multi-skill folder is imported.
-          if (sources.some(
-            (source) => source.provider === 'local' && source.rootPath === dir,
-          )) {
+          if (sources.some((source) => source.provider === 'local' && source.rootPath === dir)) {
             return true;
           }
           const skills = await getAllSkills({ includeDisabled: true });
@@ -635,11 +601,8 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
         saveSettings: saveMultimodalSettings,
         clearSettings: clearMultimodalSettings,
         getMcpServers: () => getAllMcpServers({ includeSecrets: false }),
-        executeToolCall: (call, options) => executeBackgroundRuntimeToolCall(
-          call,
-          'manual_chat',
-          options,
-        ),
+        executeToolCall: (call, options) =>
+          executeBackgroundRuntimeToolCall(call, 'manual_chat', options),
         broadcastToolCallHistoryUpdate,
       },
       chat: {
@@ -652,13 +615,12 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
         getExtensionVersion,
         createExportId: () => crypto.randomUUID(),
         loadClientHeaders: loadOrRefreshClientHeaders,
-        createTransport: ({ baseUrl, clientHeaders }) => (
+        createTransport: ({ baseUrl, clientHeaders }) =>
           createDeepSeekConversationExportTransport({
             baseUrl,
             clientHeaders,
             fetchImpl: fetch,
-          })
-        ),
+          }),
         runExport: runConversationExport,
         buildArtifacts: buildConversationExportArtifactsCancellable,
         broadcastProgress: broadcastConversationExportProgress,
@@ -710,9 +672,8 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
       broadcastToolDescriptorsUpdate,
       broadcastLocalBackendStatusUpdate,
       broadcastChatAuthStatus,
-      approvePendingChatTools: (payload, excludeTabId) => (
-        chatRuntimeService.approvePendingTools(payload, excludeTabId)
-      ),
+      approvePendingChatTools: (payload, excludeTabId) =>
+        chatRuntimeService.approvePendingTools(payload, excludeTabId),
       abortActiveChatTurn: () => chatRuntimeService.abortActiveTurn(),
     }),
   ],
@@ -762,15 +723,16 @@ const backgroundLifecycleController = createBackgroundLifecycleController({
       addListener: (listener) => chrome.contextMenus.onClicked.addListener(listener),
     },
   },
-  getSidePanelApi: () => readOptionalChromeApi(
-    () => (chrome as typeof chrome & { sidePanel?: SidePanelApi }).sidePanel,
-  ),
-  getActionApi: () => readOptionalChromeApi(
-    () => (chrome as typeof chrome & { action?: BackgroundActionApi }).action,
-  ),
-  getSidebarActionApi: () => readOptionalChromeApi(
-    () => (chrome as typeof chrome & { sidebarAction?: SidebarActionApi }).sidebarAction,
-  ),
+  getSidePanelApi: () =>
+    readOptionalChromeApi(() => (chrome as typeof chrome & { sidePanel?: SidePanelApi }).sidePanel),
+  getActionApi: () =>
+    readOptionalChromeApi(
+      () => (chrome as typeof chrome & { action?: BackgroundActionApi }).action,
+    ),
+  getSidebarActionApi: () =>
+    readOptionalChromeApi(
+      () => (chrome as typeof chrome & { sidebarAction?: SidebarActionApi }).sidebarAction,
+    ),
   syncLocalRecoveryBarrier,
   acknowledgeReportedSyncRecoveryFailure,
   reportBackgroundStartupError,
@@ -840,12 +802,17 @@ async function ensureShellMcpCompatibility(server: McpServerConfig) {
   let nextServer = server;
   const upgradedAllowlist = buildShellAllowlistUpgrade(server.allowlist);
   if (upgradedAllowlist) {
-    nextServer = await updateMcpServer(server.id, {
-      allowlist: upgradedAllowlist,
-    }) ?? server;
+    nextServer =
+      (await updateMcpServer(server.id, {
+        allowlist: upgradedAllowlist,
+      })) ?? server;
   }
 
-  if (!nextServer.enabled || !nextServer.execution.enabled || nextServer.execution.mode === 'disabled') {
+  if (
+    !nextServer.enabled ||
+    !nextServer.execution.enabled ||
+    nextServer.execution.mode === 'disabled'
+  ) {
     return;
   }
 
@@ -870,10 +837,7 @@ function acknowledgeReportedSyncRecoveryFailure(error: unknown): void {
   void error;
 }
 
-async function handleMessage(
-  message: RuntimeMessageEnvelope,
-  context: RuntimeMessageContext,
-) {
+async function handleMessage(message: RuntimeMessageEnvelope, context: RuntimeMessageContext) {
   return runtimeCommandRegistry.dispatch(message, context);
 }
 
@@ -891,7 +855,9 @@ async function broadcastToTabs(payload: Record<string, unknown>, excludeTabId?: 
   });
 }
 
-async function loadOrRefreshClientHeaders(preferredTabId?: number): Promise<Record<string, string> | null> {
+async function loadOrRefreshClientHeaders(
+  preferredTabId?: number,
+): Promise<Record<string, string> | null> {
   const cached = await loadClientHeadersFromStorage();
   if (cached) return cached;
 
@@ -919,14 +885,16 @@ async function getDeepSeekTabsForAuthRefresh(preferredTabId?: number): Promise<c
 }
 
 async function broadcastStateUpdate(excludeTabId?: number) {
-  const [memories, skills, activePreset, modelType, promptSettings, skillAutoActivation] = await Promise.all([
-    getAllMemories(),
-    getAllSkills({ locale: currentBackgroundLocale }),
-    getActivePreset(),
-    getModelType(),
-    getPromptInjectionSettings(),
-    getSkillAutoActivationSettings(),
-  ]);
+  const [memories, skills, activePreset, modelType, promptSettings, skillAutoActivation] =
+    await Promise.all([
+      getAllMemories(),
+      getAllSkills({ locale: currentBackgroundLocale }),
+      getActivePreset(),
+      getModelType(),
+      getPromptInjectionSettings(),
+      getSkillAutoActivationSettings(),
+    ]);
+  // biome-ignore format: keep single-line broadcast call for runtime-command-contract
   await broadcastToTabs({ type: 'STATE_UPDATED', memories, skills, activePreset, modelType, promptSettings, skillAutoActivation }, excludeTabId);
 }
 
@@ -994,7 +962,9 @@ async function getCurrentDeepSeekConversation(): Promise<
   if (!tab?.id) return { ok: false, error: 'no_active_deepseek_conversation' };
 
   try {
-    const response = await chrome.tabs.sendMessage(tab.id, { type: 'GET_CURRENT_DEEPSEEK_CONVERSATION' });
+    const response = await chrome.tabs.sendMessage(tab.id, {
+      type: 'GET_CURRENT_DEEPSEEK_CONVERSATION',
+    });
     if (response?.ok && response.conversation) {
       return { ok: true, conversation: response.conversation as CurrentDeepSeekConversation };
     }
@@ -1079,7 +1049,8 @@ async function getChatAuthStatus(_preferredTabId?: number) {
   const available = health.ok && health.authorized && health.geminiApiKeyConfigured;
   let error = health.error;
   if (!error && health.reachable && !health.authorized) {
-    error = 'Pairing token mismatch. Copy the token printed by the local backend into Settings -> Local Backend.';
+    error =
+      'Pairing token mismatch. Copy the token printed by the local backend into Settings -> Local Backend.';
   } else if (!error && health.reachable && !health.geminiApiKeyConfigured) {
     error = 'GEMINI_API_KEY is not set in the local backend .env file.';
   }
@@ -1117,12 +1088,7 @@ async function executeBackgroundRuntimeToolCall(
 ): Promise<ToolResult> {
   return executeRuntimeToolCall(
     call,
-    createTrustedToolExecutionContext(
-      call,
-      source,
-      undefined,
-      options?.trustedCapabilityScopeId,
-    ),
+    createTrustedToolExecutionContext(call, source, undefined, options?.trustedCapabilityScopeId),
     currentBackgroundLocale,
     options,
   );
@@ -1152,11 +1118,13 @@ async function runBrowserSandboxToolResult(request: SandboxRunRequest): Promise<
     summary: result.ok ? backgroundT('tool.sandbox.executed') : backgroundT('tool.sandbox.failed'),
     detail,
     output: sandboxExecutionResultToJson(result),
-    error: result.ok ? undefined : {
-      code: result.error || 'sandbox_execution_failed',
-      message: detail,
-      retryable: result.error === 'sandbox_timeout' || result.error === 'sandbox_frame_timeout',
-    },
+    error: result.ok
+      ? undefined
+      : {
+          code: result.error || 'sandbox_execution_failed',
+          message: detail,
+          retryable: result.error === 'sandbox_timeout' || result.error === 'sandbox_frame_timeout',
+        },
     startedAt,
     completedAt,
     durationMs: result.durationMs,
@@ -1164,7 +1132,9 @@ async function runBrowserSandboxToolResult(request: SandboxRunRequest): Promise<
   };
 }
 
-async function requestOffscreenSandboxRun(request: SandboxRunRequest): Promise<SandboxExecutionResult> {
+async function requestOffscreenSandboxRun(
+  request: SandboxRunRequest,
+): Promise<SandboxExecutionResult> {
   if (!chrome.offscreen?.createDocument || !chrome.offscreen?.hasDocument) {
     return createSandboxFailure(
       backgroundT('tool.sandbox.offscreenUnavailableDetail'),
@@ -1188,10 +1158,12 @@ async function ensureSandboxOffscreenDocument(): Promise<void> {
   if (await chrome.offscreen.hasDocument()) return;
 
   if (!sandboxOffscreenCreation) {
+    // biome-ignore format: manifest-policy-check matches single-line createDocument call
     sandboxOffscreenCreation = chrome.offscreen.createDocument({
       url: SANDBOX_OFFSCREEN_URL,
       reasons: [chrome.offscreen.Reason.IFRAME_SCRIPTING, chrome.offscreen.Reason.WORKERS],
-      justification: 'Run DeepSeek-requested JavaScript, TypeScript, Python, and HTML in an isolated extension sandbox instead of the DeepSeek page.',
+      justification:
+        'Run DeepSeek-requested JavaScript, TypeScript, Python, and HTML in an isolated extension sandbox instead of the DeepSeek page.',
     }).finally(() => {
       sandboxOffscreenCreation = null;
     });
@@ -1219,14 +1191,26 @@ function sendSandboxRunToOffscreen(request: SandboxRunRequest): Promise<SandboxE
       resolve(result);
     };
     const timeout = setTimeout(() => {
-      settle(createSandboxFailure('Sandbox offscreen document timed out.', 'sandbox_offscreen_timeout', timeoutMs));
+      settle(
+        createSandboxFailure(
+          'Sandbox offscreen document timed out.',
+          'sandbox_offscreen_timeout',
+          timeoutMs,
+        ),
+      );
     }, timeoutMs);
 
     port.onMessage.addListener((message: unknown) => {
-      const envelope = parseSandboxEnvelope(message, SANDBOX_MESSAGE_TYPES.offscreenResult, requestId);
+      const envelope = parseSandboxEnvelope(
+        message,
+        SANDBOX_MESSAGE_TYPES.offscreenResult,
+        requestId,
+      );
       if (!envelope) {
         if (readSandboxRequestId(message, SANDBOX_MESSAGE_TYPES.offscreenResult) === requestId) {
-          settle(createSandboxFailure('Invalid sandbox offscreen result.', 'sandbox_invalid_result'));
+          settle(
+            createSandboxFailure('Invalid sandbox offscreen result.', 'sandbox_invalid_result'),
+          );
         }
         return;
       }
@@ -1236,7 +1220,12 @@ function sendSandboxRunToOffscreen(request: SandboxRunRequest): Promise<SandboxE
     port.onDisconnect.addListener(() => {
       const lastError = chrome.runtime.lastError?.message;
       if (settled) return;
-      settle(createSandboxFailure(lastError || 'Sandbox offscreen document disconnected.', 'sandbox_offscreen_disconnected'));
+      settle(
+        createSandboxFailure(
+          lastError || 'Sandbox offscreen document disconnected.',
+          'sandbox_offscreen_disconnected',
+        ),
+      );
     });
 
     port.postMessage({
@@ -1247,7 +1236,11 @@ function sendSandboxRunToOffscreen(request: SandboxRunRequest): Promise<SandboxE
   });
 }
 
-function createSandboxFailure(message: string, code: string, durationMs = 0): SandboxExecutionResult {
+function createSandboxFailure(
+  message: string,
+  code: string,
+  durationMs = 0,
+): SandboxExecutionResult {
   return {
     ok: false,
     stdout: '',
@@ -1258,7 +1251,9 @@ function createSandboxFailure(message: string, code: string, durationMs = 0): Sa
   };
 }
 
-function sandboxExecutionResultToJson(result: SandboxExecutionResult): Record<string, string | number | boolean> {
+function sandboxExecutionResultToJson(
+  result: SandboxExecutionResult,
+): Record<string, string | number | boolean> {
   return {
     ok: result.ok,
     stdout: result.stdout,
@@ -1319,9 +1314,9 @@ async function executeAutomationWithContext(
   }).descriptors;
   const [project, projectPromptContext] = request.chatSessionId
     ? await Promise.all([
-      getProjectForConversation(request.chatSessionId),
-      getProjectPromptContextForConversation(request.chatSessionId),
-    ])
+        getProjectForConversation(request.chatSessionId),
+        getProjectPromptContextForConversation(request.chatSessionId),
+      ])
     : [null, null];
   execution.assertActive();
 
@@ -1339,30 +1334,32 @@ async function executeAutomationWithContext(
     );
   }
 
-  return runDeepSeekAutomation({
-    ...request,
-    locale: currentBackgroundLocale,
-    promptContext: {
-      memories: filterMemoriesByProjectScope(memories, project?.id ?? null),
-      presetContent: activePreset?.content ?? null,
-      projectContext: projectPromptContext ? formatProjectPromptContext(projectPromptContext) : null,
-      toolDescriptors: enabledDescriptors,
-    },
-  }, {
-    deepSeekClient: deepSeekAutomationClient,
-    executeToolCall: (call, toolExecution) => executeBackgroundRuntimeToolCall(
-      call,
-      'automation',
-      {
-        signal: toolExecution.signal,
-        idempotencyKey: toolExecution.idempotencyKey,
-        assertActive: () => execution.assertActive(),
-        trustedCapabilityScopeId: `automation:${execution.runId}:${execution.attempt}`,
+  return runDeepSeekAutomation(
+    {
+      ...request,
+      locale: currentBackgroundLocale,
+      promptContext: {
+        memories: filterMemoriesByProjectScope(memories, project?.id ?? null),
+        presetContent: activePreset?.content ?? null,
+        projectContext: projectPromptContext
+          ? formatProjectPromptContext(projectPromptContext)
+          : null,
+        toolDescriptors: enabledDescriptors,
       },
-    ),
-    clientHeaders,
-    execution,
-  });
+    },
+    {
+      deepSeekClient: deepSeekAutomationClient,
+      executeToolCall: (call, toolExecution) =>
+        executeBackgroundRuntimeToolCall(call, 'automation', {
+          signal: toolExecution.signal,
+          idempotencyKey: toolExecution.idempotencyKey,
+          assertActive: () => execution.assertActive(),
+          trustedCapabilityScopeId: `automation:${execution.runId}:${execution.attempt}`,
+        }),
+      clientHeaders,
+      execution,
+    },
+  );
 }
 
 async function notifyDownloadedSyncState(
@@ -1405,13 +1402,14 @@ async function buildSidepanelPrompt(request: ChatPromptBuildRequest): Promise<{
   const modelFacingDescriptors = filterRetiredModelFacingTools(enabledDescriptors);
   const { augmented } = buildPromptAugmentation(request.prompt, {
     memories: memories.filter((memory) => memory.scope !== 'project'),
-    presetContent: shouldInjectPreset ? activePreset?.content ?? null : null,
+    presetContent: shouldInjectPreset ? (activePreset?.content ?? null) : null,
     toolDescriptors: modelFacingDescriptors,
     thinkingEnabled: false,
     locale: currentBackgroundLocale,
     memoryEnabled: promptSettings.memoryEnabled,
     systemPromptEnabled: promptSettings.systemPromptEnabled,
-    forceResponseLanguage: promptSettings.forceResponseLanguage === 'auto' ? null : promptSettings.forceResponseLanguage,
+    forceResponseLanguage:
+      promptSettings.forceResponseLanguage === 'auto' ? null : promptSettings.forceResponseLanguage,
   });
 
   return { augmented, enabledDescriptors };
@@ -1432,13 +1430,19 @@ async function composeAiStudioContext(): Promise<string> {
     sections.push(`# Active Preset: ${activePreset.name}\n${activePreset.content.trim()}`);
   }
 
-  const globalMemories = memories.filter((memory) => memory.scope !== 'project' && memory.content.trim());
+  const globalMemories = memories.filter(
+    (memory) => memory.scope !== 'project' && memory.content.trim(),
+  );
   if (promptSettings.memoryEnabled && globalMemories.length > 0) {
-    const lines = globalMemories.slice(0, 40).map((memory) => `- [${memory.type}] ${memory.content.trim()}`);
+    const lines = globalMemories
+      .slice(0, 40)
+      .map((memory) => `- [${memory.type}] ${memory.content.trim()}`);
     sections.push(`# User Memories\n${lines.join('\n')}`);
   }
 
-  const enabledSkills = skills.filter((skill) => skill.enabled !== false && skill.instructions?.trim());
+  const enabledSkills = skills.filter(
+    (skill) => skill.enabled !== false && skill.instructions?.trim(),
+  );
   if (enabledSkills.length > 0) {
     const skillBlocks = enabledSkills.slice(0, 12).map((skill) => {
       const desc = skill.description ? ` — ${skill.description}` : '';
@@ -1452,38 +1456,43 @@ async function composeAiStudioContext(): Promise<string> {
   );
   if (enabledTools.length > 0) {
     const toolLines = enabledTools.slice(0, 40).map((tool) => {
-      const props = tool.inputSchema?.properties && typeof tool.inputSchema.properties === 'object'
-        ? Object.keys(tool.inputSchema.properties as Record<string, unknown>)
-        : [];
+      const props =
+        tool.inputSchema?.properties && typeof tool.inputSchema.properties === 'object'
+          ? Object.keys(tool.inputSchema.properties as Record<string, unknown>)
+          : [];
       const argHint = props.length > 0 ? ` (args: ${props.join(', ')})` : '';
       const modeTag = tool.execution.risk === 'low' ? '[auto]' : '[approval]';
       return `- ${tool.invocationName} ${modeTag}${argHint}: ${tool.description}`;
     });
     sections.push(
-      `# Local, MCP & Agent Tools Available\n`
-      + `To execute a tool from Google AI Studio, emit an XML block on its own line:\n`
-      + `<tool_call name="tool_name">{"arg":"value"}</tool_call>\n`
-      + `Tools marked [auto] (read-only workspace/MCP tools, memory_save, skill_draft_create) run automatically and return a <tool_result> reply.\n\n`
-      + `Available tools:\n${toolLines.join('\n')}`,
+      `# Local, MCP & Agent Tools Available\n` +
+        `To execute a tool from Google AI Studio, emit an XML block on its own line:\n` +
+        `<tool_call name="tool_name">{"arg":"value"}</tool_call>\n` +
+        `Tools marked [auto] (read-only workspace/MCP tools, memory_save, skill_draft_create) run automatically and return a <tool_result> reply.\n\n` +
+        `Available tools:\n${toolLines.join('\n')}`,
     );
   }
 
   sections.push(
-    `# Autonomous Memory & Reusable Skills\n`
-    + `- Auto-Save Memories: When you learn durable facts over time (user preferences, tech stack, GitHub repos, Sentry projects, Cloudflare setup, coding conventions, or recurring constraints), proactively save them with:\n`
-    + `  <tool_call name="memory_save">{"type":"user|topic|feedback|reference","name":"Short title","content":"Concise fact","tags":["tag"]}</tool_call>\n`
-    + `- Custom & Auto-Reusable Skills: When the user asks you to create a custom skill, OR when you notice a repeatable multi-step workflow (e.g., Sentry error triage, PR review checklist, Cloudflare audit) worth reusing across future chats, create and save it directly with:\n`
-    + `  <tool_call name="skill_draft_create">{"name":"kebab-case-name","description":"When to use this skill","instructions":"Detailed step-by-step reusable workflow (>=40 chars)","memoryEnabled":true}</tool_call>`,
+    `# Autonomous Memory & Reusable Skills\n` +
+      `- Auto-Save Memories: When you learn durable facts over time (user preferences, tech stack, GitHub repos, Sentry projects, Cloudflare setup, coding conventions, or recurring constraints), proactively save them with:\n` +
+      `  <tool_call name="memory_save">{"type":"user|topic|feedback|reference","name":"Short title","content":"Concise fact","tags":["tag"]}</tool_call>\n` +
+      `- Custom & Auto-Reusable Skills: When the user asks you to create a custom skill, OR when you notice a repeatable multi-step workflow (e.g., Sentry error triage, PR review checklist, Cloudflare audit) worth reusing across future chats, create and save it directly with:\n` +
+      `  <tool_call name="skill_draft_create">{"name":"kebab-case-name","description":"When to use this skill","instructions":"Detailed step-by-step reusable workflow (>=40 chars)","memoryEnabled":true}</tool_call>`,
   );
 
   if (promptSettings.forceResponseLanguage && promptSettings.forceResponseLanguage !== 'auto') {
-    sections.push(`# Response Language\nAlways respond in ${promptSettings.forceResponseLanguage}.`);
+    sections.push(
+      `# Response Language\nAlways respond in ${promptSettings.forceResponseLanguage}.`,
+    );
   }
 
   return sections.join('\n\n');
 }
 
-async function buildLocalBackendSystemInstruction(request: ChatPromptBuildRequest): Promise<string> {
+async function buildLocalBackendSystemInstruction(
+  request: ChatPromptBuildRequest,
+): Promise<string> {
   const [memories, activePreset, skills, promptSettings] = await Promise.all([
     getAllMemories(),
     getActivePreset(),
@@ -1504,32 +1513,39 @@ async function buildLocalBackendSystemInstruction(request: ChatPromptBuildReques
     sections.push(`# Active Preset: ${activePreset.name}\n${activePreset.content.trim()}`);
   }
 
-  const globalMemories = memories.filter((memory) => memory.scope !== 'project' && memory.content.trim());
+  const globalMemories = memories.filter(
+    (memory) => memory.scope !== 'project' && memory.content.trim(),
+  );
   if (promptSettings.memoryEnabled && globalMemories.length > 0) {
-    const lines = globalMemories.slice(0, 40).map((memory) => `- [${memory.type}] ${memory.content.trim()}`);
+    const lines = globalMemories
+      .slice(0, 40)
+      .map((memory) => `- [${memory.type}] ${memory.content.trim()}`);
     sections.push(`# User Memories\n${lines.join('\n')}`);
   }
 
-  const enabledSkills = skills.filter((skill) => skill.enabled !== false && skill.instructions?.trim());
-  const matchedSlashSkills = enabledSkills.filter((skill) => (
-    request.prompt.includes(`/${skill.name}`)
-  ));
+  const enabledSkills = skills.filter(
+    (skill) => skill.enabled !== false && skill.instructions?.trim(),
+  );
+  const matchedSlashSkills = enabledSkills.filter((skill) =>
+    request.prompt.includes(`/${skill.name}`),
+  );
   if (matchedSlashSkills.length > 0) {
-    const blocks = matchedSlashSkills.map((skill) => `## /${skill.name}\n${skill.instructions.trim()}`);
+    const blocks = matchedSlashSkills.map(
+      (skill) => `## /${skill.name}\n${skill.instructions.trim()}`,
+    );
     sections.push(`# Invoked Skills\n${blocks.join('\n\n')}`);
   }
 
   if (promptSettings.forceResponseLanguage && promptSettings.forceResponseLanguage !== 'auto') {
-    sections.push(`# Response Language\nAlways respond in ${promptSettings.forceResponseLanguage}.`);
+    sections.push(
+      `# Response Language\nAlways respond in ${promptSettings.forceResponseLanguage}.`,
+    );
   }
 
   return sections.join('\n\n');
 }
 
-function broadcastChatChunk(
-  chunk: ChatStreamChunk,
-  _excludeTabId?: number,
-) {
+function broadcastChatChunk(chunk: ChatStreamChunk, _excludeTabId?: number) {
   deliverRuntimeMessageBestEffort(
     chrome.runtime.sendMessage({ type: 'CHAT_STREAM_CHUNK', ...chunk }),
     'chat_stream_notification_failed',

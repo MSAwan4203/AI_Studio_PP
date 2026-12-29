@@ -45,10 +45,10 @@ describe('createDiagnosticsRuntimeHandlers', () => {
     expect(handlers).toHaveLength(1);
     expect(handlers[0].type).toBe('EXPORT_DIAGNOSTIC_LOGS');
 
-    const result = await handlers[0].handle(
+    const result = (await handlers[0].handle(
       { type: 'EXPORT_DIAGNOSTIC_LOGS' },
       EXTENSION_CONTEXT,
-    ) as {
+    )) as {
       exportedAt: string;
       extensionVersion: string;
       entries: ReturnType<typeof diagnosticLogBuffer.snapshot>;

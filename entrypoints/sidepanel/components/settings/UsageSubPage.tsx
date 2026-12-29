@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { UsageModelSummary, UsageRangeDays, UsageSummary } from '../../../../core/types';
 import { createRequestGenerationFence } from '../../async-state';
 import { usageController } from '../../controllers/usage-controller';
@@ -45,31 +38,37 @@ export default function UsageSubPage() {
   const banner = useBanner();
 
   const summary = summaries[rangeKey] ?? null;
-  const rangeOptions = useMemo(() => [
-    { key: '7' as const, label: t('sidepanel.settings.usage.last7Days') },
-    { key: '30' as const, label: t('sidepanel.settings.usage.last30Days') },
-  ], [t]);
+  const rangeOptions = useMemo(
+    () => [
+      { key: '7' as const, label: t('sidepanel.settings.usage.last7Days') },
+      { key: '30' as const, label: t('sidepanel.settings.usage.last30Days') },
+    ],
+    [t],
+  );
 
-  const load = useCallback(async (requestedRangeKey: RangeKey) => {
-    const generation = requestGeneration.current.begin();
-    const requestedRangeDays = Number(requestedRangeKey) as UsageRangeDays;
-    setLoading(true);
-    setError(null);
-    try {
-      const result = await usageController.getSummary(requestedRangeDays);
-      if (!requestGeneration.current.isCurrent(generation)) return;
-      setSummaries((current) => ({ ...current, [requestedRangeKey]: result }));
-    } catch (err) {
-      if (!requestGeneration.current.isCurrent(generation)) return;
-      setError(
-        err instanceof SidepanelRuntimeError && err.kind === 'protocol'
-          ? t('sidepanel.settings.usage.loadFailed')
-          : getRuntimeErrorMessage(err) || t('sidepanel.settings.usage.loadFailed'),
-      );
-    } finally {
-      if (requestGeneration.current.isCurrent(generation)) setLoading(false);
-    }
-  }, [t]);
+  const load = useCallback(
+    async (requestedRangeKey: RangeKey) => {
+      const generation = requestGeneration.current.begin();
+      const requestedRangeDays = Number(requestedRangeKey) as UsageRangeDays;
+      setLoading(true);
+      setError(null);
+      try {
+        const result = await usageController.getSummary(requestedRangeDays);
+        if (!requestGeneration.current.isCurrent(generation)) return;
+        setSummaries((current) => ({ ...current, [requestedRangeKey]: result }));
+      } catch (err) {
+        if (!requestGeneration.current.isCurrent(generation)) return;
+        setError(
+          err instanceof SidepanelRuntimeError && err.kind === 'protocol'
+            ? t('sidepanel.settings.usage.loadFailed')
+            : getRuntimeErrorMessage(err) || t('sidepanel.settings.usage.loadFailed'),
+        );
+      } finally {
+        if (requestGeneration.current.isCurrent(generation)) setLoading(false);
+      }
+    },
+    [t],
+  );
 
   useEffect(() => {
     void load(rangeKey);
@@ -92,7 +91,10 @@ export default function UsageSubPage() {
       banner.show('success', t('sidepanel.settings.usage.clearSuccess'));
       await load(rangeKeyRef.current);
     } catch (err) {
-      banner.show('error', getRuntimeErrorMessage(err) || t('sidepanel.settings.usage.clearFailed'));
+      banner.show(
+        'error',
+        getRuntimeErrorMessage(err) || t('sidepanel.settings.usage.clearFailed'),
+      );
     }
   };
 
@@ -115,11 +117,7 @@ export default function UsageSubPage() {
           />
         </div>
         {hasUsage && (
-          <button
-            type="button"
-            className="ds-btn-cancel usage-clear-button"
-            onClick={clearStats}
-          >
+          <button type="button" className="ds-btn-cancel usage-clear-button" onClick={clearStats}>
             {t('sidepanel.settings.usage.clearStats')}
           </button>
         )}
@@ -177,9 +175,13 @@ function UsageMetricGrid({ summary, locale }: { summary: UsageSummary; locale: s
       <MetricCell
         label={t('sidepanel.settings.usage.mostUsedModel')}
         value={mostUsedModel?.modelLabel ?? t('sidepanel.settings.usage.noModel')}
-        detail={mostUsedModel
-          ? t('sidepanel.settings.usage.share', { percent: formatPercent(mostUsedModel.share, locale) })
-          : t('sidepanel.settings.usage.noModel')}
+        detail={
+          mostUsedModel
+            ? t('sidepanel.settings.usage.share', {
+                percent: formatPercent(mostUsedModel.share, locale),
+              })
+            : t('sidepanel.settings.usage.noModel')
+        }
       />
     </div>
   );
@@ -209,17 +211,19 @@ function UsageHeatmap({ summary, locale }: { summary: UsageSummary; locale: stri
           <span>{t('sidepanel.settings.usage.more')}</span>
         </div>
       </div>
-      <div className="usage-heatmap-grid" role="list" aria-label={t('sidepanel.settings.usage.heatmapTitle')}>
+      <ul
+        className="usage-heatmap-grid list-none m-0 p-0"
+        aria-label={t('sidepanel.settings.usage.heatmapTitle')}
+      >
         {summary.heatmap.map((cell) => (
-          <span
+          <li
             key={cell.day}
-            role="listitem"
             className="usage-heat-cell"
             data-level={cell.level}
             title={`${formatDate(cell.timestamp, locale)} · ${formatInteger(cell.tokens, locale)} tokens`}
           />
         ))}
-      </div>
+      </ul>
     </section>
   );
 }
@@ -237,24 +241,28 @@ function UsageDailyTrend({ summary, locale }: { summary: UsageSummary; locale: s
       </div>
       <div
         className="usage-bars"
+        role="img"
         aria-label={t('sidepanel.settings.usage.dailyTrendTitle')}
-        style={{
-          '--usage-day-count': summary.rangeDays,
-          // 30-day charts use a tighter gap so columns keep usable width once
-          // the grid is allowed to shrink to the panel width.
-          '--usage-bar-gap': summary.rangeDays === 30 ? '2px' : '4px',
-        } as CSSProperties}
+        style={
+          {
+            '--usage-day-count': summary.rangeDays,
+            // 30-day charts use a tighter gap so columns keep usable width once
+            // the grid is allowed to shrink to the panel width.
+            '--usage-bar-gap': summary.rangeDays === 30 ? '2px' : '4px',
+          } as CSSProperties
+        }
       >
         {summary.days.map((day, dayIndex) => {
           const height = day.tokens > 0 ? Math.max(5, (day.tokens / maxTokens) * 100) : 0;
           const showLabel = dayIndex % labelStep === 0 || dayIndex === lastDayIndex;
           // Anchor the first/last labels inward so they never spill past the
           // chart edges; intermediate labels stay centered.
-          const labelClass = dayIndex === 0
-            ? 'usage-bar-label usage-bar-label-first'
-            : dayIndex === lastDayIndex
-              ? 'usage-bar-label usage-bar-label-last'
-              : 'usage-bar-label';
+          const labelClass =
+            dayIndex === 0
+              ? 'usage-bar-label usage-bar-label-first'
+              : dayIndex === lastDayIndex
+                ? 'usage-bar-label usage-bar-label-last'
+                : 'usage-bar-label';
           return (
             <div
               key={day.day}
@@ -267,10 +275,12 @@ function UsageDailyTrend({ summary, locale }: { summary: UsageSummary; locale: s
                     <span
                       key={model.modelKey}
                       className="usage-bar-segment"
-                      style={{
-                        '--usage-model-color': getModelColor(model.modelKey, summary.modelUsage),
-                        flexGrow: Math.max(model.tokens, 1),
-                      } as CSSProperties}
+                      style={
+                        {
+                          '--usage-model-color': getModelColor(model.modelKey, summary.modelUsage),
+                          flexGrow: Math.max(model.tokens, 1),
+                        } as CSSProperties
+                      }
                     />
                   ))}
                 </div>
@@ -313,7 +323,9 @@ function UsageModelSplit({ summary, locale }: { summary: UsageSummary; locale: s
               />
               <div className="min-w-0 flex-1">
                 <div className="usage-model-name">{model.modelLabel}</div>
-                <div className="usage-model-tokens">{formatCompactTokens(model.totalTokens, locale)} tokens</div>
+                <div className="usage-model-tokens">
+                  {formatCompactTokens(model.totalTokens, locale)} tokens
+                </div>
               </div>
               <div className="usage-model-share">{formatPercent(model.share, locale)}</div>
             </div>
@@ -325,7 +337,10 @@ function UsageModelSplit({ summary, locale }: { summary: UsageSummary; locale: s
 }
 
 function getModelColor(modelKey: string, models: readonly UsageModelSummary[]): string {
-  const index = Math.max(0, models.findIndex((model) => model.modelKey === modelKey));
+  const index = Math.max(
+    0,
+    models.findIndex((model) => model.modelKey === modelKey),
+  );
   return MODEL_COLORS[index % MODEL_COLORS.length];
 }
 
@@ -368,8 +383,8 @@ function formatDate(timestamp: number, locale: string): string {
 }
 
 function formatShortDate(timestamp: number, locale: string, dayOnly = false): string {
-  return new Intl.DateTimeFormat(locale, dayOnly
-    ? { day: 'numeric' }
-    : { month: 'numeric', day: 'numeric' },
+  return new Intl.DateTimeFormat(
+    locale,
+    dayOnly ? { day: 'numeric' } : { month: 'numeric', day: 'numeric' },
   ).format(new Date(timestamp));
 }

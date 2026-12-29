@@ -82,9 +82,8 @@ vi.mock('../core/sync/generation', () => ({
 
 import { createSyncRuntimeService } from '../entrypoints/background/sync-runtime-service';
 
-const translate: SyncErrorTranslator = (key, params) => (
-  params ? `${key}:${JSON.stringify(params)}` : key
-);
+const translate: SyncErrorTranslator = (key, params) =>
+  params ? `${key}:${JSON.stringify(params)}` : key;
 
 const WEBDAV_CONFIG: SyncConfig = {
   provider: 'webdav',
@@ -260,7 +259,9 @@ function createSavedItemsState(): SavedItemsState {
   };
 }
 
-function createMockBackend(files: Partial<Record<SyncFileKey, string | null>> = {}): StorageBackend {
+function createMockBackend(
+  files: Partial<Record<SyncFileKey, string | null>> = {},
+): StorageBackend {
   return {
     test: vi.fn(async () => undefined),
     ensureStore: vi.fn(async () => undefined),
@@ -398,7 +399,7 @@ describe('createSyncRuntimeService', () => {
     expect(events).toEqual(['readCurrentSyncGeneration', 'beginLocalApply']);
     expect(backend.get).not.toHaveBeenCalled();
     expect(beginLocalApply).toHaveBeenCalledTimes(1);
-    const stagedSnapshot = await beginLocalApply.mock.results[0].value as SyncDataSnapshot;
+    const stagedSnapshot = (await beginLocalApply.mock.results[0].value) as SyncDataSnapshot;
     expect(stagedSnapshot.skills.map((skill) => skill.name)).toEqual([
       'shared-skill',
       'shared-skill-2',

@@ -14,16 +14,14 @@ describe('floating-chat host guard', () => {
     expect(startLifecycle).not.toHaveBeenCalled();
   });
 
-  it.each([
-    'example.com',
-    'github.com',
-    'chat.deepseek.com',
-    'docs.aistudio.google.com',
-  ])('starts chat launcher lifecycle on %s', (hostname) => {
-    const startLifecycle = vi.fn();
+  it.each(['example.com', 'github.com', 'chat.deepseek.com', 'docs.aistudio.google.com'])(
+    'starts chat launcher lifecycle on %s',
+    (hostname) => {
+      const startLifecycle = vi.fn();
 
-    expect(shouldRunFloatingChatOnHost(hostname)).toBe(true);
-    expect(startFloatingChatIfAllowed(hostname, startLifecycle)).toBe(true);
-    expect(startLifecycle).toHaveBeenCalledTimes(1);
-  });
+      expect(shouldRunFloatingChatOnHost(hostname)).toBe(true);
+      expect(startFloatingChatIfAllowed(hostname, startLifecycle)).toBe(true);
+      expect(startLifecycle).toHaveBeenCalledTimes(1);
+    },
+  );
 });

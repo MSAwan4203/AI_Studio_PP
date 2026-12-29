@@ -10,7 +10,14 @@ interface Props {
   onDelete: () => void;
 }
 
-export default function PresetCard({ preset, isActive, onActivate, onDeactivate, onEdit, onDelete }: Props) {
+export default function PresetCard({
+  preset,
+  isActive,
+  onActivate,
+  onDeactivate,
+  onEdit,
+  onDelete,
+}: Props) {
   const { t } = useI18n();
 
   return (
@@ -31,6 +38,7 @@ export default function PresetCard({ preset, isActive, onActivate, onDeactivate,
         </div>
         <div className="flex items-center gap-1">
           <button
+            type="button"
             onClick={isActive ? onDeactivate : onActivate}
             className="text-[11px] px-2 py-1 rounded-md transition-all duration-150"
             style={{
@@ -41,6 +49,7 @@ export default function PresetCard({ preset, isActive, onActivate, onDeactivate,
             {isActive ? t('common.deactivate') : t('common.enable')}
           </button>
           <button
+            type="button"
             onClick={onEdit}
             aria-label={t('common.edit')}
             className="text-[11px] px-2 py-1 rounded-md opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-150"
@@ -49,6 +58,7 @@ export default function PresetCard({ preset, isActive, onActivate, onDeactivate,
             {t('common.edit')}
           </button>
           <button
+            type="button"
             onClick={onDelete}
             aria-label={t('common.delete')}
             className="ds-text-btn-delete text-[11px] px-2 py-1 rounded-md opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-all duration-150"
@@ -61,7 +71,8 @@ export default function PresetCard({ preset, isActive, onActivate, onDeactivate,
         className="text-xs mt-1.5 leading-relaxed line-clamp-2"
         style={{ color: 'var(--ds-text-secondary)' }}
       >
-        {preset.content.slice(0, 120)}{preset.content.length > 120 ? '...' : ''}
+        {preset.content.slice(0, 120)}
+        {preset.content.length > 120 ? '...' : ''}
       </p>
     </div>
   );

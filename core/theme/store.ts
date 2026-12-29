@@ -3,7 +3,7 @@ import type { DeepSeekTheme } from '../types';
 const STORAGE_KEY = 'deepseek_theme';
 
 export async function getDeepSeekTheme(): Promise<DeepSeekTheme | null> {
-  const data = await chrome.storage.local.get(STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(STORAGE_KEY)) as Record<string, unknown>;
   return normalizeDeepSeekTheme(data[STORAGE_KEY]);
 }
 

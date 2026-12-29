@@ -64,7 +64,11 @@ export default function AtFilePanel({
   };
 
   return (
-    <div className="ds-chat-at-panel" role="dialog" aria-label={t('sidepanel.chatPage.atPanelTitle')}>
+    <div
+      className="ds-chat-at-panel"
+      role="dialog"
+      aria-label={t('sidepanel.chatPage.atPanelTitle')}
+    >
       <div className="ds-chat-at-panel-header">
         <div className="min-w-0">
           <div className="text-xs font-semibold" style={{ color: 'var(--ds-text)' }}>
@@ -88,50 +92,54 @@ export default function AtFilePanel({
       </div>
 
       <div className="ds-chat-at-panel-body">
-        {results.length === 0 ? renderEmpty() : results.map((file) => {
-          const isImage = file.kind === 'image';
-          const status = statusByPath.get(file.relativePath);
-          const disabled = !isImage;
-          const disabledTitle = !isImage
-            ? (file.kind === 'text'
-              ? t('sidepanel.chatPage.atPanelTextPending')
-              : t('sidepanel.chatPage.atPanelOtherUnsupported'))
-            : undefined;
-          return (
-            <button
-              key={file.relativePath}
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                const sessionFile = sessionFileByPath.get(file.relativePath);
-                if (sessionFile) onToggleFile(sessionFile);
-              }}
-              className={`ds-chat-at-row${disabled ? ' ds-chat-at-row-disabled' : ''}`}
-              title={disabledTitle}
-              aria-label={status
-                ? t('sidepanel.chatPage.atPanelDeselectFile', { name: file.name })
-                : t('sidepanel.chatPage.atPanelSelectFile', { name: file.name })}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="ds-chat-at-name" style={{ color: 'var(--ds-text)' }}>
-                  {file.name}
-                </span>
-                <span className="ds-chat-at-path" style={{ color: 'var(--ds-text-tertiary)' }}>
-                  {file.relativePath}
-                </span>
-              </span>
-              {status && (
-                <span className="ds-chat-at-badge" style={{ color: 'var(--ds-success)' }}>
-                  {status === 'uploading'
-                    ? t('sidepanel.chatPage.imageUploading')
-                    : status === 'error'
-                      ? t('sidepanel.chatPage.imageUploadFailed')
-                      : t('sidepanel.chatPage.imageReady')}
-                </span>
-              )}
-            </button>
-          );
-        })}
+        {results.length === 0
+          ? renderEmpty()
+          : results.map((file) => {
+              const isImage = file.kind === 'image';
+              const status = statusByPath.get(file.relativePath);
+              const disabled = !isImage;
+              const disabledTitle = !isImage
+                ? file.kind === 'text'
+                  ? t('sidepanel.chatPage.atPanelTextPending')
+                  : t('sidepanel.chatPage.atPanelOtherUnsupported')
+                : undefined;
+              return (
+                <button
+                  key={file.relativePath}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => {
+                    const sessionFile = sessionFileByPath.get(file.relativePath);
+                    if (sessionFile) onToggleFile(sessionFile);
+                  }}
+                  className={`ds-chat-at-row${disabled ? ' ds-chat-at-row-disabled' : ''}`}
+                  title={disabledTitle}
+                  aria-label={
+                    status
+                      ? t('sidepanel.chatPage.atPanelDeselectFile', { name: file.name })
+                      : t('sidepanel.chatPage.atPanelSelectFile', { name: file.name })
+                  }
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="ds-chat-at-name" style={{ color: 'var(--ds-text)' }}>
+                      {file.name}
+                    </span>
+                    <span className="ds-chat-at-path" style={{ color: 'var(--ds-text-tertiary)' }}>
+                      {file.relativePath}
+                    </span>
+                  </span>
+                  {status && (
+                    <span className="ds-chat-at-badge" style={{ color: 'var(--ds-success)' }}>
+                      {status === 'uploading'
+                        ? t('sidepanel.chatPage.imageUploading')
+                        : status === 'error'
+                          ? t('sidepanel.chatPage.imageUploadFailed')
+                          : t('sidepanel.chatPage.imageReady')}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
       </div>
     </div>
   );

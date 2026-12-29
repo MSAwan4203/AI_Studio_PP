@@ -69,17 +69,15 @@ async function flushMicrotasks(turns = 6): Promise<void> {
 function createLifecycleHarness(overrides: Partial<BackgroundLifecycleDependencies> = {}) {
   let onMessageListener:
     | ((
-      message: unknown,
-      sender: RuntimeMessageSenderLike,
-      sendResponse: (response?: unknown) => void,
-    ) => boolean | void)
+        message: unknown,
+        sender: RuntimeMessageSenderLike,
+        sendResponse: (response?: unknown) => void,
+      ) => boolean | void)
     | undefined;
   let onInstalledListener:
     | ((details: { reason: string; previousVersion?: string }) => void)
     | undefined;
-  let onChangedListener:
-    | ((changes: Record<string, unknown>) => void)
-    | undefined;
+  let onChangedListener: ((changes: Record<string, unknown>) => void) | undefined;
   let onAlarmListener: ((alarm: { name: string }) => void) | undefined;
   let onContextMenuClickListener:
     | ((info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab) => void | Promise<void>)
@@ -177,10 +175,12 @@ function createLifecycleHarness(overrides: Partial<BackgroundLifecycleDependenci
     markWhatsNewPending: vi.fn(async () => undefined),
     hasPendingWhatsNew: vi.fn(async () => false),
     getChatEnabled: vi.fn(async () => true),
-    getAllScenarios: vi.fn(async (): Promise<BackgroundScenarioMenuEntry[]> => [
-      { id: 'translate', label: 'Translate', template: 'Translate: {text}', enabled: true },
-      { id: 'disabled', label: 'Disabled', template: 'Skip: {{text}}', enabled: false },
-    ]),
+    getAllScenarios: vi.fn(
+      async (): Promise<BackgroundScenarioMenuEntry[]> => [
+        { id: 'translate', label: 'Translate', template: 'Translate: {text}', enabled: true },
+        { id: 'disabled', label: 'Disabled', template: 'Skip: {{text}}', enabled: false },
+      ],
+    ),
     writePendingChatText: vi.fn(async () => undefined),
     handleMessage: vi.fn(async () => ({ ok: true })),
     ...overrides,
@@ -327,9 +327,9 @@ describe('background lifecycle controller', () => {
     harness.controller.start();
 
     const toolResponse = vi.fn();
-    expect(
-      harness.onMessage({ type: 'EXECUTE_TOOL_CALL' }, DEEPSEEK_SENDER, toolResponse),
-    ).toBe(true);
+    expect(harness.onMessage({ type: 'EXECUTE_TOOL_CALL' }, DEEPSEEK_SENDER, toolResponse)).toBe(
+      true,
+    );
     await flushMicrotasks();
 
     expect(harness.deps.tabs.get).toHaveBeenCalledWith(42);
@@ -456,25 +456,38 @@ describe('background lifecycle controller', () => {
     harness.controller.start();
     await flushMicrotasks();
 
-    expect(harness.deps.contextMenus.create).toHaveBeenCalledWith(expect.objectContaining({
-      id: 'send-to-chat',
-      title: 't:background.contextMenus.sendToChat',
-    }));
-    expect(harness.deps.contextMenus.create).toHaveBeenCalledWith(expect.objectContaining({
-      id: 'separator-1',
-      type: 'separator',
-    }));
-    expect(harness.deps.contextMenus.create).toHaveBeenCalledWith(expect.objectContaining({
-      id: 'scenario-translate',
-      title: 'Translate',
-    }));
-    expect(harness.deps.contextMenus.create).not.toHaveBeenCalledWith(expect.objectContaining({
-      id: 'scenario-disabled',
-    }));
+    expect(harness.deps.contextMenus.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'send-to-chat',
+        title: 't:background.contextMenus.sendToChat',
+      }),
+    );
+    expect(harness.deps.contextMenus.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'separator-1',
+        type: 'separator',
+      }),
+    );
+    expect(harness.deps.contextMenus.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'scenario-translate',
+        title: 'Translate',
+      }),
+    );
+    expect(harness.deps.contextMenus.create).not.toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'scenario-disabled',
+      }),
+    );
 
     order.length = 0;
     await harness.onContextMenuClick(
-      { menuItemId: 'send-to-chat', selectionText: '  hello world  ', editable: false, pageUrl: '' },
+      {
+        menuItemId: 'send-to-chat',
+        selectionText: '  hello world  ',
+        editable: false,
+        pageUrl: '',
+      },
       { id: 99 } as chrome.tabs.Tab,
     );
     await flushMicrotasks();

@@ -43,9 +43,7 @@ const CUTOVER_LEDGER_SECTIONS = [
 describe('runtime command compatibility contract', () => {
   it('matches the live router, MessageAction union, and checked-in human inventory', () => {
     const typedContracts: RuntimeCaseContract[] = TYPED_RUNTIME_COMMAND_TYPES.map((type) => {
-      const registered = RUNTIME_COMMAND_CONTRACTS[
-        type as keyof typeof RUNTIME_COMMAND_CONTRACTS
-      ];
+      const registered = RUNTIME_COMMAND_CONTRACTS[type as keyof typeof RUNTIME_COMMAND_CONTRACTS];
       return {
         type,
         readsPayload: registered.request.access !== 'none',
@@ -75,7 +73,10 @@ describe('runtime command compatibility contract', () => {
     expectSortedEqual(declaredOnly, readInventoryList('Declared Only'));
     expectSortedEqual(registryLive, live);
     expectSortedEqual(registryDeclared, declared);
-    expectSortedEqual(typedContracts.map((contract) => contract.type), TYPED_RUNTIME_COMMAND_TYPES);
+    expectSortedEqual(
+      typedContracts.map((contract) => contract.type),
+      TYPED_RUNTIME_COMMAND_TYPES,
+    );
     expectSortedEqual(declaredOnly, CLIENT_ONLY_RUNTIME_COMMAND_TYPES);
     const cutoverLedger = CUTOVER_LEDGER_SECTIONS.flatMap(([heading, count]) => {
       const commands = readInventoryList(heading, 3);
@@ -87,13 +88,15 @@ describe('runtime command compatibility contract', () => {
     expectSortedEqual(cutoverLedger, live);
     expect(registryEntries).toHaveLength(143);
     for (const contract of liveContracts) {
-      const registered = RUNTIME_COMMAND_CONTRACTS[contract.type as keyof typeof RUNTIME_COMMAND_CONTRACTS];
+      const registered =
+        RUNTIME_COMMAND_CONTRACTS[contract.type as keyof typeof RUNTIME_COMMAND_CONTRACTS];
       expect(registered.owner).toBe(getRuntimeCommandOwner(contract.type));
       expect(registered.request.access).toBe(contract.requestAccess);
       expect(registered.error).toBe(contract.error);
     }
     for (const contract of declaredContracts) {
-      const registered = RUNTIME_COMMAND_CONTRACTS[contract.type as keyof typeof RUNTIME_COMMAND_CONTRACTS];
+      const registered =
+        RUNTIME_COMMAND_CONTRACTS[contract.type as keyof typeof RUNTIME_COMMAND_CONTRACTS];
       expect(registered.request.presence).toBe(contract.payloadPresence);
     }
     expect({
@@ -105,12 +108,12 @@ describe('runtime command compatibility contract', () => {
       readsPayload: liveContracts.filter((contract) => contract.readsPayload).length,
       ignoresPayload: liveContracts.filter((contract) => !contract.readsPayload).length,
       directPayloadCasts: liveContracts.filter((contract) => contract.directPayloadCast).length,
-      decodedPayloads: liveContracts.filter((contract) => (
-        contract.requestAccess === 'payload-decoded'
-      )).length,
-      delegatedPayloads: liveContracts.filter((contract) => (
-        contract.requestAccess === 'payload-delegated'
-      )).length,
+      decodedPayloads: liveContracts.filter(
+        (contract) => contract.requestAccess === 'payload-decoded',
+      ).length,
+      delegatedPayloads: liveContracts.filter(
+        (contract) => contract.requestAccess === 'payload-delegated',
+      ).length,
     }).toEqual(RUNTIME_TOPOLOGY);
     expect(new Set(live).size).toBe(live.length);
     expect(new Set(declared).size).toBe(declared.length);
@@ -125,27 +128,28 @@ describe('runtime command compatibility contract', () => {
       expect(JSON.parse(JSON.stringify(fixture.response))).toEqual(fixture.response);
     }
 
-    expect(new Set(RUNTIME_REQUEST_FIXTURES.map((fixture) => fixture.family))).toEqual(new Set([
-      'none',
-      'required',
-      'optional',
-      'tool-call',
-      'sandbox-request',
-    ]));
-    expect(new Set(RUNTIME_RESPONSE_FIXTURES.map((fixture) => fixture.family))).toEqual(new Set([
-      'value',
-      'nullable-value',
-      'ack',
-      'status',
-      'tool-result',
-      'domain-error',
-      'status-or-domain-error',
-      'status-or-domain-error-or-tool-result',
-      'value-or-domain-error',
-    ]));
-    const responseFixtureFamilies = new Set(RUNTIME_RESPONSE_FIXTURES.map((fixture) => fixture.family));
+    expect(new Set(RUNTIME_REQUEST_FIXTURES.map((fixture) => fixture.family))).toEqual(
+      new Set(['none', 'required', 'optional', 'tool-call', 'sandbox-request']),
+    );
+    expect(new Set(RUNTIME_RESPONSE_FIXTURES.map((fixture) => fixture.family))).toEqual(
+      new Set([
+        'value',
+        'nullable-value',
+        'ack',
+        'status',
+        'tool-result',
+        'domain-error',
+        'status-or-domain-error',
+        'status-or-domain-error-or-tool-result',
+        'value-or-domain-error',
+      ]),
+    );
+    const responseFixtureFamilies = new Set(
+      RUNTIME_RESPONSE_FIXTURES.map((fixture) => fixture.family),
+    );
     for (const contract of Object.values(RUNTIME_COMMAND_CONTRACTS)) {
-      if (contract.response !== 'unrouted') expect(responseFixtureFamilies.has(contract.response)).toBe(true);
+      if (contract.response !== 'unrouted')
+        expect(responseFixtureFamilies.has(contract.response)).toBe(true);
     }
   });
 
@@ -154,12 +158,15 @@ describe('runtime command compatibility contract', () => {
     const tool = RUNTIME_ERROR_FIXTURES.toolHandlerRejection;
     const generic = RUNTIME_ERROR_FIXTURES.genericHandlerRejection;
 
-    expect(createBackgroundErrorResponse(nonObject.message, nonObject.error, 'Tool execution failed'))
-      .toEqual(nonObject.response);
-    expect(createBackgroundErrorResponse(tool.message, new Error(tool.error), tool.response.summary))
-      .toEqual(tool.response);
-    expect(createBackgroundErrorResponse(generic.message, new Error(generic.error), 'unused'))
-      .toEqual(generic.response);
+    expect(
+      createBackgroundErrorResponse(nonObject.message, nonObject.error, 'Tool execution failed'),
+    ).toEqual(nonObject.response);
+    expect(
+      createBackgroundErrorResponse(tool.message, new Error(tool.error), tool.response.summary),
+    ).toEqual(tool.response);
+    expect(
+      createBackgroundErrorResponse(generic.message, new Error(generic.error), 'unused'),
+    ).toEqual(generic.response);
   });
 
   it('closes the payload-decoding and legacy-router gaps', () => {
@@ -188,7 +195,10 @@ describe('runtime command compatibility contract', () => {
   it('freezes all runtime notifications and tab RPC names', () => {
     const lifecycleSource = readFileSync('entrypoints/background/lifecycle-controller.ts', 'utf8');
     const combinedBackgroundSource = `${backgroundSource}\n${lifecycleSource}`;
-    const broadcastTypes = matches(combinedBackgroundSource, /broadcastToTabs\(\{\s*type:\s*'([^']+)'/g);
+    const broadcastTypes = matches(
+      combinedBackgroundSource,
+      /broadcastToTabs\(\{\s*type:\s*'([^']+)'/g,
+    );
     const runtimeNotificationTypes = matches(
       combinedBackgroundSource,
       /(?:chrome|dependencies)\.runtime\.sendMessage\(\{\s*type:\s*'([^']+)'/g,
@@ -198,7 +208,9 @@ describe('runtime command compatibility contract', () => {
       backgroundSource,
       /chrome\.tabs\.sendMessage\([^,]+,\s*\{\s*type:\s*'([^']+)'/g,
     );
-    const refreshAuthType = backgroundSource.match(/const REFRESH_AUTH_MESSAGE = \{ type: '([^']+)' \}/)?.[1];
+    const refreshAuthType = backgroundSource.match(
+      /const REFRESH_AUTH_MESSAGE = \{ type: '([^']+)' \}/,
+    )?.[1];
 
     expect(new Set(notificationTypes)).toEqual(new Set(RUNTIME_NOTIFICATION_TYPES));
     expect(notificationTypes).toHaveLength(RUNTIME_NOTIFICATION_TYPES.length);
@@ -242,7 +254,11 @@ function extractMessageActionContracts(source: string): MessageActionContract[] 
     );
     return {
       type: literal.literal.value,
-      payloadPresence: payloadProperty ? payloadProperty.optional ? 'optional' : 'required' : 'none',
+      payloadPresence: payloadProperty
+        ? payloadProperty.optional
+          ? 'optional'
+          : 'required'
+        : 'none',
     };
   });
 }
@@ -251,19 +267,20 @@ function isNamedTypeProperty(
   candidate: t.TSTypeElement,
   name: string,
 ): candidate is t.TSPropertySignature {
-  return t.isTSPropertySignature(candidate)
-    && !candidate.computed
-    && (
-      t.isIdentifier(candidate.key, { name })
-      || t.isStringLiteral(candidate.key, { value: name })
-    );
+  return (
+    t.isTSPropertySignature(candidate) &&
+    !candidate.computed &&
+    (t.isIdentifier(candidate.key, { name }) || t.isStringLiteral(candidate.key, { value: name }))
+  );
 }
 
 function readInventoryList(heading: string, level = 2): string[] {
   const escapedHeading = heading.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const fence = '`'.repeat(3);
   const block = inventorySource.match(
-    new RegExp(`${'#'.repeat(level)} ${escapedHeading}[^\\n]*\\n\\n${fence}text\\n([\\s\\S]*?)\\n${fence}`),
+    new RegExp(
+      `${'#'.repeat(level)} ${escapedHeading}[^\\n]*\\n\\n${fence}text\\n([\\s\\S]*?)\\n${fence}`,
+    ),
   )?.[1];
   if (!block) throw new Error(`Inventory block not found: ${heading}`);
   return block.split('\n').filter(Boolean);

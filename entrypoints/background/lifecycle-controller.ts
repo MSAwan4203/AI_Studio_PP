@@ -55,9 +55,7 @@ export interface BackgroundRuntimePort {
     ): void;
   };
   onInstalled: {
-    addListener(
-      listener: (details: { reason: string; previousVersion?: string }) => void,
-    ): void;
+    addListener(listener: (details: { reason: string; previousVersion?: string }) => void): void;
   };
   sendMessage(message: unknown): Promise<unknown>;
 }
@@ -128,10 +126,7 @@ export interface BackgroundLifecycleDependencies {
   getChatEnabled(): Promise<boolean>;
   getAllScenarios(): Promise<readonly BackgroundScenarioMenuEntry[]>;
   writePendingChatText(text: string): Promise<void>;
-  handleMessage(
-    message: RuntimeMessageEnvelope,
-    context: RuntimeMessageContext,
-  ): Promise<unknown>;
+  handleMessage(message: RuntimeMessageEnvelope, context: RuntimeMessageContext): Promise<unknown>;
 }
 
 export interface BackgroundLifecycleController {
@@ -167,15 +162,20 @@ export function createBackgroundLifecycleController(
   function registerAutomationAlarmListener(): void {
     dependencies.alarms.onAlarm.addListener((alarm) => {
       if (alarm.name === AUTO_SYNC_ALARM_NAME) {
-        syncLocalRecoveryBarrier.ensureReady()
+        syncLocalRecoveryBarrier
+          .ensureReady()
           .then(() => dependencies.flushAutoSync('periodic_alarm'))
           .catch(acknowledgeReportedSyncRecoveryFailure);
         return;
       }
       if (alarm.name !== AUTOMATION_WAKE_ALARM_NAME) return;
-      syncLocalRecoveryBarrier.ensureReady()
-        .then(() => dependencies.scanDueAutomationsFromWake()
-          .catch((error) => reportBackgroundStartupError('automation_alarm_scan_failed', error)))
+      syncLocalRecoveryBarrier
+        .ensureReady()
+        .then(() =>
+          dependencies
+            .scanDueAutomationsFromWake()
+            .catch((error) => reportBackgroundStartupError('automation_alarm_scan_failed', error)),
+        )
         .catch(acknowledgeReportedSyncRecoveryFailure);
     });
   }
@@ -187,7 +187,8 @@ export function createBackgroundLifecycleController(
     }
 
     const sidePanel = dependencies.getSidePanelApi();
-    sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true })
+    sidePanel
+      ?.setPanelBehavior?.({ openPanelOnActionClick: true })
       .catch((error) => reportBackgroundStartupError('sidepanel_behavior_failed', error));
   }
 
@@ -204,7 +205,8 @@ export function createBackgroundLifecycleController(
     const sidebarAction = dependencies.getSidebarActionApi();
     if (!action?.onClicked?.addListener || !sidebarAction?.open) return;
     action.onClicked.addListener(() => {
-      sidebarAction.open()
+      sidebarAction
+        .open()
         .catch((error) => reportBackgroundStartupError('firefox_sidebar_open_failed', error));
     });
   }
@@ -213,7 +215,8 @@ export function createBackgroundLifecycleController(
     dependencies.runtime.onInstalled.addListener((details) => {
       if (details.reason !== 'update') return;
 
-      dependencies.markWhatsNewPending(details.previousVersion ?? null)
+      dependencies
+        .markWhatsNewPending(details.previousVersion ?? null)
         .then(() => refreshWhatsNewBadge())
         .catch((error) => reportBackgroundStartupError('whats_new_update_failed', error));
     });
@@ -278,44 +281,48 @@ export function createBackgroundLifecycleController(
   }
 
   function registerContextMenuClickListener(): void {
-    dependencies.contextMenus.onClicked.addListener(async (
-      info: chrome.contextMenus.OnClickData,
-      tab?: chrome.tabs.Tab,
-    ) => {
-      if (!info.selectionText) return;
-      const selectedText = info.selectionText.trim();
-      if (!selectedText) return;
+    dependencies.contextMenus.onClicked.addListener(
+      async (info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab) => {
+        if (!info.selectionText) return;
+        const selectedText = info.selectionText.trim();
+        if (!selectedText) return;
 
-      // Open the sidepanel before async boundaries so the user gesture remains valid.
-      const tabId = tab?.id;
-      const sidePanel = dependencies.getSidePanelApi();
-      if (tabId && sidePanel?.open) {
-        sidePanel.open({ tabId })
-          .catch((error) => reportBackgroundStartupError('context_menu_sidepanel_open_failed', error));
-      }
+        // Open the sidepanel before async boundaries so the user gesture remains valid.
+        const tabId = tab?.id;
+        const sidePanel = dependencies.getSidePanelApi();
+        if (tabId && sidePanel?.open) {
+          sidePanel
+            .open({ tabId })
+            .catch((error) =>
+              reportBackgroundStartupError('context_menu_sidepanel_open_failed', error),
+            );
+        }
 
-      const chatEnabled = await dependencies.getChatEnabled();
-      if (!chatEnabled) return;
+        const chatEnabled = await dependencies.getChatEnabled();
+        if (!chatEnabled) return;
 
-      if (info.menuItemId === 'send-to-chat') {
-        openSidePanelAndSendText(selectedText)
-          .catch((error) => reportBackgroundStartupError('pending_chat_text_write_failed', error));
-        return;
-      }
+        if (info.menuItemId === 'send-to-chat') {
+          openSidePanelAndSendText(selectedText).catch((error) =>
+            reportBackgroundStartupError('pending_chat_text_write_failed', error),
+          );
+          return;
+        }
 
-      if (typeof info.menuItemId === 'string' && info.menuItemId.startsWith('scenario-')) {
-        const scenarioId = info.menuItemId.slice('scenario-'.length);
-        dependencies.getAllScenarios()
-          .then((scenarios) => {
-            const scenario = scenarios.find((s) => s.id === scenarioId);
-            if (!scenario) return;
-            const processed = applyScenarioTemplate(scenario.template, selectedText);
-            return openSidePanelAndSendText(processed);
-          })
-          .catch((error) => reportBackgroundStartupError('scenario_context_menu_failed', error));
-        return;
-      }
-    });
+        if (typeof info.menuItemId === 'string' && info.menuItemId.startsWith('scenario-')) {
+          const scenarioId = info.menuItemId.slice('scenario-'.length);
+          dependencies
+            .getAllScenarios()
+            .then((scenarios) => {
+              const scenario = scenarios.find((s) => s.id === scenarioId);
+              if (!scenario) return;
+              const processed = applyScenarioTemplate(scenario.template, selectedText);
+              return openSidePanelAndSendText(processed);
+            })
+            .catch((error) => reportBackgroundStartupError('scenario_context_menu_failed', error));
+          return;
+        }
+      },
+    );
   }
 
   function start(): void {
@@ -324,11 +331,13 @@ export function createBackgroundLifecycleController(
     registerContextMenuClickListener();
     registerWhatsNewInstallListener();
     registerAutomationAlarmListener();
-    dependencies.refreshBackgroundLocale()
+    dependencies
+      .refreshBackgroundLocale()
       .then(() => createContextMenus())
       .catch((error) => reportBackgroundStartupError('locale_init_failed', error));
     dependencies.watchLocalePreference(() => {
-      dependencies.refreshBackgroundLocale()
+      dependencies
+        .refreshBackgroundLocale()
         .then(async () => {
           await createContextMenus();
           await dependencies.broadcastStateUpdate();
@@ -337,20 +346,27 @@ export function createBackgroundLifecycleController(
         .catch((error) => reportBackgroundStartupError('locale_refresh_failed', error));
     });
 
+    // biome-ignore format: contract test matches single-line startup recovery chain
     syncLocalRecoveryBarrier.ensureReady()
       .then(() => dependencies.archiveStaleMemories()
         .catch((error) => reportBackgroundStartupError('archive_stale_memories_failed', error)))
       .catch(acknowledgeReportedSyncRecoveryFailure);
-    dependencies.ensureBuiltInMcpPresets()
+    dependencies
+      .ensureBuiltInMcpPresets()
       .catch((error) => reportBackgroundStartupError('builtin_mcp_presets_failed', error));
-    refreshWhatsNewBadge()
-      .catch((error) => reportBackgroundStartupError('whats_new_badge_failed', error));
-    ensureAutomationWakeAlarm()
-      .catch((error) => reportBackgroundStartupError('automation_alarm_create_failed', error));
-    ensureAutoSyncAlarm()
-      .catch((error) => reportBackgroundStartupError('auto_sync_alarm_create_failed', error));
-    dependencies.reconcileInterruptedOnWake()
+    refreshWhatsNewBadge().catch((error) =>
+      reportBackgroundStartupError('whats_new_badge_failed', error),
+    );
+    ensureAutomationWakeAlarm().catch((error) =>
+      reportBackgroundStartupError('automation_alarm_create_failed', error),
+    );
+    ensureAutoSyncAlarm().catch((error) =>
+      reportBackgroundStartupError('auto_sync_alarm_create_failed', error),
+    );
+    dependencies
+      .reconcileInterruptedOnWake()
       .catch((error) => reportBackgroundStartupError('chat_loop_reconcile_failed', error));
+    // biome-ignore format: contract test matches single-line startup recovery chain
     syncLocalRecoveryBarrier.ensureReady()
       .then(() => dependencies.scanDueAutomationsFromWake()
         .catch((error) => reportBackgroundStartupError('automation_startup_scan_failed', error)))
@@ -374,34 +390,43 @@ export function createBackgroundLifecycleController(
 
       const contextForDispatch = requiresCurrentToolAuthorizationSubject(envelope.type)
         ? refreshRuntimeMessageContextFromBrowserTab(context, {
-          tabs: dependencies.tabs,
-          deepSeekOrigin: dependencies.deepSeekOrigin,
-        })
+            tabs: dependencies.tabs,
+            deepSeekOrigin: dependencies.deepSeekOrigin,
+          })
         : Promise.resolve(context);
 
       contextForDispatch
-        .then((currentContext) => syncLocalRecoveryBarrier.ensureReady()
-          .then(() => handleMessage(envelope, currentContext)))
+        .then((currentContext) =>
+          syncLocalRecoveryBarrier
+            .ensureReady()
+            .then(() => handleMessage(envelope, currentContext)),
+        )
         .then(sendResponse)
-        .catch((error) => sendResponse(error instanceof RuntimeBoundaryError
-          ? createRuntimeBoundaryErrorResponse(error, envelope)
-          : createBackgroundErrorResponse(
-            envelope,
-            error,
-            backgroundT('content.toolBlock.summaries.backgroundFailed'),
-          )));
+        .catch((error) =>
+          sendResponse(
+            error instanceof RuntimeBoundaryError
+              ? createRuntimeBoundaryErrorResponse(error, envelope)
+              : createBackgroundErrorResponse(
+                  envelope,
+                  error,
+                  backgroundT('content.toolBlock.summaries.backgroundFailed'),
+                ),
+          ),
+        );
       return true;
     });
 
     dependencies.storage.onChanged.addListener((changes) => {
       if (
-        'deepseek_pp_chat_enabled' in changes
-        || DEEPSEEK_API_KEY_STORAGE_KEY in changes
-        || LOCAL_BACKEND_CONFIG_STORAGE_KEY in changes
+        'deepseek_pp_chat_enabled' in changes ||
+        DEEPSEEK_API_KEY_STORAGE_KEY in changes ||
+        LOCAL_BACKEND_CONFIG_STORAGE_KEY in changes
       ) {
-        createContextMenus()
-          .catch((error) => reportBackgroundStartupError('context_menu_refresh_failed', error));
-        dependencies.broadcastChatAuthStatus()
+        createContextMenus().catch((error) =>
+          reportBackgroundStartupError('context_menu_refresh_failed', error),
+        );
+        dependencies
+          .broadcastChatAuthStatus()
           .catch((error) => reportBackgroundStartupError('chat_auth_broadcast_failed', error));
       }
     });

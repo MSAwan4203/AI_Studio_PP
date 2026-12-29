@@ -27,9 +27,18 @@ const persistenceMutations = readFileSync(
 describe('background sync recovery integration', () => {
   it('establishes the recovery barrier before startup mutation and runtime dispatch', () => {
     const startup = lifecycleController.indexOf('void syncLocalRecoveryBarrier.ensureReady()');
-    const archive = lifecycleController.indexOf('.then(() => dependencies.archiveStaleMemories()', startup);
-    const runtimeDispatch = lifecycleController.indexOf('.then(() => handleMessage(envelope, currentContext))', startup);
-    const automationScan = lifecycleController.indexOf('.then(() => dependencies.scanDueAutomationsFromWake()', startup);
+    const archive = lifecycleController.indexOf(
+      '.then(() => dependencies.archiveStaleMemories()',
+      startup,
+    );
+    const runtimeDispatch = lifecycleController.indexOf(
+      '.then(() => handleMessage(envelope, currentContext))',
+      startup,
+    );
+    const automationScan = lifecycleController.indexOf(
+      '.then(() => dependencies.scanDueAutomationsFromWake()',
+      startup,
+    );
 
     expect(startup).toBeGreaterThan(-1);
     expect(archive).toBeGreaterThan(startup);
@@ -65,16 +74,17 @@ describe('background sync recovery integration', () => {
     expect(syncHandlers).toContain('dependencies.coordinator.download(');
     expect(syncHandlers).toContain('target,');
     expect(downloadEffect).toContain('const remoteSnapshot = await getRemoteSyncDataSnapshot(');
-    expect(downloadEffect).toContain(
-      '() => mergeSyncSnapshotWithLocalImports(remoteSnapshot)',
-    );
+    expect(downloadEffect).toContain('() => mergeSyncSnapshotWithLocalImports(remoteSnapshot)');
     expect(downloadEffect).toContain('const snapshot = await dependencies.beginLocalApply(');
-    expect(downloadEffect.indexOf('await getRemoteSyncDataSnapshot('))
-      .toBeLessThan(downloadEffect.indexOf('await dependencies.beginLocalApply('));
-    expect(coordinatedDownload.indexOf('await effects.download(config)'))
-      .toBeLessThan(coordinatedDownload.indexOf('await updateLastSyncAfterEffect'));
-    expect(coordinatedDownload.indexOf('await updateLastSyncAfterEffect'))
-      .toBeLessThan(coordinatedDownload.indexOf('await notifyCommitted?.(result)'));
+    expect(downloadEffect.indexOf('await getRemoteSyncDataSnapshot(')).toBeLessThan(
+      downloadEffect.indexOf('await dependencies.beginLocalApply('),
+    );
+    expect(coordinatedDownload.indexOf('await effects.download(config)')).toBeLessThan(
+      coordinatedDownload.indexOf('await updateLastSyncAfterEffect'),
+    );
+    expect(coordinatedDownload.indexOf('await updateLastSyncAfterEffect')).toBeLessThan(
+      coordinatedDownload.indexOf('await notifyCommitted?.(result)'),
+    );
     expect(timestampHelper).toContain('store.updateLastSyncAt(revision, lastSyncAt)');
     expect(downloadEffect).not.toContain('Promise.all(replacements)');
     expect(downloadEffect).not.toContain('replaceAllMemories');
@@ -93,7 +103,9 @@ describe('background sync recovery integration', () => {
       '() => dependencies.stageDeleteProjectContextAndMemoriesAlreadyLocked(projectId)',
     );
     expect(projectHandlers).toContain('await dependencies.deleteProjectContext(payload.projectId)');
-    expect(projectHandlers).toContain('await dependencies.notifyCommittedProjectContextUpdate(context.tabId)');
+    expect(projectHandlers).toContain(
+      'await dependencies.notifyCommittedProjectContextUpdate(context.tabId)',
+    );
     expect(projectHandlers).not.toContain('deleteMemoriesForProject(');
   });
 
@@ -121,9 +133,7 @@ describe('background sync recovery integration', () => {
     expect(persistenceMutations).toContain(
       '() => dependencies.stageDeleteSkillSourceAlreadyLocked(sourceId)',
     );
-    expect(persistenceMutations).toContain(
-      '() => dependencies.stageDeletePresetAlreadyLocked(id)',
-    );
+    expect(persistenceMutations).toContain('() => dependencies.stageDeletePresetAlreadyLocked(id)');
     expect(skillHandlers).toContain('await dependencies.deleteSkill(payload.name)');
     expect(skillHandlers).toContain('await dependencies.deleteGitHubSkillSource(payload.sourceId)');
     expect(libraryHandlers).toContain('await dependencies.deletePreset(payload.id)');
@@ -145,8 +155,12 @@ describe('background sync recovery integration', () => {
     );
     expect(settingsImport).toContain("type: 'IMPORT_MEMORY_DRAFTS'");
     expect(settingsImport).not.toContain("type: 'SAVE_MEMORY'");
-    expect(memoryHandlers).toContain('ids = await dependencies.importMemoriesAtomically(payload.memories)');
-    expect(memoryHandlers).toContain('await dependencies.notifyCommittedStateUpdate(context.tabId)');
+    expect(memoryHandlers).toContain(
+      'ids = await dependencies.importMemoriesAtomically(payload.memories)',
+    );
+    expect(memoryHandlers).toContain(
+      'await dependencies.notifyCommittedStateUpdate(context.tabId)',
+    );
     expect(memoryHandlers).not.toContain('for (const memory');
   });
 });
