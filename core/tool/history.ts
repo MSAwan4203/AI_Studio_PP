@@ -44,8 +44,10 @@ async function persistToolHistoryBurst(
       source,
       createdAt: Date.now(),
     };
-    history = trimToFit([record, ...history.slice(0, MAX_HISTORY)], budgetBytes)
-      .slice(0, MAX_HISTORY);
+    history = trimToFit([record, ...history.slice(0, MAX_HISTORY)], budgetBytes).slice(
+      0,
+      MAX_HISTORY,
+    );
     results.push(record);
   }
   await chrome.storage.local.set({
@@ -54,7 +56,9 @@ async function persistToolHistoryBurst(
   return results;
 }
 
-export async function getToolCallHistory(limit: number = MAX_HISTORY): Promise<ToolCallHistoryRecord[]> {
+export async function getToolCallHistory(
+  limit: number = MAX_HISTORY,
+): Promise<ToolCallHistoryRecord[]> {
   return toolHistoryOperations.barrier(async () => {
     const history = orderToolCallHistory(await readToolCallHistoryAlreadyOwned());
     return history.slice(0, limit);
@@ -69,13 +73,14 @@ export async function clearToolCallHistory(): Promise<void> {
 }
 
 async function readToolCallHistoryAlreadyOwned(): Promise<ToolCallHistoryRecord[]> {
-  const data = await chrome.storage.local.get(TOOL_HISTORY_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(TOOL_HISTORY_STORAGE_KEY)) as Record<
+    string,
+    unknown
+  >;
   return decodeToolCallHistory(data[TOOL_HISTORY_STORAGE_KEY]);
 }
 
-function orderToolCallHistory(
-  history: readonly ToolCallHistoryRecord[],
-): ToolCallHistoryRecord[] {
+function orderToolCallHistory(history: readonly ToolCallHistoryRecord[]): ToolCallHistoryRecord[] {
   return [...history].sort((a, b) => b.createdAt - a.createdAt);
 }
 
@@ -91,18 +96,24 @@ function sanitizeResult(result: ToolResult): ToolResult {
   return {
     ...result,
     detail: truncateString(result.detail, 4_000),
-    output: result.output === undefined ? undefined : truncateString(JSON.stringify(result.output), 8_000),
+    output:
+      result.output === undefined
+        ? undefined
+        : truncateString(JSON.stringify(result.output), 8_000),
     error: result.error
       ? {
-        ...result.error,
-        message: truncateString(result.error.message, 2_000) ?? '',
-        details: result.error.details ? truncateRecord(result.error.details, 2_000) : undefined,
-      }
+          ...result.error,
+          message: truncateString(result.error.message, 2_000) ?? '',
+          details: result.error.details ? truncateRecord(result.error.details, 2_000) : undefined,
+        }
       : undefined,
   };
 }
 
-function truncateRecord(value: Record<string, unknown>, maxLength: number): Record<string, unknown> {
+function truncateRecord(
+  value: Record<string, unknown>,
+  maxLength: number,
+): Record<string, unknown> {
   const json = JSON.stringify(value);
   if (json.length <= maxLength) return value;
   return { truncated: true, preview: json.slice(0, maxLength) };

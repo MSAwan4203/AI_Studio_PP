@@ -19,18 +19,14 @@ function isExtensionOwnedWebTool(
 /**
  * Stable identity of the extension-owned local web_search descriptor.
  */
-export function isExtensionOwnedWebSearchDescriptor(
-  descriptor: ToolDescriptor,
-): boolean {
+export function isExtensionOwnedWebSearchDescriptor(descriptor: ToolDescriptor): boolean {
   return isExtensionOwnedWebTool(descriptor, 'web_search');
 }
 
 /**
  * Stable identity of the extension-owned local web_fetch descriptor.
  */
-export function isExtensionOwnedWebFetchDescriptor(
-  descriptor: ToolDescriptor,
-): boolean {
+export function isExtensionOwnedWebFetchDescriptor(descriptor: ToolDescriptor): boolean {
   return isExtensionOwnedWebTool(descriptor, 'web_fetch');
 }
 
@@ -39,9 +35,7 @@ export function isExtensionOwnedWebFetchDescriptor(
  * (browser_navigate and friends). Matched by the local provider contract so
  * an MCP tool that merely shares a browser_* name is not covered.
  */
-export function isExtensionOwnedBrowserControlDescriptor(
-  descriptor: ToolDescriptor,
-): boolean {
+export function isExtensionOwnedBrowserControlDescriptor(descriptor: ToolDescriptor): boolean {
   return (
     descriptor.provider?.kind === 'local' &&
     descriptor.provider?.id === BROWSER_CONTROL_TOOL_PROVIDER_ID

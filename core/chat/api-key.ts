@@ -1,7 +1,10 @@
 export const DEEPSEEK_API_KEY_STORAGE_KEY = 'deepseek_pp_official_api_key';
 
 export async function getDeepSeekApiKey(): Promise<string | null> {
-  const data = await chrome.storage.local.get(DEEPSEEK_API_KEY_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(DEEPSEEK_API_KEY_STORAGE_KEY)) as Record<
+    string,
+    unknown
+  >;
   return normalizeApiKey(data[DEEPSEEK_API_KEY_STORAGE_KEY]);
 }
 

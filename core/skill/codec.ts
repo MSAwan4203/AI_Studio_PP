@@ -48,13 +48,13 @@ export const skillSourceCollectionCodec: VersionedValueCodec<SkillImportSource[]
 };
 
 export function decodeUserSkillCollection(value: unknown, path = 'skills'): Skill[] {
-  return releasedArray(value, path)
-    .map((item, index) => decodeUserSkill(item, `${path}[${index}]`));
+  return releasedArray(value, path).map((item, index) =>
+    decodeUserSkill(item, `${path}[${index}]`),
+  );
 }
 
 export function decodeSkillLibrary(value: unknown, path = 'skills'): Skill[] {
-  return releasedArray(value, path)
-    .map((item, index) => decodeSkill(item, `${path}[${index}]`));
+  return releasedArray(value, path).map((item, index) => decodeSkill(item, `${path}[${index}]`));
 }
 
 export function decodeUserSkill(value: unknown, path = 'skill'): Skill {
@@ -76,9 +76,7 @@ export function decodeSkill(value: unknown, path = 'skill'): Skill {
     instructions: requiredString(object.instructions, `${path}.instructions`),
     source,
     memoryEnabled: booleanValue(object.memoryEnabled, `${path}.memoryEnabled`),
-    enabled: object.enabled === undefined
-      ? true
-      : booleanValue(object.enabled, `${path}.enabled`),
+    enabled: object.enabled === undefined ? true : booleanValue(object.enabled, `${path}.enabled`),
     ...(object.metadata === undefined
       ? {}
       : { metadata: stringRecord(object.metadata, `${path}.metadata`) }),
@@ -92,24 +90,19 @@ export function decodeSkillSourceCollection(
   value: unknown,
   path = 'skillSources',
 ): SkillImportSource[] {
-  return releasedArray(value, path)
-    .map((item, index) => decodeSkillImportSource(item, `${path}[${index}]`));
+  return releasedArray(value, path).map((item, index) =>
+    decodeSkillImportSource(item, `${path}[${index}]`),
+  );
 }
 
-export function decodeSkillImportSource(
-  value: unknown,
-  path = 'skillSource',
-): SkillImportSource {
+export function decodeSkillImportSource(value: unknown, path = 'skillSource'): SkillImportSource {
   const object = recordValue(value, path);
   if (object.provider === 'github') return decodeGitHubSkillSource(object, path);
   if (object.provider === 'local') return decodeLocalSkillSource(object, path);
   throw new Error(`${path}.provider must be github or local`);
 }
 
-export function decodeGitHubSkillSource(
-  value: unknown,
-  path = 'skillSource',
-): GitHubSkillSource {
+export function decodeGitHubSkillSource(value: unknown, path = 'skillSource'): GitHubSkillSource {
   const object = recordValue(value, path);
   assertOptionalSchemaVersion(object.schemaVersion, SKILL_SOURCE_RECORD_SCHEMA_VERSION, path);
   if (object.provider !== 'github') throw new Error(`${path}.provider must be github`);
@@ -148,10 +141,7 @@ export function decodeGitHubSkillSource(
   } as GitHubSkillSource;
 }
 
-export function decodeLocalSkillSource(
-  value: unknown,
-  path = 'skillSource',
-): LocalSkillSource {
+export function decodeLocalSkillSource(value: unknown, path = 'skillSource'): LocalSkillSource {
   const object = recordValue(value, path);
   assertOptionalSchemaVersion(object.schemaVersion, SKILL_SOURCE_RECORD_SCHEMA_VERSION, path);
   if (object.provider !== 'local') throw new Error(`${path}.provider must be local`);
@@ -187,19 +177,43 @@ function decodeRemoteSkillMetadata(value: unknown, path: string): RemoteSkillMet
     includedFiles: fileArray(object.includedFiles, `${path}.includedFiles`),
     omittedFiles: fileArray(object.omittedFiles, `${path}.omittedFiles`),
     warnings: stringArray(object.warnings, `${path}.warnings`),
-    ...(object.sourceUrl === undefined ? {} : { sourceUrl: stringValue(object.sourceUrl, `${path}.sourceUrl`) }),
-    ...(object.repository === undefined ? {} : { repository: stringValue(object.repository, `${path}.repository`) }),
+    ...(object.sourceUrl === undefined
+      ? {}
+      : { sourceUrl: stringValue(object.sourceUrl, `${path}.sourceUrl`) }),
+    ...(object.repository === undefined
+      ? {}
+      : { repository: stringValue(object.repository, `${path}.repository`) }),
     ...(object.ref === undefined ? {} : { ref: stringValue(object.ref, `${path}.ref`) }),
-    ...(object.commitSha === undefined ? {} : { commitSha: stringValue(object.commitSha, `${path}.commitSha`) }),
-    ...(object.lastCheckedAt === undefined ? {} : { lastCheckedAt: finiteNumber(object.lastCheckedAt, `${path}.lastCheckedAt`) }),
-    ...(object.localRootPath === undefined ? {} : { localRootPath: stringValue(object.localRootPath, `${path}.localRootPath`) }),
-    ...(object.localDirectory === undefined ? {} : { localDirectory: stringValue(object.localDirectory, `${path}.localDirectory`) }),
-    ...(object.localDisplayName === undefined ? {} : { localDisplayName: stringValue(object.localDisplayName, `${path}.localDisplayName`) }),
-    ...(object.licenseName === undefined ? {} : { licenseName: stringValue(object.licenseName, `${path}.licenseName`) }),
-    ...(object.licenseSpdxId === undefined ? {} : { licenseSpdxId: stringValue(object.licenseSpdxId, `${path}.licenseSpdxId`) }),
-    ...(object.upstreamVersion === undefined ? {} : { upstreamVersion: stringValue(object.upstreamVersion, `${path}.upstreamVersion`) }),
-    ...(object.upstreamUpdatedAt === undefined ? {} : { upstreamUpdatedAt: stringValue(object.upstreamUpdatedAt, `${path}.upstreamUpdatedAt`) }),
-    ...(object.scriptFiles === undefined ? {} : { scriptFiles: fileArray(object.scriptFiles, `${path}.scriptFiles`) }),
+    ...(object.commitSha === undefined
+      ? {}
+      : { commitSha: stringValue(object.commitSha, `${path}.commitSha`) }),
+    ...(object.lastCheckedAt === undefined
+      ? {}
+      : { lastCheckedAt: finiteNumber(object.lastCheckedAt, `${path}.lastCheckedAt`) }),
+    ...(object.localRootPath === undefined
+      ? {}
+      : { localRootPath: stringValue(object.localRootPath, `${path}.localRootPath`) }),
+    ...(object.localDirectory === undefined
+      ? {}
+      : { localDirectory: stringValue(object.localDirectory, `${path}.localDirectory`) }),
+    ...(object.localDisplayName === undefined
+      ? {}
+      : { localDisplayName: stringValue(object.localDisplayName, `${path}.localDisplayName`) }),
+    ...(object.licenseName === undefined
+      ? {}
+      : { licenseName: stringValue(object.licenseName, `${path}.licenseName`) }),
+    ...(object.licenseSpdxId === undefined
+      ? {}
+      : { licenseSpdxId: stringValue(object.licenseSpdxId, `${path}.licenseSpdxId`) }),
+    ...(object.upstreamVersion === undefined
+      ? {}
+      : { upstreamVersion: stringValue(object.upstreamVersion, `${path}.upstreamVersion`) }),
+    ...(object.upstreamUpdatedAt === undefined
+      ? {}
+      : { upstreamUpdatedAt: stringValue(object.upstreamUpdatedAt, `${path}.upstreamUpdatedAt`) }),
+    ...(object.scriptFiles === undefined
+      ? {}
+      : { scriptFiles: fileArray(object.scriptFiles, `${path}.scriptFiles`) }),
   } as RemoteSkillMetadata;
 }
 
@@ -231,11 +245,7 @@ function enumValue<T extends string>(value: unknown, allowed: ReadonlySet<T>, pa
   return value as T;
 }
 
-function assertOptionalSchemaVersion(
-  value: unknown,
-  currentVersion: number,
-  path: string,
-): void {
+function assertOptionalSchemaVersion(value: unknown, currentVersion: number, path: string): void {
   if (value !== undefined && value !== currentVersion) {
     throw new Error(`${path}.schemaVersion is not supported`);
   }

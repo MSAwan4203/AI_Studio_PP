@@ -90,11 +90,13 @@ describe('Memory repository transaction and codec boundaries', () => {
     memories.hook('creating', failOnSecondWrite);
 
     try {
-      await expect(importMemoriesAtomically([
-        draft('batch-1', 'sync-batch-1'),
-        draft('batch-2', 'sync-batch-2'),
-        draft('batch-3', 'sync-batch-3'),
-      ])).rejects.toThrow('injected second write failure');
+      await expect(
+        importMemoriesAtomically([
+          draft('batch-1', 'sync-batch-1'),
+          draft('batch-2', 'sync-batch-2'),
+          draft('batch-3', 'sync-batch-3'),
+        ]),
+      ).rejects.toThrow('injected second write failure');
     } finally {
       memories.hook('creating').unsubscribe(failOnSecondWrite);
     }
@@ -128,30 +130,33 @@ describe('Memory repository transaction and codec boundaries', () => {
   });
 
   it('blocks ordinary reads, writes, and sync replacement when raw state is corrupt', async () => {
-    const {
-      db,
-      getAllMemories,
-      replaceAllMemoriesForSyncApply,
-      saveMemory,
-      updateMemory,
-    } = await import('../core/memory/store');
+    const { db, getAllMemories, replaceAllMemoriesForSyncApply, saveMemory, updateMemory } =
+      await import('../core/memory/store');
     const memories = db.table(MEMORY_TABLE_NAME);
     const corrupt = cloneRaw(MEMORY_CORRUPT_RAW_RECORD);
     await memories.add(corrupt as unknown as Memory);
 
     await expect(getAllMemories()).rejects.toThrow('memories[0].scope');
-    await expect(saveMemory(draft('blocked-write', 'sync-blocked-write')))
-      .rejects.toThrow('memories[0].scope');
-    await expect(updateMemory(cloneMemory({
-      ...MEMORY_V3_RECORD,
-      id: 99,
-      tags: [...MEMORY_V3_RECORD.tags],
-    }))).rejects.toThrow('memories[0].scope');
-    await expect(replaceAllMemoriesForSyncApply([cloneMemory({
-      ...MEMORY_V3_RECORD,
-      tags: [...MEMORY_V3_RECORD.tags],
-    })]))
-      .rejects.toThrow('memories[0].scope');
+    await expect(saveMemory(draft('blocked-write', 'sync-blocked-write'))).rejects.toThrow(
+      'memories[0].scope',
+    );
+    await expect(
+      updateMemory(
+        cloneMemory({
+          ...MEMORY_V3_RECORD,
+          id: 99,
+          tags: [...MEMORY_V3_RECORD.tags],
+        }),
+      ),
+    ).rejects.toThrow('memories[0].scope');
+    await expect(
+      replaceAllMemoriesForSyncApply([
+        cloneMemory({
+          ...MEMORY_V3_RECORD,
+          tags: [...MEMORY_V3_RECORD.tags],
+        }),
+      ]),
+    ).rejects.toThrow('memories[0].scope');
     await expect(memories.toArray()).resolves.toEqual([corrupt]);
   });
 
@@ -164,8 +169,9 @@ describe('Memory repository transaction and codec boundaries', () => {
     });
     delete withoutId.id;
 
-    await expect(updateMemory(withoutId))
-      .rejects.toThrow('memory.id must be a positive safe integer');
+    await expect(updateMemory(withoutId)).rejects.toThrow(
+      'memory.id must be a positive safe integer',
+    );
     await expect(memories.toArray()).resolves.toEqual([]);
   });
 

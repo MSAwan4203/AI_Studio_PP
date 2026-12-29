@@ -120,14 +120,16 @@ describe('R4.2 tool runtime handler ownership', () => {
     const dependencies = createMcpDependencies();
     const handlers = createMcpRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'CREATE_MCP_SERVER',
-      payload: {
-        displayName: 'Invalid',
-        transport: { kind: 'http', url: 'https://example.test/mcp' },
-        secrets: [{ kind: 'bearer', value: 7 }],
-      },
-    })).rejects.toThrow('CREATE_MCP_SERVER.payload.secrets[0].value must be a string');
+    await expect(
+      dispatch(handlers, {
+        type: 'CREATE_MCP_SERVER',
+        payload: {
+          displayName: 'Invalid',
+          transport: { kind: 'http', url: 'https://example.test/mcp' },
+          secrets: [{ kind: 'bearer', value: 7 }],
+        },
+      }),
+    ).rejects.toThrow('CREATE_MCP_SERVER.payload.secrets[0].value must be a string');
     expect(dependencies.createMcpServer).not.toHaveBeenCalled();
   });
 
@@ -135,12 +137,15 @@ describe('R4.2 tool runtime handler ownership', () => {
     const dependencies = createMcpDependencies();
     const handlers = createMcpRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, { type: 'GET_MCP_SERVER' }))
-      .rejects.toThrow('GET_MCP_SERVER.payload must be a plain object');
-    await expect(dispatch(handlers, {
-      type: 'GET_MCP_SERVER',
-      payload: new Date(0),
-    })).rejects.toThrow('GET_MCP_SERVER.payload must be a plain object');
+    await expect(dispatch(handlers, { type: 'GET_MCP_SERVER' })).rejects.toThrow(
+      'GET_MCP_SERVER.payload must be a plain object',
+    );
+    await expect(
+      dispatch(handlers, {
+        type: 'GET_MCP_SERVER',
+        payload: new Date(0),
+      }),
+    ).rejects.toThrow('GET_MCP_SERVER.payload must be a plain object');
     expect(dependencies.getMcpServerById).not.toHaveBeenCalled();
   });
 });
@@ -163,26 +168,36 @@ describe('MCP runtime handlers', () => {
     const handlers = createMcpRuntimeHandlers(dependencies);
 
     await expect(dispatch(handlers, { type: 'GET_MCP_SERVERS' })).resolves.toEqual([redacted]);
-    await expect(dispatch(handlers, {
-      type: 'GET_MCP_SERVER',
-      payload: { id: 'missing' },
-    })).resolves.toBeNull();
-    await expect(dispatch(handlers, {
-      type: 'GET_MCP_SERVER',
-      payload: { id: redacted.id },
-    })).resolves.toEqual(redacted);
-    await expect(dispatch(handlers, {
-      type: 'GET_MCP_TOOL_CACHE',
-      payload: { serverId: 'missing' },
-    })).resolves.toBeNull();
-    await expect(dispatch(handlers, {
-      type: 'GET_MCP_TOOL_CACHE',
-      payload: { serverId: redacted.id },
-    })).resolves.toBe(cache);
-    await expect(dispatch(handlers, {
-      type: 'UPDATE_MCP_SERVER',
-      payload: { id: redacted.id, patch: {} },
-    })).resolves.toBeNull();
+    await expect(
+      dispatch(handlers, {
+        type: 'GET_MCP_SERVER',
+        payload: { id: 'missing' },
+      }),
+    ).resolves.toBeNull();
+    await expect(
+      dispatch(handlers, {
+        type: 'GET_MCP_SERVER',
+        payload: { id: redacted.id },
+      }),
+    ).resolves.toEqual(redacted);
+    await expect(
+      dispatch(handlers, {
+        type: 'GET_MCP_TOOL_CACHE',
+        payload: { serverId: 'missing' },
+      }),
+    ).resolves.toBeNull();
+    await expect(
+      dispatch(handlers, {
+        type: 'GET_MCP_TOOL_CACHE',
+        payload: { serverId: redacted.id },
+      }),
+    ).resolves.toBe(cache);
+    await expect(
+      dispatch(handlers, {
+        type: 'UPDATE_MCP_SERVER',
+        payload: { id: redacted.id, patch: {} },
+      }),
+    ).resolves.toBeNull();
   });
 
   it('notifies MCP consumers before descriptor consumers after mutations and discovery', async () => {
@@ -226,35 +241,45 @@ describe('MCP runtime handlers', () => {
     const handlers = createMcpRuntimeHandlers(dependencies);
 
     vi.mocked(dependencies.getMcpServerById).mockResolvedValueOnce(null);
-    await expect(dispatch(handlers, {
-      type: 'REQUEST_MCP_SERVER_PERMISSION',
-      payload: { serverId: 'missing' },
-    })).resolves.toEqual({ ok: false, error: 'mcp_server_not_found' });
+    await expect(
+      dispatch(handlers, {
+        type: 'REQUEST_MCP_SERVER_PERMISSION',
+        payload: { serverId: 'missing' },
+      }),
+    ).resolves.toEqual({ ok: false, error: 'mcp_server_not_found' });
 
-    vi.mocked(dependencies.getMcpServerById).mockResolvedValueOnce(createMcpServer({
-      transport: { kind: 'native_messaging', nativeHost: 'com.example.host' },
-    }));
-    await expect(dispatch(handlers, {
-      type: 'REQUEST_MCP_SERVER_PERMISSION',
-      payload: { serverId: 'server-1' },
-    })).resolves.toEqual({ ok: true, origin: null });
+    vi.mocked(dependencies.getMcpServerById).mockResolvedValueOnce(
+      createMcpServer({
+        transport: { kind: 'native_messaging', nativeHost: 'com.example.host' },
+      }),
+    );
+    await expect(
+      dispatch(handlers, {
+        type: 'REQUEST_MCP_SERVER_PERMISSION',
+        payload: { serverId: 'server-1' },
+      }),
+    ).resolves.toEqual({ ok: true, origin: null });
     expect(dependencies.hasMcpServerOriginPermission).not.toHaveBeenCalled();
 
     vi.mocked(dependencies.getMcpServerById).mockResolvedValue(createMcpServer());
     vi.mocked(dependencies.hasMcpServerOriginPermission)
       .mockResolvedValueOnce(false)
       .mockRejectedValueOnce(new Error('permissions API unavailable'));
-    await expect(dispatch(handlers, {
-      type: 'REQUEST_MCP_SERVER_PERMISSION',
-      payload: { serverId: 'server-1' },
-    })).resolves.toEqual({
+    await expect(
+      dispatch(handlers, {
+        type: 'REQUEST_MCP_SERVER_PERMISSION',
+        payload: { serverId: 'server-1' },
+      }),
+    ).resolves.toEqual({
       ok: false,
       origin: 'https://example.test/*',
     });
-    await expect(dispatch(handlers, {
-      type: 'REQUEST_MCP_SERVER_PERMISSION',
-      payload: { serverId: 'server-1' },
-    })).resolves.toEqual({ ok: false, error: 'permissions API unavailable' });
+    await expect(
+      dispatch(handlers, {
+        type: 'REQUEST_MCP_SERVER_PERMISSION',
+        payload: { serverId: 'server-1' },
+      }),
+    ).resolves.toEqual({ ok: false, error: 'permissions API unavailable' });
   });
 
   it('wraps the connection test without changing the raw discovery cache contract', async () => {
@@ -263,10 +288,12 @@ describe('MCP runtime handlers', () => {
     vi.mocked(dependencies.refreshMcpServerDiscovery).mockResolvedValue(cache);
     const handlers = createMcpRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'TEST_MCP_SERVER_CONNECTION',
-      payload: { serverId: cache.serverId },
-    })).resolves.toEqual({ ok: true, cache, health: cache.health });
+    await expect(
+      dispatch(handlers, {
+        type: 'TEST_MCP_SERVER_CONNECTION',
+        payload: { serverId: cache.serverId },
+      }),
+    ).resolves.toEqual({ ok: true, cache, health: cache.health });
     expect(dependencies.broadcastMcpServersUpdate).toHaveBeenCalledWith(17);
     expect(dependencies.broadcastToolDescriptorsUpdate).toHaveBeenCalledWith(17);
   });
@@ -288,9 +315,11 @@ describe('browser and web runtime handlers', () => {
     });
     const handlers = createBrowserToolRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'SAVE_BROWSER_CONTROL_SETTINGS',
-    })).resolves.toEqual(createBrowserSettings());
+    await expect(
+      dispatch(handlers, {
+        type: 'SAVE_BROWSER_CONTROL_SETTINGS',
+      }),
+    ).resolves.toEqual(createBrowserSettings());
     expect(events).toEqual(['save:{}', 'tools', 'browser']);
   });
 
@@ -337,12 +366,13 @@ describe('browser and web runtime handlers', () => {
     vi.mocked(dependencies.setBrowserControlTarget).mockResolvedValue(target);
     const handlers = createBrowserToolRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, { type: 'GET_BROWSER_CONTROL_STATE' }))
-      .resolves.toBe(state);
-    await expect(dispatch(handlers, {
-      type: 'SET_BROWSER_CONTROL_TARGET',
-      payload: { tabId: 9 },
-    })).resolves.toEqual({ ok: true, target });
+    await expect(dispatch(handlers, { type: 'GET_BROWSER_CONTROL_STATE' })).resolves.toBe(state);
+    await expect(
+      dispatch(handlers, {
+        type: 'SET_BROWSER_CONTROL_TARGET',
+        payload: { tabId: 9 },
+      }),
+    ).resolves.toEqual({ ok: true, target });
     expect(dependencies.broadcastBrowserControlUpdate).toHaveBeenCalledWith(17);
   });
 
@@ -392,10 +422,12 @@ describe('browser and web runtime handlers', () => {
     const dependencies = createBrowserDependencies();
     const handlers = createBrowserToolRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'REQUEST_HOST_PERMISSION',
-      payload: { origins: [] },
-    })).resolves.toEqual({ ok: false, error: 'no_origins' });
+    await expect(
+      dispatch(handlers, {
+        type: 'REQUEST_HOST_PERMISSION',
+        payload: { origins: [] },
+      }),
+    ).resolves.toEqual({ ok: false, error: 'no_origins' });
     expect(dependencies.requestHostPermission).not.toHaveBeenCalled();
 
     vi.mocked(dependencies.requestHostPermission)
@@ -404,18 +436,24 @@ describe('browser and web runtime handlers', () => {
       .mockImplementationOnce(() => {
         throw new Error('permissions API unavailable');
       });
-    await expect(dispatch(handlers, {
-      type: 'REQUEST_HOST_PERMISSION',
-      payload: { origins: ['https://example.test/*'] },
-    })).resolves.toEqual({ ok: false, origins: ['https://example.test/*'] });
-    await expect(dispatch(handlers, {
-      type: 'REQUEST_HOST_PERMISSION',
-      payload: { origins: ['https://example.test/*'] },
-    })).resolves.toEqual({ ok: false, origins: ['https://example.test/*'] });
-    await expect(dispatch(handlers, {
-      type: 'REQUEST_HOST_PERMISSION',
-      payload: { origins: ['https://example.test/*'] },
-    })).resolves.toEqual({ ok: false, error: 'permissions API unavailable' });
+    await expect(
+      dispatch(handlers, {
+        type: 'REQUEST_HOST_PERMISSION',
+        payload: { origins: ['https://example.test/*'] },
+      }),
+    ).resolves.toEqual({ ok: false, origins: ['https://example.test/*'] });
+    await expect(
+      dispatch(handlers, {
+        type: 'REQUEST_HOST_PERMISSION',
+        payload: { origins: ['https://example.test/*'] },
+      }),
+    ).resolves.toEqual({ ok: false, origins: ['https://example.test/*'] });
+    await expect(
+      dispatch(handlers, {
+        type: 'REQUEST_HOST_PERMISSION',
+        payload: { origins: ['https://example.test/*'] },
+      }),
+    ).resolves.toEqual({ ok: false, error: 'permissions API unavailable' });
   });
 });
 
@@ -424,19 +462,27 @@ describe('tool execution runtime handlers', () => {
     const dependencies = createExecutionDependencies();
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'CREATE_TOOL_AUTHORIZATION',
-      payload: { requestId: 'request-1', trigger: 'manual_chat' },
-    })).resolves.toEqual({
+    await expect(
+      dispatch(handlers, {
+        type: 'CREATE_TOOL_AUTHORIZATION',
+        payload: { requestId: 'request-1', trigger: 'manual_chat' },
+      }),
+    ).resolves.toEqual({
       ok: false,
       error: 'tool_authorization_requires_content_runtime',
     });
     expect(dependencies.getToolDescriptors).not.toHaveBeenCalled();
 
-    await expect(dispatch(handlers, {
-      type: 'CREATE_TOOL_AUTHORIZATION',
-      payload: { requestId: 7, trigger: 'manual_chat' },
-    }, deepSeekContext)).resolves.toEqual({
+    await expect(
+      dispatch(
+        handlers,
+        {
+          type: 'CREATE_TOOL_AUTHORIZATION',
+          payload: { requestId: 7, trigger: 'manual_chat' },
+        },
+        deepSeekContext,
+      ),
+    ).resolves.toEqual({
       ok: false,
       error: 'invalid_tool_authorization_request',
     });
@@ -448,24 +494,32 @@ describe('tool execution runtime handlers', () => {
     vi.mocked(dependencies.getToolDescriptors).mockResolvedValue([descriptor]);
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    await dispatch(handlers, {
-      type: 'CREATE_TOOL_AUTHORIZATION',
-      payload: { requestId: 'request-all', trigger: 'manual_chat', chatSessionId: 'chat-1' },
-    }, deepSeekContext);
+    await dispatch(
+      handlers,
+      {
+        type: 'CREATE_TOOL_AUTHORIZATION',
+        payload: { requestId: 'request-all', trigger: 'manual_chat', chatSessionId: 'chat-1' },
+      },
+      deepSeekContext,
+    );
     expect(dependencies.createToolAuthorization).toHaveBeenNthCalledWith(
       1,
       expect.objectContaining({ descriptors: [descriptor] }),
     );
 
-    await dispatch(handlers, {
-      type: 'CREATE_TOOL_AUTHORIZATION',
-      payload: {
-        requestId: 'request-none',
-        trigger: 'manual_chat',
-        chatSessionId: 'chat-1',
-        descriptorIds: [],
+    await dispatch(
+      handlers,
+      {
+        type: 'CREATE_TOOL_AUTHORIZATION',
+        payload: {
+          requestId: 'request-none',
+          trigger: 'manual_chat',
+          chatSessionId: 'chat-1',
+          descriptorIds: [],
+        },
       },
-    }, deepSeekContext);
+      deepSeekContext,
+    );
     expect(dependencies.createToolAuthorization).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({ descriptors: [] }),
@@ -479,18 +533,24 @@ describe('tool execution runtime handlers', () => {
     vi.mocked(dependencies.getPromptToolDescriptors).mockResolvedValue([descriptor, discover]);
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, { type: 'GET_TOOL_DESCRIPTORS' }))
-      .resolves.toEqual([descriptor, discover]);
+    await expect(dispatch(handlers, { type: 'GET_TOOL_DESCRIPTORS' })).resolves.toEqual([
+      descriptor,
+      discover,
+    ]);
 
-    await dispatch(handlers, {
-      type: 'CREATE_TOOL_AUTHORIZATION',
-      payload: {
-        requestId: 'request-projected',
-        trigger: 'manual_chat',
-        chatSessionId: 'chat-1',
-        toolIntent: 'discover a workspace capability',
+    await dispatch(
+      handlers,
+      {
+        type: 'CREATE_TOOL_AUTHORIZATION',
+        payload: {
+          requestId: 'request-projected',
+          trigger: 'manual_chat',
+          chatSessionId: 'chat-1',
+          toolIntent: 'discover a workspace capability',
+        },
       },
-    }, deepSeekContext);
+      deepSeekContext,
+    );
     expect(dependencies.getPromptToolDescriptors).toHaveBeenCalledWith(
       'en',
       'discover a workspace capability',
@@ -499,15 +559,19 @@ describe('tool execution runtime handlers', () => {
       expect.objectContaining({ descriptors: [descriptor, discover] }),
     );
 
-    await dispatch(handlers, {
-      type: 'CREATE_TOOL_AUTHORIZATION',
-      payload: {
-        requestId: 'request-catalog-continuation',
-        trigger: 'agent_run',
-        chatSessionId: 'chat-1',
-        descriptorIds: [discover.id],
+    await dispatch(
+      handlers,
+      {
+        type: 'CREATE_TOOL_AUTHORIZATION',
+        payload: {
+          requestId: 'request-catalog-continuation',
+          trigger: 'agent_run',
+          chatSessionId: 'chat-1',
+          descriptorIds: [discover.id],
+        },
       },
-    }, deepSeekContext);
+      deepSeekContext,
+    );
     expect(dependencies.createToolAuthorization).toHaveBeenLastCalledWith(
       expect.objectContaining({ descriptors: [discover] }),
     );
@@ -530,12 +594,14 @@ describe('tool execution runtime handlers', () => {
   });
 
   it('keeps trusted request correlation separate from a stable capability scope', () => {
-    expect(createTrustedToolExecutionContext(
-      call,
-      'automation',
-      () => 'generated-request-id',
-      'automation:run-1:attempt-1',
-    )).toMatchObject({
+    expect(
+      createTrustedToolExecutionContext(
+        call,
+        'automation',
+        () => 'generated-request-id',
+        'automation:run-1:attempt-1',
+      ),
+    ).toMatchObject({
       kind: 'trusted',
       trigger: 'automation',
       requestId: 'request-1',
@@ -566,15 +632,10 @@ describe('tool execution runtime handlers', () => {
     });
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, createAppendMessage(), deepSeekContext))
-      .resolves.toEqual({ ok: true });
-    expect(events).toEqual([
-      'cache:has',
-      'descriptors',
-      'authorize',
-      'cache:remember',
-      'append',
-    ]);
+    await expect(dispatch(handlers, createAppendMessage(), deepSeekContext)).resolves.toEqual({
+      ok: true,
+    });
+    expect(events).toEqual(['cache:has', 'descriptors', 'authorize', 'cache:remember', 'append']);
   });
 
   it('projects authorization failures without appending and reuses a valid hot-path proof', async () => {
@@ -584,15 +645,18 @@ describe('tool execution runtime handlers', () => {
     );
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, createAppendMessage(), deepSeekContext)).resolves.toMatchObject({
-      ok: false,
-      error: { code: 'tool_authorization_missing' },
-    });
+    await expect(dispatch(handlers, createAppendMessage(), deepSeekContext)).resolves.toMatchObject(
+      {
+        ok: false,
+        error: { code: 'tool_authorization_missing' },
+      },
+    );
     expect(dependencies.appendExternalizedToolPayloadChunk).not.toHaveBeenCalled();
 
     vi.mocked(dependencies.externalPayloadAuthorizationCache.has).mockReturnValueOnce(true);
-    await expect(dispatch(handlers, createAppendMessage(), deepSeekContext))
-      .resolves.toEqual({ ok: true });
+    await expect(dispatch(handlers, createAppendMessage(), deepSeekContext)).resolves.toEqual({
+      ok: true,
+    });
     expect(dependencies.getAuthorizationDescriptors).toHaveBeenCalledTimes(1);
     expect(dependencies.authorizeExternalToolPayloadChunk).toHaveBeenCalledTimes(1);
     expect(dependencies.appendExternalizedToolPayloadChunk).toHaveBeenCalledTimes(1);
@@ -613,10 +677,14 @@ describe('tool execution runtime handlers', () => {
     });
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    await dispatch(handlers, {
-      type: 'EXECUTE_TOOL_CALL',
-      payload: { ...call, authorizationId: 'grant-1' },
-    }, deepSeekContext);
+    await dispatch(
+      handlers,
+      {
+        type: 'EXECUTE_TOOL_CALL',
+        payload: { ...call, authorizationId: 'grant-1' },
+      },
+      deepSeekContext,
+    );
     expect(events).toEqual(['cache:delete-call', 'execute:grant', 'history:broadcast']);
     expect(dependencies.executeToolCall).toHaveBeenNthCalledWith(
       1,
@@ -657,11 +725,14 @@ describe('tool execution runtime handlers', () => {
     ['missing payload', undefined],
     ['null payload', null],
     ['array payload', []],
-    ['malformed identified call', {
-      authorizationId: 'grant-1',
-      id: 'call-invalid',
-      name: descriptor.name,
-    }],
+    [
+      'malformed identified call',
+      {
+        authorizationId: 'grant-1',
+        id: 'call-invalid',
+        name: descriptor.name,
+      },
+    ],
   ])('rejects %s before cache, runtime, or broadcast side effects', async (_name, payload) => {
     const dependencies = createExecutionDependencies();
     const invalidResult: ToolResult = {
@@ -677,10 +748,16 @@ describe('tool execution runtime handlers', () => {
     vi.mocked(dependencies.createInvalidToolCallResult).mockReturnValue(invalidResult);
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'EXECUTE_TOOL_CALL',
-      payload,
-    }, deepSeekContext)).resolves.toBe(invalidResult);
+    await expect(
+      dispatch(
+        handlers,
+        {
+          type: 'EXECUTE_TOOL_CALL',
+          payload,
+        },
+        deepSeekContext,
+      ),
+    ).resolves.toBe(invalidResult);
     expect(dependencies.externalPayloadAuthorizationCache.deleteCall).not.toHaveBeenCalled();
     expect(dependencies.executeToolCall).not.toHaveBeenCalled();
     expect(dependencies.broadcastToolCallHistoryUpdate).not.toHaveBeenCalled();
@@ -700,10 +777,16 @@ describe('tool execution runtime handlers', () => {
     });
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'CLOSE_TOOL_AUTHORIZATION',
-      payload: { authorizationId: 'grant-1' },
-    }, deepSeekContext)).resolves.toEqual({ ok: true });
+    await expect(
+      dispatch(
+        handlers,
+        {
+          type: 'CLOSE_TOOL_AUTHORIZATION',
+          payload: { authorizationId: 'grant-1' },
+        },
+        deepSeekContext,
+      ),
+    ).resolves.toEqual({ ok: true });
     expect(events).toEqual(['close', 'cache:delete-grant', 'payload:clear']);
   });
 
@@ -711,10 +794,12 @@ describe('tool execution runtime handlers', () => {
     const dependencies = createExecutionDependencies();
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'RUN_ARTIFACT_CODE',
-      payload: { language: 'javascript', code: 'return 1' },
-    })).resolves.toEqual({ ok: true, summary: 'sandbox done' });
+    await expect(
+      dispatch(handlers, {
+        type: 'RUN_ARTIFACT_CODE',
+        payload: { language: 'javascript', code: 'return 1' },
+      }),
+    ).resolves.toEqual({ ok: true, summary: 'sandbox done' });
     expect(dependencies.runSandbox).toHaveBeenCalledWith({
       language: 'javascript',
       code: 'return 1',
@@ -723,10 +808,12 @@ describe('tool execution runtime handlers', () => {
     });
 
     vi.mocked(dependencies.runSandbox).mockClear();
-    await expect(dispatch(handlers, {
-      type: 'RUN_ARTIFACT_CODE',
-      payload: { language: 'ruby', code: 'puts 1' },
-    })).resolves.toMatchObject({
+    await expect(
+      dispatch(handlers, {
+        type: 'RUN_ARTIFACT_CODE',
+        payload: { language: 'ruby', code: 'puts 1' },
+      }),
+    ).resolves.toMatchObject({
       ok: false,
       summary: 'Invalid sandbox request',
       error: { code: 'sandbox_invalid_request', retryable: false },
@@ -742,24 +829,25 @@ describe('tool execution runtime handlers', () => {
     vi.mocked(dependencies.getPlatformEnvironment).mockReturnValue(platform);
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'GET_TOOL_CALL_HISTORY',
-      payload: { limit: 5 },
-    })).resolves.toEqual([history]);
+    await expect(
+      dispatch(handlers, {
+        type: 'GET_TOOL_CALL_HISTORY',
+        payload: { limit: 5 },
+      }),
+    ).resolves.toEqual([history]);
     expect(dependencies.getToolCallHistory).toHaveBeenCalledWith(5);
 
     vi.mocked(dependencies.getToolCallHistory).mockClear();
-    await expect(dispatch(handlers, { type: 'GET_TOOL_CALL_HISTORY' }))
-      .resolves.toEqual([history]);
+    await expect(dispatch(handlers, { type: 'GET_TOOL_CALL_HISTORY' })).resolves.toEqual([history]);
     expect(dependencies.getToolCallHistory).toHaveBeenCalledWith(undefined);
 
-    await expect(dispatch(handlers, { type: 'CLEAR_TOOL_CALL_HISTORY' }))
-      .resolves.toEqual({ ok: true });
+    await expect(dispatch(handlers, { type: 'CLEAR_TOOL_CALL_HISTORY' })).resolves.toEqual({
+      ok: true,
+    });
     expect(dependencies.clearToolCallHistory).toHaveBeenCalledOnce();
     expect(dependencies.broadcastToolCallHistoryUpdate).toHaveBeenCalledWith(17);
 
-    await expect(dispatch(handlers, { type: 'GET_PLATFORM_CAPABILITIES' }))
-      .resolves.toBe(platform);
+    await expect(dispatch(handlers, { type: 'GET_PLATFORM_CAPABILITIES' })).resolves.toBe(platform);
   });
 
   it('publishes descriptor refreshes in descriptor-before-MCP order', async () => {
@@ -777,8 +865,9 @@ describe('tool execution runtime handlers', () => {
     });
     const handlers = createToolExecutionRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, { type: 'REFRESH_TOOL_DESCRIPTORS' }))
-      .resolves.toEqual([descriptor]);
+    await expect(dispatch(handlers, { type: 'REFRESH_TOOL_DESCRIPTORS' })).resolves.toEqual([
+      descriptor,
+    ]);
     expect(events).toEqual(['refresh', 'tools', 'mcp']);
   });
 });
