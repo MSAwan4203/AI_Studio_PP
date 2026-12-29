@@ -53,9 +53,9 @@ export class BrowserControlService {
     const chromeApi = this.getChromeApi();
     return Boolean(
       readOptionalChromeApi(() => chromeApi?.debugger?.attach) &&
-      readOptionalChromeApi(() => chromeApi?.debugger?.sendCommand) &&
-      readOptionalChromeApi(() => chromeApi?.tabs?.query) &&
-      readOptionalChromeApi(() => chromeApi?.tabs?.get),
+        readOptionalChromeApi(() => chromeApi?.debugger?.sendCommand) &&
+        readOptionalChromeApi(() => chromeApi?.tabs?.query) &&
+        readOptionalChromeApi(() => chromeApi?.tabs?.get),
     );
   }
 
@@ -63,9 +63,10 @@ export class BrowserControlService {
     const settings = await getBrowserControlSettings();
     const supported = this.isSupported();
     const targets = supported && settings.enabled ? await this.listTargets() : [];
-    const target = settings.targetTabId === null
-      ? null
-      : targets.find((item) => item.id === settings.targetTabId) ?? null;
+    const target =
+      settings.targetTabId === null
+        ? null
+        : (targets.find((item) => item.id === settings.targetTabId) ?? null);
 
     return {
       supported,
@@ -83,9 +84,7 @@ export class BrowserControlService {
     const activeCurrent = await chromeApi.tabs.query({ active: true, currentWindow: true });
     const activeCurrentId = activeCurrent[0]?.id ?? null;
     const tabGroups = readOptionalChromeApi(() => chromeApi.tabGroups);
-    const groups = tabGroups?.query
-      ? await tabGroups.query({}).catch(() => [])
-      : [];
+    const groups = tabGroups?.query ? await tabGroups.query({}).catch(() => []) : [];
     const groupNames = new Map(
       (groups ?? []).map((group) => [group.id, group.title || group.color || `Group ${group.id}`]),
     );
@@ -213,7 +212,10 @@ export class BrowserControlService {
       case 'browser_evaluate_script':
         return this.evaluateScript(payload, settings);
       default:
-        throw new BrowserControlError('browser_tool_unsupported', `Unsupported browser tool: ${name}`);
+        throw new BrowserControlError(
+          'browser_tool_unsupported',
+          `Unsupported browser tool: ${name}`,
+        );
     }
   }
 
@@ -228,7 +230,10 @@ export class BrowserControlService {
     if (newTab) {
       const tab = await this.requireChromeApi().tabs.create({ url, active: true });
       if (typeof tab.id !== 'number') {
-        throw new BrowserControlError('browser_tab_create_failed', 'Chrome did not return a tab id for the new tab.');
+        throw new BrowserControlError(
+          'browser_tab_create_failed',
+          'Chrome did not return a tab id for the new tab.',
+        );
       }
       tabId = tab.id;
       previousUrl = tab.url ?? 'about:blank';
@@ -254,14 +259,17 @@ export class BrowserControlService {
         { retryable: true },
       );
     }
-    return this.withOptionalSnapshot({
-      ok: true,
-      summary: newTab ? `Opened ${url}` : `Navigated to ${url}`,
-      detail: newTab
-        ? `Opened new controlled tab ${tabId} at ${url}.`
-        : `Navigated controlled tab ${tabId} to ${url}.`,
-      output: { tabId, url, newTab },
-    }, { ...settings, targetTabId: tabId });
+    return this.withOptionalSnapshot(
+      {
+        ok: true,
+        summary: newTab ? `Opened ${url}` : `Navigated to ${url}`,
+        detail: newTab
+          ? `Opened new controlled tab ${tabId} at ${url}.`
+          : `Navigated controlled tab ${tabId} to ${url}.`,
+        output: { tabId, url, newTab },
+      },
+      { ...settings, targetTabId: tabId },
+    );
   }
 
   private async navigateHistory(
@@ -284,24 +292,30 @@ export class BrowserControlService {
       );
     }
     await this.connection!.sendCommand('Page.navigateToHistoryEntry', { entryId: entry.id });
-    return this.withOptionalSnapshot({
-      ok: true,
-      summary: direction === 'back' ? 'Went back' : 'Went forward',
-      detail: `Navigated ${direction} to ${entry.url ?? '(unknown URL)'}.`,
-      output: { tabId, direction, url: entry.url ?? '' },
-    }, settings);
+    return this.withOptionalSnapshot(
+      {
+        ok: true,
+        summary: direction === 'back' ? 'Went back' : 'Went forward',
+        detail: `Navigated ${direction} to ${entry.url ?? '(unknown URL)'}.`,
+        output: { tabId, direction, url: entry.url ?? '' },
+      },
+      settings,
+    );
   }
 
   private async refresh(settings: BrowserControlSettings): Promise<BrowserActionResult> {
     const tabId = await this.ensureTargetTabId(settings);
     await this.ensureAttached(tabId);
     await this.connection!.sendCommand('Page.reload', { ignoreCache: false });
-    return this.withOptionalSnapshot({
-      ok: true,
-      summary: 'Reloaded controlled tab',
-      detail: `Reloaded tab ${tabId}.`,
-      output: { tabId },
-    }, settings);
+    return this.withOptionalSnapshot(
+      {
+        ok: true,
+        summary: 'Reloaded controlled tab',
+        detail: `Reloaded tab ${tabId}.`,
+        output: { tabId },
+      },
+      settings,
+    );
   }
 
   private async listTabs(): Promise<BrowserActionResult> {
@@ -322,7 +336,9 @@ export class BrowserControlService {
   private async selectTab(payload: Record<string, unknown>): Promise<BrowserActionResult> {
     const tabId = requireInteger(payload, 'tabId');
     const target = await this.setTarget(tabId);
-    await this.requireChromeApi().tabs.update(tabId, { active: true }).catch(() => undefined);
+    await this.requireChromeApi()
+      .tabs.update(tabId, { active: true })
+      .catch(() => undefined);
     return {
       ok: true,
       summary: `Selected tab ${tabId}`,
@@ -333,9 +349,10 @@ export class BrowserControlService {
 
   private async closeTab(payload: Record<string, unknown>): Promise<BrowserActionResult> {
     const settings = await getBrowserControlSettings();
-    const tabId = typeof payload.tabId === 'number'
-      ? requireInteger(payload, 'tabId')
-      : await this.ensureTargetTabId(settings);
+    const tabId =
+      typeof payload.tabId === 'number'
+        ? requireInteger(payload, 'tabId')
+        : await this.ensureTargetTabId(settings);
     if (this.connection?.tabId === tabId) await this.connection.detach();
     await this.requireChromeApi().tabs.remove(tabId);
     if (settings.targetTabId === tabId) {
@@ -370,7 +387,10 @@ export class BrowserControlService {
     const element = await this.resolveElement(payload);
     const point = await this.getElementPoint(element.objectId);
     if (!point.visible) {
-      throw new BrowserControlError('browser_element_not_visible', `${element.label} is not visible.`);
+      throw new BrowserControlError(
+        'browser_element_not_visible',
+        `${element.label} is not visible.`,
+      );
     }
 
     await this.connection!.sendCommand('Input.dispatchMouseEvent', {
@@ -398,12 +418,15 @@ export class BrowserControlService {
       });
     }
 
-    return this.withOptionalSnapshot({
-      ok: true,
-      summary: action === 'click' ? `Clicked ${element.label}` : `Hovered ${element.label}`,
-      detail: `${action === 'click' ? 'Clicked' : 'Hovered'} ${element.label} at (${Math.round(point.x)}, ${Math.round(point.y)}).`,
-      output: { tabId, action, target: element.label, point },
-    }, settings);
+    return this.withOptionalSnapshot(
+      {
+        ok: true,
+        summary: action === 'click' ? `Clicked ${element.label}` : `Hovered ${element.label}`,
+        detail: `${action === 'click' ? 'Clicked' : 'Hovered'} ${element.label} at (${Math.round(point.x)}, ${Math.round(point.y)}).`,
+        output: { tabId, action, target: element.label, point },
+      },
+      settings,
+    );
   }
 
   private async fill(
@@ -415,12 +438,15 @@ export class BrowserControlService {
     const value = requireString(payload, 'value');
     const element = await this.resolveElement(payload);
     await this.fillElement(element, value);
-    return this.withOptionalSnapshot({
-      ok: true,
-      summary: `Filled ${element.label}`,
-      detail: `Filled ${element.label} using DOM value assignment and input/change events.`,
-      output: { tabId, target: element.label, valueLength: value.length },
-    }, settings);
+    return this.withOptionalSnapshot(
+      {
+        ok: true,
+        summary: `Filled ${element.label}`,
+        detail: `Filled ${element.label} using DOM value assignment and input/change events.`,
+        output: { tabId, target: element.label, valueLength: value.length },
+      },
+      settings,
+    );
   }
 
   private async fillForm(
@@ -446,12 +472,15 @@ export class BrowserControlService {
       filled.push({ target: element.label, valueLength: value.length });
     }
 
-    return this.withOptionalSnapshot({
-      ok: true,
-      summary: `Filled ${filled.length} form fields`,
-      detail: `Filled ${filled.length} fields using DOM value assignment and input/change events.`,
-      output: { tabId, filled },
-    }, settings);
+    return this.withOptionalSnapshot(
+      {
+        ok: true,
+        summary: `Filled ${filled.length} form fields`,
+        detail: `Filled ${filled.length} fields using DOM value assignment and input/change events.`,
+        output: { tabId, filled },
+      },
+      settings,
+    );
   }
 
   private async key(
@@ -475,12 +504,15 @@ export class BrowserControlService {
       ...keyParams,
     });
 
-    return this.withOptionalSnapshot({
-      ok: true,
-      summary: `Pressed ${key}`,
-      detail: `Pressed key ${key}.`,
-      output: { tabId, key },
-    }, settings);
+    return this.withOptionalSnapshot(
+      {
+        ok: true,
+        summary: `Pressed ${key}`,
+        detail: `Pressed key ${key}.`,
+        output: { tabId, key },
+      },
+      settings,
+    );
   }
 
   private async typeText(
@@ -495,12 +527,15 @@ export class BrowserControlService {
     }
     const text = requireString(payload, 'text');
     await this.connection!.sendCommand('Input.insertText', { text });
-    return this.withOptionalSnapshot({
-      ok: true,
-      summary: `Typed ${text.length} characters`,
-      detail: `Inserted ${text.length} characters into the focused element.`,
-      output: { tabId, textLength: text.length },
-    }, settings);
+    return this.withOptionalSnapshot(
+      {
+        ok: true,
+        summary: `Typed ${text.length} characters`,
+        detail: `Inserted ${text.length} characters into the focused element.`,
+        output: { tabId, textLength: text.length },
+      },
+      settings,
+    );
   }
 
   private async attachFile(
@@ -511,19 +546,25 @@ export class BrowserControlService {
     await this.ensureAttached(tabId);
     const files = payload.files;
     if (!Array.isArray(files) || !files.every((item) => typeof item === 'string' && item.trim())) {
-      throw new BrowserControlError('browser_invalid_files', 'files must be a non-empty string array of absolute file paths.');
+      throw new BrowserControlError(
+        'browser_invalid_files',
+        'files must be a non-empty string array of absolute file paths.',
+      );
     }
     const element = await this.resolveElement(payload);
     await this.connection!.sendCommand('DOM.setFileInputFiles', {
       objectId: element.objectId,
       files,
     });
-    return this.withOptionalSnapshot({
-      ok: true,
-      summary: `Attached ${files.length} file(s)`,
-      detail: `Attached ${files.length} file(s) to ${element.label}.`,
-      output: { tabId, target: element.label, fileCount: files.length },
-    }, settings);
+    return this.withOptionalSnapshot(
+      {
+        ok: true,
+        summary: `Attached ${files.length} file(s)`,
+        detail: `Attached ${files.length} file(s) to ${element.label}.`,
+        output: { tabId, target: element.label, fileCount: files.length },
+      },
+      settings,
+    );
   }
 
   private async waitFor(
@@ -532,26 +573,38 @@ export class BrowserControlService {
   ): Promise<BrowserActionResult> {
     const tabId = await this.ensureTargetTabId(settings);
     await this.ensureAttached(tabId);
-    const timeoutMs = clampInteger(payload.timeoutMs, DEFAULT_WAIT_TIMEOUT_MS, 250, MAX_WAIT_TIMEOUT_MS);
+    const timeoutMs = clampInteger(
+      payload.timeoutMs,
+      DEFAULT_WAIT_TIMEOUT_MS,
+      250,
+      MAX_WAIT_TIMEOUT_MS,
+    );
     const started = this.now();
     const expression = waitExpression(payload);
 
     while (this.now() - started <= timeoutMs) {
       const matched = await this.evaluateBoolean(expression);
       if (matched) {
-        return this.withOptionalSnapshot({
-          ok: true,
-          summary: 'Wait condition matched',
-          detail: `Condition matched after ${this.now() - started}ms.`,
-          output: { tabId, waitedMs: this.now() - started },
-        }, settings);
+        return this.withOptionalSnapshot(
+          {
+            ok: true,
+            summary: 'Wait condition matched',
+            detail: `Condition matched after ${this.now() - started}ms.`,
+            output: { tabId, waitedMs: this.now() - started },
+          },
+          settings,
+        );
       }
       await delay(250);
     }
 
-    throw new BrowserControlError('browser_wait_timeout', `Condition did not match within ${timeoutMs}ms.`, {
-      retryable: true,
-    });
+    throw new BrowserControlError(
+      'browser_wait_timeout',
+      `Condition did not match within ${timeoutMs}ms.`,
+      {
+        retryable: true,
+      },
+    );
   }
 
   private async handleDialog(payload: Record<string, unknown>): Promise<BrowserActionResult> {
@@ -560,7 +613,10 @@ export class BrowserControlService {
     await this.ensureAttached(tabId);
     const dialog = this.connection!.getLatestDialog(tabId);
     if (!dialog) {
-      throw new BrowserControlError('browser_dialog_not_open', 'No JavaScript dialog is currently open.');
+      throw new BrowserControlError(
+        'browser_dialog_not_open',
+        'No JavaScript dialog is currently open.',
+      );
     }
     const accept = payload.accept !== false;
     const promptText = typeof payload.promptText === 'string' ? payload.promptText : undefined;
@@ -591,21 +647,25 @@ export class BrowserControlService {
   ): Promise<BrowserActionResult> {
     const tabId = await this.ensureTargetTabId(settings);
     await this.ensureAttached(tabId);
-    const expression = typeof payload.expression === 'string'
-      ? payload.expression
-      : requireString(payload, 'script');
-    const result = await this.evaluate(expression, { awaitPromise: payload.awaitPromise !== false });
-    return this.withOptionalSnapshot({
-      ok: true,
-      summary: 'Evaluated script',
-      detail: `Result: ${JSON.stringify(result).slice(0, 4_000)}`,
-      output: { tabId, result: toJsonSafe(result) },
-    }, settings);
+    const expression =
+      typeof payload.expression === 'string'
+        ? payload.expression
+        : requireString(payload, 'script');
+    const result = await this.evaluate(expression, {
+      awaitPromise: payload.awaitPromise !== false,
+    });
+    return this.withOptionalSnapshot(
+      {
+        ok: true,
+        summary: 'Evaluated script',
+        detail: `Result: ${JSON.stringify(result).slice(0, 4_000)}`,
+        output: { tabId, result: toJsonSafe(result) },
+      },
+      settings,
+    );
   }
 
-  private async ensureTargetTabId(
-    settings: BrowserControlSettings,
-  ): Promise<number> {
+  private async ensureTargetTabId(settings: BrowserControlSettings): Promise<number> {
     if (typeof settings.targetTabId === 'number') {
       try {
         const target = await this.getTargetOrThrow(settings.targetTabId);
@@ -631,7 +691,10 @@ export class BrowserControlService {
 
   private async ensureAttached(tabId: number): Promise<void> {
     if (!this.connection) {
-      throw new BrowserControlError('browser_control_unsupported', 'Browser control is not supported in this context.');
+      throw new BrowserControlError(
+        'browser_control_unsupported',
+        'Browser control is not supported in this context.',
+      );
     }
     await this.connection.attach(tabId);
   }
@@ -640,9 +703,11 @@ export class BrowserControlService {
     const tabId = await this.ensureTargetTabId(settings);
     await this.ensureAttached(tabId);
     const tab = await this.requireChromeApi().tabs.get(tabId);
-    const ax = await this.connection!.sendCommand<{ nodes?: unknown[] }>('Accessibility.getFullAXTree');
+    const ax = await this.connection!.sendCommand<{ nodes?: unknown[] }>(
+      'Accessibility.getFullAXTree',
+    );
     const formatted = formatAccessibilitySnapshot({
-      axNodes: Array.isArray(ax.nodes) ? ax.nodes as never[] : [],
+      axNodes: Array.isArray(ax.nodes) ? (ax.nodes as never[]) : [],
       url: tab.url ?? '',
       title: tab.title ?? '',
       maxNodes: settings.maxSnapshotNodes,
@@ -676,7 +741,10 @@ export class BrowserControlService {
     const uid = typeof payload.uid === 'string' ? payload.uid.trim() : '';
     const selector = typeof payload.selector === 'string' ? payload.selector.trim() : '';
     if (!uid && !selector) {
-      throw new BrowserControlError('browser_target_required', 'Either uid or selector is required.');
+      throw new BrowserControlError(
+        'browser_target_required',
+        'Either uid or selector is required.',
+      );
     }
 
     if (uid) {
@@ -695,7 +763,10 @@ export class BrowserControlService {
         object?: RuntimeRemoteObject;
       }>('DOM.resolveNode', { backendNodeId });
       if (!resolved.object?.objectId) {
-        throw new BrowserControlError('browser_node_resolve_failed', `Could not resolve snapshot uid: ${uid}`);
+        throw new BrowserControlError(
+          'browser_node_resolve_failed',
+          `Could not resolve snapshot uid: ${uid}`,
+        );
       }
       return { objectId: resolved.object.objectId, label: uid };
     }
@@ -711,9 +782,13 @@ export class BrowserControlService {
       throw new BrowserControlError('browser_selector_failed', `Selector failed: ${selector}`);
     }
     if (!result.result?.objectId || result.result.subtype === 'null') {
-      throw new BrowserControlError('browser_selector_not_found', `Selector not found: ${selector}`, {
-        retryable: true,
-      });
+      throw new BrowserControlError(
+        'browser_selector_not_found',
+        `Selector not found: ${selector}`,
+        {
+          retryable: true,
+        },
+      );
     }
     return { objectId: result.result.objectId, label: selector };
   }
@@ -721,7 +796,10 @@ export class BrowserControlService {
   private async getElementPoint(objectId: string): Promise<ElementPoint> {
     const value = await this.callFunctionOn(objectId, String(getBrowserControlElementPoint));
     if (!value || typeof value !== 'object') {
-      throw new BrowserControlError('browser_element_point_failed', 'Could not compute the element point.');
+      throw new BrowserControlError(
+        'browser_element_point_failed',
+        'Could not compute the element point.',
+      );
     }
     const point = value as Partial<ElementPoint>;
     if (
@@ -730,7 +808,10 @@ export class BrowserControlService {
       typeof point.width !== 'number' ||
       typeof point.height !== 'number'
     ) {
-      throw new BrowserControlError('browser_element_point_failed', 'Element point result was invalid.');
+      throw new BrowserControlError(
+        'browser_element_point_failed',
+        'Element point result was invalid.',
+      );
     }
     return {
       x: point.x,
@@ -742,27 +823,31 @@ export class BrowserControlService {
   }
 
   private async fillElement(element: ElementHandle, value: string): Promise<void> {
-    await this.callFunctionOn(element.objectId, String(function fillElement(
-      this: HTMLElement & { value?: string },
-      nextValue: string,
-    ) {
-      this.focus();
-      if ('value' in this) {
-        this.value = nextValue;
-      } else {
-        this.textContent = nextValue;
-      }
-      this.dispatchEvent(new InputEvent('input', { bubbles: true, data: nextValue }));
-      this.dispatchEvent(new Event('change', { bubbles: true }));
-      return true;
-    }), [{ value }]);
+    await this.callFunctionOn(
+      element.objectId,
+      String(function fillElement(this: HTMLElement & { value?: string }, nextValue: string) {
+        this.focus();
+        if ('value' in this) {
+          this.value = nextValue;
+        } else {
+          this.textContent = nextValue;
+        }
+        this.dispatchEvent(new InputEvent('input', { bubbles: true, data: nextValue }));
+        this.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      }),
+      [{ value }],
+    );
   }
 
   private async focusElement(element: ElementHandle): Promise<void> {
-    await this.callFunctionOn(element.objectId, String(function focusElement(this: HTMLElement) {
-      this.focus();
-      return document.activeElement === this;
-    }));
+    await this.callFunctionOn(
+      element.objectId,
+      String(function focusElement(this: HTMLElement) {
+        this.focus();
+        return document.activeElement === this;
+      }),
+    );
   }
 
   private async callFunctionOn(
@@ -783,7 +868,9 @@ export class BrowserControlService {
     if (result.exceptionDetails) {
       throw new BrowserControlError(
         'browser_dom_call_failed',
-        result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? 'DOM call failed.',
+        result.exceptionDetails.exception?.description ??
+          result.exceptionDetails.text ??
+          'DOM call failed.',
       );
     }
     return remoteObjectValue(result.result);
@@ -801,14 +888,16 @@ export class BrowserControlService {
     if (result.exceptionDetails) {
       throw new BrowserControlError(
         'browser_script_failed',
-        result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? 'Script evaluation failed.',
+        result.exceptionDetails.exception?.description ??
+          result.exceptionDetails.text ??
+          'Script evaluation failed.',
       );
     }
     return remoteObjectValue(result.result);
   }
 
   private async evaluateBoolean(expression: string): Promise<boolean> {
-    return await this.evaluate(expression, { awaitPromise: true }) === true;
+    return (await this.evaluate(expression, { awaitPromise: true })) === true;
   }
 
   private async getTargetOrThrow(tabId: number): Promise<BrowserControlTarget> {
@@ -881,7 +970,8 @@ export async function getBrowserControlElementPoint(this: Element): Promise<Elem
   function readPoint(target: Element): ElementPoint {
     const rect = target.getBoundingClientRect();
     const style = window.getComputedStyle(target);
-    const rendered = rect.width > 0 &&
+    const rendered =
+      rect.width > 0 &&
       rect.height > 0 &&
       style.visibility !== 'hidden' &&
       style.display !== 'none';
@@ -1028,7 +1118,7 @@ function remoteObjectValue(object: RuntimeRemoteObject | undefined): unknown {
 
 function asObject(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
+    ? (value as Record<string, unknown>)
     : {};
 }
 

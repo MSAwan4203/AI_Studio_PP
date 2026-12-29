@@ -7,13 +7,7 @@ export type AutomationRunId = string;
 export type AutomationStatus = 'active' | 'paused' | 'archived';
 
 export type AutomationRunStatus =
-  | 'queued'
-  | 'running'
-  | 'succeeded'
-  | 'failed'
-  | 'timeout'
-  | 'cancelled'
-  | 'skipped';
+  'queued' | 'running' | 'succeeded' | 'failed' | 'timeout' | 'cancelled' | 'skipped';
 
 export type AutomationTrigger = 'manual' | 'schedule' | 'retry';
 
@@ -79,7 +73,10 @@ export interface Automation {
   version: number;
 }
 
-export type AutomationCreateInput = Pick<Automation, 'name' | 'prompt' | 'schedule' | 'promptOptions'>;
+export type AutomationCreateInput = Pick<
+  Automation,
+  'name' | 'prompt' | 'schedule' | 'promptOptions'
+>;
 
 export type AutomationUpdateInput = Partial<
   Pick<Automation, 'name' | 'prompt' | 'status' | 'schedule' | 'promptOptions' | 'nextRunAt'>
@@ -159,7 +156,15 @@ export interface AutomationRun {
 export type AutomationRunUpdateInput = Partial<
   Pick<
     AutomationRun,
-    'trigger' | 'status' | 'scheduledFor' | 'attempt' | 'request' | 'result' | 'error' | 'startedAt' | 'completedAt'
+    | 'trigger'
+    | 'status'
+    | 'scheduledFor'
+    | 'attempt'
+    | 'request'
+    | 'result'
+    | 'error'
+    | 'startedAt'
+    | 'completedAt'
   >
 >;
 

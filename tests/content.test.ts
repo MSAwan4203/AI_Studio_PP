@@ -1,27 +1,33 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-function createChromeContentStub(storage: Map<string, unknown>, composedContext = '# User Memories\n- Secret memory') {
-  const sendMessage = vi.fn((message: { type?: string }, callback?: (response?: unknown) => void) => {
-    let response: unknown = { ok: true };
-    if (message.type === 'GET_MEMORIES') response = [{ id: 1, type: 'user', name: 'Note', content: 'Secret memory', tags: [] }];
-    else if (message.type === 'GET_SKILLS') response = [];
-    else if (message.type === 'GET_ACTIVE_PRESET') response = null;
-    else if (message.type === 'GET_TOOL_DESCRIPTORS') response = [];
-    else if (message.type === 'GET_LOCAL_BACKEND_STATUS') {
-      response = {
-        ok: true,
-        reachable: true,
-        authorized: true,
-        geminiApiKeyConfigured: false,
-        mcpServers: [],
-        toolCount: 0,
-      };
-    } else if (message.type === 'COMPOSE_AISTUDIO_CONTEXT') {
-      response = { ok: true, context: composedContext };
-    }
-    callback?.(response);
-  });
+function createChromeContentStub(
+  storage: Map<string, unknown>,
+  composedContext = '# User Memories\n- Secret memory',
+) {
+  const sendMessage = vi.fn(
+    (message: { type?: string }, callback?: (response?: unknown) => void) => {
+      let response: unknown = { ok: true };
+      if (message.type === 'GET_MEMORIES')
+        response = [{ id: 1, type: 'user', name: 'Note', content: 'Secret memory', tags: [] }];
+      else if (message.type === 'GET_SKILLS') response = [];
+      else if (message.type === 'GET_ACTIVE_PRESET') response = null;
+      else if (message.type === 'GET_TOOL_DESCRIPTORS') response = [];
+      else if (message.type === 'GET_LOCAL_BACKEND_STATUS') {
+        response = {
+          ok: true,
+          reachable: true,
+          authorized: true,
+          geminiApiKeyConfigured: false,
+          mcpServers: [],
+          toolCount: 0,
+        };
+      } else if (message.type === 'COMPOSE_AISTUDIO_CONTEXT') {
+        response = { ok: true, context: composedContext };
+      }
+      callback?.(response);
+    },
+  );
 
   return {
     runtime: {
@@ -115,7 +121,9 @@ describe('content.ts strict opt-in consent gates', () => {
     await contentModule.startAiStudioContent();
     await vi.advanceTimersByTimeAsync(2_000);
 
-    const sysTextarea = document.querySelector('ms-system-instructions textarea') as HTMLTextAreaElement;
+    const sysTextarea = document.querySelector(
+      'ms-system-instructions textarea',
+    ) as HTMLTextAreaElement;
     expect(sysTextarea.value).toBe('');
     expect(chromeStub.runtime.sendMessage).not.toHaveBeenCalledWith(
       expect.objectContaining({ type: 'COMPOSE_AISTUDIO_CONTEXT' }),
@@ -140,8 +148,12 @@ describe('content.ts strict opt-in consent gates', () => {
 
     const host = document.getElementById('aistudio-pp-context-bar-host')!;
     const shadow = host.shadowRoot!;
-    const autoInjectCheckbox = shadow.querySelector('input[data-consent-option="autoInjectEnabled"]') as HTMLInputElement;
-    const autoLoopCheckbox = shadow.querySelector('input[data-consent-option="autoLoopEnabled"]') as HTMLInputElement;
+    const autoInjectCheckbox = shadow.querySelector(
+      'input[data-consent-option="autoInjectEnabled"]',
+    ) as HTMLInputElement;
+    const autoLoopCheckbox = shadow.querySelector(
+      'input[data-consent-option="autoLoopEnabled"]',
+    ) as HTMLInputElement;
     const saveBtn = shadow.querySelector('button[data-consent-action="save"]') as HTMLButtonElement;
 
     expect(autoInjectCheckbox.checked).toBe(false);
@@ -161,7 +173,9 @@ describe('content.ts strict opt-in consent gates', () => {
     });
     expect(shadow.querySelector('.ais-consent-banner')).toBeNull();
 
-    const sysTextarea = document.querySelector('ms-system-instructions textarea') as HTMLTextAreaElement;
+    const sysTextarea = document.querySelector(
+      'ms-system-instructions textarea',
+    ) as HTMLTextAreaElement;
     expect(sysTextarea.value).toContain('Secret memory');
   });
 
@@ -174,7 +188,9 @@ describe('content.ts strict opt-in consent gates', () => {
 
     const host = document.getElementById('aistudio-pp-context-bar-host')!;
     const shadow = host.shadowRoot!;
-    const declineBtn = shadow.querySelector('button[data-consent-action="decline"]') as HTMLButtonElement;
+    const declineBtn = shadow.querySelector(
+      'button[data-consent-action="decline"]',
+    ) as HTMLButtonElement;
     declineBtn.click();
     await vi.advanceTimersByTimeAsync(500);
 
@@ -186,7 +202,9 @@ describe('content.ts strict opt-in consent gates', () => {
     });
     expect(shadow.querySelector('.ais-consent-banner')).toBeNull();
 
-    const sysTextarea = document.querySelector('ms-system-instructions textarea') as HTMLTextAreaElement;
+    const sysTextarea = document.querySelector(
+      'ms-system-instructions textarea',
+    ) as HTMLTextAreaElement;
     expect(sysTextarea.value).toBe('');
 
     // Restarting content script should not show the banner again

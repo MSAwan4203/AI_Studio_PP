@@ -37,7 +37,9 @@ describe('page-auto-loop consent gates', () => {
     const descriptors = [createMemorySaveDescriptor()];
 
     expect(isToolReadOnlyForAutoLoop(call, descriptors)).toBe(false);
-    expect(isToolReadOnlyForAutoLoop(call, descriptors, { allowAutoMemorySave: false })).toBe(false);
+    expect(isToolReadOnlyForAutoLoop(call, descriptors, { allowAutoMemorySave: false })).toBe(
+      false,
+    );
     expect(isToolReadOnlyForAutoLoop(call, descriptors, { allowAutoMemorySave: true })).toBe(true);
   });
 

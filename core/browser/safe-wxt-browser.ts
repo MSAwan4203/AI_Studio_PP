@@ -20,8 +20,9 @@ function safeRead<T>(read: () => T): T | undefined {
 
 function isExtensionContextInvalidated(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);
-  return message.includes('Extension context invalidated') ||
-    message.includes('context invalidated');
+  return (
+    message.includes('Extension context invalidated') || message.includes('context invalidated')
+  );
 }
 
 function createSafeProxy<T extends object>(target: T): T {
@@ -63,6 +64,7 @@ function createSafeProxy<T extends object>(target: T): T {
 
 const nativeBrowser = getNativeBrowser();
 
-export const browser = nativeBrowser && typeof nativeBrowser === 'object'
-  ? createSafeProxy(nativeBrowser)
-  : nativeBrowser;
+export const browser =
+  nativeBrowser && typeof nativeBrowser === 'object'
+    ? createSafeProxy(nativeBrowser)
+    : nativeBrowser;

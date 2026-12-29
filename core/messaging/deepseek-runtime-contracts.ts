@@ -5,9 +5,7 @@ import type {
   ConversationExportRequest,
   ConversationExportResult,
 } from '../export/types';
-import type {
-  MultimodalMediaAnalyzeResponse,
-} from '../multimodal/media';
+import type { MultimodalMediaAnalyzeResponse } from '../multimodal/media';
 import type { MultimodalSettingsStatus } from '../multimodal/settings-contracts';
 import type { MessageAction } from '../types';
 
@@ -44,9 +42,7 @@ export interface DeepSeekImageUploadPayload {
   size?: number;
 }
 
-export type DeepSeekImageUploadResponse =
-  | { ok: true; file: DeepSeekUploadedFile }
-  | DomainFailure;
+export type DeepSeekImageUploadResponse = { ok: true; file: DeepSeekUploadedFile } | DomainFailure;
 
 export interface ConversationExportCommandPayload {
   exportId?: string;

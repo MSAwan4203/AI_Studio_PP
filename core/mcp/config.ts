@@ -11,9 +11,8 @@ export const MCP_REQUEST_TIMEOUT_STORAGE_KEY = 'deepseek_pp_mcp_request_timeout_
 // advanced timeout configuration. On a fresh install the default keeps the
 // previously observed 120s behavior for the Shell preset.
 export function clampMcpRequestTimeout(value: unknown): number {
-  const numeric = typeof value === 'number' && Number.isFinite(value)
-    ? value
-    : DEFAULT_MCP_REQUEST_TIMEOUT_MS;
+  const numeric =
+    typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_MCP_REQUEST_TIMEOUT_MS;
   return Math.min(
     MAX_MCP_REQUEST_TIMEOUT_MS,
     Math.max(MIN_MCP_REQUEST_TIMEOUT_MS, Math.round(numeric)),
@@ -27,10 +26,9 @@ export function clampMcpRequestTimeout(value: unknown): number {
 // 120s behavior instead of silently shrinking.
 export async function getMcpRequestTimeoutMs(): Promise<number> {
   if (!globalThis.chrome?.storage?.local) return DEFAULT_MCP_REQUEST_TIMEOUT_MS;
-  const data = await globalThis.chrome
-    .storage
-    .local
-    .get(MCP_REQUEST_TIMEOUT_STORAGE_KEY) as Record<string, number | undefined>;
+  const data = (await globalThis.chrome.storage.local.get(
+    MCP_REQUEST_TIMEOUT_STORAGE_KEY,
+  )) as Record<string, number | undefined>;
   return clampMcpRequestTimeout(data[MCP_REQUEST_TIMEOUT_STORAGE_KEY]);
 }
 

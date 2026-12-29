@@ -108,11 +108,7 @@ export class BrowserConnection {
         retryable: true,
       });
     }
-    const result = await this.getDebuggerApi().sendCommand(
-      this.getSession(),
-      method,
-      params,
-    );
+    const result = await this.getDebuggerApi().sendCommand(this.getSession(), method, params);
     return (result ?? {}) as T;
   }
 
@@ -156,17 +152,18 @@ export class BrowserConnection {
           return;
         }
         if (method !== 'Page.javascriptDialogOpening') return;
-        const payload = params as {
-          type?: unknown;
-          message?: unknown;
-          defaultPrompt?: unknown;
-        } | undefined;
+        const payload = params as
+          | {
+              type?: unknown;
+              message?: unknown;
+              defaultPrompt?: unknown;
+            }
+          | undefined;
         this.dialogs.set(source.tabId, {
           type: typeof payload?.type === 'string' ? payload.type : 'dialog',
           message: typeof payload?.message === 'string' ? payload.message : '',
-          defaultPrompt: typeof payload?.defaultPrompt === 'string'
-            ? payload.defaultPrompt
-            : undefined,
+          defaultPrompt:
+            typeof payload?.defaultPrompt === 'string' ? payload.defaultPrompt : undefined,
           seenAt: Date.now(),
         });
       });

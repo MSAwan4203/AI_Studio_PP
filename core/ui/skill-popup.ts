@@ -21,7 +21,10 @@ let textareaObserver: MutationObserver | null = null;
 
 let initialized = false;
 
-export function initSkillPopup(initialSkills: SkillPopupItem[], nextCopy: Partial<SkillPopupCopy> = {}) {
+export function initSkillPopup(
+  initialSkills: SkillPopupItem[],
+  nextCopy: Partial<SkillPopupCopy> = {},
+) {
   skills = initialSkills;
   copy = { ...DEFAULT_COPY, ...nextCopy };
   if (isVisible()) buildItems();
@@ -66,12 +69,15 @@ function watchTextarea() {
 
 function tryAttach() {
   if (textarea) return;
-  const el = document.querySelector<HTMLTextAreaElement>('ms-prompt-box textarea')
-    || document.querySelector<HTMLTextAreaElement>('textarea[aria-label*="Type something" i]')
-    || document.querySelector<HTMLTextAreaElement>('textarea[aria-label*="prompt" i]')
-    || document.querySelector<HTMLTextAreaElement>('textarea#chat-input')
-    || document.querySelector<HTMLTextAreaElement>('textarea:not([aria-label*="System instructions" i])')
-    || document.querySelector<HTMLTextAreaElement>('textarea');
+  const el =
+    document.querySelector<HTMLTextAreaElement>('ms-prompt-box textarea') ||
+    document.querySelector<HTMLTextAreaElement>('textarea[aria-label*="Type something" i]') ||
+    document.querySelector<HTMLTextAreaElement>('textarea[aria-label*="prompt" i]') ||
+    document.querySelector<HTMLTextAreaElement>('textarea#chat-input') ||
+    document.querySelector<HTMLTextAreaElement>(
+      'textarea:not([aria-label*="System instructions" i])',
+    ) ||
+    document.querySelector<HTMLTextAreaElement>('textarea');
   if (!el) return;
   textarea = el;
   el.addEventListener('input', onInput);
@@ -83,9 +89,8 @@ function onInput() {
 
   if (val.startsWith('/') && !val.slice(1).includes(' ')) {
     const query = val.slice(1).toLowerCase();
-    filtered = query === ''
-      ? [...skills]
-      : skills.filter(s => s.name.toLowerCase().startsWith(query));
+    filtered =
+      query === '' ? [...skills] : skills.filter((s) => s.name.toLowerCase().startsWith(query));
     if (filtered.length > 0) {
       activeIdx = 0;
       showPopup();
@@ -141,9 +146,7 @@ function selectSkill(skill: SkillPopupItem) {
   const tracker = (textarea as any)._valueTracker;
   if (tracker) tracker.setValue('');
 
-  const nativeSetter = Object.getOwnPropertyDescriptor(
-    HTMLTextAreaElement.prototype, 'value',
-  )?.set;
+  const nativeSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
   if (nativeSetter) {
     nativeSetter.call(textarea, newVal);
   } else {
@@ -179,17 +182,21 @@ function showPopup() {
 function buildItems() {
   if (!popupEl) return;
 
-  popupEl.innerHTML = filtered.map((s, i) => `
+  popupEl.innerHTML =
+    filtered
+      .map(
+        (s, i) => `
     <div class="dpp-skill-item${i === activeIdx ? ' dpp-active' : ''}" data-i="${i}">
       <div class="dpp-skill-head">
         <code class="dpp-skill-trigger">/${escapeHtml(s.name)}</code>
       </div>
       <div class="dpp-skill-desc">${escapeHtml(s.description)}</div>
     </div>
-  `).join('')
-    + `<div class="dpp-skill-hint">${escapeHtml(copy.hint)}</div>`;
+  `,
+      )
+      .join('') + `<div class="dpp-skill-hint">${escapeHtml(copy.hint)}</div>`;
 
-  popupEl.querySelectorAll('.dpp-skill-item').forEach(el => {
+  popupEl.querySelectorAll('.dpp-skill-item').forEach((el) => {
     const i = parseInt((el as HTMLElement).dataset.i || '0');
     el.addEventListener('mouseenter', () => {
       activeIdx = i;
@@ -219,7 +226,11 @@ function isVisible() {
 }
 
 function escapeHtml(s: string) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 function injectStyles() {
