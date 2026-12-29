@@ -80,7 +80,8 @@ assertContains('packages/shell-host/native/os-adapter.mjs', 'readWindowsUserMach
 assertContains('packages/shell-host/native/os-adapter.mjs', 'getExplicitPathOverride');
 assertContains('packages/shell-host/native/process-provider.mjs', 'windowsVersion');
 assertContains('packages/shell-host/lib/officecli-installer.mjs', 'OFFICECLI_REQUIRED_HELP_PATTERNS');
-assertContains('.github/workflows/release.yml', 'npm publish --workspace packages/shell-host --access public');
+assertContains('.github/workflows/release.yml', 'npm pack --workspace packages/shell-host');
+assertContains('.github/workflows/release.yml', 'npm publish "$TARBALL" --access public');
 assertContains('.github/workflows/release.yml', 'NPM_TOKEN secret is required');
 assertNotContains('README.md', ['Agent', '任务'].join(' '));
 assertNotContains('README.md', ['screenshot-sidepanel', 'agent.svg'].join('-'));

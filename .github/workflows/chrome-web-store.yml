@@ -14,23 +14,21 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: chrome-web-store-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  publish:
-    name: Upload Chrome package
+  build:
+    name: Build and verify Chrome package
     runs-on: ubuntu-latest
-
-    env:
-      CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
-      CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
-      CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
-      CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+    permissions:
+      contents: read
+    outputs:
+      chrome_zip: ${{ steps.chrome_package.outputs.chrome_zip }}
+      publisher_version: ${{ steps.chrome_package.outputs.publisher_version }}
 
     steps:
       - name: Checkout
@@ -58,8 +56,78 @@ jobs:
       - name: Run Chrome Web Store quality gates
         run: npm run ci:quality
 
+      - name: Locate Chrome package
+        id: chrome_package
+        shell: bash
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          CHROME_ZIP_NAME="aistudio-plus-plus-${VERSION}-chrome.zip"
+          CHROME_ZIP_PATH="dist/${CHROME_ZIP_NAME}"
+          if [ ! -f "$CHROME_ZIP_PATH" ]; then
+            echo "Chrome zip not found: $CHROME_ZIP_PATH" >&2
+            exit 1
+          fi
+
+          PUBLISHER_VERSION="$(node -p "require('./package-lock.json').packages['node_modules/publish-browser-extension']?.version || ''")"
+          if [ -z "$PUBLISHER_VERSION" ]; then
+            echo "publish-browser-extension version not found in package-lock.json" >&2
+            exit 1
+          fi
+
+          {
+            echo "chrome_zip=$CHROME_ZIP_NAME"
+            echo "chrome_zip_path=$CHROME_ZIP_PATH"
+            echo "publisher_version=$PUBLISHER_VERSION"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload Chrome package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: chrome-web-store-package
+          path: ${{ steps.chrome_package.outputs.chrome_zip_path }}
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Upload Chrome package
+    needs: build
+    runs-on: ubuntu-latest
+    environment: chrome-web-store
+    permissions: {}
+
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Download Chrome package artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: chrome-web-store-package
+          path: chrome-package
+
+      - name: Install Chrome Web Store publisher CLI
+        shell: bash
+        env:
+          PUBLISHER_VERSION: ${{ needs.build.outputs.publisher_version }}
+        run: |
+          if [[ ! "$PUBLISHER_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
+            echo "Invalid publish-browser-extension version: $PUBLISHER_VERSION" >&2
+            exit 1
+          fi
+          npm install --no-save --ignore-scripts "publish-browser-extension@${PUBLISHER_VERSION}"
+
       - name: Submit to Chrome Web Store
         shell: bash
+        env:
+          CHROME_EXTENSION_ID: ${{ secrets.CHROME_EXTENSION_ID }}
+          CHROME_CLIENT_ID: ${{ secrets.CHROME_CLIENT_ID }}
+          CHROME_CLIENT_SECRET: ${{ secrets.CHROME_CLIENT_SECRET }}
+          CHROME_REFRESH_TOKEN: ${{ secrets.CHROME_REFRESH_TOKEN }}
+          CHROME_ZIP_NAME: ${{ needs.build.outputs.chrome_zip }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          SUBMIT_REVIEW: ${{ inputs.submit_review }}
         run: |
           missing=0
           for name in CHROME_EXTENSION_ID CHROME_CLIENT_ID CHROME_CLIENT_SECRET CHROME_REFRESH_TOKEN; do
@@ -72,8 +140,7 @@ jobs:
             exit 1
           fi
 
-          VERSION="$(node -p "require('./package.json').version")"
-          CHROME_ZIP="dist/aistudio-plus-plus-${VERSION}-chrome.zip"
+          CHROME_ZIP="chrome-package/${CHROME_ZIP_NAME}"
           if [ ! -f "$CHROME_ZIP" ]; then
             echo "Chrome zip not found: $CHROME_ZIP" >&2
             exit 1
@@ -81,14 +148,14 @@ jobs:
 
           args=(--chrome-zip "$CHROME_ZIP")
 
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
+          if [ "$DRY_RUN" = "true" ]; then
             args+=(--dry-run)
           fi
 
-          if [ "${{ inputs.submit_review }}" != "true" ]; then
+          if [ "$SUBMIT_REVIEW" != "true" ]; then
             args+=(--chrome-skip-submit-review)
           else
             args+=(--chrome-publish-target default)
           fi
 
-          npx wxt submit "${args[@]}"
+          ./node_modules/.bin/publish-extension "${args[@]}"
