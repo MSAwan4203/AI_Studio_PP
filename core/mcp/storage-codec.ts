@@ -1,10 +1,6 @@
 import { isToolDescriptorRecord } from '../messaging/tool-record-codec';
 import { createMcpDescriptorId, createMcpInvocationName } from './descriptor-identity';
-import type {
-  McpServerConfig,
-  McpServerStorageState,
-  McpToolCacheEntry,
-} from './types';
+import type { McpServerConfig, McpServerStorageState, McpToolCacheEntry } from './types';
 
 export const MCP_STORAGE_KEY = 'deepseek_pp_mcp_servers';
 export const MCP_SERVER_CONFIG_VERSION = 1 as const;
@@ -20,16 +16,13 @@ const TRANSPORT_KINDS = new Set([
 ]);
 const SECRET_KINDS = new Set(['bearer', 'basic', 'header']);
 const ALLOWLIST_MODES = new Set(['all', 'allow', 'deny']);
-const EXECUTION_MODES = new Set(['auto', 'disabled']);
 // Released configs may persist `execution.mode: 'manual'`; decoding accepts
 // it and normalizes to 'auto' (manual no longer exists as a mode).
 const LEGACY_EXECUTION_MODES = new Set(['auto', 'manual', 'disabled']);
 const SERVER_STATUSES = new Set(['unknown', 'ready', 'error', 'disabled']);
 
 export type McpStorageContractErrorCode =
-  | 'mcp_storage_corrupt'
-  | 'mcp_storage_version_unsupported'
-  | 'mcp_storage_transport_unsupported';
+  'mcp_storage_corrupt' | 'mcp_storage_version_unsupported' | 'mcp_storage_transport_unsupported';
 
 export class McpStorageContractError extends Error {
   constructor(
@@ -126,7 +119,7 @@ export function migrateMcpStorageState(raw: unknown): McpStorageMigration {
 function validateServer(raw: unknown, path: string): McpServerConfig {
   const server = requireRecord(raw, path);
   requireServerVersion(server.version, `${path}.version`);
-  const id = requireNonEmptyString(server.id, `${path}.id`);
+  requireNonEmptyString(server.id, `${path}.id`);
   requireString(server.displayName, `${path}.displayName`);
   requireBoolean(server.enabled, `${path}.enabled`);
 
@@ -204,39 +197,50 @@ function validateToolCache(
   const serverId = requireNonEmptyString(cache.serverId, `${path}.serverId`);
   const server = serversById.get(serverId);
   if (!server) fail(`${path}.serverId`, 'MCP tool cache references an unknown server.');
-  const descriptors = requireArray(cache.descriptors, `${path}.descriptors`).map((descriptor, index) => {
-    const descriptorPath = `${path}.descriptors[${index}]`;
-    // Released v2 caches may persist descriptors with the removed 'manual'
-    // execution mode (1.12.0 wrote server.execution.mode verbatim). Normalize
-    // those to 'auto' before validating so a stored cache keeps decoding
-    // instead of failing the entire storage state; mirrors the server-record
-    // normalization above and materializes on the next save.
-    const normalized = normalizeLegacyDescriptorExecutionMode(descriptor);
-    if (!isToolDescriptorRecord(normalized)) fail(descriptorPath, 'Invalid MCP tool descriptor.');
-    const provider = normalized.provider as Record<string, unknown>;
-    if (
-      provider.kind !== 'mcp'
-      || provider.id !== serverId
-      || provider.transport !== server.transport.kind
-    ) {
-      fail(`${descriptorPath}.provider`, 'MCP tool descriptor belongs to a different server.');
-    }
-    const name = normalized.name as string;
-    if (normalized.id !== createMcpDescriptorId(serverId, name)) {
-      fail(`${descriptorPath}.id`, 'MCP tool descriptor id does not match its server and tool name.');
-    }
-    if (normalized.invocationName !== createMcpInvocationName(serverId, name)) {
-      fail(`${descriptorPath}.invocationName`, 'MCP invocation name does not match its server and tool name.');
-    }
-    const annotations = normalized.annotations as Record<string, unknown> | undefined;
-    if (annotations?.mcpServerId !== undefined && annotations.mcpServerId !== serverId) {
-      fail(`${descriptorPath}.annotations.mcpServerId`, 'MCP annotation belongs to a different server.');
-    }
-    if (annotations?.mcpToolName !== undefined && annotations.mcpToolName !== name) {
-      fail(`${descriptorPath}.annotations.mcpToolName`, 'MCP annotation names a different tool.');
-    }
-    return normalized;
-  });
+  const descriptors = requireArray(cache.descriptors, `${path}.descriptors`).map(
+    (descriptor, index) => {
+      const descriptorPath = `${path}.descriptors[${index}]`;
+      // Released v2 caches may persist descriptors with the removed 'manual'
+      // execution mode (1.12.0 wrote server.execution.mode verbatim). Normalize
+      // those to 'auto' before validating so a stored cache keeps decoding
+      // instead of failing the entire storage state; mirrors the server-record
+      // normalization above and materializes on the next save.
+      const normalized = normalizeLegacyDescriptorExecutionMode(descriptor);
+      if (!isToolDescriptorRecord(normalized)) fail(descriptorPath, 'Invalid MCP tool descriptor.');
+      const provider = normalized.provider as Record<string, unknown>;
+      if (
+        provider.kind !== 'mcp' ||
+        provider.id !== serverId ||
+        provider.transport !== server.transport.kind
+      ) {
+        fail(`${descriptorPath}.provider`, 'MCP tool descriptor belongs to a different server.');
+      }
+      const name = normalized.name as string;
+      if (normalized.id !== createMcpDescriptorId(serverId, name)) {
+        fail(
+          `${descriptorPath}.id`,
+          'MCP tool descriptor id does not match its server and tool name.',
+        );
+      }
+      if (normalized.invocationName !== createMcpInvocationName(serverId, name)) {
+        fail(
+          `${descriptorPath}.invocationName`,
+          'MCP invocation name does not match its server and tool name.',
+        );
+      }
+      const annotations = normalized.annotations as Record<string, unknown> | undefined;
+      if (annotations?.mcpServerId !== undefined && annotations.mcpServerId !== serverId) {
+        fail(
+          `${descriptorPath}.annotations.mcpServerId`,
+          'MCP annotation belongs to a different server.',
+        );
+      }
+      if (annotations?.mcpToolName !== undefined && annotations.mcpToolName !== name) {
+        fail(`${descriptorPath}.annotations.mcpToolName`, 'MCP annotation names a different tool.');
+      }
+      return normalized;
+    },
+  );
   requirePositiveNumber(cache.refreshedAt, `${path}.refreshedAt`);
   requirePositiveNumber(cache.expiresAt, `${path}.expiresAt`);
 
@@ -304,7 +308,8 @@ function requireServerVersion(value: unknown, path: string): void {
 }
 
 function requireRecord(value: unknown, path: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) fail(path, 'Expected an object.');
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    fail(path, 'Expected an object.');
   const prototype = Object.getPrototypeOf(value);
   if (prototype !== Object.prototype && prototype !== null) fail(path, 'Expected a plain object.');
   return value as Record<string, unknown>;
@@ -350,7 +355,8 @@ function requirePositiveNumber(value: unknown, path: string): void {
 
 function requireNullableFiniteNumber(value: unknown, path: string): void {
   if (value === null) return;
-  if (typeof value !== 'number' || !Number.isFinite(value)) fail(path, 'Expected a finite number or null.');
+  if (typeof value !== 'number' || !Number.isFinite(value))
+    fail(path, 'Expected a finite number or null.');
 }
 
 function requireNullableNonNegativeNumber(value: unknown, path: string): void {
@@ -361,11 +367,14 @@ function requireNullableNonNegativeNumber(value: unknown, path: string): void {
 }
 
 function requireNonNegativeInteger(value: unknown, path: string): void {
-  if (!Number.isInteger(value) || (value as number) < 0) fail(path, 'Expected a non-negative integer.');
+  if (!Number.isInteger(value) || (value as number) < 0)
+    fail(path, 'Expected a non-negative integer.');
 }
 
 function requireStringArray(value: unknown, path: string): void {
-  requireArray(value, path).forEach((item, index) => requireString(item, `${path}[${index}]`));
+  requireArray(value, path).forEach((item, index) => {
+    requireString(item, `${path}[${index}]`);
+  });
 }
 
 function requireOptionalStringArray(value: unknown, path: string): void {
@@ -375,7 +384,9 @@ function requireOptionalStringArray(value: unknown, path: string): void {
 function requireOptionalStringRecord(value: unknown, path: string): void {
   if (value === undefined) return;
   const record = requireRecord(value, path);
-  Object.entries(record).forEach(([key, item]) => requireString(item, `${path}.${key}`));
+  Object.entries(record).forEach(([key, item]) => {
+    requireString(item, `${path}.${key}`);
+  });
 }
 
 function requireEnum(value: unknown, allowed: ReadonlySet<string>, path: string): void {

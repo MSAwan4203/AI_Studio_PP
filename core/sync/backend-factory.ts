@@ -1,10 +1,7 @@
 import type { SyncConfig, WebdavSyncConfig } from '../types';
 import { createGDriveBackend } from './gdrive-client';
 import { createOneDriveBackend } from './onedrive-client';
-import {
-  defaultSyncErrorTranslator,
-  type SyncErrorTranslator,
-} from './oauth-client';
+import { defaultSyncErrorTranslator, type SyncErrorTranslator } from './oauth-client';
 import type { StorageBackend } from './storage-backend';
 import { webdavGet, webdavMkcol, webdavPut, webdavTest } from './webdav-client';
 

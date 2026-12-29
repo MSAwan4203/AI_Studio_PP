@@ -10,17 +10,51 @@ const execFileAsync = promisify(execFile);
 export const PATH_SEPARATOR = platform() === 'win32' ? ';' : ':';
 export const localAppData = process.env.LOCALAPPDATA || resolve(homedir(), 'AppData', 'Local');
 
-const SHELL_ENV_BASE_KEYS = platform() === 'win32'
-  ? ['SystemRoot', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'USERPROFILE',
-     'LOCALAPPDATA', 'APPDATA', 'HOMEDRIVE', 'HOMEPATH', 'PROGRAMDATA',
-     'PROGRAMFILES', 'PROGRAMFILES(X86)', 'PUBLIC', 'USERNAME', 'USERDOMAIN',
-     'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE']
-  : ['HOME', 'USER', 'LOGNAME', 'SHELL', 'TMPDIR', 'TEMP', 'TMP',
-     'LANG', 'LC_ALL', 'LC_CTYPE', 'TERM', 'TZ'];
+const SHELL_ENV_BASE_KEYS =
+  platform() === 'win32'
+    ? [
+        'SystemRoot',
+        'WINDIR',
+        'COMSPEC',
+        'PATHEXT',
+        'TEMP',
+        'TMP',
+        'USERPROFILE',
+        'LOCALAPPDATA',
+        'APPDATA',
+        'HOMEDRIVE',
+        'HOMEPATH',
+        'PROGRAMDATA',
+        'PROGRAMFILES',
+        'PROGRAMFILES(X86)',
+        'PUBLIC',
+        'USERNAME',
+        'USERDOMAIN',
+        'NUMBER_OF_PROCESSORS',
+        'PROCESSOR_ARCHITECTURE',
+      ]
+    : [
+        'HOME',
+        'USER',
+        'LOGNAME',
+        'SHELL',
+        'TMPDIR',
+        'TEMP',
+        'TMP',
+        'LANG',
+        'LC_ALL',
+        'LC_CTYPE',
+        'TERM',
+        'TZ',
+      ];
 
 const BLOCKED_CHILD_ENV_KEYS = new Set([
-  'LD_PRELOAD', 'LD_LIBRARY_PATH', 'LD_AUDIT',
-  'DYLD_INSERT_LIBRARIES', 'DYLD_LIBRARY_PATH', 'DYLD_FRAMEWORK_PATH',
+  'LD_PRELOAD',
+  'LD_LIBRARY_PATH',
+  'LD_AUDIT',
+  'DYLD_INSERT_LIBRARIES',
+  'DYLD_LIBRARY_PATH',
+  'DYLD_FRAMEWORK_PATH',
 ]);
 
 export function initializeHostEnvironment(packageRoot, logLine) {
@@ -29,30 +63,35 @@ export function initializeHostEnvironment(packageRoot, logLine) {
     resolve(packageRoot, 'node_modules', '.bin'),
     resolve(packageRoot, '..', '..', 'node_modules', '.bin'),
   ].filter(existsSync);
-  const currentPath = getEnvironmentPath(process.env) || (platform() === 'win32' ? '' : '/usr/bin:/bin');
-  const userBinDirs = platform() === 'win32'
-    ? [resolve(localAppData, 'OfficeCLI')]
-    : [
-        resolve(homedir(), '.local', 'bin'),
-        resolve(homedir(), '.pyenv', 'shims'),
-        resolve(homedir(), 'miniconda3', 'bin'),
-        resolve(homedir(), 'anaconda3', 'bin'),
-        resolve(homedir(), 'miniforge3', 'bin'),
-        resolve(homedir(), 'mambaforge', 'bin'),
-        '/opt/homebrew/bin',
-        '/usr/local/bin',
-        '/usr/bin',
-        '/bin',
-      ];
+  const currentPath =
+    getEnvironmentPath(process.env) || (platform() === 'win32' ? '' : '/usr/bin:/bin');
+  const userBinDirs =
+    platform() === 'win32'
+      ? [resolve(localAppData, 'OfficeCLI')]
+      : [
+          resolve(homedir(), '.local', 'bin'),
+          resolve(homedir(), '.pyenv', 'shims'),
+          resolve(homedir(), 'miniconda3', 'bin'),
+          resolve(homedir(), 'anaconda3', 'bin'),
+          resolve(homedir(), 'miniforge3', 'bin'),
+          resolve(homedir(), 'mambaforge', 'bin'),
+          '/opt/homebrew/bin',
+          '/usr/local/bin',
+          '/usr/bin',
+          '/bin',
+        ];
   const managedPathDirs = new Set([nodeBinDir, ...localBinDirs, ...userBinDirs]);
-  const existingPathDirs = splitPath(currentPath).filter(directory => !managedPathDirs.has(directory));
-  const buildHostPath = (windowsPathDirs) => dedupePathDirs([
-    nodeBinDir,
-    ...userBinDirs,
-    ...windowsPathDirs,
-    ...existingPathDirs,
-    ...localBinDirs,
-  ]).join(PATH_SEPARATOR);
+  const existingPathDirs = splitPath(currentPath).filter(
+    (directory) => !managedPathDirs.has(directory),
+  );
+  const buildHostPath = (windowsPathDirs) =>
+    dedupePathDirs([
+      nodeBinDir,
+      ...userBinDirs,
+      ...windowsPathDirs,
+      ...existingPathDirs,
+      ...localBinDirs,
+    ]).join(PATH_SEPARATOR);
   const initialPath = buildHostPath([]);
   setEnvironmentPath(process.env, initialPath);
   if (platform() !== 'win32') return initialPath;
@@ -77,7 +116,10 @@ export function createChildEnv(extraEnv) {
       env[key] = value;
     }
   }
-  const pathValue = explicitPath !== null ? explicitPath : (getEnvironmentPath(env) || getEnvironmentPath(process.env));
+  const pathValue =
+    explicitPath !== null
+      ? explicitPath
+      : getEnvironmentPath(env) || getEnvironmentPath(process.env);
   setEnvironmentPath(env, pathValue);
   if (platform() === 'win32') {
     env.PYTHONUTF8 ??= '1';
@@ -88,9 +130,20 @@ export function createChildEnv(extraEnv) {
 
 export function createPythonChildEnv() {
   const env = {};
-  const keys = platform() === 'win32'
-    ? ['SystemRoot', 'WINDIR', 'COMSPEC', 'PATHEXT', 'TEMP', 'TMP', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA']
-    : ['HOME', 'TMPDIR', 'TEMP', 'TMP', 'LANG', 'LC_ALL', 'LC_CTYPE'];
+  const keys =
+    platform() === 'win32'
+      ? [
+          'SystemRoot',
+          'WINDIR',
+          'COMSPEC',
+          'PATHEXT',
+          'TEMP',
+          'TMP',
+          'USERPROFILE',
+          'LOCALAPPDATA',
+          'APPDATA',
+        ]
+      : ['HOME', 'TMPDIR', 'TEMP', 'TMP', 'LANG', 'LC_ALL', 'LC_CTYPE'];
 
   for (const key of keys) {
     if (typeof process.env[key] === 'string') env[key] = process.env[key];
@@ -121,13 +174,16 @@ export function createShellInvocation(command) {
 }
 
 export function splitPath(value) {
-  return (value || '').split(PATH_SEPARATOR).map(entry => entry.trim()).filter(Boolean);
+  return (value || '')
+    .split(PATH_SEPARATOR)
+    .map((entry) => entry.trim())
+    .filter(Boolean);
 }
 
 export function getEnvironmentPath(env) {
   const canonicalKey = platform() === 'win32' ? 'Path' : 'PATH';
   if (typeof env[canonicalKey] === 'string') return env[canonicalKey];
-  const key = Object.keys(env).find(name => name.toLowerCase() === 'path');
+  const key = Object.keys(env).find((name) => name.toLowerCase() === 'path');
   return key ? env[key] || '' : '';
 }
 
@@ -141,7 +197,7 @@ export function setEnvironmentPath(env, value) {
 export function getWindowsVersionLabel() {
   if (platform() !== 'win32') return null;
   const release = osRelease();
-  const parts = release.split('.').map(part => Number.parseInt(part, 10));
+  const parts = release.split('.').map((part) => Number.parseInt(part, 10));
   const build = parts[2] || 0;
   if (parts[0] === 10 && build >= 22000) return `Windows 11 (${release})`;
   if (parts[0] === 10) return `Windows 10 (${release})`;
@@ -162,7 +218,8 @@ function dedupePathDirs(dirs) {
   const result = [];
   for (const dir of dirs) {
     if (!dir) continue;
-    const key = platform() === 'win32' ? dir.replace(/[\\/]+$/, '').toLowerCase() : dir.replace(/\/+$/, '');
+    const key =
+      platform() === 'win32' ? dir.replace(/[\\/]+$/, '').toLowerCase() : dir.replace(/\/+$/, '');
     if (seen.has(key)) continue;
     seen.add(key);
     result.push(dir);
@@ -173,22 +230,26 @@ function dedupePathDirs(dirs) {
 async function readWindowsUserMachinePathDirs(logLine) {
   if (platform() !== 'win32') return [];
   const command = [
-    "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)",
+    '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)',
     "$paths = @([Environment]::GetEnvironmentVariable('Path', 'Machine'), [Environment]::GetEnvironmentVariable('Path', 'User'))",
-    "$paths | Where-Object { $_ } | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_) }",
+    '$paths | Where-Object { $_ } | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_) }',
   ].join('; ');
   try {
-    const { stdout } = await execFileAsync('powershell.exe', [
-      '-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command,
-    ], {
-      encoding: 'utf8',
-      timeout: 10_000,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      windowsHide: true,
-    });
+    const { stdout } = await execFileAsync(
+      'powershell.exe',
+      ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', command],
+      {
+        encoding: 'utf8',
+        timeout: 10_000,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        windowsHide: true,
+      },
+    );
     return splitPath(stdout.replace(/\r?\n/g, PATH_SEPARATOR));
   } catch (error) {
-    logLine(`Could not read Windows User/Machine PATH: ${error instanceof Error ? error.message : String(error)}`);
+    logLine(
+      `Could not read Windows User/Machine PATH: ${error instanceof Error ? error.message : String(error)}`,
+    );
     return [];
   }
 }

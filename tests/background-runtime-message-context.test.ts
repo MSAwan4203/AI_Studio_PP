@@ -20,12 +20,14 @@ const DEEPSEEK_CONTEXT: RuntimeMessageContext = {
 
 describe('background runtime message context refresh', () => {
   it('refreshes only messages that consume a tool authorization subject', () => {
-    expect([
-      'CREATE_TOOL_AUTHORIZATION',
-      'CLOSE_TOOL_AUTHORIZATION',
-      'APPEND_EXTERNAL_TOOL_PAYLOAD_CHUNK',
-      'EXECUTE_TOOL_CALL',
-    ].every(requiresCurrentToolAuthorizationSubject)).toBe(true);
+    expect(
+      [
+        'CREATE_TOOL_AUTHORIZATION',
+        'CLOSE_TOOL_AUTHORIZATION',
+        'APPEND_EXTERNAL_TOOL_PAYLOAD_CHUNK',
+        'EXECUTE_TOOL_CALL',
+      ].every(requiresCurrentToolAuthorizationSubject),
+    ).toBe(true);
     expect(requiresCurrentToolAuthorizationSubject('GET_TOOL_DESCRIPTORS')).toBe(false);
   });
 
@@ -35,10 +37,12 @@ describe('background runtime message context refresh', () => {
       url: 'https://chat.deepseek.com/a/chat/s/current-session',
     }));
 
-    await expect(refreshRuntimeMessageContextFromBrowserTab(DEEPSEEK_CONTEXT, {
-      tabs: { get },
-      deepSeekOrigin: 'https://chat.deepseek.com',
-    })).resolves.toMatchObject({
+    await expect(
+      refreshRuntimeMessageContextFromBrowserTab(DEEPSEEK_CONTEXT, {
+        tabs: { get },
+        deepSeekOrigin: 'https://chat.deepseek.com',
+      }),
+    ).resolves.toMatchObject({
       tabUrl: 'https://chat.deepseek.com/a/chat/s/current-session',
       chatSessionId: 'current-session',
       documentSessionId: 'document-1',
@@ -60,18 +64,26 @@ describe('background runtime message context refresh', () => {
       documentSessionId: 'sidepanel-document-1',
     };
 
-    await expect(refreshRuntimeMessageContextFromBrowserTab(extensionContext, {
-      tabs: { get },
-      deepSeekOrigin: 'https://chat.deepseek.com',
-    })).resolves.toBe(extensionContext);
+    await expect(
+      refreshRuntimeMessageContextFromBrowserTab(extensionContext, {
+        tabs: { get },
+        deepSeekOrigin: 'https://chat.deepseek.com',
+      }),
+    ).resolves.toBe(extensionContext);
     expect(get).not.toHaveBeenCalled();
   });
 
   it('fails closed when the receiving tab can no longer be read', async () => {
-    await expect(refreshRuntimeMessageContextFromBrowserTab(DEEPSEEK_CONTEXT, {
-      tabs: { get: vi.fn(async () => { throw new Error('No tab with id: 17'); }) },
-      deepSeekOrigin: 'https://chat.deepseek.com',
-    })).rejects.toMatchObject({
+    await expect(
+      refreshRuntimeMessageContextFromBrowserTab(DEEPSEEK_CONTEXT, {
+        tabs: {
+          get: vi.fn(async () => {
+            throw new Error('No tab with id: 17');
+          }),
+        },
+        deepSeekOrigin: 'https://chat.deepseek.com',
+      }),
+    ).rejects.toMatchObject({
       code: RUNTIME_BOUNDARY_ERROR_CODES.unauthorizedSender,
       message: 'Runtime content sender browser tab is unavailable.',
     });

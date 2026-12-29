@@ -11,12 +11,14 @@ export function createPickerToolHandlers() {
 }
 
 async function createLocalFolderPickResult(args) {
-  const title = typeof args?.title === 'string' && args.title.trim()
-    ? args.title.trim()
-    : 'Choose a local Skill folder';
-  const defaultPath = typeof args?.defaultPath === 'string' && args.defaultPath.trim()
-    ? resolveFolderPickerDefault(args.defaultPath)
-    : '';
+  const title =
+    typeof args?.title === 'string' && args.title.trim()
+      ? args.title.trim()
+      : 'Choose a local Skill folder';
+  const defaultPath =
+    typeof args?.defaultPath === 'string' && args.defaultPath.trim()
+      ? resolveFolderPickerDefault(args.defaultPath)
+      : '';
 
   try {
     const selectedPath = await pickLocalFolder({ title, defaultPath });
@@ -55,7 +57,9 @@ async function pickLocalFolderOnMac(title, defaultPath) {
     'end run',
   ].join('\n');
   const { stdout } = await execFileAsync('osascript', ['-e', script, title, defaultPath || ''], {
-    encoding: 'utf8', timeout: DEFAULT_TIMEOUT_MS, windowsHide: true,
+    encoding: 'utf8',
+    timeout: DEFAULT_TIMEOUT_MS,
+    windowsHide: true,
   });
   return stdout.trim();
 }
@@ -75,12 +79,20 @@ async function pickLocalFolderOnWindows(title, defaultPath) {
     '  [Environment]::Exit(2)',
     '}',
   ].join('; ');
-  const { stdout } = await execFileAsync('powershell.exe', ['-NoProfile', '-STA', '-EncodedCommand', encodePowerShellCommand(script)], {
-    encoding: 'utf8',
-    env: { ...process.env, DPP_FOLDER_PICK_TITLE: title, DPP_FOLDER_PICK_DEFAULT_PATH: defaultPath || '' },
-    timeout: DEFAULT_TIMEOUT_MS,
-    windowsHide: false,
-  });
+  const { stdout } = await execFileAsync(
+    'powershell.exe',
+    ['-NoProfile', '-STA', '-EncodedCommand', encodePowerShellCommand(script)],
+    {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        DPP_FOLDER_PICK_TITLE: title,
+        DPP_FOLDER_PICK_DEFAULT_PATH: defaultPath || '',
+      },
+      timeout: DEFAULT_TIMEOUT_MS,
+      windowsHide: false,
+    },
+  );
   return stdout.trim();
 }
 
@@ -92,15 +104,26 @@ async function pickLocalFolderOnLinux(title, defaultPath) {
   const linuxPickers = [
     {
       command: 'zenity',
-      args: ['--file-selection', '--directory', '--title', title, ...(defaultPath ? ['--filename', ensureTrailingPathSeparator(defaultPath)] : [])],
+      args: [
+        '--file-selection',
+        '--directory',
+        '--title',
+        title,
+        ...(defaultPath ? ['--filename', ensureTrailingPathSeparator(defaultPath)] : []),
+      ],
     },
-    { command: 'kdialog', args: ['--getexistingdirectory', defaultPath || homedir(), '--title', title] },
+    {
+      command: 'kdialog',
+      args: ['--getexistingdirectory', defaultPath || homedir(), '--title', title],
+    },
   ];
   const missing = [];
   for (const picker of linuxPickers) {
     try {
       const { stdout } = await execFileAsync(picker.command, picker.args, {
-        encoding: 'utf8', timeout: DEFAULT_TIMEOUT_MS, windowsHide: true,
+        encoding: 'utf8',
+        timeout: DEFAULT_TIMEOUT_MS,
+        windowsHide: true,
       });
       return stdout.trim();
     } catch (error) {
@@ -111,7 +134,9 @@ async function pickLocalFolderOnLinux(title, defaultPath) {
       throw error;
     }
   }
-  throw new Error(`No graphical folder picker is available. Install one of: ${missing.join(', ')}.`);
+  throw new Error(
+    `No graphical folder picker is available. Install one of: ${missing.join(', ')}.`,
+  );
 }
 
 function resolveFolderPickerDefault(input) {
@@ -125,7 +150,9 @@ function ensureTrailingPathSeparator(value) {
 
 function normalizeFolderPickerError(error) {
   const message = error instanceof Error ? error.message : String(error);
-  return /User canceled|cancelled|canceled|exit code 2|The operation couldn.?t be completed/i.test(message)
+  return /User canceled|cancelled|canceled|exit code 2|The operation couldn.?t be completed/i.test(
+    message,
+  )
     ? 'Folder selection was cancelled.'
     : message;
 }

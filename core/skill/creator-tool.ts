@@ -1,5 +1,12 @@
 import { DEFAULT_LOCALE, translate, type SupportedLocale } from '../i18n/background';
-import type { JsonValue, Skill, ToolCall, ToolDescriptor, ToolProviderIdentity, ToolResult } from '../types';
+import type {
+  JsonValue,
+  Skill,
+  ToolCall,
+  ToolDescriptor,
+  ToolProviderIdentity,
+  ToolResult,
+} from '../types';
 
 export interface SkillDraftOutput {
   kind: 'skill_draft';
@@ -15,33 +22,49 @@ export const SKILL_CREATOR_TOOL_PROVIDER: ToolProviderIdentity = {
 };
 
 export const SKILL_CREATOR_TOOL_NAMES = ['skill_draft_create'] as const;
-export type SkillCreatorToolName = typeof SKILL_CREATOR_TOOL_NAMES[number];
+export type SkillCreatorToolName = (typeof SKILL_CREATOR_TOOL_NAMES)[number];
 
 export function isSkillCreatorToolName(name: string): name is SkillCreatorToolName {
   return (SKILL_CREATOR_TOOL_NAMES as readonly string[]).includes(name);
 }
 
-export function createSkillCreatorToolDescriptors(locale: SupportedLocale = DEFAULT_LOCALE): ToolDescriptor[] {
-  return [{
-    id: 'local:skill-creator:skill_draft_create',
-    provider: SKILL_CREATOR_TOOL_PROVIDER,
-    name: 'skill_draft_create',
-    invocationName: 'skill_draft_create',
-    title: translate(locale, 'tool.skillCreator.title'),
-    description: translate(locale, 'tool.skillCreator.description'),
-    inputSchema: {
-      type: 'object',
-      properties: {
-        name: { type: 'string', description: translate(locale, 'tool.skillCreator.nameDescription') },
-        description: { type: 'string', description: translate(locale, 'tool.skillCreator.descriptionDescription') },
-        instructions: { type: 'string', description: translate(locale, 'tool.skillCreator.instructionsDescription') },
-        memoryEnabled: { type: 'boolean', description: translate(locale, 'tool.skillCreator.memoryDescription') },
+export function createSkillCreatorToolDescriptors(
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): ToolDescriptor[] {
+  return [
+    {
+      id: 'local:skill-creator:skill_draft_create',
+      provider: SKILL_CREATOR_TOOL_PROVIDER,
+      name: 'skill_draft_create',
+      invocationName: 'skill_draft_create',
+      title: translate(locale, 'tool.skillCreator.title'),
+      description: translate(locale, 'tool.skillCreator.description'),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          name: {
+            type: 'string',
+            description: translate(locale, 'tool.skillCreator.nameDescription'),
+          },
+          description: {
+            type: 'string',
+            description: translate(locale, 'tool.skillCreator.descriptionDescription'),
+          },
+          instructions: {
+            type: 'string',
+            description: translate(locale, 'tool.skillCreator.instructionsDescription'),
+          },
+          memoryEnabled: {
+            type: 'boolean',
+            description: translate(locale, 'tool.skillCreator.memoryDescription'),
+          },
+        },
+        required: ['name', 'description', 'instructions'],
+        additionalProperties: false,
       },
-      required: ['name', 'description', 'instructions'],
-      additionalProperties: false,
+      execution: { mode: 'auto', enabled: true, risk: 'low', maxResultBytes: 4096 },
     },
-    execution: { mode: 'auto', enabled: true, risk: 'low', maxResultBytes: 4096 },
-  }];
+  ];
 }
 
 export interface SkillCreatorRuntime {
@@ -140,7 +163,8 @@ function requiredString(value: unknown, field: string): string {
 }
 
 function normalizeSkillName(name: string): string {
-  const normalized = name.toLowerCase()
+  const normalized = name
+    .toLowerCase()
     .replace(/[^a-z0-9-]/g, '-')
     .replace(/-+/g, '-')
     .replace(/^-|-$/g, '');

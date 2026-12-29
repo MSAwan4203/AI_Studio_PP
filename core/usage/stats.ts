@@ -78,15 +78,17 @@ export function summarizeUsage(
   const days = dayKeys.map((day) => toUsageDailySummary(dailyBuckets.get(day)!));
   const heatmap = createHeatmap(days);
   const modelUsage = [...modelBuckets.values()]
-    .map((model): UsageModelSummary => ({
-      modelKey: model.modelKey,
-      modelLabel: model.modelLabel,
-      totalTokens: model.totalTokens,
-      turnCount: model.turnCount,
-      messageCount: model.messageCount,
-      sessionCount: model.sessions.size,
-      share: totalTokens > 0 ? model.totalTokens / totalTokens : 0,
-    }))
+    .map(
+      (model): UsageModelSummary => ({
+        modelKey: model.modelKey,
+        modelLabel: model.modelLabel,
+        totalTokens: model.totalTokens,
+        turnCount: model.turnCount,
+        messageCount: model.messageCount,
+        sessionCount: model.sessions.size,
+        share: totalTokens > 0 ? model.totalTokens / totalTokens : 0,
+      }),
+    )
     .sort((a, b) => b.totalTokens - a.totalTokens || a.modelLabel.localeCompare(b.modelLabel));
 
   return {
@@ -136,9 +138,9 @@ export function getUsageModelLabel(modelType: string | null | undefined): string
 
 function getRecentDayKeys(rangeDays: UsageRangeDays, now: number): string[] {
   const today = dayKeyToTimestamp(toLocalDayKey(now));
-  return Array.from({ length: rangeDays }, (_, index) => (
-    toLocalDayKey(today - (rangeDays - index - 1) * DAY_MS)
-  ));
+  return Array.from({ length: rangeDays }, (_, index) =>
+    toLocalDayKey(today - (rangeDays - index - 1) * DAY_MS),
+  );
 }
 
 function createHeatmap(days: readonly UsageDailySummary[]): UsageHeatmapCell[] {

@@ -39,10 +39,7 @@ export interface NormalizeSkillSlugOptions {
   onEmpty?: (rawName: string) => string;
 }
 
-export function normalizeSkillSlug(
-  name: string,
-  options: NormalizeSkillSlugOptions = {},
-): string {
+export function normalizeSkillSlug(name: string, options: NormalizeSkillSlugOptions = {}): string {
   const normalized = name
     .trim()
     .toLowerCase()
@@ -144,11 +141,7 @@ export interface CommittedSkillImportResult<TSource extends SkillImportSource> {
 export async function commitImportedSkillSource<TSource extends SkillImportSource>(
   params: CommitImportedSkillSourceParams<TSource>,
 ): Promise<CommittedSkillImportResult<TSource>> {
-  const selected = selectImportedSkills(
-    params.loadedSkills,
-    params.selectedPaths,
-    params.messages,
-  );
+  const selected = selectImportedSkills(params.loadedSkills, params.selectedPaths, params.messages);
   const now = Date.now();
   const source: TSource = {
     ...params.baseSource,
@@ -159,17 +152,19 @@ export async function commitImportedSkillSource<TSource extends SkillImportSourc
   };
   const incomingSkills: Skill[] = selected.map((loadedSkill) => ({
     ...loadedSkill.skill,
-    remote: loadedSkill.skill.remote ? {
-      ...loadedSkill.skill.remote,
-      ...(params.overrideRemoteSourceId ? { sourceId: params.overrideRemoteSourceId } : {}),
-      importedAt: loadedSkill.skill.remote.importedAt || now,
-      updatedAt: now,
-      lastCheckedAt: now,
-    } : undefined,
+    remote: loadedSkill.skill.remote
+      ? {
+          ...loadedSkill.skill.remote,
+          ...(params.overrideRemoteSourceId ? { sourceId: params.overrideRemoteSourceId } : {}),
+          importedAt: loadedSkill.skill.remote.importedAt || now,
+          updatedAt: now,
+          lastCheckedAt: now,
+        }
+      : undefined,
   }));
-  const result = await params.deps.runLocalStateMutation(() => (
-    params.stageUpsert(source, incomingSkills)
-  ));
+  const result = await params.deps.runLocalStateMutation(() =>
+    params.stageUpsert(source, incomingSkills),
+  );
 
   return {
     ok: true,

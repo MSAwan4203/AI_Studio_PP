@@ -13,7 +13,10 @@ import {
  * over the same patch paths; these fixtures mirror real captured streams.
  */
 
-function consume(text: string, options: { onReasoningChunk?: (r: string, full: string) => void } = {}) {
+function consume(
+  text: string,
+  options: { onReasoningChunk?: (r: string, full: string) => void } = {},
+) {
   const summary = createDeepSeekStreamSummary();
   const reasoningChunks: Array<{ delta: string; full: string }> = [];
   const textChunks: string[] = [];
@@ -88,11 +91,7 @@ describe('DeepSeek web stream reasoning extraction', () => {
   });
 
   it('keeps pre-fragment shorthand as answer text (non-thinking streams)', () => {
-    const sse = [
-      'data: {"v":"Hello "}',
-      '',
-      'data: {"v":"world"}',
-    ].join('\n\n');
+    const sse = ['data: {"v":"Hello "}', '', 'data: {"v":"world"}'].join('\n\n');
 
     const { summary, reasoningChunks } = consume(sse);
     expect(summary.assistantText).toBe('Hello world');

@@ -36,7 +36,9 @@ export function createNativeMessageChannel({
     while (buffer.length >= 4) {
       const length = buffer.readUInt32LE(0);
       if (length === 0 || length > MAX_NATIVE_MESSAGE_BYTES) {
-        logLine(`Invalid message length: ${length} (max ${MAX_NATIVE_MESSAGE_BYTES}). The extension should chunk requests; see issue #297.`);
+        logLine(
+          `Invalid message length: ${length} (max ${MAX_NATIVE_MESSAGE_BYTES}). The extension should chunk requests; see issue #297.`,
+        );
         buffer = Buffer.alloc(0);
         inputEnded = true;
         onInvalidFrame(length);
@@ -53,7 +55,7 @@ export function createNativeMessageChannel({
     }
   }
 
-  input.on('data', chunk => {
+  input.on('data', (chunk) => {
     buffer = Buffer.concat([buffer, chunk]);
     drainBuffer();
   });
@@ -64,20 +66,28 @@ export function createNativeMessageChannel({
     readMessage() {
       if (messageQueue.length > 0) return Promise.resolve(messageQueue.shift());
       if (inputEnded) return Promise.resolve(NATIVE_EOF);
-      return new Promise(resolve => { messageResolve = resolve; });
+      return new Promise((resolve) => {
+        messageResolve = resolve;
+      });
     },
     writeMessage(message) {
-      const write = () => new Promise(resolve => {
-        const body = Buffer.from(JSON.stringify(message), 'utf8');
-        if (body.length > Math.floor(MAX_NATIVE_MESSAGE_BYTES * 0.95)) {
-          logLine(`writeNativeMessage WARNING body=${body.length} bytes approaches the ${MAX_NATIVE_MESSAGE_BYTES} native messaging cap; Chrome may truncate this response.`);
-        }
-        const header = Buffer.alloc(4);
-        header.writeUInt32LE(body.length, 0);
-        output.write(Buffer.concat([header, body]), resolve);
-      });
+      const write = () =>
+        new Promise((resolve) => {
+          const body = Buffer.from(JSON.stringify(message), 'utf8');
+          if (body.length > Math.floor(MAX_NATIVE_MESSAGE_BYTES * 0.95)) {
+            logLine(
+              `writeNativeMessage WARNING body=${body.length} bytes approaches the ${MAX_NATIVE_MESSAGE_BYTES} native messaging cap; Chrome may truncate this response.`,
+            );
+          }
+          const header = Buffer.alloc(4);
+          header.writeUInt32LE(body.length, 0);
+          output.write(Buffer.concat([header, body]), resolve);
+        });
       const result = writeTail.then(write, write);
-      writeTail = result.then(() => undefined, () => undefined);
+      writeTail = result.then(
+        () => undefined,
+        () => undefined,
+      );
       return result;
     },
   };

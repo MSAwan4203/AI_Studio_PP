@@ -37,11 +37,17 @@ describe('Shell Native Host external contract', () => {
     expect(shellPackage.engines.node).toBe(SHELL_HOST_CONTRACT.nodeEngine);
     expect(FIREFOX_EXTENSION_ID).toBe(SHELL_HOST_CONTRACT.firefoxExtensionId);
 
-    const response = await callHost(nativeEnvelope('initialize', {
-      protocolVersion: MCP_PROTOCOL_VERSION,
-      capabilities: { tools: {} },
-      clientInfo: { name: 'contract-test', version: '1.0.0' },
-    }, 'initialize'));
+    const response = await callHost(
+      nativeEnvelope(
+        'initialize',
+        {
+          protocolVersion: MCP_PROTOCOL_VERSION,
+          capabilities: { tools: {} },
+          clientInfo: { name: 'contract-test', version: '1.0.0' },
+        },
+        'initialize',
+      ),
+    );
     expect(response).toEqual({
       jsonrpc: '2.0',
       id: 'initialize',
@@ -66,15 +72,22 @@ describe('Shell Native Host external contract', () => {
 
     expect(tools).toEqual(expectedTools);
     expect(tools.map((tool) => tool.name)).toEqual(SHELL_TOOL_NAMES);
-    expect(tools.map((tool) => tool.annotations.risk))
-      .toEqual(SHELL_TOOL_SPECS.map((tool) => tool.risk));
+    expect(tools.map((tool) => tool.annotations.risk)).toEqual(
+      SHELL_TOOL_SPECS.map((tool) => tool.risk),
+    );
   });
 
   it('freezes successful and invalid tool output envelopes', async () => {
-    const status = await callHost(nativeEnvelope('tools/call', {
-      name: 'shell_status',
-      arguments: {},
-    }, 'status'));
+    const status = await callHost(
+      nativeEnvelope(
+        'tools/call',
+        {
+          name: 'shell_status',
+          arguments: {},
+        },
+        'status',
+      ),
+    );
     expect(status).toMatchObject({
       jsonrpc: '2.0',
       id: 'status',
@@ -92,10 +105,16 @@ describe('Shell Native Host external contract', () => {
       },
     });
 
-    const badArguments = await callHost(nativeEnvelope('tools/call', {
-      name: 'shell_exec',
-      arguments: {},
-    }, 'bad-arguments'));
+    const badArguments = await callHost(
+      nativeEnvelope(
+        'tools/call',
+        {
+          name: 'shell_exec',
+          arguments: {},
+        },
+        'bad-arguments',
+      ),
+    );
     expect(badArguments).toEqual({
       jsonrpc: '2.0',
       id: 'bad-arguments',
@@ -105,10 +124,16 @@ describe('Shell Native Host external contract', () => {
       },
     });
 
-    const failingShell = await callHost(nativeEnvelope('tools/call', {
-      name: 'shell_exec',
-      arguments: { command: 'exit 3' },
-    }, 'failing-shell'));
+    const failingShell = await callHost(
+      nativeEnvelope(
+        'tools/call',
+        {
+          name: 'shell_exec',
+          arguments: { command: 'exit 3' },
+        },
+        'failing-shell',
+      ),
+    );
     expect(failingShell).toMatchObject({
       jsonrpc: '2.0',
       id: 'failing-shell',
@@ -120,10 +145,16 @@ describe('Shell Native Host external contract', () => {
     const failingText = failingShell.result.content[0].text;
     expect(failingText).toContain('[exit 3]');
 
-    const unknownTool = await callHost(nativeEnvelope('tools/call', {
-      name: 'future_tool',
-      arguments: {},
-    }, 'unknown-tool'));
+    const unknownTool = await callHost(
+      nativeEnvelope(
+        'tools/call',
+        {
+          name: 'future_tool',
+          arguments: {},
+        },
+        'unknown-tool',
+      ),
+    );
     expect(unknownTool).toEqual({
       jsonrpc: '2.0',
       id: 'unknown-tool',
@@ -142,12 +173,14 @@ describe('Shell Native Host external contract', () => {
       error: { code: -32600, message: 'Invalid envelope: expected deepseek-pp-mcp-native v1' },
     });
 
-    await expect(callHost({
-      protocol: 'deepseek-pp-mcp-native',
-      version: 1,
-      server: { id: 'contract' },
-      message: { jsonrpc: '1.0', id: 'bad', method: 'initialize' },
-    })).resolves.toEqual({
+    await expect(
+      callHost({
+        protocol: 'deepseek-pp-mcp-native',
+        version: 1,
+        server: { id: 'contract' },
+        message: { jsonrpc: '1.0', id: 'bad', method: 'initialize' },
+      }),
+    ).resolves.toEqual({
       jsonrpc: '2.0',
       id: null,
       error: { code: -32600, message: 'Invalid JSON-RPC request.' },
@@ -160,33 +193,41 @@ describe('Shell Host installer external contract', () => {
     expect(SUPPORTED_BROWSER_NAMES).toEqual(SHELL_HOST_CONTRACT.browsers);
     for (const command of SHELL_HOST_CONTRACT.commands) {
       for (const browser of SHELL_HOST_CONTRACT.browsers) {
-        expect(parseArgs([command, '--browser', browser, '--skip-officecli']))
-          .toMatchObject({ command, browser, skipOfficecli: true });
+        expect(parseArgs([command, '--browser', browser, '--skip-officecli'])).toMatchObject({
+          command,
+          browser,
+          skipOfficecli: true,
+        });
       }
     }
-    expect(() => parseArgs(['install', '--browser', 'future-browser']))
-      .toThrow('Unsupported browser: future-browser');
+    expect(() => parseArgs(['install', '--browser', 'future-browser'])).toThrow(
+      'Unsupported browser: future-browser',
+    );
   });
 
   it('freezes macOS, Linux, and Windows manifest/install locations', () => {
     for (const fixture of INSTALLER_LOCATION_FIXTURES) {
       expect(resolveNativeHostLocations(fixture.input), fixture.name).toEqual(fixture.output);
     }
-    expect(() => resolveNativeHostLocations({
-      os: 'future-os',
-      browser: 'chrome',
-      home: '/home/contract',
-      localAppData: undefined,
-    })).toThrow('Unsupported platform: future-os');
+    expect(() =>
+      resolveNativeHostLocations({
+        os: 'future-os',
+        browser: 'chrome',
+        home: '/home/contract',
+        localAppData: undefined,
+      }),
+    ).toThrow('Unsupported platform: future-os');
   });
 
   it('keeps Windows browser manifests isolated while sharing the host runtime', () => {
-    const locations = SHELL_HOST_CONTRACT.browsers.map(browser => resolveNativeHostLocations({
-      os: 'win32',
-      browser,
-      home: 'C:\\Users\\contract',
-      localAppData: 'C:\\Users\\contract\\AppData\\Local',
-    }));
+    const locations = SHELL_HOST_CONTRACT.browsers.map((browser) =>
+      resolveNativeHostLocations({
+        os: 'win32',
+        browser,
+        home: 'C:\\Users\\contract',
+        localAppData: 'C:\\Users\\contract\\AppData\\Local',
+      }),
+    );
 
     expect(new Set(locations.map(({ manifestPath }) => manifestPath)).size).toBe(locations.length);
     expect(new Set(locations.map(({ hostInstallDir }) => hostInstallDir)).size).toBe(1);
@@ -195,29 +236,34 @@ describe('Shell Host installer external contract', () => {
   it('freezes Chromium origin and Firefox extension manifests', () => {
     const wrapperPath = '/contract/shell-mcp-host';
     for (const browser of ['chrome', 'chromium', 'edge']) {
-      expect(createNativeHostManifest({ browser, extensionId: 'extension-contract' }, wrapperPath))
-        .toEqual({
-          name: SHELL_HOST_CONTRACT.nativeHost,
-          description: 'DeepSeek++ Shell MCP - General purpose shell execution via Native Messaging',
-          path: wrapperPath,
-          type: 'stdio',
-          allowed_origins: ['chrome-extension://extension-contract/'],
-        });
-    }
-    expect(createNativeHostManifest({ browser: 'firefox', extensionId: null }, wrapperPath))
-      .toEqual({
+      expect(
+        createNativeHostManifest({ browser, extensionId: 'extension-contract' }, wrapperPath),
+      ).toEqual({
         name: SHELL_HOST_CONTRACT.nativeHost,
         description: 'DeepSeek++ Shell MCP - General purpose shell execution via Native Messaging',
         path: wrapperPath,
         type: 'stdio',
-        allowed_extensions: [SHELL_HOST_CONTRACT.firefoxExtensionId],
+        allowed_origins: ['chrome-extension://extension-contract/'],
       });
-    expect(() => createNativeHostManifest({ browser: 'chrome', extensionId: null }, wrapperPath))
-      .toThrow('--extension-id is required for Chrome/Edge/Chromium.');
+    }
+    expect(
+      createNativeHostManifest({ browser: 'firefox', extensionId: null }, wrapperPath),
+    ).toEqual({
+      name: SHELL_HOST_CONTRACT.nativeHost,
+      description: 'DeepSeek++ Shell MCP - General purpose shell execution via Native Messaging',
+      path: wrapperPath,
+      type: 'stdio',
+      allowed_extensions: [SHELL_HOST_CONTRACT.firefoxExtensionId],
+    });
+    expect(() =>
+      createNativeHostManifest({ browser: 'chrome', extensionId: null }, wrapperPath),
+    ).toThrow('--extension-id is required for Chrome/Edge/Chromium.');
   });
 
   it('keeps partial install, checksum skip, and Windows registry behavior explicitly deferred', () => {
-    expect(INSTALLER_CURRENT_GAPS.map(({ status, owner, target }) => ({ status, owner, target }))).toEqual([
+    expect(
+      INSTALLER_CURRENT_GAPS.map(({ status, owner, target }) => ({ status, owner, target })),
+    ).toEqual([
       {
         status: 'deferred',
         owner: 'deferred:installer-transactionality',
@@ -273,7 +319,10 @@ function readNativeResponse(child: ReturnType<typeof spawn>): Promise<any> {
 
   return new Promise((resolve, reject) => {
     let buffer = Buffer.alloc(0);
-    const timer = setTimeout(() => reject(new Error('Timed out waiting for Shell Host response.')), 5_000);
+    const timer = setTimeout(
+      () => reject(new Error('Timed out waiting for Shell Host response.')),
+      5_000,
+    );
     const finish = (callback: () => void) => {
       clearTimeout(timer);
       stdout.removeAllListeners();

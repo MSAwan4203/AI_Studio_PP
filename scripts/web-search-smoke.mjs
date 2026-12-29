@@ -14,7 +14,12 @@
 const WEB_SEARCH_TOOL_DESCRIPTORS = [
   {
     id: 'local:web:web_search',
-    provider: { kind: 'local', id: 'web', displayName: 'DeepSeek++ Web Search', transport: 'in_process' },
+    provider: {
+      kind: 'local',
+      id: 'web',
+      displayName: 'DeepSeek++ Web Search',
+      transport: 'in_process',
+    },
     name: 'web_search',
     invocationName: 'web_search',
     title: '搜索互联网',
@@ -31,7 +36,12 @@ const WEB_SEARCH_TOOL_DESCRIPTORS = [
   },
   {
     id: 'local:web:web_fetch',
-    provider: { kind: 'local', id: 'web', displayName: 'DeepSeek++ Web Search', transport: 'in_process' },
+    provider: {
+      kind: 'local',
+      id: 'web',
+      displayName: 'DeepSeek++ Web Search',
+      transport: 'in_process',
+    },
     name: 'web_fetch',
     invocationName: 'web_fetch',
     title: '获取网页',
@@ -48,8 +58,16 @@ const WEB_SEARCH_TOOL_DESCRIPTORS = [
 const MEMORY_TOOL_DESCRIPTORS = [
   {
     id: 'local:memory:memory_save',
-    provider: { kind: 'local', id: 'memory', displayName: 'DeepSeek++ Memory', transport: 'in_process' },
-    name: 'memory_save', invocationName: 'memory_save', title: '保存记忆', description: '保存长期记忆',
+    provider: {
+      kind: 'local',
+      id: 'memory',
+      displayName: 'DeepSeek++ Memory',
+      transport: 'in_process',
+    },
+    name: 'memory_save',
+    invocationName: 'memory_save',
+    title: '保存记忆',
+    description: '保存长期记忆',
     inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] },
     execution: { mode: 'auto', enabled: true, risk: 'low' },
   },
@@ -91,13 +109,14 @@ function extractToolCalls(text, descriptors) {
   const catalog = createInvocationCatalog(descriptors);
   const regex = createXmlToolCallRegex(catalog);
   const calls = [];
-  let match;
-  while ((match = regex.exec(text)) !== null) {
+  for (let match = regex.exec(text); match !== null; match = regex.exec(text)) {
     const invocationName = match[1];
     const body = match[2].trim();
     const descriptor = catalog.descriptorByInvocationName.get(invocationName);
     let payload = {};
-    try { payload = body.length === 0 ? {} : JSON.parse(body); } catch {}
+    try {
+      payload = body.length === 0 ? {} : JSON.parse(body);
+    } catch {}
     calls.push({
       name: descriptor?.name ?? invocationName,
       invocationName,
@@ -122,21 +141,36 @@ function createSearchResult(title, url, snippet) {
 function parseBingResults(html, topK) {
   const results = [];
   const algoRegex = /<li[^>]*class="[^"]*\bb_algo\b[^"]*"[^>]*>([\s\S]*?)<\/li>/gi;
-  let match;
-  while ((match = algoRegex.exec(html)) !== null && results.length < topK) {
+  for (
+    let match = algoRegex.exec(html);
+    match !== null && results.length < topK;
+    match = algoRegex.exec(html)
+  ) {
     const block = match[1];
-    const titleLink = /<h2[^>]*>[\s\S]*?<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/h2>/i.exec(block);
+    const titleLink =
+      /<h2[^>]*>[\s\S]*?<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/h2>/i.exec(block);
     if (!titleLink) continue;
     let url = titleLink[1];
-    const title = titleLink[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    const title = titleLink[2]
+      .replace(/<[^>]+>/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
     if (url.startsWith('//')) url = 'https:' + url;
-    const captionBlock = /<div[^>]*class="[^"]*\bb_caption\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(block);
+    const captionBlock = /<div[^>]*class="[^"]*\bb_caption\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(
+      block,
+    );
     let snippet = '';
     if (captionBlock) {
       const paraText = /<p[^>]*>([\s\S]*?)<\/p>/i.exec(captionBlock[1]);
       snippet = paraText
-        ? paraText[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
-        : captionBlock[1].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+        ? paraText[1]
+            .replace(/<[^>]+>/g, '')
+            .replace(/\s+/g, ' ')
+            .trim()
+        : captionBlock[1]
+            .replace(/<[^>]+>/g, '')
+            .replace(/\s+/g, ' ')
+            .trim();
     }
     if (title && url) results.push(createSearchResult(title, url, snippet));
   }
@@ -152,7 +186,8 @@ async function performWebSearch(query, topK) {
       const url = `https://${domain}/search?q=${encodeURIComponent(query)}`;
       const response = await fetch(url, {
         headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+          'User-Agent':
+            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
           'Accept-Language': 'zh-CN,zh;q=0.9',
           Accept: 'text/html,application/xhtml+xml',
         },
@@ -163,7 +198,13 @@ async function performWebSearch(query, topK) {
       if (html.length < 200) throw new Error(`${domain} returned empty response`);
       const results = parseBingResults(html, topK);
       if (results.length === 0) throw new Error(`${domain} returned no parseable search results`);
-      return { ok: true, summary: `搜索完成，找到 ${results.length} 条结果`, results, domain, status: response.status };
+      return {
+        ok: true,
+        summary: `搜索完成，找到 ${results.length} 条结果`,
+        results,
+        domain,
+        status: response.status,
+      };
     } catch (e) {
       lastError = e.message;
     }
@@ -205,8 +246,13 @@ let passed = 0;
 let failed = 0;
 
 function check(ok, msg) {
-  if (ok) { console.log(`  ✅ ${msg}`); passed++; }
-  else { console.log(`  ❌ ${msg}`); failed++; }
+  if (ok) {
+    console.log(`  ✅ ${msg}`);
+    passed++;
+  } else {
+    console.log(`  ❌ ${msg}`);
+    failed++;
+  }
 }
 
 async function main() {
@@ -247,21 +293,31 @@ async function main() {
 
 <web_search>
 {"query": "橘鸦 科技 up主"}
-</web_search>` ;
+</web_search>`;
 
   const mixedCalls = extractToolCalls(mixedResponse, ALL_DESCRIPTORS);
   check(mixedCalls.length === 2, `提取到 ${mixedCalls.length} 个工具调用（预期 2）`);
   check(mixedCalls[0].name === 'memory_save', `第一个工具: ${mixedCalls[0].name}`);
   check(mixedCalls[1].name === 'web_search', `第二个工具: ${mixedCalls[1].name}`);
-  check(mixedCalls[1].provider?.id === 'web', `web_search provider.id = ${mixedCalls[1].provider?.id}`);
+  check(
+    mixedCalls[1].provider?.id === 'web',
+    `web_search provider.id = ${mixedCalls[1].provider?.id}`,
+  );
 
   // ── 测试 3：模拟 stripToolCalls（从文本中移除 XML 标签） ──
   console.log('\n=== 测试 3: 工具调用标签剥离 ===');
   const catalog = createInvocationCatalog(ALL_DESCRIPTORS);
   const regex = createXmlToolCallRegex(catalog);
-  const stripped = mockAiResponse.replace(regex, '').replace(/\n{3,}/g, '\n\n').trim();
-  const expected = '当然，我来帮你搜索一下这位 up 主的信息。\n\n请稍等，搜索完成后我会为你整理结果。';
-  check(stripped === expected, `剥离后文本正确\n  期望: ${expected.slice(0, 40)}...\n  实际: ${stripped.slice(0, 40)}...`);
+  const stripped = mockAiResponse
+    .replace(regex, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  const expected =
+    '当然，我来帮你搜索一下这位 up 主的信息。\n\n请稍等，搜索完成后我会为你整理结果。';
+  check(
+    stripped === expected,
+    `剥离后文本正确\n  期望: ${expected.slice(0, 40)}...\n  实际: ${stripped.slice(0, 40)}...`,
+  );
 
   // ── 测试 4（联网）：实际执行搜索 ──
   console.log('\n=== 测试 4: 实际执行搜索 ===');
@@ -270,7 +326,7 @@ async function main() {
     if (result.ok) {
       check(true, `搜索成功: ${result.summary} (${result.domain}, HTTP ${result.status})`);
       result.results.forEach((r, i) => {
-        console.log(`     ${i+1}. ${r.title.slice(0, 50)}`);
+        console.log(`     ${i + 1}. ${r.title.slice(0, 50)}`);
       });
     } else {
       check(false, `搜索失败: ${result.error}`);
@@ -289,7 +345,9 @@ async function main() {
         ok: true,
         name: 'web_search',
         summary: result.summary,
-        detail: result.results.map((r, i) => `${i + 1}. [${r.title}](${r.url})\n   ${r.snippet}`).join('\n'),
+        detail: result.results
+          .map((r, i) => `${i + 1}. [${r.title}](${r.url})\n   ${r.snippet}`)
+          .join('\n'),
         output: result.results,
       };
       check(toolResult.ok === true, `ok = ${toolResult.ok}`);
@@ -307,16 +365,18 @@ async function main() {
 
   // ── 测试 6：模拟 Continuation Prompt 生成 ──
   console.log('\n=== 测试 6: Continuation Prompt 生成 ===');
-  const mockExecutions = [{
-    name: 'web_search',
-    provider: { kind: 'local', id: 'web', displayName: 'DeepSeek++ Web Search' },
-    result: {
-      ok: true,
-      summary: '搜索完成，找到 5 条结果',
-      detail: '1. [结果一](https://example.com)\n   摘要内容',
-      output: [{ title: '结果一', url: 'https://example.com', snippet: '摘要内容' }],
+  const mockExecutions = [
+    {
+      name: 'web_search',
+      provider: { kind: 'local', id: 'web', displayName: 'DeepSeek++ Web Search' },
+      result: {
+        ok: true,
+        summary: '搜索完成，找到 5 条结果',
+        detail: '1. [结果一](https://example.com)\n   摘要内容',
+        output: [{ title: '结果一', url: 'https://example.com', snippet: '摘要内容' }],
+      },
     },
-  }];
+  ];
   const continuationPrompt = buildContinuationPrompt('帮我搜索橘鸦 up主', mockExecutions);
   check(continuationPrompt.includes('<original_task>'), '包含 original_task');
   check(continuationPrompt.includes('<tool_results>'), '包含 tool_results');

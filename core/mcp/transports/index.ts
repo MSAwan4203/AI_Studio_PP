@@ -11,26 +11,18 @@ export {
   readSseJsonRpcResponse,
 } from './common';
 
-export type {
-  SseEvent,
-} from './common';
+export type { SseEvent } from './common';
 
 export {
   createMcpHttpTransport,
   createMcpStreamableHttpTransport,
 } from './http';
 
-export {
-  createMcpSseTransport,
-} from './sse';
+export { createMcpSseTransport } from './sse';
 
-export {
-  createMcpBridgeTransport,
-} from './bridge';
+export { createMcpBridgeTransport } from './bridge';
 
-export {
-  createMcpNativeMessagingTransport,
-} from './native';
+export { createMcpNativeMessagingTransport } from './native';
 
 import type { McpProtocolTransport, McpServerConfig } from '../types';
 import { createMcpBridgeTransport } from './bridge';
@@ -52,10 +44,8 @@ export function createMcpTransport(server: McpServerConfig): McpProtocolTranspor
     case 'native_messaging':
       return createMcpNativeMessagingTransport(server);
     default:
-      throw new McpTransportError(
-        'mcp_transport_unsupported',
-        'Unsupported MCP transport.',
-        { retryable: false },
-      );
+      throw new McpTransportError('mcp_transport_unsupported', 'Unsupported MCP transport.', {
+        retryable: false,
+      });
   }
 }
