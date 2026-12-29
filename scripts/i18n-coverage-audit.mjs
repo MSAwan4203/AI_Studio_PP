@@ -97,6 +97,36 @@ const lineAllowlist = [
     includes: "'财务', '新闻', '报告'",
     reason: 'generic two-character Chinese stop-words used for weak-query down-weighting (source-authored linguistic scoring data, not UI text)',
   },
+  {
+    path: 'core/aistudio/dom-adapter.ts',
+    includes: 'SYSTEM_INSTRUCTION_LABEL_PATTERN',
+    reason: 'multi-locale Google AI Studio DOM aria-label/placeholder fallback selector (DOM matching data, not extension UI text)',
+  },
+  {
+    path: 'core/aistudio/dom-adapter.ts',
+    includes: 'SEARCH_INPUT_LABEL_PATTERN',
+    reason: 'multi-locale Google AI Studio DOM search input exclusion pattern (DOM matching data, not extension UI text)',
+  },
+  {
+    path: 'core/aistudio/dom-adapter.ts',
+    includes: 'PROMPT_INPUT_LABEL_PATTERN',
+    reason: 'multi-locale Google AI Studio DOM prompt input fallback selector (DOM matching data, not extension UI text)',
+  },
+  {
+    path: 'core/aistudio/dom-adapter.ts',
+    includes: 'STOP_LABEL_PATTERN',
+    reason: 'multi-locale Google AI Studio DOM Stop button fallback selector (DOM matching data, not extension UI text)',
+  },
+  {
+    path: 'core/aistudio/dom-adapter.ts',
+    includes: 'RUN_LABEL_PATTERN',
+    reason: 'multi-locale Google AI Studio DOM Run/Send button fallback selector (DOM matching data, not extension UI text)',
+  },
+  {
+    path: 'core/aistudio/dom-adapter.ts',
+    includes: 'RUN_TEXT_PATTERN',
+    reason: 'multi-locale Google AI Studio DOM Run/Send button text fallback selector (DOM matching data, not extension UI text)',
+  },
 ];
 
 assertDeterministicKeyChecks();

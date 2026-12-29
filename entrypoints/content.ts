@@ -9,6 +9,8 @@ import {
 } from '../core/aistudio/dom-adapter';
 import { AiStudioContextBar } from '../core/aistudio/context-bar';
 import { AiStudioPageAutoLoop, parseAiStudioToolCalls } from '../core/aistudio/page-auto-loop';
+import { createTranslator, DEFAULT_LOCALE, type SupportedLocale } from '../core/i18n';
+import { getResolvedLocaleState, watchLocalePreference } from '../core/i18n/store';
 import type { LocalBackendStatusResponse } from '../core/local-backend/client';
 import type {
   Memory,
@@ -51,6 +53,10 @@ let cachedSkills: Skill[] = [];
 let cachedActivePreset: SystemPromptPreset | null = null;
 let cachedToolDescriptors: ToolDescriptor[] = [];
 let cachedBackendStatus: LocalBackendStatusResponse | null = null;
+let currentContentLocale: SupportedLocale = DEFAULT_LOCALE;
+let currentContentTranslator = createTranslator(DEFAULT_LOCALE);
+let stopLocaleWatcher: (() => void) | null = null;
+let localeSyncGeneration = 0;
 
 export default defineContentScript({
   matches: [AI_STUDIO_TAB_URL_PATTERN],
@@ -89,44 +95,80 @@ async function savePageAutomationPrefs(patch: Partial<PageAutomationPrefs>): Pro
   }
 }
 
+async function resolveInitialContentLocale(): Promise<SupportedLocale> {
+  try {
+    const resolved = await getResolvedLocaleState();
+    return resolved.locale;
+  } catch {
+    return DEFAULT_LOCALE;
+  }
+}
+
+function applyContentLocale(locale: SupportedLocale): void {
+  currentContentLocale = locale;
+  currentContentTranslator = createTranslator(locale);
+  activeAutoLoop?.setLocale(locale);
+  activeBar?.update({ locale });
+  syncSkillPopup();
+}
+
+async function refreshContentLocale(): Promise<void> {
+  const generation = localeSyncGeneration;
+  const nextLocale = await resolveInitialContentLocale();
+  if (generation !== localeSyncGeneration) return;
+  applyContentLocale(nextLocale);
+}
+
 async function startAiStudioContent(): Promise<void> {
-  const prefs = await loadPageAutomationPrefs();
+  localeSyncGeneration += 1;
+  const [prefs, initialLocale] = await Promise.all([
+    loadPageAutomationPrefs(),
+    resolveInitialContentLocale(),
+  ]);
+  currentContentLocale = initialLocale;
+  currentContentTranslator = createTranslator(initialLocale);
   autoInjectEnabled = prefs.autoInjectEnabled;
   contextSynced = false;
   lastHref = window.location.href;
 
-  activeAutoLoop = new AiStudioPageAutoLoop({
-    getToolDescriptors: () => cachedToolDescriptors,
-    parseToolCalls: (text) => parseAiStudioToolCalls(text, cachedToolDescriptors),
-    executeToolCall: (call, approved) => handleExecuteToolCall(call, approved),
-    onPendingApproval: (calls) => {
-      activeBar?.queuePendingToolCalls(calls, true);
+  activeAutoLoop = new AiStudioPageAutoLoop(
+    {
+      getToolDescriptors: () => cachedToolDescriptors,
+      parseToolCalls: (text) => parseAiStudioToolCalls(text, cachedToolDescriptors),
+      executeToolCall: (call, approved) => handleExecuteToolCall(call, approved),
+      onPendingApproval: (calls) => {
+        activeBar?.queuePendingToolCalls(calls, true);
+      },
+      onToolCompleted: (call, result) => {
+        activeBar?.recordCompletedToolCall(call, result);
+        if (result.ok && (call.name === 'memory_save' || call.name === 'skill_draft_create')) {
+          void refreshExtensionState().then(() => {
+            if (autoInjectEnabled) scheduleAutoInject(400);
+          });
+          activeBar?.showToast(
+            call.name === 'memory_save'
+              ? currentContentTranslator.t('content.aiStudio.toasts.autoSavedMemory', {
+                detail: result.detail || result.summary,
+              })
+              : result.summary || currentContentTranslator.t('content.aiStudio.toasts.savedReusableSkill'),
+            'success',
+          );
+        }
+      },
+      onStateChange: (autoLoop) => {
+        activeBar?.update({ autoLoop });
+      },
+      onNotify: (message, tone) => {
+        activeBar?.showToast(message, tone);
+      },
     },
-    onToolCompleted: (call, result) => {
-      activeBar?.recordCompletedToolCall(call, result);
-      if (result.ok && (call.name === 'memory_save' || call.name === 'skill_draft_create')) {
-        void refreshExtensionState().then(() => {
-          if (autoInjectEnabled) scheduleAutoInject(400);
-        });
-        activeBar?.showToast(
-          call.name === 'memory_save'
-            ? `Auto-saved memory: ${result.detail || result.summary}`
-            : result.summary || 'Saved reusable skill',
-          'success',
-        );
-      }
-    },
-    onStateChange: (autoLoop) => {
-      activeBar?.update({ autoLoop });
-    },
-    onNotify: (message, tone) => {
-      activeBar?.showToast(message, tone);
-    },
-  });
+    { locale: currentContentLocale },
+  );
 
   activeBar = new AiStudioContextBar(
     {
       theme: detectAiStudioTheme(document),
+      locale: currentContentLocale,
       memoryCount: cachedMemories.length,
       skills: cachedSkills,
       activePreset: cachedActivePreset,
@@ -166,6 +208,10 @@ async function startAiStudioContent(): Promise<void> {
   );
   activeBar.mount();
 
+  stopLocaleWatcher?.();
+  stopLocaleWatcher = watchLocalePreference(() => {
+    void refreshContentLocale();
+  });
   startThemeSync();
   registerRuntimeListener();
   await Promise.all([
@@ -183,6 +229,9 @@ async function startAiStudioContent(): Promise<void> {
 }
 
 function stopAiStudioContent(): void {
+  localeSyncGeneration += 1;
+  stopLocaleWatcher?.();
+  stopLocaleWatcher = null;
   stopSkillPopup();
   if (autoInjectTimer) {
     clearTimeout(autoInjectTimer);
@@ -288,7 +337,8 @@ function registerRuntimeListener(): void {
             ok: true,
             conversation: {
               chatSessionId: sessionId,
-              title: document.title.replace(/\s*[-|]\s*Google AI Studio.*$/i, '').trim() || 'AI Studio Chat',
+              title: document.title.replace(/\s*[-|]\s*Google AI Studio.*$/i, '').trim()
+                || currentContentTranslator.t('content.aiStudio.conversation.defaultTitle'),
               url: window.location.href,
             },
           }
@@ -365,7 +415,7 @@ async function refreshBackendStatus(): Promise<void> {
       geminiApiKeyConfigured: false,
       mcpServers: [],
       toolCount: 0,
-      error: 'Local backend offline',
+      error: currentContentTranslator.t('content.aiStudio.errors.localBackendOffline'),
     };
     activeBar?.update({ backendStatus: cachedBackendStatus });
   }
@@ -378,7 +428,9 @@ function syncSkillPopup(): void {
       name: skill.name,
       description: skill.description ?? '',
     }));
-  initSkillPopup(summaries);
+  initSkillPopup(summaries, {
+    hint: currentContentTranslator.t('content.skillPopup.hint'),
+  });
 }
 
 async function handleInjectSystemContext(): Promise<{ ok: boolean; message: string }> {
@@ -389,14 +441,14 @@ async function handleInjectSystemContext(): Promise<{ ok: boolean; message: stri
     if (!composed?.ok || !composed.context?.trim()) {
       return {
         ok: false,
-        message: composed?.error || 'No active memory, preset, or skill context is configured yet.',
+        message: composed?.error || currentContentTranslator.t('content.aiStudio.errors.noActiveContext'),
       };
     }
     const result = injectSystemContextIntoAiStudio(composed.context, document);
     if (!result.ok) {
       return {
         ok: false,
-        message: 'Could not find the AI Studio System Instructions or Prompt input on this page.',
+        message: currentContentTranslator.t('content.aiStudio.errors.inputsNotFound'),
       };
     }
     if (result.target === 'system-instructions') {
@@ -407,14 +459,14 @@ async function handleInjectSystemContext(): Promise<{ ok: boolean; message: stri
       ok: true,
       message: result.target === 'system-instructions'
         ? (result.insertedLength > 0
-          ? `Injected ${result.insertedLength} chars into System Instructions`
-          : 'System Instructions already up to date')
-        : `Prepended ${result.insertedLength} chars into Prompt (open System Instructions to inject there)`,
+          ? currentContentTranslator.t('content.aiStudio.toasts.injectedSystemInstructions', { count: result.insertedLength })
+          : currentContentTranslator.t('content.aiStudio.toasts.systemInstructionsUpToDate'))
+        : currentContentTranslator.t('content.aiStudio.toasts.prependedPrompt', { count: result.insertedLength }),
     };
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : 'Failed to compose system context.',
+      message: error instanceof Error ? error.message : currentContentTranslator.t('content.aiStudio.errors.composeContextFailed'),
     };
   }
 }
@@ -422,13 +474,13 @@ async function handleInjectSystemContext(): Promise<{ ok: boolean; message: stri
 async function handleInsertSkill(skill: Skill): Promise<{ ok: boolean; message: string }> {
   const target = findAiStudioPromptInput(document);
   if (!target) {
-    return { ok: false, message: 'AI Studio prompt input not found.' };
+    return { ok: false, message: currentContentTranslator.t('content.aiStudio.errors.promptInputNotFound') };
   }
   const body = skill.instructions?.trim()
     ? `[Skill: ${skill.name}]\n${skill.instructions.trim()}\n[/Skill]\n`
     : `/${skill.name} `;
   insertTextIntoAiStudioElement(target, body, 'insert');
-  return { ok: true, message: `Inserted skill "/${skill.name}"` };
+  return { ok: true, message: currentContentTranslator.t('content.aiStudio.toasts.insertedSkill', { name: skill.name }) };
 }
 
 async function handleSaveQuickMemory(
@@ -445,18 +497,18 @@ async function handleSaveQuickMemory(
         type: memoryType,
         name: content.slice(0, 48),
         content,
-        description: 'Saved from Google AI Studio',
+        description: currentContentTranslator.t('content.aiStudio.memory.savedFromAiStudio'),
         tags: ['aistudio'],
         pinned: false,
         scope: 'global',
       },
     });
     await refreshExtensionState();
-    return { ok: true, message: 'Saved memory to local library' };
+    return { ok: true, message: currentContentTranslator.t('content.aiStudio.toasts.savedMemory') };
   } catch (error) {
     return {
       ok: false,
-      message: error instanceof Error ? error.message : 'Failed to save memory.',
+      message: error instanceof Error ? error.message : currentContentTranslator.t('content.aiStudio.errors.saveMemoryFailed'),
     };
   }
 }
@@ -488,11 +540,13 @@ async function handleExecuteToolCall(call: ToolCall, approved: boolean): Promise
       durationMs: response.result.durationMs,
     };
   }
-  const errMsg = response && 'error' in response ? response.error : 'Local backend tool execution failed.';
+  const errMsg = response && 'error' in response
+    ? response.error
+    : currentContentTranslator.t('content.aiStudio.errors.localBackendToolFailed');
   return {
     ok: false,
     name: call.name,
-    summary: 'Tool execution failed',
+    summary: currentContentTranslator.t('content.aiStudio.errors.toolExecutionFailed'),
     detail: errMsg,
   };
 }
@@ -503,11 +557,11 @@ function handleInsertToolResult(
 ): { ok: boolean; message: string } {
   const target = findAiStudioPromptInput(document);
   if (!target) {
-    return { ok: false, message: 'AI Studio prompt input not found.' };
+    return { ok: false, message: currentContentTranslator.t('content.aiStudio.errors.promptInputNotFound') };
   }
   const formatted = `<tool_result name="${call.name}" status="${result.ok ? 'ok' : 'error'}">\n${result.detail || result.summary}\n</tool_result>\n`;
   insertTextIntoAiStudioElement(target, formatted, 'insert');
-  return { ok: true, message: `Inserted ${call.name} result into AI Studio` };
+  return { ok: true, message: currentContentTranslator.t('content.aiStudio.toasts.insertedToolResult', { name: call.name }) };
 }
 
 function sendRuntime<T = unknown>(message: Record<string, unknown>): Promise<T> {

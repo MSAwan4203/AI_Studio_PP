@@ -1,3 +1,4 @@
+import { createTranslator, DEFAULT_LOCALE, type SupportedLocale } from '../i18n';
 import type { ToolCall, ToolDescriptor, ToolResult } from '../types';
 import { extractToolCalls } from '../interceptor/tool-parser';
 import {
@@ -124,15 +125,21 @@ export class AiStudioPageAutoLoop {
   private readonly processedSignatures = new Set<string>();
   private readonly root: ParentNode;
   private readonly callbacks: AutoLoopCallbacks;
+  private translator: ReturnType<typeof createTranslator>;
 
   constructor(
     callbacks: AutoLoopCallbacks,
-    options: { root?: ParentNode; maxSteps?: number; settleMs?: number } = {},
+    options: { root?: ParentNode; maxSteps?: number; settleMs?: number; locale?: SupportedLocale } = {},
   ) {
     this.callbacks = callbacks;
     this.root = options.root ?? document;
     this.maxSteps = options.maxSteps ?? 8;
     this.settleMs = options.settleMs ?? 1200;
+    this.translator = createTranslator(options.locale ?? DEFAULT_LOCALE);
+  }
+
+  setLocale(locale: SupportedLocale): void {
+    this.translator = createTranslator(locale);
   }
 
   getState(): AutoLoopState {
@@ -150,19 +157,19 @@ export class AiStudioPageAutoLoop {
     this.enabled = nextEnabled;
     if (nextEnabled) {
       this.stepsUsed = 0;
-      this.setStatus('watching', 'Watching AI Studio replies for tool calls');
+      this.setStatus('watching', this.translator.t('content.aiStudio.autoLoop.watching'));
       this.startObserver();
       this.scheduleScan();
     } else {
       this.stopObserver();
-      this.setStatus('idle', 'Auto-Loop off');
+      this.setStatus('idle', this.translator.t('content.aiStudio.autoLoop.off'));
     }
   }
 
   resetSteps(): void {
     this.stepsUsed = 0;
     if (this.enabled) {
-      this.setStatus('watching', 'Step counter reset');
+      this.setStatus('watching', this.translator.t('content.aiStudio.autoLoop.stepCounterReset'));
       this.scheduleScan();
     }
   }
@@ -173,8 +180,8 @@ export class AiStudioPageAutoLoop {
     if (entries.length === 0) return false;
     const promptInput = findAiStudioPromptInput(this.root);
     if (!promptInput) {
-      this.setStatus('error', 'AI Studio prompt input not found');
-      this.callbacks.onNotify('Could not find AI Studio prompt input to send tool results.', 'error');
+      this.setStatus('error', this.translator.t('content.aiStudio.autoLoop.promptInputNotFound'));
+      this.callbacks.onNotify(this.translator.t('content.aiStudio.autoLoop.promptInputNotFoundNotify'), 'error');
       return false;
     }
 
@@ -183,29 +190,35 @@ export class AiStudioPageAutoLoop {
 
     if (!this.enabled) return true;
 
-    this.setStatus('submitting', 'Sending tool result back to AI Studio');
+    this.setStatus('submitting', this.translator.t('content.aiStudio.autoLoop.sendingResult'));
     const submitted = submitAiStudioPrompt(this.root);
     if (submitted) {
       this.stepsUsed += 1;
       this.setStatus(
         this.stepsUsed >= this.maxSteps ? 'paused-limit' : 'watching',
-        `Sent tool result (${this.stepsUsed}/${this.maxSteps})`,
+        this.translator.t('content.aiStudio.autoLoop.sentResult', {
+          used: this.stepsUsed,
+          max: this.maxSteps,
+        }),
       );
       if (this.stepsUsed >= this.maxSteps) {
-        this.callbacks.onNotify(`Auto-Loop paused after ${this.maxSteps} autonomous steps. Click Reset to continue.`, 'info');
+        this.callbacks.onNotify(
+          this.translator.t('content.aiStudio.autoLoop.pausedAfterStepsNotify', { max: this.maxSteps }),
+          'info',
+        );
       }
       return true;
     }
 
-    this.setStatus('watching', 'Inserted tool result — click Run in AI Studio');
-    this.callbacks.onNotify('Inserted tool result into AI Studio prompt. Click Run to continue.', 'info');
+    this.setStatus('watching', this.translator.t('content.aiStudio.autoLoop.insertedClickRun'));
+    this.callbacks.onNotify(this.translator.t('content.aiStudio.autoLoop.insertedClickRunNotify'), 'info');
     return false;
   }
 
   async runScanNow(): Promise<void> {
     if (!this.enabled || this.busy) return;
     if (this.stepsUsed >= this.maxSteps) {
-      this.setStatus('paused-limit', `Paused at ${this.maxSteps}-step safety cap`);
+      this.setStatus('paused-limit', this.translator.t('content.aiStudio.autoLoop.pausedSafetyCap', { max: this.maxSteps }));
       return;
     }
     if (isAiStudioGenerating(this.root)) {
@@ -227,14 +240,18 @@ export class AiStudioPageAutoLoop {
     const needsApproval = calls.some((call) => !isToolReadOnlyForAutoLoop(call, descriptors));
 
     if (needsApproval) {
-      this.setStatus('awaiting-approval', `${calls.length} tool call(s) waiting for approval`);
+      const toolNames = calls.map((c) => c.name).join(', ');
+      this.setStatus('awaiting-approval', this.translator.t('content.aiStudio.autoLoop.waitingApproval', { count: calls.length }));
       this.callbacks.onPendingApproval(calls);
-      this.callbacks.onNotify(`Approval needed for ${calls.map((c) => c.name).join(', ')}`, 'info');
+      this.callbacks.onNotify(this.translator.t('content.aiStudio.autoLoop.approvalNeededNotify', { tools: toolNames }), 'info');
       return;
     }
 
     this.busy = true;
-    this.setStatus('running-tool', `Running ${calls.map((c) => c.name).join(', ')}...`);
+    this.setStatus(
+      'running-tool',
+      this.translator.t('content.aiStudio.autoLoop.runningTools', { tools: calls.map((c) => c.name).join(', ') }),
+    );
     try {
       const completed: Array<{ call: ToolCall; result: ToolResult }> = [];
       for (const call of calls) {
@@ -246,7 +263,7 @@ export class AiStudioPageAutoLoop {
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       this.setStatus('error', msg);
-      this.callbacks.onNotify(`Auto-Loop tool error: ${msg}`, 'error');
+      this.callbacks.onNotify(this.translator.t('content.aiStudio.autoLoop.toolErrorNotify', { message: msg }), 'error');
     } finally {
       this.busy = false;
     }

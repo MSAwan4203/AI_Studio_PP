@@ -67,6 +67,20 @@ describe('i18n translation', () => {
     expect(translate('en', 'content.permission.webFetch', {
       origin: 'https://example.com',
     })).toBe('AI Studio++ needs permission to access https://example.com so it can fetch that page');
+    expect(translate('en', 'content.aiStudio.bar.injectContext')).toBe('Inject Context');
+    expect(translate('zh-CN', 'content.aiStudio.bar.injectContext')).toBe('注入上下文');
+    expect(translate('en', 'content.aiStudio.bar.counts', {
+      memories: 2,
+      skills: 4,
+      tools: 6,
+    })).toBe('2 Mem · 4 Skills · 6 Tools');
+    expect(translate('zh-CN', 'content.aiStudio.bar.counts', {
+      memories: 2,
+      skills: 4,
+      tools: 6,
+    })).toBe('2 记忆 · 4 技能 · 6 工具');
+    expect(translate('en', 'content.aiStudio.autoLoop.sentResult', { used: 1, max: 8 })).toBe('Sent tool result (1/8)');
+    expect(translate('zh-CN', 'content.aiStudio.autoLoop.sentResult', { used: 1, max: 8 })).toBe('已发送工具结果 (1/8)');
     expect(getPetLines('success', 'en')).toContain('Done');
     expect(getPetLines('success', 'zh-CN')).toContain('搞定！');
   });

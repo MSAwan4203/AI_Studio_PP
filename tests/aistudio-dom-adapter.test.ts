@@ -14,6 +14,11 @@ import {
   submitAiStudioPrompt,
 } from '../core/aistudio/dom-adapter';
 import {
+  AiStudioContextBar,
+  type AiStudioBarCallbacks,
+  type AiStudioBarState,
+} from '../core/aistudio/context-bar';
+import {
   AiStudioPageAutoLoop,
   parseAiStudioToolCalls,
 } from '../core/aistudio/page-auto-loop';
@@ -243,6 +248,190 @@ describe('Google AI Studio DOM Adapter', () => {
     expect(result.ok).toBe(true);
     expect(saved).toHaveLength(1);
     expect(saved[0]!.name).toBe('pr-security-review');
+  });
+
+  it('locates prompt, system instructions, run, and stop controls in Simplified Chinese AI Studio DOM fixtures without custom wrappers', () => {
+    document.body.innerHTML = `
+      <aside>
+        <textarea id="search-box" aria-label="搜索历史记录"></textarea>
+        <textarea id="sys-zh" aria-label="系统指令"></textarea>
+      </aside>
+      <main>
+        <textarea id="prompt-zh" placeholder="请输入提示词"></textarea>
+        <button id="send-zh" aria-label="发送">发送</button>
+      </main>
+    `;
+
+    const sysInput = findAiStudioSystemInstructionInput(document);
+    expect(sysInput?.id).toBe('sys-zh');
+
+    const promptInput = findAiStudioPromptInput(document);
+    expect(promptInput?.id).toBe('prompt-zh');
+
+    const runBtn = findAiStudioRunButton(document);
+    expect(runBtn?.id).toBe('send-zh');
+    expect(isAiStudioGenerating(document)).toBe(false);
+
+    const clicked = vi.fn();
+    runBtn!.addEventListener('click', clicked);
+    expect(submitAiStudioPrompt(document)).toBe(true);
+    expect(clicked).toHaveBeenCalledTimes(1);
+
+    // Switch button into Chinese generating/stop state
+    runBtn!.setAttribute('aria-label', '停止生成');
+    runBtn!.textContent = '停止生成';
+    expect(isAiStudioGenerating(document)).toBe(true);
+    expect(findAiStudioRunButton(document)).toBeNull();
+  });
+
+  it('prioritizes structural custom elements, submit type, state attributes, and Material icons across any UI language', () => {
+    document.body.innerHTML = `
+      <ms-system-instructions>
+        <textarea id="sys-ja" aria-label="システム指示"></textarea>
+      </ms-system-instructions>
+      <ms-prompt-box>
+        <textarea id="prompt-ja" aria-label="プロンプトを入力"></textarea>
+        <ms-run-button>
+          <button id="run-ja" type="submit" aria-label="実行">
+            <span class="material-symbols-outlined">send</span>
+          </button>
+        </ms-run-button>
+      </ms-prompt-box>
+    `;
+
+    expect(findAiStudioSystemInstructionInput(document)?.id).toBe('sys-ja');
+    expect(findAiStudioPromptInput(document)?.id).toBe('prompt-ja');
+    expect(findAiStudioRunButton(document)?.id).toBe('run-ja');
+    expect(isAiStudioGenerating(document)).toBe(false);
+
+    // Structural icon switch to stop without English/Chinese text
+    const runBtn = document.getElementById('run-ja') as HTMLButtonElement;
+    runBtn.innerHTML = '<span class="material-symbols-outlined">stop</span>';
+    runBtn.setAttribute('aria-label', '生成を停止');
+    expect(isAiStudioGenerating(document)).toBe(true);
+    expect(findAiStudioRunButton(document)).toBeNull();
+
+    // State attribute switch (aria-busy)
+    runBtn.innerHTML = '';
+    runBtn.setAttribute('aria-label', '状態');
+    runBtn.setAttribute('aria-busy', 'true');
+    expect(isAiStudioGenerating(document)).toBe(true);
+  });
+
+  it('emits localized Auto-Loop statuses and notifications in en and zh-CN with live setLocale switching', async () => {
+    document.body.innerHTML = '';
+    const onNotify = vi.fn();
+    const loop = new AiStudioPageAutoLoop(
+      {
+        getToolDescriptors: () => [],
+        parseToolCalls: () => [],
+        executeToolCall: async () => ({ ok: true, summary: 'ok', detail: 'ok' }),
+        onPendingApproval: vi.fn(),
+        onToolCompleted: vi.fn(),
+        onStateChange: vi.fn(),
+        onNotify,
+      },
+      { root: document, locale: 'en', settleMs: 10 },
+    );
+
+    loop.setEnabled(true);
+    expect(loop.getState().lastSummary).toBe('Watching AI Studio replies for tool calls');
+
+    await loop.submitApprovedResults([{
+      call: { name: 'local_workspace_list', payload: {}, raw: '' },
+      result: { ok: true, summary: 'ok', detail: 'ok' },
+    }]);
+    expect(loop.getState().lastSummary).toBe('AI Studio prompt input not found');
+    expect(onNotify).toHaveBeenLastCalledWith(
+      'Could not find AI Studio prompt input to send tool results.',
+      'error',
+    );
+
+    loop.setLocale('zh-CN');
+    loop.resetSteps();
+    expect(loop.getState().lastSummary).toBe('步数计数器已重置');
+
+    await loop.submitApprovedResults([{
+      call: { name: 'local_workspace_list', payload: {}, raw: '' },
+      result: { ok: true, summary: 'ok', detail: 'ok' },
+    }]);
+    expect(loop.getState().lastSummary).toBe('未找到 AI Studio 提示词输入框');
+    expect(onNotify).toHaveBeenLastCalledWith(
+      '未找到 AI Studio 提示词输入框，无法发送工具结果。',
+      'error',
+    );
+
+    loop.destroy();
+  });
+
+  it('renders AiStudioContextBar in zh-CN and updates live when locale switches to en without reload', () => {
+    document.body.innerHTML = '';
+    const callbacks: AiStudioBarCallbacks = {
+      onInjectSystemContext: vi.fn(async () => ({ ok: true, message: 'ok' })),
+      onInsertSkill: vi.fn(async () => ({ ok: true, message: 'ok' })),
+      onSaveQuickMemory: vi.fn(async () => ({ ok: true, message: 'ok' })),
+      onScanLatestToolCalls: vi.fn(() => []),
+      onExecuteToolCall: vi.fn(async () => ({ ok: true, summary: 'ok', detail: 'ok' })),
+      onInsertToolResult: vi.fn(() => ({ ok: true, message: 'ok' })),
+      onApproveAndContinueAutoLoop: vi.fn(async () => true),
+      onToggleAutoLoop: vi.fn(),
+      onToggleAutoInject: vi.fn(),
+      onResetAutoLoopSteps: vi.fn(),
+      onRefreshBackend: vi.fn(async () => undefined),
+    };
+    const initialState: AiStudioBarState = {
+      theme: 'light',
+      locale: 'zh-CN',
+      memoryCount: 3,
+      skills: [{ name: 'code-review', description: 'Review diff', instructions: 'Check bugs', enabled: true, source: 'custom', memoryEnabled: true }],
+      activePreset: null,
+      toolDescriptors: [],
+      backendStatus: {
+        ok: true,
+        reachable: true,
+        authorized: true,
+        geminiApiKeyConfigured: false,
+        mcpServers: [],
+        toolCount: 0,
+      },
+      autoLoop: {
+        enabled: true,
+        status: 'watching',
+        stepsUsed: 1,
+        maxSteps: 8,
+        lastSummary: '',
+      },
+      autoInjectEnabled: true,
+      contextSynced: false,
+    };
+
+    const bar = new AiStudioContextBar(initialState, callbacks);
+    bar.mount();
+
+    const host = document.getElementById('aistudio-pp-context-bar-host')!;
+    const shadow = host.shadowRoot!;
+    expect(shadow.textContent).toContain('AI Studio++');
+    expect(shadow.textContent).toContain('3 记忆 · 1 技能 · 0 工具');
+    expect(shadow.textContent).toContain('无密钥就绪');
+    expect(shadow.textContent).toContain('注入上下文');
+    expect(shadow.textContent).toContain('自动：开');
+
+    // Open Skills drawer in zh-CN
+    const skillsBtn = Array.from(shadow.querySelectorAll('button')).find((b) => b.textContent === '技能')!;
+    skillsBtn.click();
+    expect(shadow.textContent).toContain('向 AI Studio 插入技能');
+    expect(shadow.textContent).toContain('/code-review');
+
+    // Live-switch to English while drawer is open
+    bar.update({ locale: 'en' });
+    expect(shadow.textContent).toContain('AI Studio++');
+    expect(shadow.textContent).toContain('3 Mem · 1 Skills · 0 Tools');
+    expect(shadow.textContent).toContain('Keyless Ready');
+    expect(shadow.textContent).toContain('Inject Context');
+    expect(shadow.textContent).toContain('Insert Skill into AI Studio');
+    expect(shadow.textContent).toContain('/code-review');
+
+    bar.destroy();
   });
 });
 

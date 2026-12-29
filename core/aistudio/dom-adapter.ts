@@ -8,23 +8,26 @@ export type AiStudioInsertionResult =
   | { ok: true; target: 'system-instructions' | 'prompt'; insertedLength: number }
   | { ok: false; error: 'empty_text' | 'input_not_found' };
 
-const PROMPT_TEXTAREA_SELECTORS = [
+const PROMPT_STRUCTURAL_SELECTORS = [
   'ms-prompt-box textarea',
-  'ms-autosize-textarea textarea[aria-label*="Type something" i]',
-  'ms-autosize-textarea textarea[aria-label*="prompt" i]',
-  'textarea[aria-label*="Type something" i]',
-  'textarea[aria-label*="Enter a prompt" i]',
-  'textarea[aria-label*="Start typing" i]',
+  'ms-prompt-input-wrapper textarea',
   'footer textarea',
-  'main textarea:not([aria-label*="System instructions" i])',
+  'main ms-autosize-textarea textarea',
 ] as const;
 
-const SYSTEM_INSTRUCTION_SELECTORS = [
+const SYSTEM_INSTRUCTION_STRUCTURAL_SELECTORS = [
   'ms-system-instructions textarea',
-  'textarea[aria-label*="System instructions" i]',
-  'textarea[placeholder*="system instructions" i]',
   '[data-test-id*="system-instruction"] textarea',
+  '[data-testid*="system-instruction"] textarea',
+  '.system-instructions textarea',
 ] as const;
+
+const SYSTEM_INSTRUCTION_CONTAINER_SELECTOR =
+  'ms-system-instructions, [data-test-id*="system-instruction"], [data-testid*="system-instruction"], .system-instructions';
+
+const SYSTEM_INSTRUCTION_LABEL_PATTERN = /system\s*instruction|系统指令|系统提示|系統指令|系統提示/i;
+const SEARCH_INPUT_LABEL_PATTERN = /\bsearch\b|搜索|搜尋|查找/i;
+const PROMPT_INPUT_LABEL_PATTERN = /type something|enter a prompt|start typing|ask anything|\bprompt\b|输入提示|请输入|输入内容|键入内容|輸入提示|請輸入/i;
 
 const MODEL_TURN_SELECTORS = [
   'ms-chat-turn[data-turn-role="Model"]',
@@ -57,18 +60,26 @@ export function readAiStudioSessionId(url: string | undefined): string | null {
 }
 
 export function findAiStudioPromptInput(root: ParentNode = document): AiStudioInputElement | null {
-  for (const selector of PROMPT_TEXTAREA_SELECTORS) {
-    const candidate = root.querySelector<HTMLTextAreaElement>(selector);
-    if (candidate && isVisibleInput(candidate)) {
-      return candidate;
+  for (const selector of PROMPT_STRUCTURAL_SELECTORS) {
+    const candidates = Array.from(root.querySelectorAll<HTMLTextAreaElement>(selector));
+    for (const candidate of candidates) {
+      if (isVisibleInput(candidate) && !isSystemInstructionTextarea(candidate) && !isSearchTextarea(candidate)) {
+        return candidate;
+      }
     }
   }
 
   const allTextareas = Array.from(root.querySelectorAll<HTMLTextAreaElement>('textarea'));
   for (const textarea of allTextareas) {
-    const label = (textarea.getAttribute('aria-label') ?? textarea.placeholder ?? '').toLowerCase();
-    if (label.includes('system instruction') || label.includes('search')) continue;
-    if (isVisibleInput(textarea)) return textarea;
+    if (!isVisibleInput(textarea) || isSystemInstructionTextarea(textarea) || isSearchTextarea(textarea)) continue;
+    if (PROMPT_INPUT_LABEL_PATTERN.test(getInputLabelText(textarea))) {
+      return textarea;
+    }
+  }
+
+  for (const textarea of allTextareas) {
+    if (!isVisibleInput(textarea) || isSystemInstructionTextarea(textarea) || isSearchTextarea(textarea)) continue;
+    return textarea;
   }
 
   const editable = root.querySelector<HTMLElement>('[contenteditable="true"][role="textbox"]');
@@ -79,10 +90,18 @@ export function findAiStudioPromptInput(root: ParentNode = document): AiStudioIn
 export function findAiStudioSystemInstructionInput(
   root: ParentNode = document,
 ): HTMLTextAreaElement | null {
-  for (const selector of SYSTEM_INSTRUCTION_SELECTORS) {
+  for (const selector of SYSTEM_INSTRUCTION_STRUCTURAL_SELECTORS) {
     const candidate = root.querySelector<HTMLTextAreaElement>(selector);
     if (candidate && isVisibleInput(candidate)) {
       return candidate;
+    }
+  }
+
+  const allTextareas = Array.from(root.querySelectorAll<HTMLTextAreaElement>('textarea'));
+  for (const textarea of allTextareas) {
+    if (!isVisibleInput(textarea)) continue;
+    if (SYSTEM_INSTRUCTION_LABEL_PATTERN.test(getInputLabelText(textarea))) {
+      return textarea;
     }
   }
   return null;
@@ -188,36 +207,63 @@ export function extractLatestAiStudioModelResponse(root: ParentNode = document):
   return '';
 }
 
-const RUN_BUTTON_SELECTORS = [
+const RUN_BUTTON_STRUCTURAL_SELECTORS = [
   'ms-run-button button:not([disabled])',
-  'button[aria-label="Run" i]:not([disabled])',
-  'button[aria-label*="Run prompt" i]:not([disabled])',
-  'button[aria-label*="Send" i]:not([disabled])',
   'ms-prompt-box button[type="submit"]:not([disabled])',
   'footer button[type="submit"]:not([disabled])',
+  'button[type="submit"]:not([disabled])',
 ] as const;
 
-const STOP_BUTTON_SELECTORS = [
-  'ms-run-button button[aria-label*="Stop" i]:not([disabled])',
-  'button[aria-label*="Stop generating" i]:not([disabled])',
-  'button[aria-label="Stop" i]:not([disabled])',
+const STOP_STATE_BUTTON_SELECTORS = [
+  'ms-run-button button[data-state="running"]:not([disabled])',
+  'ms-run-button button[data-state="generating"]:not([disabled])',
+  'ms-run-button button[data-running="true"]:not([disabled])',
+  'ms-run-button button[data-generating="true"]:not([disabled])',
+  'ms-run-button button[data-stop="true"]:not([disabled])',
+  'ms-run-button button[aria-busy="true"]:not([disabled])',
+  'button[data-stop="true"]:not([disabled])',
+  'button[data-test-id*="stop"]:not([disabled])',
+  'button[data-testid*="stop"]:not([disabled])',
 ] as const;
+
+const STOP_ICON_NAMES = new Set(['stop', 'stop_circle', 'stop_circle_outline']);
+const RUN_ICON_NAMES = new Set(['send', 'arrow_upward', 'play_arrow', 'keyboard_return']);
+const STOP_LABEL_PATTERN = /\bstop(?:\s+generating)?\b|停止生成|停止响应|停止输出|停止|中止/i;
+const RUN_LABEL_PATTERN = /\brun(?:\s+prompt)?\b|\bsend(?:\s+prompt)?\b|运行|发送|提交|執行|傳送/i;
+const RUN_TEXT_PATTERN = /^(?:run(?:\s+prompt)?|send(?:\s+prompt)?|运行|发送|提交|執行|傳送)$/i;
 
 export function findAiStudioRunButton(root: ParentNode = document): HTMLButtonElement | null {
-  for (const selector of RUN_BUTTON_SELECTORS) {
-    const candidate = root.querySelector<HTMLButtonElement>(selector);
-    if (candidate && isVisibleInput(candidate) && !candidate.disabled) {
-      const label = `${candidate.getAttribute('aria-label') ?? ''} ${candidate.textContent ?? ''}`.toLowerCase();
-      if (label.includes('stop')) continue;
-      return candidate;
+  for (const selector of RUN_BUTTON_STRUCTURAL_SELECTORS) {
+    const candidates = Array.from(root.querySelectorAll<HTMLButtonElement>(selector));
+    for (const candidate of candidates) {
+      if (isVisibleInput(candidate) && !candidate.disabled && !isStopButton(candidate)) {
+        return candidate;
+      }
     }
   }
 
-  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('ms-prompt-box button, footer button'));
-  for (const button of buttons) {
-    if (button.disabled || !isVisibleInput(button)) continue;
-    const text = (button.textContent ?? '').trim().toLowerCase();
-    if (text === 'run' || text === 'send' || text.startsWith('run ')) {
+  const scopedButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('ms-prompt-box button, footer button'));
+  for (const button of scopedButtons) {
+    if (button.disabled || !isVisibleInput(button) || isStopButton(button)) continue;
+    if (hasMatchingIcon(button, RUN_ICON_NAMES)) {
+      return button;
+    }
+  }
+
+  for (const button of scopedButtons) {
+    if (button.disabled || !isVisibleInput(button) || isStopButton(button)) continue;
+    const text = (button.textContent ?? '').trim();
+    const label = getButtonLabelText(button);
+    if (RUN_TEXT_PATTERN.test(text) || RUN_LABEL_PATTERN.test(label)) {
+      return button;
+    }
+  }
+
+  const allButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
+  for (const button of allButtons) {
+    if (button.disabled || !isVisibleInput(button) || isStopButton(button)) continue;
+    const aria = `${button.getAttribute('aria-label') ?? ''} ${button.getAttribute('title') ?? ''}`.trim();
+    if (aria && RUN_LABEL_PATTERN.test(aria)) {
       return button;
     }
   }
@@ -225,9 +271,17 @@ export function findAiStudioRunButton(root: ParentNode = document): HTMLButtonEl
 }
 
 export function isAiStudioGenerating(root: ParentNode = document): boolean {
-  for (const selector of STOP_BUTTON_SELECTORS) {
+  for (const selector of STOP_STATE_BUTTON_SELECTORS) {
     const stopBtn = root.querySelector<HTMLButtonElement>(selector);
     if (stopBtn && isVisibleInput(stopBtn) && !stopBtn.disabled) {
+      return true;
+    }
+  }
+
+  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('ms-run-button button, ms-prompt-box button, footer button, button[aria-label], button[title]'));
+  for (const button of buttons) {
+    if (button.disabled || !isVisibleInput(button)) continue;
+    if (isStopButton(button)) {
       return true;
     }
   }
@@ -272,6 +326,63 @@ export function detectAiStudioTheme(doc: Document = document): 'dark' | 'light' 
     return luminance < 0.5 ? 'dark' : 'light';
   }
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function getInputLabelText(el: HTMLTextAreaElement): string {
+  return [
+    el.getAttribute('aria-label') ?? '',
+    el.placeholder ?? '',
+    el.getAttribute('name') ?? '',
+    el.id ?? '',
+  ].join(' ');
+}
+
+function isSystemInstructionTextarea(el: HTMLTextAreaElement): boolean {
+  if (el.closest(SYSTEM_INSTRUCTION_CONTAINER_SELECTOR)) return true;
+  return SYSTEM_INSTRUCTION_LABEL_PATTERN.test(getInputLabelText(el));
+}
+
+function isSearchTextarea(el: HTMLTextAreaElement): boolean {
+  return SEARCH_INPUT_LABEL_PATTERN.test(getInputLabelText(el));
+}
+
+function getButtonLabelText(button: HTMLButtonElement): string {
+  return [
+    button.getAttribute('aria-label') ?? '',
+    button.getAttribute('title') ?? '',
+    button.textContent ?? '',
+  ].join(' ');
+}
+
+function hasMatchingIcon(button: HTMLButtonElement, iconNames: ReadonlySet<string>): boolean {
+  const iconNodes = button.querySelectorAll<HTMLElement>(
+    'mat-icon, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [data-icon]',
+  );
+  for (const node of iconNodes) {
+    const dataIcon = (node.getAttribute('data-icon') ?? '').trim().toLowerCase();
+    if (dataIcon && iconNames.has(dataIcon)) return true;
+    const iconText = (node.textContent ?? '').trim().toLowerCase();
+    if (iconText && iconNames.has(iconText)) return true;
+  }
+  return false;
+}
+
+function isStopButton(button: HTMLButtonElement): boolean {
+  const state = (button.getAttribute('data-state') ?? '').toLowerCase();
+  if (
+    state === 'running'
+    || state === 'generating'
+    || button.getAttribute('data-running') === 'true'
+    || button.getAttribute('data-generating') === 'true'
+    || button.getAttribute('data-stop') === 'true'
+    || button.getAttribute('aria-busy') === 'true'
+  ) {
+    return true;
+  }
+  if (hasMatchingIcon(button, STOP_ICON_NAMES)) {
+    return true;
+  }
+  return STOP_LABEL_PATTERN.test(getButtonLabelText(button));
 }
 
 function isVisibleInput(el: HTMLElement): boolean {

@@ -74,6 +74,10 @@ assertIncludes(
   'context menu title must be locale-backed',
 );
 
+assertIncludes(content, 'watchLocalePreference(', 'content script must watch locale preference changes');
+assertIncludes(content, 'currentContentLocale', 'content script must track currentContentLocale');
+assertIncludes(content, "content.skillPopup.hint", 'content script must pass localized skillPopup hint');
+
 assertIncludes(
   releaseAssetsCheck,
   "_locales/en/messages.json",

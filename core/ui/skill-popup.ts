@@ -1,3 +1,6 @@
+import { findAiStudioPromptInput } from '../aistudio/dom-adapter';
+import { translate } from '../i18n';
+
 export interface SkillPopupItem {
   name: string;
   description: string;
@@ -8,7 +11,7 @@ export interface SkillPopupCopy {
 }
 
 const DEFAULT_COPY: SkillPopupCopy = {
-  hint: '↑↓ Navigate · Enter Select · Esc Close',
+  hint: translate('en', 'content.skillPopup.hint'),
 };
 
 let popupEl: HTMLElement | null = null;
@@ -66,11 +69,11 @@ function watchTextarea() {
 
 function tryAttach() {
   if (textarea) return;
-  const el = document.querySelector<HTMLTextAreaElement>('ms-prompt-box textarea')
-    || document.querySelector<HTMLTextAreaElement>('textarea[aria-label*="Type something" i]')
-    || document.querySelector<HTMLTextAreaElement>('textarea[aria-label*="prompt" i]')
-    || document.querySelector<HTMLTextAreaElement>('textarea#chat-input')
-    || document.querySelector<HTMLTextAreaElement>('textarea:not([aria-label*="System instructions" i])')
+  const structural = document.querySelector<HTMLTextAreaElement>('ms-prompt-box textarea')
+    || document.querySelector<HTMLTextAreaElement>('textarea#chat-input');
+  const detected = structural ? null : findAiStudioPromptInput(document);
+  const el = structural
+    || (detected instanceof HTMLTextAreaElement ? detected : null)
     || document.querySelector<HTMLTextAreaElement>('textarea');
   if (!el) return;
   textarea = el;
