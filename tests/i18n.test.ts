@@ -26,7 +26,9 @@ describe('i18n resources', () => {
   });
 
   it('keeps English and Chinese AI Studio overlay slice keys in parity', () => {
-    expect(getAiStudioLocaleStringKeys('en').sort()).toEqual(getAiStudioLocaleStringKeys('zh-CN').sort());
+    expect(getAiStudioLocaleStringKeys('en').sort()).toEqual(
+      getAiStudioLocaleStringKeys('zh-CN').sort(),
+    );
   });
 });
 
@@ -39,30 +41,40 @@ describe('i18n translation', () => {
   it('translates sidepanel shared UI copy by locale', () => {
     expect(translate('en', 'sidepanel.memory.types.feedback')).toBe('Feedback');
     expect(translate('zh-CN', 'sidepanel.memory.types.feedback')).toBe('反馈');
-    expect(translate('en', 'sidepanel.githubSkillImport.selectedSummary', {
-      selected: 2,
-      total: 5,
-      bytes: '3 KB',
-    })).toBe('Selected 2 / 5 · 3 KB');
+    expect(
+      translate('en', 'sidepanel.githubSkillImport.selectedSummary', {
+        selected: 2,
+        total: 5,
+        bytes: '3 KB',
+      }),
+    ).toBe('Selected 2 / 5 · 3 KB');
   });
 
   it('translates runtime page status copy by locale without touching dynamic names', () => {
-    expect(translate('en', 'sidepanel.mcpPage.summary', {
-      servers: 2,
-      enabled: 1,
-      tools: 4,
-    })).toBe('2 servers, 1 enabled, 4 auto tools');
-    expect(translate('zh-CN', 'sidepanel.mcpPage.summary', {
-      servers: 2,
-      enabled: 1,
-      tools: 4,
-    })).toBe('2 个服务，1 个启用，4 个自动工具');
-    expect(translate('en', 'sidepanel.mcpPage.messages.deleteConfirm', {
-      name: 'Filesystem MCP',
-    })).toBe('Delete MCP server "Filesystem MCP"?');
-    expect(translate('zh-CN', 'sidepanel.mcpPage.messages.deleteConfirm', {
-      name: 'Filesystem MCP',
-    })).toBe('删除 MCP 服务「Filesystem MCP」？');
+    expect(
+      translate('en', 'sidepanel.mcpPage.summary', {
+        servers: 2,
+        enabled: 1,
+        tools: 4,
+      }),
+    ).toBe('2 servers, 1 enabled, 4 auto tools');
+    expect(
+      translate('zh-CN', 'sidepanel.mcpPage.summary', {
+        servers: 2,
+        enabled: 1,
+        tools: 4,
+      }),
+    ).toBe('2 个服务，1 个启用，4 个自动工具');
+    expect(
+      translate('en', 'sidepanel.mcpPage.messages.deleteConfirm', {
+        name: 'Filesystem MCP',
+      }),
+    ).toBe('Delete MCP server "Filesystem MCP"?');
+    expect(
+      translate('zh-CN', 'sidepanel.mcpPage.messages.deleteConfirm', {
+        name: 'Filesystem MCP',
+      }),
+    ).toBe('删除 MCP 服务「Filesystem MCP」？');
     expect(translate('en', 'sidepanel.automationPage.status.timeout')).toBe('Timed out');
     expect(translate('zh-CN', 'sidepanel.automationPage.status.timeout')).toBe('超时');
   });
@@ -72,33 +84,45 @@ describe('i18n translation', () => {
     expect(translate('zh-CN', 'background.contextMenus.sendToChat')).toBe('发送到对话');
     expect(translate('en', 'content.export.buttonIdle')).toBe('Export current conversation');
     expect(translate('zh-CN', 'content.export.buttonIdle')).toBe('导出当前对话');
-    expect(translate('en', 'content.permission.webFetch', {
-      origin: 'https://example.com',
-    })).toBe('AI Studio++ needs permission to access https://example.com so it can fetch that page');
+    expect(
+      translate('en', 'content.permission.webFetch', {
+        origin: 'https://example.com',
+      }),
+    ).toBe('AI Studio++ needs permission to access https://example.com so it can fetch that page');
     expect(translateAiStudio('en', 'content.aiStudio.bar.injectContext')).toBe('Inject Context');
     expect(translateAiStudio('zh-CN', 'content.aiStudio.bar.injectContext')).toBe('注入上下文');
-    expect(translateAiStudio('en', 'content.aiStudio.bar.counts', {
-      memories: 2,
-      skills: 4,
-      tools: 6,
-    })).toBe('2 Mem · 4 Skills · 6 Tools');
-    expect(translateAiStudio('zh-CN', 'content.aiStudio.bar.counts', {
-      memories: 2,
-      skills: 4,
-      tools: 6,
-    })).toBe('2 记忆 · 4 技能 · 6 工具');
-    expect(translateAiStudio('en', 'content.aiStudio.autoLoop.sentResult', { used: 1, max: 8 })).toBe('Sent tool result (1/8)');
-    expect(translateAiStudio('zh-CN', 'content.aiStudio.autoLoop.sentResult', { used: 1, max: 8 })).toBe('已发送工具结果 (1/8)');
+    expect(
+      translateAiStudio('en', 'content.aiStudio.bar.counts', {
+        memories: 2,
+        skills: 4,
+        tools: 6,
+      }),
+    ).toBe('2 Mem · 4 Skills · 6 Tools');
+    expect(
+      translateAiStudio('zh-CN', 'content.aiStudio.bar.counts', {
+        memories: 2,
+        skills: 4,
+        tools: 6,
+      }),
+    ).toBe('2 记忆 · 4 技能 · 6 工具');
+    expect(
+      translateAiStudio('en', 'content.aiStudio.autoLoop.sentResult', { used: 1, max: 8 }),
+    ).toBe('Sent tool result (1/8)');
+    expect(
+      translateAiStudio('zh-CN', 'content.aiStudio.autoLoop.sentResult', { used: 1, max: 8 }),
+    ).toBe('已发送工具结果 (1/8)');
     expect(getPetLines('success', 'en')).toContain('Done');
     expect(getPetLines('success', 'zh-CN')).toContain('搞定！');
   });
 
   it('interpolates message parameters without swallowing missing placeholders', () => {
-    expect(formatMessage('Hello {name}, count {count}, flag {flag}', {
-      name: 'AI Studio++',
-      count: 3,
-      flag: false,
-    })).toBe('Hello AI Studio++, count 3, flag false');
+    expect(
+      formatMessage('Hello {name}, count {count}, flag {flag}', {
+        name: 'AI Studio++',
+        count: 3,
+        flag: false,
+      }),
+    ).toBe('Hello AI Studio++, count 3, flag false');
 
     expect(formatMessage('Hello {missing}')).toBe('Hello {missing}');
   });
@@ -124,11 +148,17 @@ describe('i18n translation', () => {
     expect(translator.locale).toBe('en');
     expect(translator.fallback).toBe(false);
     expect(translator.t('app.version', { version: '0.6.4' })).toBe('v0.6.4');
-    expect(translator.ta('pet.lines.error')).toEqual(['Stuck...', 'Something failed', 'Needs a retry']);
+    expect(translator.ta('pet.lines.error')).toEqual([
+      'Stuck...',
+      'Something failed',
+      'Needs a retry',
+    ]);
   });
 
   it('throws on missing keys instead of returning silent defaults', () => {
-    expect(() => translate('en', 'missing.key' as never)).toThrow('Missing locale key "missing.key"');
+    expect(() => translate('en', 'missing.key' as never)).toThrow(
+      'Missing locale key "missing.key"',
+    );
   });
 });
 

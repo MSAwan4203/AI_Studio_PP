@@ -56,18 +56,20 @@ describe('Skill popup lifecycle', () => {
     `;
     const promptTextarea = document.querySelector<HTMLTextAreaElement>('#prompt-zh')!;
 
-    initSkillPopup(
-      [{ name: 'review', description: 'Review changes' }],
-      { hint: '↑↓ 导航 · Enter 选择 · Esc 关闭' },
-    );
+    initSkillPopup([{ name: 'review', description: 'Review changes' }], {
+      hint: '↑↓ 导航 · Enter 选择 · Esc 关闭',
+    });
     promptTextarea.value = '/';
     promptTextarea.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(document.querySelector('.dpp-skill-hint')?.textContent).toBe('↑↓ 导航 · Enter 选择 · Esc 关闭');
-
-    initSkillPopup(
-      [{ name: 'review', description: 'Review changes' }],
-      { hint: '↑↓ Navigate · Enter Select · Esc Close' },
+    expect(document.querySelector('.dpp-skill-hint')?.textContent).toBe(
+      '↑↓ 导航 · Enter 选择 · Esc 关闭',
     );
-    expect(document.querySelector('.dpp-skill-hint')?.textContent).toBe('↑↓ Navigate · Enter Select · Esc Close');
+
+    initSkillPopup([{ name: 'review', description: 'Review changes' }], {
+      hint: '↑↓ Navigate · Enter Select · Esc Close',
+    });
+    expect(document.querySelector('.dpp-skill-hint')?.textContent).toBe(
+      '↑↓ Navigate · Enter Select · Esc Close',
+    );
   });
 });

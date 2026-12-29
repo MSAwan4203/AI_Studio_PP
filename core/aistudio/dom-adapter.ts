@@ -25,9 +25,11 @@ const SYSTEM_INSTRUCTION_STRUCTURAL_SELECTORS = [
 const SYSTEM_INSTRUCTION_CONTAINER_SELECTOR =
   'ms-system-instructions, [data-test-id*="system-instruction"], [data-testid*="system-instruction"], .system-instructions';
 
-const SYSTEM_INSTRUCTION_LABEL_PATTERN = /system\s*instruction|系统指令|系统提示|系統指令|系統提示/i;
+const SYSTEM_INSTRUCTION_LABEL_PATTERN =
+  /system\s*instruction|系统指令|系统提示|系統指令|系統提示/i;
 const SEARCH_INPUT_LABEL_PATTERN = /\bsearch\b|搜索|搜尋|查找/i;
-const PROMPT_INPUT_LABEL_PATTERN = /type something|enter a prompt|start typing|ask anything|\bprompt\b|输入提示|请输入|输入内容|键入内容|輸入提示|請輸入/i;
+const PROMPT_INPUT_LABEL_PATTERN =
+  /type something|enter a prompt|start typing|ask anything|\bprompt\b|输入提示|请输入|输入内容|键入内容|輸入提示|請輸入/i;
 
 const MODEL_TURN_SELECTORS = [
   'ms-chat-turn[data-turn-role="Model"]',
@@ -63,7 +65,11 @@ export function findAiStudioPromptInput(root: ParentNode = document): AiStudioIn
   for (const selector of PROMPT_STRUCTURAL_SELECTORS) {
     const candidates = Array.from(root.querySelectorAll<HTMLTextAreaElement>(selector));
     for (const candidate of candidates) {
-      if (isVisibleInput(candidate) && !isSystemInstructionTextarea(candidate) && !isSearchTextarea(candidate)) {
+      if (
+        isVisibleInput(candidate) &&
+        !isSystemInstructionTextarea(candidate) &&
+        !isSearchTextarea(candidate)
+      ) {
         return candidate;
       }
     }
@@ -71,14 +77,24 @@ export function findAiStudioPromptInput(root: ParentNode = document): AiStudioIn
 
   const allTextareas = Array.from(root.querySelectorAll<HTMLTextAreaElement>('textarea'));
   for (const textarea of allTextareas) {
-    if (!isVisibleInput(textarea) || isSystemInstructionTextarea(textarea) || isSearchTextarea(textarea)) continue;
+    if (
+      !isVisibleInput(textarea) ||
+      isSystemInstructionTextarea(textarea) ||
+      isSearchTextarea(textarea)
+    )
+      continue;
     if (PROMPT_INPUT_LABEL_PATTERN.test(getInputLabelText(textarea))) {
       return textarea;
     }
   }
 
   for (const textarea of allTextareas) {
-    if (!isVisibleInput(textarea) || isSystemInstructionTextarea(textarea) || isSearchTextarea(textarea)) continue;
+    if (
+      !isVisibleInput(textarea) ||
+      isSystemInstructionTextarea(textarea) ||
+      isSearchTextarea(textarea)
+    )
+      continue;
     return textarea;
   }
 
@@ -143,11 +159,14 @@ export function insertTextIntoAiStudioElement(
 
   // Fallback for contenteditable textbox
   const existing = element.textContent ?? '';
-  const nextText = mode === 'replace'
-    ? text
-    : mode === 'prepend'
-      ? (existing.trim() ? `${text}\n\n${existing}` : text)
-      : `${existing}${text}`;
+  const nextText =
+    mode === 'replace'
+      ? text
+      : mode === 'prepend'
+        ? existing.trim()
+          ? `${text}\n\n${existing}`
+          : text
+        : `${existing}${text}`;
   element.textContent = nextText;
   element.dispatchEvent(createAngularInputEvent(text));
   element.dispatchEvent(new Event('change', { bubbles: true }));
@@ -172,7 +191,11 @@ export function injectSystemContextIntoAiStudio(
   const systemInput = findAiStudioSystemInstructionInput(root);
   if (systemInput) {
     const existing = systemInput.value.trim();
-    if (options.skipIfUserAuthored && existing.length > 0 && !existing.includes(AI_STUDIO_CONTEXT_MARKER)) {
+    if (
+      options.skipIfUserAuthored &&
+      existing.length > 0 &&
+      !existing.includes(AI_STUDIO_CONTEXT_MARKER)
+    ) {
       return { ok: true, target: 'system-instructions', insertedLength: 0 };
     }
     if (existing === marked) {
@@ -242,7 +265,9 @@ export function findAiStudioRunButton(root: ParentNode = document): HTMLButtonEl
     }
   }
 
-  const scopedButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('ms-prompt-box button, footer button'));
+  const scopedButtons = Array.from(
+    root.querySelectorAll<HTMLButtonElement>('ms-prompt-box button, footer button'),
+  );
   for (const button of scopedButtons) {
     if (button.disabled || !isVisibleInput(button) || isStopButton(button)) continue;
     if (hasMatchingIcon(button, RUN_ICON_NAMES)) {
@@ -262,7 +287,8 @@ export function findAiStudioRunButton(root: ParentNode = document): HTMLButtonEl
   const allButtons = Array.from(root.querySelectorAll<HTMLButtonElement>('button:not([disabled])'));
   for (const button of allButtons) {
     if (button.disabled || !isVisibleInput(button) || isStopButton(button)) continue;
-    const aria = `${button.getAttribute('aria-label') ?? ''} ${button.getAttribute('title') ?? ''}`.trim();
+    const aria =
+      `${button.getAttribute('aria-label') ?? ''} ${button.getAttribute('title') ?? ''}`.trim();
     if (aria && RUN_LABEL_PATTERN.test(aria)) {
       return button;
     }
@@ -278,7 +304,11 @@ export function isAiStudioGenerating(root: ParentNode = document): boolean {
     }
   }
 
-  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('ms-run-button button, ms-prompt-box button, footer button, button[aria-label], button[title]'));
+  const buttons = Array.from(
+    root.querySelectorAll<HTMLButtonElement>(
+      'ms-run-button button, ms-prompt-box button, footer button, button[aria-label], button[title]',
+    ),
+  );
   for (const button of buttons) {
     if (button.disabled || !isVisibleInput(button)) continue;
     if (isStopButton(button)) {
@@ -299,14 +329,16 @@ export function submitAiStudioPrompt(root: ParentNode = document): boolean {
   if (!promptInput) return false;
   promptInput.focus();
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform ?? '');
-  promptInput.dispatchEvent(new KeyboardEvent('keydown', {
-    key: 'Enter',
-    code: 'Enter',
-    ctrlKey: !isMac,
-    metaKey: isMac,
-    bubbles: true,
-    cancelable: true,
-  }));
+  promptInput.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Enter',
+      code: 'Enter',
+      ctrlKey: !isMac,
+      metaKey: isMac,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
   return true;
 }
 
@@ -370,12 +402,12 @@ function hasMatchingIcon(button: HTMLButtonElement, iconNames: ReadonlySet<strin
 function isStopButton(button: HTMLButtonElement): boolean {
   const state = (button.getAttribute('data-state') ?? '').toLowerCase();
   if (
-    state === 'running'
-    || state === 'generating'
-    || button.getAttribute('data-running') === 'true'
-    || button.getAttribute('data-generating') === 'true'
-    || button.getAttribute('data-stop') === 'true'
-    || button.getAttribute('aria-busy') === 'true'
+    state === 'running' ||
+    state === 'generating' ||
+    button.getAttribute('data-running') === 'true' ||
+    button.getAttribute('data-generating') === 'true' ||
+    button.getAttribute('data-stop') === 'true' ||
+    button.getAttribute('aria-busy') === 'true'
   ) {
     return true;
   }

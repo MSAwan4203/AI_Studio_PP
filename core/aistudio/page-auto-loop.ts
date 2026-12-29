@@ -51,8 +51,7 @@ export function parseAiStudioToolCalls(
   const seen = new Set<string>();
 
   const tagRegex = /<tool_call\s+name="([^"]+)"\s*>([\s\S]*?)<\/tool_call>/gi;
-  let match: RegExpExecArray | null;
-  while ((match = tagRegex.exec(text)) !== null) {
+  for (let match = tagRegex.exec(text); match !== null; match = tagRegex.exec(text)) {
     const raw = match[0];
     const name = match[1]?.trim() ?? '';
     const body = match[2]?.trim() ?? '';
@@ -95,7 +94,9 @@ export function isToolReadOnlyForAutoLoop(
   descriptors: readonly ToolDescriptor[],
 ): boolean {
   if (READ_ONLY_TOOL_NAMES.has(call.name)) return true;
-  const descriptor = descriptors.find((item) => item.name === call.name || item.invocationName === call.name);
+  const descriptor = descriptors.find(
+    (item) => item.name === call.name || item.invocationName === call.name,
+  );
   if (!descriptor) return false;
   return descriptor.execution?.risk === 'low';
 }
@@ -103,13 +104,15 @@ export function isToolReadOnlyForAutoLoop(
 export function formatToolResultsForAiStudio(
   entries: ReadonlyArray<{ call: ToolCall; result: ToolResult }>,
 ): string {
-  return entries
-    .map(({ call, result }) => {
-      const status = result.ok ? 'ok' : 'error';
-      const body = (result.detail || result.summary || '').trim();
-      return `<tool_result name="${call.name}" status="${status}">\n${body}\n</tool_result>`;
-    })
-    .join('\n\n') + '\n';
+  return (
+    entries
+      .map(({ call, result }) => {
+        const status = result.ok ? 'ok' : 'error';
+        const body = (result.detail || result.summary || '').trim();
+        return `<tool_result name="${call.name}" status="${status}">\n${body}\n</tool_result>`;
+      })
+      .join('\n\n') + '\n'
+  );
 }
 
 export class AiStudioPageAutoLoop {
@@ -129,7 +132,12 @@ export class AiStudioPageAutoLoop {
 
   constructor(
     callbacks: AutoLoopCallbacks,
-    options: { root?: ParentNode; maxSteps?: number; settleMs?: number; locale?: SupportedLocale } = {},
+    options: {
+      root?: ParentNode;
+      maxSteps?: number;
+      settleMs?: number;
+      locale?: SupportedLocale;
+    } = {},
   ) {
     this.callbacks = callbacks;
     this.root = options.root ?? document;
@@ -181,7 +189,10 @@ export class AiStudioPageAutoLoop {
     const promptInput = findAiStudioPromptInput(this.root);
     if (!promptInput) {
       this.setStatus('error', this.translator.t('content.aiStudio.autoLoop.promptInputNotFound'));
-      this.callbacks.onNotify(this.translator.t('content.aiStudio.autoLoop.promptInputNotFoundNotify'), 'error');
+      this.callbacks.onNotify(
+        this.translator.t('content.aiStudio.autoLoop.promptInputNotFoundNotify'),
+        'error',
+      );
       return false;
     }
 
@@ -203,7 +214,9 @@ export class AiStudioPageAutoLoop {
       );
       if (this.stepsUsed >= this.maxSteps) {
         this.callbacks.onNotify(
-          this.translator.t('content.aiStudio.autoLoop.pausedAfterStepsNotify', { max: this.maxSteps }),
+          this.translator.t('content.aiStudio.autoLoop.pausedAfterStepsNotify', {
+            max: this.maxSteps,
+          }),
           'info',
         );
       }
@@ -211,14 +224,20 @@ export class AiStudioPageAutoLoop {
     }
 
     this.setStatus('watching', this.translator.t('content.aiStudio.autoLoop.insertedClickRun'));
-    this.callbacks.onNotify(this.translator.t('content.aiStudio.autoLoop.insertedClickRunNotify'), 'info');
+    this.callbacks.onNotify(
+      this.translator.t('content.aiStudio.autoLoop.insertedClickRunNotify'),
+      'info',
+    );
     return false;
   }
 
   async runScanNow(): Promise<void> {
     if (!this.enabled || this.busy) return;
     if (this.stepsUsed >= this.maxSteps) {
-      this.setStatus('paused-limit', this.translator.t('content.aiStudio.autoLoop.pausedSafetyCap', { max: this.maxSteps }));
+      this.setStatus(
+        'paused-limit',
+        this.translator.t('content.aiStudio.autoLoop.pausedSafetyCap', { max: this.maxSteps }),
+      );
       return;
     }
     if (isAiStudioGenerating(this.root)) {
@@ -241,16 +260,24 @@ export class AiStudioPageAutoLoop {
 
     if (needsApproval) {
       const toolNames = calls.map((c) => c.name).join(', ');
-      this.setStatus('awaiting-approval', this.translator.t('content.aiStudio.autoLoop.waitingApproval', { count: calls.length }));
+      this.setStatus(
+        'awaiting-approval',
+        this.translator.t('content.aiStudio.autoLoop.waitingApproval', { count: calls.length }),
+      );
       this.callbacks.onPendingApproval(calls);
-      this.callbacks.onNotify(this.translator.t('content.aiStudio.autoLoop.approvalNeededNotify', { tools: toolNames }), 'info');
+      this.callbacks.onNotify(
+        this.translator.t('content.aiStudio.autoLoop.approvalNeededNotify', { tools: toolNames }),
+        'info',
+      );
       return;
     }
 
     this.busy = true;
     this.setStatus(
       'running-tool',
-      this.translator.t('content.aiStudio.autoLoop.runningTools', { tools: calls.map((c) => c.name).join(', ') }),
+      this.translator.t('content.aiStudio.autoLoop.runningTools', {
+        tools: calls.map((c) => c.name).join(', '),
+      }),
     );
     try {
       const completed: Array<{ call: ToolCall; result: ToolResult }> = [];
@@ -263,7 +290,10 @@ export class AiStudioPageAutoLoop {
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       this.setStatus('error', msg);
-      this.callbacks.onNotify(this.translator.t('content.aiStudio.autoLoop.toolErrorNotify', { message: msg }), 'error');
+      this.callbacks.onNotify(
+        this.translator.t('content.aiStudio.autoLoop.toolErrorNotify', { message: msg }),
+        'error',
+      );
     } finally {
       this.busy = false;
     }

@@ -69,7 +69,8 @@ export class AiStudioContextBar {
     host.style.right = '20px';
     host.style.bottom = '18px';
     host.style.zIndex = '2147483640';
-    host.style.fontFamily = "'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    host.style.fontFamily =
+      "'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 
     const shadow = host.attachShadow({ mode: 'open' });
     this.host = host;
@@ -189,16 +190,20 @@ export class AiStudioContextBar {
     if (!this.collapsed) {
       const enabledSkillCount = this.state.skills.filter((item) => item.enabled !== false).length;
       const backend = this.state.backendStatus;
-      const backendLabel = backend?.ok && backend.authorized
-        ? (backend.geminiApiKeyConfigured ? t('content.aiStudio.bar.backendReady') : t('content.aiStudio.bar.keylessReady'))
-        : backend?.reachable
-          ? t('content.aiStudio.bar.unpaired')
-          : t('content.aiStudio.bar.backendOffline');
-      const backendTone = backend?.ok && backend.authorized
-        ? 'ais-status-ok'
-        : backend?.reachable
-          ? 'ais-status-warn'
-          : 'ais-status-muted';
+      const backendLabel =
+        backend?.ok && backend.authorized
+          ? backend.geminiApiKeyConfigured
+            ? t('content.aiStudio.bar.backendReady')
+            : t('content.aiStudio.bar.keylessReady')
+          : backend?.reachable
+            ? t('content.aiStudio.bar.unpaired')
+            : t('content.aiStudio.bar.backendOffline');
+      const backendTone =
+        backend?.ok && backend.authorized
+          ? 'ais-status-ok'
+          : backend?.reachable
+            ? 'ais-status-warn'
+            : 'ais-status-muted';
 
       const sep1 = createSep();
       const counts = document.createElement('span');
@@ -226,22 +231,24 @@ export class AiStudioContextBar {
       if (this.state.autoLoop.enabled) {
         const sep3 = createSep();
         const loopText = document.createElement('span');
-        loopText.className = this.state.autoLoop.status === 'awaiting-approval'
-          ? 'ais-loop-status ais-status-warn'
-          : this.state.autoLoop.status === 'error'
-            ? 'ais-loop-status ais-status-err'
-            : 'ais-loop-status ais-status-ok';
-        loopText.textContent = this.state.autoLoop.status === 'awaiting-approval'
-          ? t('content.aiStudio.bar.loopApprovalNeeded')
-          : this.state.autoLoop.status === 'paused-limit'
-            ? t('content.aiStudio.bar.loopPaused', {
-              used: this.state.autoLoop.stepsUsed,
-              max: this.state.autoLoop.maxSteps,
-            })
-            : t('content.aiStudio.bar.loopProgress', {
-              used: this.state.autoLoop.stepsUsed,
-              max: this.state.autoLoop.maxSteps,
-            });
+        loopText.className =
+          this.state.autoLoop.status === 'awaiting-approval'
+            ? 'ais-loop-status ais-status-warn'
+            : this.state.autoLoop.status === 'error'
+              ? 'ais-loop-status ais-status-err'
+              : 'ais-loop-status ais-status-ok';
+        loopText.textContent =
+          this.state.autoLoop.status === 'awaiting-approval'
+            ? t('content.aiStudio.bar.loopApprovalNeeded')
+            : this.state.autoLoop.status === 'paused-limit'
+              ? t('content.aiStudio.bar.loopPaused', {
+                  used: this.state.autoLoop.stepsUsed,
+                  max: this.state.autoLoop.maxSteps,
+                })
+              : t('content.aiStudio.bar.loopProgress', {
+                  used: this.state.autoLoop.stepsUsed,
+                  max: this.state.autoLoop.maxSteps,
+                });
         left.append(sep3, loopText);
       }
     }
@@ -251,7 +258,9 @@ export class AiStudioContextBar {
 
     if (!this.collapsed) {
       const injectBtn = createButton(
-        this.state.contextSynced ? t('content.aiStudio.bar.contextSynced') : t('content.aiStudio.bar.injectContext'),
+        this.state.contextSynced
+          ? t('content.aiStudio.bar.contextSynced')
+          : t('content.aiStudio.bar.injectContext'),
         `ais-btn ${this.state.contextSynced ? 'ais-btn-secondary' : 'ais-btn-primary'}`,
         async () => {
           if (this.busyAction) return;
@@ -272,7 +281,9 @@ export class AiStudioContextBar {
         : t('content.aiStudio.bar.injectContextManualTitle');
 
       const autoLoopBtn = createButton(
-        this.state.autoLoop.enabled ? t('content.aiStudio.bar.autoOn') : t('content.aiStudio.bar.autoOff'),
+        this.state.autoLoop.enabled
+          ? t('content.aiStudio.bar.autoOn')
+          : t('content.aiStudio.bar.autoOff'),
         `ais-btn ${this.state.autoLoop.enabled ? 'ais-btn-active' : 'ais-btn-secondary'}`,
         () => {
           const next = !this.state.autoLoop.enabled;
@@ -299,7 +310,9 @@ export class AiStudioContextBar {
 
       const pendingCount = this.toolCards.filter((c) => c.status === 'pending').length;
       const toolsBtn = createButton(
-        pendingCount > 0 ? t('content.aiStudio.bar.toolsWithCount', { count: pendingCount }) : t('content.aiStudio.bar.tools'),
+        pendingCount > 0
+          ? t('content.aiStudio.bar.toolsWithCount', { count: pendingCount })
+          : t('content.aiStudio.bar.tools'),
         `ais-btn ${this.activeDrawer === 'tools' || pendingCount > 0 ? 'ais-btn-active' : 'ais-btn-secondary'}`,
         () => {
           if (this.activeDrawer === 'tools') {
@@ -324,10 +337,12 @@ export class AiStudioContextBar {
       actions.append(injectBtn, autoLoopBtn, skillsBtn, toolsBtn, memoryBtn);
 
       if (this.state.autoLoop.status === 'paused-limit') {
-        actions.appendChild(createButton(t('content.aiStudio.bar.resetLoop'), 'ais-btn ais-btn-secondary', () => {
-          this.callbacks.onResetAutoLoopSteps();
-          this.showToast(this.translator.t('content.aiStudio.bar.resetLoopToast'), 'info');
-        }));
+        actions.appendChild(
+          createButton(t('content.aiStudio.bar.resetLoop'), 'ais-btn ais-btn-secondary', () => {
+            this.callbacks.onResetAutoLoopSteps();
+            this.showToast(this.translator.t('content.aiStudio.bar.resetLoopToast'), 'info');
+          }),
+        );
       }
     }
 
@@ -392,10 +407,11 @@ export class AiStudioContextBar {
     const query = this.skillFilter.trim().toLowerCase();
     const enabledSkills = this.state.skills.filter((item) => item.enabled !== false);
     const matching = query
-      ? enabledSkills.filter((item) => (
-        item.name.toLowerCase().includes(query)
-        || (item.description ?? '').toLowerCase().includes(query)
-      ))
+      ? enabledSkills.filter(
+          (item) =>
+            item.name.toLowerCase().includes(query) ||
+            (item.description ?? '').toLowerCase().includes(query),
+        )
       : enabledSkills;
 
     const list = document.createElement('div');
@@ -404,9 +420,10 @@ export class AiStudioContextBar {
     if (matching.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'ais-empty';
-      empty.textContent = enabledSkills.length === 0
-        ? t('content.aiStudio.skillsDrawer.emptyNoSkills')
-        : t('content.aiStudio.skillsDrawer.emptyNoMatches');
+      empty.textContent =
+        enabledSkills.length === 0
+          ? t('content.aiStudio.skillsDrawer.emptyNoSkills')
+          : t('content.aiStudio.skillsDrawer.emptyNoMatches');
       list.appendChild(empty);
     } else {
       for (const skill of matching.slice(0, 20)) {
@@ -420,7 +437,8 @@ export class AiStudioContextBar {
 
         const descEl = document.createElement('div');
         descEl.className = 'ais-item-sub';
-        descEl.textContent = skill.description || t('content.aiStudio.skillsDrawer.defaultDescription');
+        descEl.textContent =
+          skill.description || t('content.aiStudio.skillsDrawer.defaultDescription');
 
         row.append(nameEl, descEl);
         row.addEventListener('click', () => {
@@ -479,19 +497,23 @@ export class AiStudioContextBar {
       select.appendChild(opt);
     }
 
-    const saveBtn = createButton(t('content.aiStudio.memoryDrawer.save'), 'ais-btn ais-btn-primary', async () => {
-      const content = textarea.value.trim();
-      if (!content) {
-        this.showToast(this.translator.t('content.aiStudio.memoryDrawer.emptyError'), 'error');
-        return;
-      }
-      const res = await this.callbacks.onSaveQuickMemory(content, select.value);
-      this.showToast(res.message, res.ok ? 'success' : 'error');
-      if (res.ok) {
-        this.activeDrawer = 'none';
-        this.render();
-      }
-    });
+    const saveBtn = createButton(
+      t('content.aiStudio.memoryDrawer.save'),
+      'ais-btn ais-btn-primary',
+      async () => {
+        const content = textarea.value.trim();
+        if (!content) {
+          this.showToast(this.translator.t('content.aiStudio.memoryDrawer.emptyError'), 'error');
+          return;
+        }
+        const res = await this.callbacks.onSaveQuickMemory(content, select.value);
+        this.showToast(res.message, res.ok ? 'success' : 'error');
+        if (res.ok) {
+          this.activeDrawer = 'none';
+          this.render();
+        }
+      },
+    );
 
     row.append(select, saveBtn);
     wrap.append(textarea, row);
@@ -511,16 +533,20 @@ export class AiStudioContextBar {
 
     const rightBtns = document.createElement('div');
     rightBtns.className = 'ais-actions';
-    const rescanBtn = createButton(t('content.aiStudio.toolsDrawer.scanPage'), 'ais-btn ais-btn-secondary', () => {
-      const found = this.scanToolsFromPage();
-      this.showToast(
-        found > 0
-          ? this.translator.t('content.aiStudio.toolsDrawer.detectedCallsToast', { count: found })
-          : this.translator.t('content.aiStudio.toolsDrawer.noCallsToast'),
-        'info',
-      );
-      this.render();
-    });
+    const rescanBtn = createButton(
+      t('content.aiStudio.toolsDrawer.scanPage'),
+      'ais-btn ais-btn-secondary',
+      () => {
+        const found = this.scanToolsFromPage();
+        this.showToast(
+          found > 0
+            ? this.translator.t('content.aiStudio.toolsDrawer.detectedCallsToast', { count: found })
+            : this.translator.t('content.aiStudio.toolsDrawer.noCallsToast'),
+          'info',
+        );
+        this.render();
+      },
+    );
     const close = createButton(t('content.aiStudio.common.close'), 'ais-btn ais-btn-ghost', () => {
       this.activeDrawer = 'none';
       this.render();
@@ -533,9 +559,9 @@ export class AiStudioContextBar {
     loopNote.className = 'ais-note';
     loopNote.textContent = this.state.autoLoop.enabled
       ? t('content.aiStudio.toolsDrawer.loopActiveNote', {
-        used: this.state.autoLoop.stepsUsed,
-        max: this.state.autoLoop.maxSteps,
-      })
+          used: this.state.autoLoop.stepsUsed,
+          max: this.state.autoLoop.maxSteps,
+        })
       : t('content.aiStudio.toolsDrawer.loopInactiveNote');
     wrap.appendChild(loopNote);
 
@@ -559,13 +585,14 @@ export class AiStudioContextBar {
         nameEl.textContent = card.call.name;
         const statusEl = document.createElement('span');
         statusEl.className = `ais-tool-status ais-tool-status-${card.status}`;
-        statusEl.textContent = card.status === 'pending'
-          ? t('content.aiStudio.toolsDrawer.status.pending')
-          : card.status === 'running'
-            ? t('content.aiStudio.toolsDrawer.status.running')
-            : card.status === 'done'
-              ? t('content.aiStudio.toolsDrawer.status.done')
-              : t('content.aiStudio.toolsDrawer.status.error');
+        statusEl.textContent =
+          card.status === 'pending'
+            ? t('content.aiStudio.toolsDrawer.status.pending')
+            : card.status === 'running'
+              ? t('content.aiStudio.toolsDrawer.status.running')
+              : card.status === 'done'
+                ? t('content.aiStudio.toolsDrawer.status.done')
+                : t('content.aiStudio.toolsDrawer.status.error');
         top.append(nameEl, statusEl);
         cardEl.appendChild(top);
 
@@ -588,41 +615,60 @@ export class AiStudioContextBar {
           const runLabel = this.state.autoLoop.enabled
             ? t('content.aiStudio.toolsDrawer.approveAndSendBack')
             : t('content.aiStudio.toolsDrawer.approveAndRun');
-          btnRow.appendChild(createButton(runLabel, 'ais-btn ais-btn-primary', async () => {
-            card.status = 'running';
-            this.render();
-            try {
-              const result = await this.callbacks.onExecuteToolCall(card.call);
-              card.result = result;
-              card.status = result.ok ? 'done' : 'error';
-              if (this.state.autoLoop.enabled) {
-                await this.callbacks.onApproveAndContinueAutoLoop(card.call, result);
+          btnRow.appendChild(
+            createButton(runLabel, 'ais-btn ais-btn-primary', async () => {
+              card.status = 'running';
+              this.render();
+              try {
+                const result = await this.callbacks.onExecuteToolCall(card.call);
+                card.result = result;
+                card.status = result.ok ? 'done' : 'error';
+                if (this.state.autoLoop.enabled) {
+                  await this.callbacks.onApproveAndContinueAutoLoop(card.call, result);
+                }
+              } catch (error) {
+                card.result = {
+                  ok: false,
+                  summary: this.translator.t('content.aiStudio.errors.toolExecutionFailed'),
+                  detail: error instanceof Error ? error.message : String(error),
+                };
+                card.status = 'error';
               }
-            } catch (error) {
-              card.result = {
-                ok: false,
-                summary: this.translator.t('content.aiStudio.errors.toolExecutionFailed'),
-                detail: error instanceof Error ? error.message : String(error),
-              };
-              card.status = 'error';
-            }
-            this.render();
-          }));
-          btnRow.appendChild(createButton(t('content.aiStudio.toolsDrawer.dismiss'), 'ais-btn ais-btn-ghost', () => {
-            this.toolCards = this.toolCards.filter((item) => item.id !== card.id);
-            this.render();
-          }));
+              this.render();
+            }),
+          );
+          btnRow.appendChild(
+            createButton(t('content.aiStudio.toolsDrawer.dismiss'), 'ais-btn ais-btn-ghost', () => {
+              this.toolCards = this.toolCards.filter((item) => item.id !== card.id);
+              this.render();
+            }),
+          );
         } else if (card.result) {
-          btnRow.appendChild(createButton(t('content.aiStudio.toolsDrawer.insertIntoAiStudio'), 'ais-btn ais-btn-primary', () => {
-            const res = this.callbacks.onInsertToolResult(card.call, card.result!);
-            this.showToast(res.message, res.ok ? 'success' : 'error');
-          }));
-          btnRow.appendChild(createButton(t('content.aiStudio.toolsDrawer.copyOutput'), 'ais-btn ais-btn-secondary', () => {
-            const text = card.result?.detail || card.result?.summary || '';
-            void navigator.clipboard.writeText(text).then(() => {
-              this.showToast(this.translator.t('content.aiStudio.toolsDrawer.copiedOutputToast'), 'success');
-            });
-          }));
+          btnRow.appendChild(
+            createButton(
+              t('content.aiStudio.toolsDrawer.insertIntoAiStudio'),
+              'ais-btn ais-btn-primary',
+              () => {
+                const res = this.callbacks.onInsertToolResult(card.call, card.result!);
+                this.showToast(res.message, res.ok ? 'success' : 'error');
+              },
+            ),
+          );
+          btnRow.appendChild(
+            createButton(
+              t('content.aiStudio.toolsDrawer.copyOutput'),
+              'ais-btn ais-btn-secondary',
+              () => {
+                const text = card.result?.detail || card.result?.summary || '';
+                void navigator.clipboard.writeText(text).then(() => {
+                  this.showToast(
+                    this.translator.t('content.aiStudio.toolsDrawer.copiedOutputToast'),
+                    'success',
+                  );
+                });
+              },
+            ),
+          );
         }
 
         cardEl.appendChild(btnRow);

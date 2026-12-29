@@ -12,7 +12,16 @@ const AutomationPage = lazy(() => import('./AutomationPage'));
 
 type CapabilitiesSubTab = 'skill' | 'mcp' | 'tools' | 'browser' | 'preset' | 'automation';
 
-const SUB_TABS: { key: CapabilitiesSubTab; labelKey: 'sidepanel.capabilitiesPage.tabs.skill' | 'sidepanel.capabilitiesPage.tabs.mcp' | 'sidepanel.capabilitiesPage.tabs.tools' | 'sidepanel.capabilitiesPage.tabs.browser' | 'sidepanel.capabilitiesPage.tabs.preset' | 'sidepanel.capabilitiesPage.tabs.automation' }[] = [
+const SUB_TABS: {
+  key: CapabilitiesSubTab;
+  labelKey:
+    | 'sidepanel.capabilitiesPage.tabs.skill'
+    | 'sidepanel.capabilitiesPage.tabs.mcp'
+    | 'sidepanel.capabilitiesPage.tabs.tools'
+    | 'sidepanel.capabilitiesPage.tabs.browser'
+    | 'sidepanel.capabilitiesPage.tabs.preset'
+    | 'sidepanel.capabilitiesPage.tabs.automation';
+}[] = [
   { key: 'skill', labelKey: 'sidepanel.capabilitiesPage.tabs.skill' },
   { key: 'mcp', labelKey: 'sidepanel.capabilitiesPage.tabs.mcp' },
   { key: 'tools', labelKey: 'sidepanel.capabilitiesPage.tabs.tools' },

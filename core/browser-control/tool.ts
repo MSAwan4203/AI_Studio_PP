@@ -18,10 +18,13 @@ export {
   type BrowserControlToolName,
 } from './types';
 
-const COPY_KEYS: Record<BrowserControlToolName, {
-  title: LocaleMessageKey;
-  description: LocaleMessageKey;
-}> = {
+const COPY_KEYS: Record<
+  BrowserControlToolName,
+  {
+    title: LocaleMessageKey;
+    description: LocaleMessageKey;
+  }
+> = {
   browser_navigate: {
     title: 'tool.browser.navigateTitle',
     description: 'tool.browser.navigateDescription',
@@ -109,9 +112,7 @@ export function createBrowserControlToolProviderIdentity(
   };
 }
 
-export function createBrowserControlToolDescriptors(
-  locale: SupportedLocale,
-): ToolDescriptor[] {
+export function createBrowserControlToolDescriptors(locale: SupportedLocale): ToolDescriptor[] {
   const provider = createBrowserControlToolProviderIdentity(locale);
   return BROWSER_CONTROL_TOOL_NAMES.map((name) => ({
     id: `local:${BROWSER_CONTROL_PROVIDER.id}:${name}`,
@@ -132,7 +133,8 @@ export function createBrowserControlToolDescriptors(
     },
     annotations: {
       requires: 'chrome.debugger,tabs',
-      output: 'Text Accessibility Tree snapshot; tab group names are included only when the browser exposes them.',
+      output:
+        'Text Accessibility Tree snapshot; tab group names are included only when the browser exposes them.',
     },
   }));
 }
@@ -188,66 +190,100 @@ export async function executeBrowserControlToolCall(
 function schemaForTool(name: BrowserControlToolName): ToolDescriptor['inputSchema'] {
   switch (name) {
     case 'browser_navigate':
-      return objectSchema({
-        url: { type: 'string', description: 'Absolute http(s) or file URL.' },
-        newTab: {
-          type: 'boolean',
-          default: true,
-          description: 'Open in a new tab by default. Set false only when intentionally replacing the current controlled tab.',
+      return objectSchema(
+        {
+          url: { type: 'string', description: 'Absolute http(s) or file URL.' },
+          newTab: {
+            type: 'boolean',
+            default: true,
+            description:
+              'Open in a new tab by default. Set false only when intentionally replacing the current controlled tab.',
+          },
         },
-      }, ['url']);
+        ['url'],
+      );
     case 'browser_select_tab':
-      return objectSchema({
-        tabId: { type: 'integer', description: 'Chrome tab id from browser_list_tabs.' },
-      }, ['tabId']);
+      return objectSchema(
+        {
+          tabId: { type: 'integer', description: 'Chrome tab id from browser_list_tabs.' },
+        },
+        ['tabId'],
+      );
     case 'browser_close_tab':
       return objectSchema({
-        tabId: { type: 'integer', description: 'Optional Chrome tab id. Defaults to current target.' },
+        tabId: {
+          type: 'integer',
+          description: 'Optional Chrome tab id. Defaults to current target.',
+        },
       });
     case 'browser_click':
     case 'browser_hover':
       return objectSchema({
         uid: { type: 'string', description: 'Element id from browser_snapshot, e.g. e12.' },
-        selector: { type: 'string', description: 'CSS selector alternative when uid is unavailable.' },
+        selector: {
+          type: 'string',
+          description: 'CSS selector alternative when uid is unavailable.',
+        },
         button: { type: 'string', description: 'Mouse button: left, middle, or right.' },
         clickCount: { type: 'integer', description: 'Click count, usually 1.' },
       });
     case 'browser_fill':
-      return objectSchema({
-        uid: { type: 'string', description: 'Element id from browser_snapshot.' },
-        selector: { type: 'string', description: 'CSS selector alternative.' },
-        value: { type: 'string', description: 'Value to place in the field.' },
-      }, ['value']);
-    case 'browser_fill_form':
-      return objectSchema({
-        fields: {
-          type: 'array',
-          description: 'Array of { uid? or selector?, value } field updates.',
+      return objectSchema(
+        {
+          uid: { type: 'string', description: 'Element id from browser_snapshot.' },
+          selector: { type: 'string', description: 'CSS selector alternative.' },
+          value: { type: 'string', description: 'Value to place in the field.' },
         },
-      }, ['fields']);
+        ['value'],
+      );
+    case 'browser_fill_form':
+      return objectSchema(
+        {
+          fields: {
+            type: 'array',
+            description: 'Array of { uid? or selector?, value } field updates.',
+          },
+        },
+        ['fields'],
+      );
     case 'browser_key':
-      return objectSchema({
-        uid: { type: 'string', description: 'Optional element id to focus first.' },
-        selector: { type: 'string', description: 'Optional CSS selector to focus first.' },
-        key: { type: 'string', description: 'Key name such as Enter, Escape, Tab, ArrowDown, or a character.' },
-      }, ['key']);
+      return objectSchema(
+        {
+          uid: { type: 'string', description: 'Optional element id to focus first.' },
+          selector: { type: 'string', description: 'Optional CSS selector to focus first.' },
+          key: {
+            type: 'string',
+            description: 'Key name such as Enter, Escape, Tab, ArrowDown, or a character.',
+          },
+        },
+        ['key'],
+      );
     case 'browser_type':
-      return objectSchema({
-        uid: { type: 'string', description: 'Optional element id to focus first.' },
-        selector: { type: 'string', description: 'Optional CSS selector to focus first.' },
-        text: { type: 'string', description: 'Text to insert.' },
-      }, ['text']);
+      return objectSchema(
+        {
+          uid: { type: 'string', description: 'Optional element id to focus first.' },
+          selector: { type: 'string', description: 'Optional CSS selector to focus first.' },
+          text: { type: 'string', description: 'Text to insert.' },
+        },
+        ['text'],
+      );
     case 'browser_attach_file':
-      return objectSchema({
-        uid: { type: 'string', description: 'File input id from browser_snapshot.' },
-        selector: { type: 'string', description: 'CSS selector for a file input.' },
-        files: { type: 'array', description: 'Absolute local file paths.' },
-      }, ['files']);
+      return objectSchema(
+        {
+          uid: { type: 'string', description: 'File input id from browser_snapshot.' },
+          selector: { type: 'string', description: 'CSS selector for a file input.' },
+          files: { type: 'array', description: 'Absolute local file paths.' },
+        },
+        ['files'],
+      );
     case 'browser_wait_for':
       return objectSchema({
         selector: { type: 'string', description: 'Wait until this selector exists.' },
         text: { type: 'string', description: 'Wait until page text includes this value.' },
-        expression: { type: 'string', description: 'Wait until this JavaScript expression is truthy.' },
+        expression: {
+          type: 'string',
+          description: 'Wait until this JavaScript expression is truthy.',
+        },
         timeoutMs: { type: 'integer', description: 'Timeout in milliseconds.' },
       });
     case 'browser_handle_dialog':
@@ -283,7 +319,11 @@ function objectSchema(
 }
 
 function riskForTool(name: BrowserControlToolName): ToolDescriptor['execution']['risk'] {
-  if (name === 'browser_evaluate_script' || name === 'browser_close_tab' || name === 'browser_attach_file') {
+  if (
+    name === 'browser_evaluate_script' ||
+    name === 'browser_close_tab' ||
+    name === 'browser_attach_file'
+  ) {
     return 'high';
   }
   if (

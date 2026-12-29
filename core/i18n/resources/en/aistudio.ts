@@ -20,13 +20,16 @@ export const aiStudio = {
     loopProgress: 'Loop {used}/{max}',
     contextSynced: 'Context Synced',
     injectContext: 'Inject Context',
-    injectContextAutoTitle: 'Auto-Inject is ON (syncs System Instructions automatically). Click to force-inject now.',
+    injectContextAutoTitle:
+      'Auto-Inject is ON (syncs System Instructions automatically). Click to force-inject now.',
     injectContextManualTitle: 'Inject your Memories, Preset, Skills, and Tools into AI Studio.',
     autoOn: 'Auto: On',
     autoOff: 'Auto: Off',
-    autoModeOnToast: 'Zero-Click Auto Mode ON — context sync, read-only MCP tools, auto-memory & skills active',
+    autoModeOnToast:
+      'Zero-Click Auto Mode ON — context sync, read-only MCP tools, auto-memory & skills active',
     autoModePausedToast: 'Auto Mode paused',
-    autoModeTitle: 'Automatically sync context and run read-only local/MCP tools, auto-memory, and skill creation for any model in AI Studio',
+    autoModeTitle:
+      'Automatically sync context and run read-only local/MCP tools, auto-memory, and skill creation for any model in AI Studio',
     skills: 'Skills',
     tools: 'Tools',
     toolsWithCount: 'Tools ({count})',
@@ -60,9 +63,12 @@ export const aiStudio = {
     scanPage: 'Scan Page',
     detectedCallsToast: 'Detected {count} tool call(s) in latest AI Studio turn',
     noCallsToast: 'No tool calls detected in latest turn',
-    loopActiveNote: 'Auto-Loop is active ({used}/{max} steps). Read-only tools run and reply automatically; file writes and shell commands pause here for approval.',
-    loopInactiveNote: 'Click Inject Context first so AI Studio knows your tools, then turn on Auto-Loop to run tools locally with zero Gemini API key.',
-    empty: 'No tool calls detected yet. When AI Studio emits a tool call, it appears here for execution or approval.',
+    loopActiveNote:
+      'Auto-Loop is active ({used}/{max} steps). Read-only tools run and reply automatically; file writes and shell commands pause here for approval.',
+    loopInactiveNote:
+      'Click Inject Context first so AI Studio knows your tools, then turn on Auto-Loop to run tools locally with zero Gemini API key.',
+    empty:
+      'No tool calls detected yet. When AI Studio emits a tool call, it appears here for execution or approval.',
     status: {
       pending: 'Awaiting approval',
       running: 'Running...',
@@ -84,7 +90,8 @@ export const aiStudio = {
     promptInputNotFoundNotify: 'Could not find AI Studio prompt input to send tool results.',
     sendingResult: 'Sending tool result back to AI Studio',
     sentResult: 'Sent tool result ({used}/{max})',
-    pausedAfterStepsNotify: 'Auto-Loop paused after {max} autonomous steps. Click Reset to continue.',
+    pausedAfterStepsNotify:
+      'Auto-Loop paused after {max} autonomous steps. Click Reset to continue.',
     insertedClickRun: 'Inserted tool result — click Run in AI Studio',
     insertedClickRunNotify: 'Inserted tool result into AI Studio prompt. Click Run to continue.',
     pausedSafetyCap: 'Paused at {max}-step safety cap',
@@ -101,7 +108,8 @@ export const aiStudio = {
     savedReusableSkill: 'Saved reusable skill',
     injectedSystemInstructions: 'Injected {count} chars into System Instructions',
     systemInstructionsUpToDate: 'System Instructions already up to date',
-    prependedPrompt: 'Prepended {count} chars into Prompt (open System Instructions to inject there)',
+    prependedPrompt:
+      'Prepended {count} chars into Prompt (open System Instructions to inject there)',
     insertedSkill: 'Inserted skill "/{name}"',
     savedMemory: 'Saved memory to local library',
     insertedToolResult: 'Inserted {name} result into AI Studio',
@@ -109,7 +117,8 @@ export const aiStudio = {
   errors: {
     localBackendOffline: 'Local backend offline',
     noActiveContext: 'No active memory, preset, or skill context is configured yet.',
-    inputsNotFound: 'Could not find the AI Studio System Instructions or Prompt input on this page.',
+    inputsNotFound:
+      'Could not find the AI Studio System Instructions or Prompt input on this page.',
     composeContextFailed: 'Failed to compose system context.',
     promptInputNotFound: 'AI Studio prompt input not found.',
     saveMemoryFailed: 'Failed to save memory.',

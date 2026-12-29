@@ -54,11 +54,11 @@ export async function loadThirdPartyOfficeCliSkills(
   return Promise.all(
     [...OFFICECLI_SKILL_ORDER, 'officecli-styles']
       .filter((name) => requested.has(name))
-      .map((name) => (
+      .map((name) =>
         name === 'officecli-styles'
           ? createThirdPartyStyleSkill()
-          : createThirdPartyOfficeCliSkill(name)
-      )),
+          : createThirdPartyOfficeCliSkill(name),
+      ),
   );
 }
 
@@ -82,7 +82,8 @@ async function createThirdPartyStyleSkill(): Promise<Skill> {
   const officialStyleIndex = await getOfficialStyleIndex();
   return {
     name: 'officecli-styles',
-    description: 'OfficeCLI 第三方 PPT 样式库。与 /officecli-pptx、/officecli-pitch-deck 或 /morph-ppt 链式使用以加载完整样式细节。',
+    description:
+      'OfficeCLI 第三方 PPT 样式库。与 /officecli-pptx、/officecli-pitch-deck 或 /morph-ppt 链式使用以加载完整样式细节。',
     instructions: [
       '你正在使用 OfficeCLI 第三方 PPT 样式库。',
       '',
@@ -115,11 +116,7 @@ async function buildOfficialSkillInstructions(
     dependencies.map((dependencyName) => renderDependency(dependencyName)),
   );
   const officialDoc = renderOfficialDoc(doc.name, doc.body);
-  const parts = [
-    renderDeepSeekOfficeCliExecutionGuardrails(),
-    ...dependencyDocs,
-    officialDoc,
-  ];
+  const parts = [renderDeepSeekOfficeCliExecutionGuardrails(), ...dependencyDocs, officialDoc];
 
   if (PPT_STYLE_SKILLS.has(name)) {
     parts.push(renderStyleIndexAppendix(await getOfficialStyleIndex()));
@@ -203,9 +200,7 @@ function getOfficialSkillDoc(name: string): Promise<OfficialSkillDoc> {
 
 function getOfficialStyleIndex(): Promise<string> {
   if (officialStyleIndexPromise) return officialStyleIndexPromise;
-  const promise = bundledSkillAssets
-    .read('officecli', 'styles/INDEX.md')
-    .then((raw) => raw.trim());
+  const promise = bundledSkillAssets.read('officecli', 'styles/INDEX.md').then((raw) => raw.trim());
   officialStyleIndexPromise = promise;
   void promise.catch(() => {
     if (officialStyleIndexPromise === promise) officialStyleIndexPromise = null;

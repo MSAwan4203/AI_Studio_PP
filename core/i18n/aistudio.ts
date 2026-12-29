@@ -111,7 +111,10 @@ export function resolveMessage(
   return resolveMessageIn(aiStudioLocaleResources, localeInput, key, params);
 }
 
-export function resolveMessageArray(localeInput: unknown, key: LocaleArrayKey): ResolvedMessageArray {
+export function resolveMessageArray(
+  localeInput: unknown,
+  key: LocaleArrayKey,
+): ResolvedMessageArray {
   return resolveMessageArrayIn(aiStudioLocaleResources, localeInput, key);
 }
 

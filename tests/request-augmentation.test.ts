@@ -16,7 +16,9 @@ describe('buildPromptAugmentation', () => {
     expect(result.augmented).toContain('Available tool tag names: memory_save');
     expect(result.augmented).toContain('<memory_save>');
     expect(result.augmented).toContain('</memory_save>');
-    expect(result.augmented).toContain('Invalid formats: <invoke name="memory_save">...</invoke>, <tool_call>...</tool_call>');
+    expect(result.augmented).toContain(
+      'Invalid formats: <invoke name="memory_save">...</invoke>, <tool_call>...</tool_call>',
+    );
     expect(result.augmented).not.toContain('## 角色');
   });
 
@@ -37,7 +39,8 @@ describe('buildPromptAugmentation', () => {
     const result = buildPromptAugmentation('where is the Android entry point?', {
       memories: [],
       presetContent: 'You are a repo-aware assistant.',
-      projectContext: '## Project Context\nProject: DeepSeek++\n--- android/MainActivity.kt:1-2 ---',
+      projectContext:
+        '## Project Context\nProject: DeepSeek++\n--- android/MainActivity.kt:1-2 ---',
       locale: 'en',
     });
 
@@ -71,21 +74,23 @@ describe('buildPromptAugmentation', () => {
 
   it('honors prompt controls for memory, system prompt, and forced language', () => {
     const withoutMemory = buildPromptAugmentation('remember nothing here', {
-      memories: [{
-        id: 1,
-        syncId: 'sync-1',
-        scope: 'global',
-        type: 'reference',
-        name: 'Hidden memory',
-        content: 'Do not include me',
-        description: '',
-        tags: [],
-        pinned: false,
-        createdAt: 1,
-        updatedAt: 1,
-        accessCount: 0,
-        lastAccessedAt: 1,
-      }],
+      memories: [
+        {
+          id: 1,
+          syncId: 'sync-1',
+          scope: 'global',
+          type: 'reference',
+          name: 'Hidden memory',
+          content: 'Do not include me',
+          description: '',
+          tags: [],
+          pinned: false,
+          createdAt: 1,
+          updatedAt: 1,
+          accessCount: 0,
+          lastAccessedAt: 1,
+        },
+      ],
       memoryEnabled: false,
       locale: 'en',
     });
@@ -103,21 +108,23 @@ describe('buildPromptAugmentation', () => {
     expect(withoutSystemPrompt.augmented).toContain('plain prompt');
 
     const memoryOnly = buildPromptAugmentation('remember durable facts', {
-      memories: [{
-        id: 2,
-        syncId: 'sync-2',
-        scope: 'global',
-        type: 'reference',
-        name: 'Durable memory',
-        content: 'Inject me without the full system prompt',
-        description: '',
-        tags: [],
-        pinned: false,
-        createdAt: 1,
-        updatedAt: 1,
-        accessCount: 0,
-        lastAccessedAt: 1,
-      }],
+      memories: [
+        {
+          id: 2,
+          syncId: 'sync-2',
+          scope: 'global',
+          type: 'reference',
+          name: 'Durable memory',
+          content: 'Inject me without the full system prompt',
+          description: '',
+          tags: [],
+          pinned: false,
+          createdAt: 1,
+          updatedAt: 1,
+          accessCount: 0,
+          lastAccessedAt: 1,
+        },
+      ],
       systemPromptEnabled: false,
       locale: 'en',
     });

@@ -26,7 +26,8 @@ export const aiStudio = {
     autoOff: '自动：关',
     autoModeOnToast: '零点击自动模式已开启 — 上下文同步、只读 MCP 工具、自动记忆与技能已激活',
     autoModePausedToast: '自动模式已暂停',
-    autoModeTitle: '为 AI Studio 中的任意模型自动同步上下文，并运行只读本地/MCP 工具、自动记忆与技能创建',
+    autoModeTitle:
+      '为 AI Studio 中的任意模型自动同步上下文，并运行只读本地/MCP 工具、自动记忆与技能创建',
     skills: '技能',
     tools: '工具',
     toolsWithCount: '工具 ({count})',
@@ -60,8 +61,10 @@ export const aiStudio = {
     scanPage: '扫描页面',
     detectedCallsToast: '在最新一轮 AI Studio 回复中检测到 {count} 个工具调用',
     noCallsToast: '最新回复中未检测到工具调用',
-    loopActiveNote: '自动循环已启用（{used}/{max} 步）。只读工具会自动运行并回传结果；文件写入和 Shell 命令会在此暂停等待审批。',
-    loopInactiveNote: '请先点击“注入上下文”让 AI Studio 了解你的工具，再开启自动循环，即可零 Gemini API 密钥运行本地工具。',
+    loopActiveNote:
+      '自动循环已启用（{used}/{max} 步）。只读工具会自动运行并回传结果；文件写入和 Shell 命令会在此暂停等待审批。',
+    loopInactiveNote:
+      '请先点击“注入上下文”让 AI Studio 了解你的工具，再开启自动循环，即可零 Gemini API 密钥运行本地工具。',
     empty: '暂未检测到工具调用。当 AI Studio 发出工具调用时，会显示在这里供执行或审批。',
     status: {
       pending: '等待审批',

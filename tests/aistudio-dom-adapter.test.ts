@@ -18,10 +18,7 @@ import {
   type AiStudioBarCallbacks,
   type AiStudioBarState,
 } from '../core/aistudio/context-bar';
-import {
-  AiStudioPageAutoLoop,
-  parseAiStudioToolCalls,
-} from '../core/aistudio/page-auto-loop';
+import { AiStudioPageAutoLoop, parseAiStudioToolCalls } from '../core/aistudio/page-auto-loop';
 import { executeSkillCreatorToolCall } from '../core/skill/creator-tool';
 import type { ToolDescriptor } from '../core/types';
 
@@ -30,7 +27,9 @@ describe('Google AI Studio DOM Adapter', () => {
     expect(isAiStudioUrl('https://aistudio.google.com/prompts/new_chat')).toBe(true);
     expect(isAiStudioUrl('https://chat.deepseek.com/a/chat/s/123')).toBe(false);
     expect(readAiStudioSessionId('https://aistudio.google.com/prompts/abc-123')).toBe('abc-123');
-    expect(readAiStudioSessionId('https://aistudio.google.com/app/prompts/xyz-789')).toBe('xyz-789');
+    expect(readAiStudioSessionId('https://aistudio.google.com/app/prompts/xyz-789')).toBe(
+      'xyz-789',
+    );
   });
 
   it('finds prompt textarea and dispatches Angular-compatible input events', () => {
@@ -84,10 +83,14 @@ describe('Google AI Studio DOM Adapter', () => {
 
     // If user typed their own System Instructions (no marker), auto-sync skips without overwriting
     sysInput.value = 'My custom persona instructions';
-    const skipped = injectSystemContextIntoAiStudio('# User Memories\n- Should not overwrite', document, {
-      systemInstructionsOnly: true,
-      skipIfUserAuthored: true,
-    });
+    const skipped = injectSystemContextIntoAiStudio(
+      '# User Memories\n- Should not overwrite',
+      document,
+      {
+        systemInstructionsOnly: true,
+        skipIfUserAuthored: true,
+      },
+    );
     expect(skipped.ok).toBe(true);
     if (skipped.ok) {
       expect(skipped.insertedLength).toBe(0);
@@ -233,7 +236,8 @@ describe('Google AI Studio DOM Adapter', () => {
         payload: {
           name: 'PR Security Review',
           description: 'Review pull requests for auth and injection flaws',
-          instructions: 'Inspect diffs for auth bypasses, input validation, path confinement, and secret leaks.',
+          instructions:
+            'Inspect diffs for auth bypasses, input validation, path confinement, and secret leaks.',
         },
         raw: '<tool_call name="skill_draft_create">{}</tool_call>',
       },
@@ -337,10 +341,12 @@ describe('Google AI Studio DOM Adapter', () => {
     loop.setEnabled(true);
     expect(loop.getState().lastSummary).toBe('Watching AI Studio replies for tool calls');
 
-    await loop.submitApprovedResults([{
-      call: { name: 'local_workspace_list', payload: {}, raw: '' },
-      result: { ok: true, summary: 'ok', detail: 'ok' },
-    }]);
+    await loop.submitApprovedResults([
+      {
+        call: { name: 'local_workspace_list', payload: {}, raw: '' },
+        result: { ok: true, summary: 'ok', detail: 'ok' },
+      },
+    ]);
     expect(loop.getState().lastSummary).toBe('AI Studio prompt input not found');
     expect(onNotify).toHaveBeenLastCalledWith(
       'Could not find AI Studio prompt input to send tool results.',
@@ -351,10 +357,12 @@ describe('Google AI Studio DOM Adapter', () => {
     loop.resetSteps();
     expect(loop.getState().lastSummary).toBe('步数计数器已重置');
 
-    await loop.submitApprovedResults([{
-      call: { name: 'local_workspace_list', payload: {}, raw: '' },
-      result: { ok: true, summary: 'ok', detail: 'ok' },
-    }]);
+    await loop.submitApprovedResults([
+      {
+        call: { name: 'local_workspace_list', payload: {}, raw: '' },
+        result: { ok: true, summary: 'ok', detail: 'ok' },
+      },
+    ]);
     expect(loop.getState().lastSummary).toBe('未找到 AI Studio 提示词输入框');
     expect(onNotify).toHaveBeenLastCalledWith(
       '未找到 AI Studio 提示词输入框，无法发送工具结果。',
@@ -383,7 +391,16 @@ describe('Google AI Studio DOM Adapter', () => {
       theme: 'light',
       locale: 'zh-CN',
       memoryCount: 3,
-      skills: [{ name: 'code-review', description: 'Review diff', instructions: 'Check bugs', enabled: true, source: 'custom', memoryEnabled: true }],
+      skills: [
+        {
+          name: 'code-review',
+          description: 'Review diff',
+          instructions: 'Check bugs',
+          enabled: true,
+          source: 'custom',
+          memoryEnabled: true,
+        },
+      ],
       activePreset: null,
       toolDescriptors: [],
       backendStatus: {
@@ -417,7 +434,9 @@ describe('Google AI Studio DOM Adapter', () => {
     expect(shadow.textContent).toContain('自动：开');
 
     // Open Skills drawer in zh-CN
-    const skillsBtn = Array.from(shadow.querySelectorAll('button')).find((b) => b.textContent === '技能')!;
+    const skillsBtn = Array.from(shadow.querySelectorAll('button')).find(
+      (b) => b.textContent === '技能',
+    )!;
     skillsBtn.click();
     expect(shadow.textContent).toContain('向 AI Studio 插入技能');
     expect(shadow.textContent).toContain('/code-review');
@@ -434,4 +453,3 @@ describe('Google AI Studio DOM Adapter', () => {
     bar.destroy();
   });
 });
-

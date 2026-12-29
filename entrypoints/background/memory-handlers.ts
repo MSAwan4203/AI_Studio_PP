@@ -20,9 +20,7 @@ export function createMemoryRuntimeHandlers(
   dependencies: MemoryRuntimeHandlerDependencies,
 ): readonly RuntimeCommandHandler[] {
   return Object.freeze([
-    definePayloadlessRuntimeCommandHandler('GET_MEMORIES', () => (
-      dependencies.getAllMemories()
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_MEMORIES', () => dependencies.getAllMemories()),
     definePersistencePayloadRuntimeCommandHandler('GET_MEMORY_BY_ID', async (payload) => {
       return (await dependencies.getMemoryById(payload.id)) ?? null;
     }),
@@ -31,23 +29,26 @@ export function createMemoryRuntimeHandlers(
       await dependencies.notifyCommittedStateUpdate(context.tabId);
       return { id };
     }),
-    definePersistencePayloadRuntimeCommandHandler('IMPORT_MEMORY_DRAFTS', async (payload, context) => {
-      if (!Array.isArray(payload.memories)) {
-        return { ok: false as const, error: 'invalid_memories' };
-      }
+    definePersistencePayloadRuntimeCommandHandler(
+      'IMPORT_MEMORY_DRAFTS',
+      async (payload, context) => {
+        if (!Array.isArray(payload.memories)) {
+          return { ok: false as const, error: 'invalid_memories' };
+        }
 
-      let ids: number[];
-      try {
-        ids = await dependencies.importMemoriesAtomically(payload.memories);
-      } catch (error) {
-        return {
-          ok: false as const,
-          error: error instanceof Error ? error.message : 'invalid_memories',
-        };
-      }
-      await dependencies.notifyCommittedStateUpdate(context.tabId);
-      return { ok: true as const, ids, count: ids.length };
-    }),
+        let ids: number[];
+        try {
+          ids = await dependencies.importMemoriesAtomically(payload.memories);
+        } catch (error) {
+          return {
+            ok: false as const,
+            error: error instanceof Error ? error.message : 'invalid_memories',
+          };
+        }
+        await dependencies.notifyCommittedStateUpdate(context.tabId);
+        return { ok: true as const, ids, count: ids.length };
+      },
+    ),
     definePersistencePayloadRuntimeCommandHandler('UPDATE_MEMORY', async (memory, context) => {
       await dependencies.updateMemory(memory);
       await dependencies.notifyCommittedStateUpdate(context.tabId);
