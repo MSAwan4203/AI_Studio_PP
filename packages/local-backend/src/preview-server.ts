@@ -3,11 +3,7 @@ import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
-import {
-  buildHealthPayload,
-  handleAuthenticatedApiRoute,
-  sendJson,
-} from './api-routes';
+import { buildHealthPayload, handleAuthenticatedApiRoute, sendJson } from './api-routes';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
@@ -64,9 +60,8 @@ function isAuthorizedRequest(
   if (verifyBearerToken(req.headers.authorization, config.authToken)) {
     return true;
   }
-  const headerToken = typeof req.headers['x-preview-token'] === 'string'
-    ? req.headers['x-preview-token'].trim()
-    : '';
+  const headerToken =
+    typeof req.headers['x-preview-token'] === 'string' ? req.headers['x-preview-token'].trim() : '';
   if (headerToken && isSameOriginRequest(req) && safeEqual(headerToken, previewSessionToken)) {
     return true;
   }
@@ -86,7 +81,8 @@ function readBuiltManifest(cwd: string): Record<string, unknown> | null {
 const GDRIVE_APPDATA_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
 const GDRIVE_OAUTH_AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GDRIVE_OAUTH_CALLBACK_PATH = '/oauth/gdrive/callback';
-const GDRIVE_SETUP_HINT = 'Google Drive sign-in is not configured yet. Set AISTUDIO_GDRIVE_OAUTH_CLIENT_ID in your environment or .env file, or copy firebase-applet-config.example.json to gitignored firebase-applet-config.json and set oAuthClientId.';
+const GDRIVE_SETUP_HINT =
+  'Google Drive sign-in is not configured yet. Set AISTUDIO_GDRIVE_OAUTH_CLIENT_ID in your environment or .env file, or copy firebase-applet-config.example.json to gitignored firebase-applet-config.json and set oAuthClientId.';
 
 export interface GoogleDriveOAuthConfig {
   clientId: string;
@@ -99,7 +95,11 @@ export function readFirebaseAppletConfig(
   cwd: string,
   env: NodeJS.ProcessEnv = process.env,
 ): GoogleDriveOAuthConfig | null {
-  const envClientId = (env.AISTUDIO_GDRIVE_OAUTH_CLIENT_ID ?? env.GOOGLE_DRIVE_OAUTH_CLIENT_ID ?? '').trim();
+  const envClientId = (
+    env.AISTUDIO_GDRIVE_OAUTH_CLIENT_ID ??
+    env.GOOGLE_DRIVE_OAUTH_CLIENT_ID ??
+    ''
+  ).trim();
   const envRedirectUri = (env.AISTUDIO_GDRIVE_OAUTH_REDIRECT_URI ?? '').trim();
   if (envClientId) {
     return {
@@ -117,9 +117,10 @@ export function readFirebaseAppletConfig(
   if (!fs.existsSync(configPath)) return null;
   try {
     const raw = JSON.parse(fs.readFileSync(configPath, 'utf8')) as Record<string, unknown>;
-    const clientId = [raw.oAuthClientId, raw.oauthClientId, raw.clientId]
-      .find((value): value is string => typeof value === 'string' && value.trim().length > 0)
-      ?.trim() ?? '';
+    const clientId =
+      [raw.oAuthClientId, raw.oauthClientId, raw.clientId]
+        .find((value): value is string => typeof value === 'string' && value.trim().length > 0)
+        ?.trim() ?? '';
     if (!clientId) return null;
     const fileRedirectUri = typeof raw.redirectUri === 'string' ? raw.redirectUri.trim() : '';
     const redirectUri = envRedirectUri || fileRedirectUri;
@@ -2686,9 +2687,7 @@ export async function startPreviewServer(options?: {
   const cwd = options?.cwd ?? process.cwd();
   const env = options?.env ?? process.env;
   const baseConfig = loadLocalBackendConfig(cwd);
-  const rawPort = options?.port !== undefined
-    ? options.port
-    : Number.parseInt(env.PORT ?? '', 10);
+  const rawPort = options?.port !== undefined ? options.port : Number.parseInt(env.PORT ?? '', 10);
   const port = Number.isInteger(rawPort) && rawPort >= 0 && rawPort <= 65535 ? rawPort : 3000;
   const host = (options?.host ?? env.HOST ?? '').trim() || '0.0.0.0';
 
@@ -2702,7 +2701,15 @@ export async function startPreviewServer(options?: {
   const activeStreams = new Map<string, AbortController>();
 
   const server = http.createServer((req, res) => {
-    void handleRequest(req, res, { cwd, host, env, config, mcpManager, previewSessionToken, activeStreams }).catch((error) => {
+    void handleRequest(req, res, {
+      cwd,
+      host,
+      env,
+      config,
+      mcpManager,
+      previewSessionToken,
+      activeStreams,
+    }).catch((error) => {
       if (!res.headersSent) {
         sendJson(
           res,
@@ -2731,14 +2738,15 @@ export async function startPreviewServer(options?: {
   const actualPort = addr?.port ?? port;
   config.port = actualPort;
 
-  const close = () => new Promise<void>((resolve) => {
-    for (const controller of activeStreams.values()) {
-      controller.abort();
-    }
-    activeStreams.clear();
-    mcpManager.shutdownAll();
-    server.close(() => resolve());
-  });
+  const close = () =>
+    new Promise<void>((resolve) => {
+      for (const controller of activeStreams.values()) {
+        controller.abort();
+      }
+      activeStreams.clear();
+      mcpManager.shutdownAll();
+      server.close(() => resolve());
+    });
 
   if (options?.registerSignalHandlers !== false) {
     console.log(`AI Studio++ dev server listening on http://${host}:${actualPort}`);
@@ -2857,7 +2865,12 @@ async function handleRequest(
   });
   if (handled) return;
 
-  sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` }, PREVIEW_JSON_HEADERS);
+  sendJson(
+    res,
+    404,
+    { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` },
+    PREVIEW_JSON_HEADERS,
+  );
 }
 
 if (isMainModuleUrl(import.meta.url, process.argv[1])) {

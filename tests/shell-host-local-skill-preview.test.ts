@@ -27,11 +27,17 @@ describe('shell native host local_skill_preview', () => {
     expect(data?.skills).toHaveLength(2);
 
     const rootSkill = data.skills.find((skill: { path: string }) => skill.path === 'SKILL.md');
-    const nestedSkill = data.skills.find((skill: { path: string }) => skill.path === 'nested/SKILL.md');
+    const nestedSkill = data.skills.find(
+      (skill: { path: string }) => skill.path === 'nested/SKILL.md',
+    );
 
-    expect(rootSkill?.includedFiles.map((file: { path: string }) => file.path)).toEqual(['references/root.md']);
+    expect(rootSkill?.includedFiles.map((file: { path: string }) => file.path)).toEqual([
+      'references/root.md',
+    ]);
     expect(rootSkill?.scriptFiles).toEqual([]);
-    expect(nestedSkill?.includedFiles.map((file: { path: string }) => file.path)).toEqual(['nested/references/child.md']);
+    expect(nestedSkill?.includedFiles.map((file: { path: string }) => file.path)).toEqual([
+      'nested/references/child.md',
+    ]);
     expect(nestedSkill?.scriptFiles).toEqual([
       expect.objectContaining({ path: 'nested/scripts/run.py' }),
     ]);
@@ -147,17 +153,25 @@ describe('shell native host logLine resilience', () => {
   });
 
   it('returns a normal response when DPP_LOG_FILE points to an unwritable path', async () => {
-    const response = await callNativeHost('shell_status', {}, {
-      DPP_LOG_FILE: '/nonexistent-dir-dpp-test-xyz/unwritable.log',
-    });
+    const response = await callNativeHost(
+      'shell_status',
+      {},
+      {
+        DPP_LOG_FILE: '/nonexistent-dir-dpp-test-xyz/unwritable.log',
+      },
+    );
     expect(response.error).toBeUndefined();
     expect(response.result?.structuredContent?.data?.platform).toBeTruthy();
   });
 
   it('writes a stderr diagnostic when DPP_LOG_FILE cannot be initialized', async () => {
-    const { response, stderr } = await callNativeHostWithStderr('shell_status', {}, {
-      DPP_LOG_FILE: '/nonexistent-dir-dpp-test-xyz/unwritable.log',
-    });
+    const { response, stderr } = await callNativeHostWithStderr(
+      'shell_status',
+      {},
+      {
+        DPP_LOG_FILE: '/nonexistent-dir-dpp-test-xyz/unwritable.log',
+      },
+    );
     expect(response.error).toBeUndefined();
     expect(stderr).toContain('failed to initialize log file');
   });
@@ -171,24 +185,30 @@ function createNestedSkillFixture(): string {
   mkdirSync(join(root, 'nested/references'), { recursive: true });
   mkdirSync(join(root, 'nested/scripts'), { recursive: true });
 
-  writeFileSync(join(root, 'SKILL.md'), [
-    '---',
-    'name: parent-skill',
-    'description: Parent Skill',
-    '---',
-    '',
-    'Use references/root.md only.',
-  ].join('\n'));
+  writeFileSync(
+    join(root, 'SKILL.md'),
+    [
+      '---',
+      'name: parent-skill',
+      'description: Parent Skill',
+      '---',
+      '',
+      'Use references/root.md only.',
+    ].join('\n'),
+  );
   writeFileSync(join(root, 'references/root.md'), 'Parent reference.');
 
-  writeFileSync(join(root, 'nested/SKILL.md'), [
-    '---',
-    'name: child-skill',
-    'description: Child Skill',
-    '---',
-    '',
-    'Use references/child.md and scripts/run.py.',
-  ].join('\n'));
+  writeFileSync(
+    join(root, 'nested/SKILL.md'),
+    [
+      '---',
+      'name: child-skill',
+      'description: Child Skill',
+      '---',
+      '',
+      'Use references/child.md and scripts/run.py.',
+    ].join('\n'),
+  );
   writeFileSync(join(root, 'nested/references/child.md'), 'Child reference.');
   writeFileSync(join(root, 'nested/scripts/run.py'), 'print("child")\n');
 
@@ -199,14 +219,17 @@ function createLargeResourceSkillFixture(): string {
   const root = mkdtempSync(join(tmpdir(), 'deepseek-pp-local-skill-large-'));
   tempRoots.push(root);
   mkdirSync(join(root, 'references'), { recursive: true });
-  writeFileSync(join(root, 'SKILL.md'), [
-    '---',
-    'name: large-resource-skill',
-    'description: Large resource Skill',
-    '---',
-    '',
-    'Use supporting references when needed.',
-  ].join('\n'));
+  writeFileSync(
+    join(root, 'SKILL.md'),
+    [
+      '---',
+      'name: large-resource-skill',
+      'description: Large resource Skill',
+      '---',
+      '',
+      'Use supporting references when needed.',
+    ].join('\n'),
+  );
   for (let index = 1; index <= 29; index += 1) {
     const filename = String(index).padStart(2, '0') + '.md';
     writeFileSync(join(root, 'references', filename), `Reference ${index}.`);
@@ -214,7 +237,11 @@ function createLargeResourceSkillFixture(): string {
   return root;
 }
 
-async function callNativeHost(name: string, args: Record<string, unknown>, env?: Record<string, string>) {
+async function callNativeHost(
+  name: string,
+  args: Record<string, unknown>,
+  env?: Record<string, string>,
+) {
   const child = spawn(process.execPath, [hostPath], {
     stdio: ['pipe', 'pipe', 'pipe'],
     env: env ? { ...process.env, ...env } : undefined,
@@ -256,26 +283,32 @@ async function callNativeHost(name: string, args: Record<string, unknown>, env?:
       reject(new Error(`Native host exited before responding (${code}). stderr: ${stderr}`));
     });
 
-    child.stdin.end(createNativeFrame({
-      protocol: 'deepseek-pp-mcp-native',
-      version: 1,
-      message: {
-        jsonrpc: '2.0',
-        id: 'test-call',
-        method: 'tools/call',
-        params: {
-          name,
-          arguments: args,
+    child.stdin.end(
+      createNativeFrame({
+        protocol: 'deepseek-pp-mcp-native',
+        version: 1,
+        message: {
+          jsonrpc: '2.0',
+          id: 'test-call',
+          method: 'tools/call',
+          params: {
+            name,
+            arguments: args,
+          },
         },
-      },
-    }));
+      }),
+    );
   });
 
   child.kill();
   return response;
 }
 
-async function callNativeHostWithStderr(name: string, args: Record<string, unknown>, env?: Record<string, string>): Promise<{ response: any; stderr: string }> {
+async function callNativeHostWithStderr(
+  name: string,
+  args: Record<string, unknown>,
+  env?: Record<string, string>,
+): Promise<{ response: any; stderr: string }> {
   const child = spawn(process.execPath, [hostPath], {
     stdio: ['pipe', 'pipe', 'pipe'],
     env: env ? { ...process.env, ...env } : undefined,
@@ -292,7 +325,9 @@ async function callNativeHostWithStderr(name: string, args: Record<string, unkno
       reject(new Error(`Native host timed out. stderr: ${stderr}`));
     }, 10_000);
 
-    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+    });
     child.stdout.on('data', (chunk: Buffer) => {
       stdout = Buffer.concat([stdout, chunk]);
       const message = tryReadNativeMessage(stdout);
@@ -315,16 +350,18 @@ async function callNativeHostWithStderr(name: string, args: Record<string, unkno
       reject(new Error(`Native host exited before responding (${code}). stderr: ${stderr}`));
     });
 
-    child.stdin.end(createNativeFrame({
-      protocol: 'deepseek-pp-mcp-native',
-      version: 1,
-      message: {
-        jsonrpc: '2.0',
-        id: 'test-call',
-        method: 'tools/call',
-        params: { name, arguments: args },
-      },
-    }));
+    child.stdin.end(
+      createNativeFrame({
+        protocol: 'deepseek-pp-mcp-native',
+        version: 1,
+        message: {
+          jsonrpc: '2.0',
+          id: 'test-call',
+          method: 'tools/call',
+          params: { name, arguments: args },
+        },
+      }),
+    );
   });
 
   child.kill();

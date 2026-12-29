@@ -97,7 +97,7 @@ describe('Preview server OAuth config and zero-CDN console', () => {
       headers: { 'X-Preview-Token': srv1.previewSessionToken },
     });
     expect(res1.status).toBe(200);
-    const data1 = await res1.json() as Record<string, unknown>;
+    const data1 = (await res1.json()) as Record<string, unknown>;
     expect(data1.ok).toBe(true);
     expect(data1.configured).toBe(false);
     expect(data1.oauthConfig).toBeNull();
@@ -123,7 +123,7 @@ describe('Preview server OAuth config and zero-CDN console', () => {
       headers: { 'X-Preview-Token': srv2.previewSessionToken },
     });
     expect(res2.status).toBe(200);
-    const data2 = await res2.json() as {
+    const data2 = (await res2.json()) as {
       ok: boolean;
       configured: boolean;
       scope: string;

@@ -3,27 +3,11 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 
-const SCAN_ROOTS = [
-  'core',
-  'entrypoints',
-  'packages',
-  'scripts',
-  'wxt.config.ts',
-];
+const SCAN_ROOTS = ['core', 'entrypoints', 'packages', 'scripts', 'wxt.config.ts'];
 
-const IGNORED_DIRS = new Set([
-  'node_modules',
-  'dist',
-  '.output',
-  '.wxt',
-  '.git',
-  'tests',
-  'docs',
-]);
+const IGNORED_DIRS = new Set(['node_modules', 'dist', '.output', '.wxt', '.git', 'tests', 'docs']);
 
-const IGNORED_RELATIVE_FILES = new Set([
-  'scripts/egress-policy-check.mjs',
-]);
+const IGNORED_RELATIVE_FILES = new Set(['scripts/egress-policy-check.mjs']);
 
 const SOURCE_EXTENSIONS = new Set([
   '.ts',
@@ -37,13 +21,7 @@ const SOURCE_EXTENSIONS = new Set([
   '.json',
 ]);
 
-const LOCAL_HOSTS = new Set([
-  'localhost',
-  '127.0.0.1',
-  '0.0.0.0',
-  '::1',
-  '[::1]',
-]);
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '0.0.0.0', '::1', '[::1]']);
 
 const NON_EGRESS_HOSTS = new Set([
   'example.com',
@@ -94,11 +72,7 @@ export const ALLOWED_EXTERNAL_HOSTS = new Set([
   'mcp.sentry.dev',
 ]);
 
-const FORBIDDEN_CDN_HOSTS = [
-  'fonts.googleapis.com',
-  'fonts.gstatic.com',
-  'www.gstatic.com',
-];
+const FORBIDDEN_CDN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'www.gstatic.com'];
 
 function isLocalOrPlaceholderHost(hostname) {
   const lower = hostname.toLowerCase();
@@ -165,8 +139,7 @@ function extractUrls(content) {
   const lines = content.split(/\r?\n/);
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i];
-    let match;
-    while ((match = urlPattern.exec(line)) !== null) {
+    for (const match of line.matchAll(urlPattern)) {
       const cleaned = match[0].replace(/[.,;:!?)\]]+$/, '');
       if (cleaned.includes('${') || /^https?:\/\/?$/i.test(cleaned)) continue;
       try {
@@ -191,9 +164,16 @@ export function runEgressPolicyCheck(rootDir) {
   // 1. Ensure firebase-applet-config.json is never committed or unignored
   const trackedFirebase = isTrackedByGit(rootDir, 'firebase-applet-config.json');
   if (trackedFirebase === true) {
-    failures.push('firebase-applet-config.json is tracked in git; remove it from source control and keep it local-only.');
-  } else if (trackedFirebase === null && existsSync(resolve(rootDir, 'firebase-applet-config.json'))) {
-    failures.push('firebase-applet-config.json exists in a non-git directory; remove committed credentials.');
+    failures.push(
+      'firebase-applet-config.json is tracked in git; remove it from source control and keep it local-only.',
+    );
+  } else if (
+    trackedFirebase === null &&
+    existsSync(resolve(rootDir, 'firebase-applet-config.json'))
+  ) {
+    failures.push(
+      'firebase-applet-config.json exists in a non-git directory; remove committed credentials.',
+    );
   }
 
   const gitignorePath = resolve(rootDir, '.gitignore');
@@ -220,7 +200,9 @@ export function runEgressPolicyCheck(rootDir) {
       const exampleJson = JSON.parse(readFileSync(exampleConfigPath, 'utf8'));
       for (const [key, value] of Object.entries(exampleJson)) {
         if (typeof value === 'string' && value.trim().length > 0) {
-          failures.push(`firebase-applet-config.example.json must not contain non-empty credential values (found non-empty "${key}").`);
+          failures.push(
+            `firebase-applet-config.example.json must not contain non-empty credential values (found non-empty "${key}").`,
+          );
         }
       }
     } catch (error) {
@@ -236,13 +218,15 @@ export function runEgressPolicyCheck(rootDir) {
     for (const entry of urls) {
       if (isLocalOrPlaceholderHost(entry.hostname)) continue;
       if (FORBIDDEN_CDN_HOSTS.includes(entry.hostname)) {
-        failures.push(`${file.relPath}:${entry.line}: forbidden CDN host "${entry.hostname}" (${entry.url})`);
+        failures.push(
+          `${file.relPath}:${entry.line}: forbidden CDN host "${entry.hostname}" (${entry.url})`,
+        );
         continue;
       }
       if (!ALLOWED_EXTERNAL_HOSTS.has(entry.hostname)) {
         failures.push(
-          `${file.relPath}:${entry.line}: undisclosed external host "${entry.hostname}" (${entry.url}). `
-          + 'Update docs/chrome-web-store/privacy-policy.md and scripts/egress-policy-check.mjs if intentional.',
+          `${file.relPath}:${entry.line}: undisclosed external host "${entry.hostname}" (${entry.url}). ` +
+            'Update docs/chrome-web-store/privacy-policy.md and scripts/egress-policy-check.mjs if intentional.',
         );
       }
     }

@@ -1,5 +1,8 @@
 const DEEPSEEK_DEFAULT_TITLE_SUFFIX = '探索未至之境';
-const DEEPSEEK_DEFAULT_TITLE = new RegExp(`^DeepSeek\\s*[-|]\\s*${DEEPSEEK_DEFAULT_TITLE_SUFFIX}$`, 'i');
+const DEEPSEEK_DEFAULT_TITLE = new RegExp(
+  `^DeepSeek\\s*[-|]\\s*${DEEPSEEK_DEFAULT_TITLE_SUFFIX}$`,
+  'i',
+);
 
 export const PROJECT_UNTITLED_CONVERSATION = 'Untitled conversation';
 

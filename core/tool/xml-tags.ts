@@ -54,10 +54,7 @@ export function getPartialXmlToolTagTailLength(
 
   const names = Array.from(toolNames);
   const maxNameLength = Math.max(0, ...names.map((name) => name.length));
-  const limit = Math.min(
-    text.length,
-    2 + maxNameLength + PARTIAL_TAG_WHITESPACE_LIMIT * 2,
-  );
+  const limit = Math.min(text.length, 2 + maxNameLength + PARTIAL_TAG_WHITESPACE_LIMIT * 2);
 
   for (let length = limit; length > 0; length -= 1) {
     if (isPartialXmlToolTag(text.slice(-length), names, options.closing)) return length;

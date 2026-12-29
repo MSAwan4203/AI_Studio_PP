@@ -39,10 +39,18 @@ export default function AppearanceSubPage({ state }: { state: SettingsState }) {
             onChange={state.handleFileSelect}
           />
           <button
+            type="button"
             onClick={() => state.fileInputRef.current?.click()}
             className="ds-btn-secondary flex-1 py-2 text-[11px] font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5"
           >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <svg
+              aria-hidden="true"
+              className="w-3.5 h-3.5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
               <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.upload} />
             </svg>
             {t('sidepanel.settings.uploadImage')}
@@ -57,9 +65,14 @@ export default function AppearanceSubPage({ state }: { state: SettingsState }) {
             onChange={(e) => state.setBgUrl(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && state.handleUrlConfirm()}
             className="w-full px-3 py-2 text-xs rounded-lg border outline-none transition-colors focus:border-[var(--ds-blue)]"
-            style={{ background: 'var(--ds-bg)', borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
+            style={{
+              background: 'var(--ds-bg)',
+              borderColor: 'var(--ds-border)',
+              color: 'var(--ds-text)',
+            }}
           />
           <button
+            type="button"
             onClick={state.handleUrlConfirm}
             disabled={!state.bgUrl.trim()}
             className="ds-btn-secondary shrink-0 px-3 py-2 text-[11px] font-medium rounded-lg transition-all duration-150 disabled:opacity-40"
@@ -77,7 +90,9 @@ export default function AppearanceSubPage({ state }: { state: SettingsState }) {
               src={state.bgPreview}
               alt={t('sidepanel.settings.backgroundPreviewAlt')}
               className="w-full h-full object-cover"
-              onError={() => { state.setBgUrl(''); }}
+              onError={() => {
+                state.setBgUrl('');
+              }}
             />
             <div
               className="absolute inset-0 flex items-center justify-center text-[10px]"
@@ -106,6 +121,7 @@ export default function AppearanceSubPage({ state }: { state: SettingsState }) {
 
         {state.bgPreview && (
           <button
+            type="button"
             onClick={state.handleClearBg}
             className="ds-btn-danger w-full py-2 text-[11px] font-medium rounded-lg transition-all duration-150"
           >
@@ -130,14 +146,18 @@ export default function AppearanceSubPage({ state }: { state: SettingsState }) {
             const active = state.petPosition === item.key;
             return (
               <button
+                type="button"
                 key={item.key}
                 onClick={() => {
-                  if (item.key !== 'custom') void state.handlePetPositionChange(item.key as Exclude<PetPosition, 'custom'>);
+                  if (item.key !== 'custom')
+                    void state.handlePetPositionChange(item.key as Exclude<PetPosition, 'custom'>);
                 }}
                 className={[
                   'py-2 text-[11px] font-medium rounded-lg border transition-all duration-150',
                   item.key === 'custom' ? 'cursor-default' : '',
-                ].filter(Boolean).join(' ')}
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
                 style={{
                   background: active ? 'var(--ds-blue-light)' : 'var(--ds-bg)',
                   color: active ? 'var(--ds-blue)' : 'var(--ds-text-secondary)',

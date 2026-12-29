@@ -54,7 +54,10 @@ export interface PersistenceMutationBindings {
   importGitHubSkillSource(request: GitHubSkillImportRequest): Promise<GitHubSkillImportResult>;
   importLocalSkillSource(request: LocalSkillImportRequest): Promise<LocalSkillImportResponse>;
   updateLocalSkillSource(sourceId: string): Promise<LocalSkillImportResponse>;
-  relocateLocalSkillSource(sourceId: string, newRootPath: string): Promise<LocalSkillImportResponse>;
+  relocateLocalSkillSource(
+    sourceId: string,
+    newRootPath: string,
+  ): Promise<LocalSkillImportResponse>;
   updateGitHubSkillSource(sourceId: string): Promise<GitHubSkillImportResult>;
   deleteGitHubSkillSource(sourceId: string): Promise<void>;
   deletePreset(id: string): Promise<void>;
@@ -69,37 +72,34 @@ export function createPersistenceMutationBindings(
   };
 
   return Object.freeze({
-    deleteSkill: (name: string) => dependencies.runLocalStateMutation(
-      () => dependencies.stageDeleteSkillAlreadyLocked(name),
-    ),
-    importGitHubSkillSource: (request: GitHubSkillImportRequest) => dependencies.importGitHubSkillSource(
-      request,
-      runner,
-    ),
-    importLocalSkillSource: (request: LocalSkillImportRequest) => dependencies.importLocalSkillSource(request, {
-      ...runner,
-      executeToolCall: dependencies.executeLocalSkillImporterToolCall,
-    }),
-    updateLocalSkillSource: (sourceId: string) => dependencies.updateLocalSkillSource(sourceId, {
-      ...runner,
-      executeToolCall: dependencies.executeLocalSkillImporterToolCall,
-    }),
-    relocateLocalSkillSource: (sourceId: string, newRootPath: string) => dependencies.relocateLocalSkillSource(sourceId, newRootPath, {
-      ...runner,
-      executeToolCall: dependencies.executeLocalSkillImporterToolCall,
-    }),
-    updateGitHubSkillSource: (sourceId: string) => dependencies.updateGitHubSkillSource(
-      sourceId,
-      runner,
-    ),
-    deleteGitHubSkillSource: (sourceId: string) => dependencies.runLocalStateMutation(
-      () => dependencies.stageDeleteSkillSourceAlreadyLocked(sourceId),
-    ),
-    deletePreset: (id: string) => dependencies.runLocalStateMutation(
-      () => dependencies.stageDeletePresetAlreadyLocked(id),
-    ),
-    deleteProjectContext: (projectId: string) => dependencies.runLocalStateMutation(
-      () => dependencies.stageDeleteProjectContextAndMemoriesAlreadyLocked(projectId),
-    ),
+    deleteSkill: (name: string) =>
+      dependencies.runLocalStateMutation(() => dependencies.stageDeleteSkillAlreadyLocked(name)),
+    importGitHubSkillSource: (request: GitHubSkillImportRequest) =>
+      dependencies.importGitHubSkillSource(request, runner),
+    importLocalSkillSource: (request: LocalSkillImportRequest) =>
+      dependencies.importLocalSkillSource(request, {
+        ...runner,
+        executeToolCall: dependencies.executeLocalSkillImporterToolCall,
+      }),
+    updateLocalSkillSource: (sourceId: string) =>
+      dependencies.updateLocalSkillSource(sourceId, {
+        ...runner,
+        executeToolCall: dependencies.executeLocalSkillImporterToolCall,
+      }),
+    relocateLocalSkillSource: (sourceId: string, newRootPath: string) =>
+      dependencies.relocateLocalSkillSource(sourceId, newRootPath, {
+        ...runner,
+        executeToolCall: dependencies.executeLocalSkillImporterToolCall,
+      }),
+    updateGitHubSkillSource: (sourceId: string) =>
+      dependencies.updateGitHubSkillSource(sourceId, runner),
+    // biome-ignore format: sync-background-recovery-contract matches single-line callback
+    deleteGitHubSkillSource: (sourceId: string) =>
+      dependencies.runLocalStateMutation(() => dependencies.stageDeleteSkillSourceAlreadyLocked(sourceId)),
+    deletePreset: (id: string) =>
+      dependencies.runLocalStateMutation(() => dependencies.stageDeletePresetAlreadyLocked(id)),
+    // biome-ignore format: sync-background-recovery-contract matches single-line callback
+    deleteProjectContext: (projectId: string) =>
+      dependencies.runLocalStateMutation(() => dependencies.stageDeleteProjectContextAndMemoriesAlreadyLocked(projectId)),
   });
 }
