@@ -1,23 +1,23 @@
 import { decodeScenarioState } from '../../../core/scenario/codec';
 import type { ScenarioRuntimeRequest } from '../../../core/scenario/runtime-request-codec';
 import type { ScenarioConfig } from '../../../core/types';
-import {
-  sidepanelRuntimeClient,
-  type SidepanelRuntimeClient,
-} from '../runtime-client';
+import { sidepanelRuntimeClient, type SidepanelRuntimeClient } from '../runtime-client';
 
 export interface ScenarioController {
   getAll(): Promise<ScenarioConfig[]>;
-  mutate(request: Exclude<ScenarioRuntimeRequest, { operation: 'refresh' | 'get' }>): Promise<ScenarioConfig[]>;
+  mutate(
+    request: Exclude<ScenarioRuntimeRequest, { operation: 'refresh' | 'get' }>,
+  ): Promise<ScenarioConfig[]>;
 }
 
 export function createScenarioController(
   runtimeClient: SidepanelRuntimeClient = sidepanelRuntimeClient,
 ): ScenarioController {
-  const request = (payload: ScenarioRuntimeRequest) => runtimeClient.request(
-    { type: 'SCENARIOS_UPDATED', payload },
-    { decode: decodeScenarioResponse },
-  );
+  const request = (payload: ScenarioRuntimeRequest) =>
+    runtimeClient.request(
+      { type: 'SCENARIOS_UPDATED', payload },
+      { decode: decodeScenarioResponse },
+    );
 
   return Object.freeze({
     getAll: () => request({ operation: 'get' }),

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { SyncCommandTarget, SyncConfig, SyncCounts } from '../core/types';
+import type { SyncConfig, SyncCounts } from '../core/types';
 import {
   createSyncCommandTarget,
   createSyncConfigStore,
@@ -47,7 +47,11 @@ describe('sync operation coordinator', () => {
       revision: 2,
     });
     expect(seen).toEqual(['Confirmed-A']);
-    expect(storage.value).toMatchObject({ remotePath: 'Confirmed-A', lastSyncAt: 123, revision: 2 });
+    expect(storage.value).toMatchObject({
+      remotePath: 'Confirmed-A',
+      lastSyncAt: 123,
+      revision: 2,
+    });
   });
 
   it('serializes the entire action so a stale newer request cannot publish after it', async () => {
@@ -109,8 +113,10 @@ describe('sync operation coordinator', () => {
     });
     expect(storage.value).toMatchObject({ remotePath: 'A', revision: 1 });
 
-    await expect(coordinator.test(createSyncCommandTarget(webdav('B'), 1)))
-      .resolves.toEqual({ ok: true, revision: 2 });
+    await expect(coordinator.test(createSyncCommandTarget(webdav('B'), 1))).resolves.toEqual({
+      ok: true,
+      revision: 2,
+    });
     expect(storage.value).toMatchObject({ remotePath: 'B', revision: 2 });
   });
 
@@ -150,8 +156,9 @@ describe('sync operation coordinator', () => {
       authorizationNotRequiredMessage: () => '当前同步方式不需要授权',
     });
 
-    await expect(coordinator.authorize(createSyncCommandTarget(webdav('A'), null)))
-      .rejects.toThrow('当前同步方式不需要授权');
+    await expect(coordinator.authorize(createSyncCommandTarget(webdav('A'), null))).rejects.toThrow(
+      '当前同步方式不需要授权',
+    );
     expect(authorize).not.toHaveBeenCalled();
     expect(storage.present).toBe(false);
   });
@@ -162,7 +169,8 @@ describe('sync operation coordinator', () => {
     const authorize = vi.fn(async () => 'refresh-token');
     const coordinator = createCoordinator(storage, { authorize });
 
-    const error = await coordinator.authorize(createSyncCommandTarget(gdrive('A'), null))
+    const error = await coordinator
+      .authorize(createSyncCommandTarget(gdrive('A'), null))
       .catch((failure) => failure);
 
     expect(createSyncCommandErrorResponse(error)).toEqual({
@@ -184,7 +192,8 @@ describe('sync operation coordinator', () => {
       authorize: async () => 'refresh-token',
     });
 
-    const error = await coordinator.authorize(createSyncCommandTarget(gdrive('A'), null))
+    const error = await coordinator
+      .authorize(createSyncCommandTarget(gdrive('A'), null))
       .catch((failure) => failure);
 
     expect(createSyncCommandErrorResponse(error)).toEqual({
@@ -207,8 +216,9 @@ describe('sync operation coordinator', () => {
     const upload = vi.fn(async () => COUNTS);
     const coordinator = createCoordinator(storage, { upload });
 
-    await expect(coordinator.upload(createSyncCommandTarget(webdav('A'), null)))
-      .rejects.toThrow('Injected write failure');
+    await expect(coordinator.upload(createSyncCommandTarget(webdav('A'), null))).rejects.toThrow(
+      'Injected write failure',
+    );
     expect(upload).not.toHaveBeenCalled();
     expect(storage.present).toBe(false);
   });
@@ -219,8 +229,9 @@ describe('sync operation coordinator', () => {
     const upload = vi.fn(async () => COUNTS);
     const coordinator = createCoordinator(storage, { upload, now: () => 44 });
 
-    await expect(coordinator.upload(createSyncCommandTarget(webdav('A'), null)))
-      .resolves.toMatchObject({ ok: true, revision: 2, lastSyncAt: 44 });
+    await expect(
+      coordinator.upload(createSyncCommandTarget(webdav('A'), null)),
+    ).resolves.toMatchObject({ ok: true, revision: 2, lastSyncAt: 44 });
     expect(upload).toHaveBeenCalledTimes(1);
   });
 
@@ -254,9 +265,11 @@ describe('sync operation coordinator', () => {
     expect(storage.value).toMatchObject({ remotePath: 'A', lastSyncAt: null, revision: 1 });
 
     fail = false;
-    await expect(coordinator.download(createSyncCommandTarget(webdav('B'), 1), async () => {
-      events.push('notify');
-    })).resolves.toMatchObject({ ok: true, lastSyncAt: 55, revision: 3 });
+    await expect(
+      coordinator.download(createSyncCommandTarget(webdav('B'), 1), async () => {
+        events.push('notify');
+      }),
+    ).resolves.toMatchObject({ ok: true, lastSyncAt: 55, revision: 3 });
     expect(events).toEqual(['apply', 'apply', 'notify']);
     expect(storage.value).toMatchObject({ remotePath: 'B', lastSyncAt: 55, revision: 3 });
   });
@@ -265,10 +278,11 @@ describe('sync operation coordinator', () => {
     const storage = new MemoryStorage();
     const coordinator = createCoordinator(storage, { now: () => 77 });
 
-    const error = await coordinator.download(
-      createSyncCommandTarget(webdav('A'), null),
-      async () => { throw new Error('Injected notification failure'); },
-    ).catch((failure) => failure);
+    const error = await coordinator
+      .download(createSyncCommandTarget(webdav('A'), null), async () => {
+        throw new Error('Injected notification failure');
+      })
+      .catch((failure) => failure);
 
     expect(createSyncCommandErrorResponse(error)).toEqual({
       ok: false,
@@ -289,7 +303,8 @@ describe('sync operation coordinator', () => {
     });
     const coordinator = createCoordinator(storage, { upload, now: () => 88 });
 
-    const error = await coordinator.upload(createSyncCommandTarget(webdav('Confirmed-A'), null))
+    const error = await coordinator
+      .upload(createSyncCommandTarget(webdav('Confirmed-A'), null))
       .catch((failure) => failure);
 
     expect(createSyncCommandErrorResponse(error)).toEqual({
@@ -309,7 +324,8 @@ describe('sync operation coordinator', () => {
     storage.failReads.add(3);
     const coordinator = createCoordinator(storage, { now: () => 99 });
 
-    const error = await coordinator.upload(createSyncCommandTarget(webdav('A'), null))
+    const error = await coordinator
+      .upload(createSyncCommandTarget(webdav('A'), null))
       .catch((failure) => failure);
 
     expect(createSyncCommandErrorResponse(error)).toEqual({
@@ -323,19 +339,18 @@ describe('sync operation coordinator', () => {
   });
 });
 
-function createCoordinator(
-  storage: MemoryStorage,
-  overrides: Partial<SyncOperationEffects> = {},
-) {
+function createCoordinator(storage: MemoryStorage, overrides: Partial<SyncOperationEffects> = {}) {
   return createSyncOperationCoordinator(createSyncConfigStore(storage), {
     test: overrides.test ?? (async () => {}),
     authorize: overrides.authorize ?? (async () => 'refresh'),
     upload: overrides.upload ?? (async () => COUNTS),
-    download: overrides.download ?? (async () => ({
-      counts: COUNTS,
-      projectContextChanged: false,
-      savedItemsChanged: false,
-    })),
+    download:
+      overrides.download ??
+      (async () => ({
+        counts: COUNTS,
+        projectContextChanged: false,
+        savedItemsChanged: false,
+      })),
     authorizationNotRequiredMessage: overrides.authorizationNotRequiredMessage,
     now: overrides.now,
   });
