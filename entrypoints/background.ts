@@ -41,7 +41,11 @@ import {
 } from '../core/preset/store';
 import { getModelType, setModelType } from '../core/model/store';
 import { getDeepSeekTheme, saveDeepSeekTheme } from '../core/theme/store';
-import { getBackgroundConfig, saveBackgroundConfig, clearBackgroundConfig } from '../core/background/store';
+import {
+  getBackgroundConfig,
+  saveBackgroundConfig,
+  clearBackgroundConfig,
+} from '../core/background/store';
 import { getPetConfig, savePetConfig, clearPetConfig } from '../core/pet/store';
 import {
   getMcpRequestTimeoutMs,
@@ -125,12 +129,7 @@ import {
   updateProjectContext,
 } from '../core/project';
 import { getArtifact } from '../core/artifact';
-import {
-  deleteSavedItem,
-  getAllSavedItems,
-  getSavedItemsState,
-  saveSavedItem,
-} from '../core/saved-items';
+import { deleteSavedItem, getAllSavedItems, saveSavedItem } from '../core/saved-items';
 import {
   getPromptInjectionSettings,
   savePromptInjectionSettings,
@@ -153,15 +152,10 @@ import {
   SANDBOX_OFFSCREEN_PORT,
   type SandboxExecutionResult,
   type SandboxRunRequest,
-  type SandboxToolRuntime,
 } from '../core/sandbox';
 import { getCurrentPlatformEnvironment } from '../core/platform';
 import { readOptionalChromeApi } from '../core/platform/chrome-api';
-import {
-  dismissWhatsNew,
-  hasPendingWhatsNew,
-  markWhatsNewPending,
-} from '../core/whats-new';
+import { dismissWhatsNew, hasPendingWhatsNew, markWhatsNewPending } from '../core/whats-new';
 import {
   createMcpServer,
   deleteMcpServer,
@@ -177,10 +171,7 @@ import {
   createShellMcpPresetInput,
   isShellMcpServer,
 } from '../core/shell';
-import {
-  createMultimodalMcpPresetInput,
-  isMultimodalMcpServer,
-} from '../core/multimodal';
+import { createMultimodalMcpPresetInput, isMultimodalMcpServer } from '../core/multimodal';
 import {
   clearMultimodalSettings,
   getMultimodalSettingsStatus,
@@ -304,10 +295,7 @@ import {
   type MessageParams,
   type SupportedLocale,
 } from '../core/i18n/background';
-import {
-  getResolvedLocaleState,
-  watchLocalePreference,
-} from '../core/i18n/store';
+import { getResolvedLocaleState, watchLocalePreference } from '../core/i18n/store';
 import type {
   BackgroundConfig,
   CurrentDeepSeekConversation,
@@ -348,19 +336,12 @@ const chatRuntimeService = createChatRuntimeService({
   loadClientHeaders: loadOrRefreshClientHeaders,
   getModelType,
   buildPrompt: buildSidepanelPrompt,
-  executeToolCall: (call, options) => executeBackgroundRuntimeToolCall(
-    call,
-    'sidepanel_chat',
-    options,
-  ),
+  executeToolCall: (call, options) =>
+    executeBackgroundRuntimeToolCall(call, 'sidepanel_chat', options),
   createChatSession: (headers, signal) => createChatSession(headers, signal),
   createPowHeaders: (headers, signal) => createPowHeaders(headers, undefined, signal),
-  createUploadPowHeaders: (headers, signal) => createPowHeadersForPath(
-    headers,
-    DEEPSEEK_FILE_UPLOAD_PATH,
-    undefined,
-    signal,
-  ),
+  createUploadPowHeaders: (headers, signal) =>
+    createPowHeadersForPath(headers, DEEPSEEK_FILE_UPLOAD_PATH, undefined, signal),
   submitWebPrompt: submitPromptStreaming,
   submitOfficialPrompt: submitOfficialDeepSeekStreaming,
   uploadFile: uploadDeepSeekFile,
@@ -373,10 +354,8 @@ const chatRuntimeService = createChatRuntimeService({
   markChatLoopFinished,
   reconcileInterruptedChatLoop,
   broadcastChunk: broadcastChatChunk,
-  continueWithToolResults: (toolResults) => backgroundT(
-    'background.chat.continueWithToolResults',
-    { toolResults },
-  ),
+  continueWithToolResults: (toolResults) =>
+    backgroundT('background.chat.continueWithToolResults', { toolResults }),
   maxToolStepsMessage: () => backgroundT('background.chat.maxToolSteps'),
   missingAuthMessage: () => backgroundT('background.auth.missingDeepSeek'),
   interruptedMessage: () => backgroundT('background.chat.interrupted'),
@@ -415,13 +394,10 @@ const persistenceMutations = createPersistenceMutationBindings({
   updateGitHubSkillSource,
   executeLocalSkillImporterToolCall,
 });
-const syncConfigStore = createSyncConfigStore(
-  createBrowserSyncConfigStoragePort(),
-  {
-    conflictMessage: () => backgroundT('background.sync.configChanged'),
-    commitIndeterminateMessage: () => backgroundT('background.sync.configCommitIndeterminate'),
-  },
-);
+const syncConfigStore = createSyncConfigStore(createBrowserSyncConfigStoragePort(), {
+  conflictMessage: () => backgroundT('background.sync.configChanged'),
+  commitIndeterminateMessage: () => backgroundT('background.sync.configCommitIndeterminate'),
+});
 const syncRuntimeService = createSyncRuntimeService({
   translate: (key, params) => backgroundT(key, params),
   beginLocalApply(stage) {
@@ -444,9 +420,6 @@ const autoSyncScheduler = new AutoSyncScheduler({
   },
 });
 const SANDBOX_OFFSCREEN_URL = 'sandbox-offscreen.html';
-const browserSandboxRuntime: SandboxToolRuntime = {
-  runSandbox: (request) => runBrowserSandboxToolResult(request),
-};
 const runtimeCommandRegistry = createRuntimeCommandRegistry({
   typedHandlers: [
     ...createBootstrapRuntimeHandlers({
@@ -479,14 +452,10 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
         setSkillsEnabled,
         previewGitHubSkillSource,
         importGitHubSkillSource: persistenceMutations.importGitHubSkillSource,
-        previewLocalSkillSource: (rootPath) => previewLocalSkillSource(
-          rootPath,
-          { executeToolCall: executeLocalSkillImporterToolCall },
-        ),
-        pickLocalSkillFolder: (defaultPath) => pickLocalSkillFolder(
-          defaultPath,
-          { executeToolCall: executeLocalSkillImporterToolCall },
-        ),
+        previewLocalSkillSource: (rootPath) =>
+          previewLocalSkillSource(rootPath, { executeToolCall: executeLocalSkillImporterToolCall }),
+        pickLocalSkillFolder: (defaultPath) =>
+          pickLocalSkillFolder(defaultPath, { executeToolCall: executeLocalSkillImporterToolCall }),
         importLocalSkillSource: persistenceMutations.importLocalSkillSource,
         updateLocalSkillSource: persistenceMutations.updateLocalSkillSource,
         relocateLocalSkillSource: persistenceMutations.relocateLocalSkillSource,
@@ -604,9 +573,7 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
           // is required because activeLocalSkillDir is set to the skill's
           // localDirectory (e.g. rootPath/subSkill) rather than the source
           // rootPath when a multi-skill folder is imported.
-          if (sources.some(
-            (source) => source.provider === 'local' && source.rootPath === dir,
-          )) {
+          if (sources.some((source) => source.provider === 'local' && source.rootPath === dir)) {
             return true;
           }
           const skills = await getAllSkills({ includeDisabled: true });
@@ -649,11 +616,8 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
         saveSettings: saveMultimodalSettings,
         clearSettings: clearMultimodalSettings,
         getMcpServers: () => getAllMcpServers({ includeSecrets: false }),
-        executeToolCall: (call, options) => executeBackgroundRuntimeToolCall(
-          call,
-          'manual_chat',
-          options,
-        ),
+        executeToolCall: (call, options) =>
+          executeBackgroundRuntimeToolCall(call, 'manual_chat', options),
         broadcastToolCallHistoryUpdate,
       },
       chat: {
@@ -666,13 +630,12 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
         getExtensionVersion,
         createExportId: () => crypto.randomUUID(),
         loadClientHeaders: loadOrRefreshClientHeaders,
-        createTransport: ({ baseUrl, clientHeaders }) => (
+        createTransport: ({ baseUrl, clientHeaders }) =>
           createDeepSeekConversationExportTransport({
             baseUrl,
             clientHeaders,
             fetchImpl: fetch,
-          })
-        ),
+          }),
         runExport: runConversationExport,
         buildArtifacts: buildConversationExportArtifactsCancellable,
         broadcastProgress: broadcastConversationExportProgress,
@@ -724,9 +687,8 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
       broadcastToolDescriptorsUpdate,
       broadcastLocalBackendStatusUpdate,
       broadcastChatAuthStatus,
-      approvePendingChatTools: (payload, excludeTabId) => (
-        chatRuntimeService.approvePendingTools(payload, excludeTabId)
-      ),
+      approvePendingChatTools: (payload, excludeTabId) =>
+        chatRuntimeService.approvePendingTools(payload, excludeTabId),
       abortActiveChatTurn: () => chatRuntimeService.abortActiveTurn(),
     }),
   ],
@@ -779,16 +741,27 @@ export default defineBackground(() => {
       .catch((error) => reportBackgroundStartupError('locale_refresh_failed', error));
   });
 
+  // biome-ignore format: contract test matches single-line startup recovery chain
   syncLocalRecoveryBarrier.ensureReady()
     .then(() => archiveStaleMemories()
       .catch((error) => reportBackgroundStartupError('archive_stale_memories_failed', error)))
     .catch(acknowledgeReportedSyncRecoveryFailure);
-  ensureBuiltInMcpPresets().catch((error) => reportBackgroundStartupError('builtin_mcp_presets_failed', error));
-  refreshWhatsNewBadge().catch((error) => reportBackgroundStartupError('whats_new_badge_failed', error));
-  ensureAutomationWakeAlarm().catch((error) => reportBackgroundStartupError('automation_alarm_create_failed', error));
-  ensureAutoSyncAlarm().catch((error) => reportBackgroundStartupError('auto_sync_alarm_create_failed', error));
-  chatRuntimeService.reconcileInterruptedOnWake()
+  ensureBuiltInMcpPresets().catch((error) =>
+    reportBackgroundStartupError('builtin_mcp_presets_failed', error),
+  );
+  refreshWhatsNewBadge().catch((error) =>
+    reportBackgroundStartupError('whats_new_badge_failed', error),
+  );
+  ensureAutomationWakeAlarm().catch((error) =>
+    reportBackgroundStartupError('automation_alarm_create_failed', error),
+  );
+  ensureAutoSyncAlarm().catch((error) =>
+    reportBackgroundStartupError('auto_sync_alarm_create_failed', error),
+  );
+  chatRuntimeService
+    .reconcileInterruptedOnWake()
     .catch((error) => reportBackgroundStartupError('chat_loop_reconcile_failed', error));
+  // biome-ignore format: contract test matches single-line startup recovery chain
   syncLocalRecoveryBarrier.ensureReady()
     .then(() => scanDueAutomationsFromWake()
       .catch((error) => reportBackgroundStartupError('automation_startup_scan_failed', error)))
@@ -803,6 +776,7 @@ export default defineBackground(() => {
         runtimeId: chrome.runtime.id,
         extensionOrigin: chrome.runtime.getURL('/'),
         deepSeekOrigin: new URL(DEEPSEEK_HOME_URL).origin,
+        aistudioOrigin: new URL(AI_STUDIO_ORIGIN).origin,
       });
       authorizeRuntimeMessage(envelope, context);
     } catch (error) {
@@ -812,35 +786,42 @@ export default defineBackground(() => {
 
     const contextForDispatch = requiresCurrentToolAuthorizationSubject(envelope.type)
       ? refreshRuntimeMessageContextFromBrowserTab(context, {
-        tabs: chrome.tabs,
-        deepSeekOrigin: new URL(DEEPSEEK_HOME_URL).origin,
-      })
+          tabs: chrome.tabs,
+          deepSeekOrigin: new URL(DEEPSEEK_HOME_URL).origin,
+        })
       : Promise.resolve(context);
 
     contextForDispatch
-      .then((currentContext) => syncLocalRecoveryBarrier.ensureReady()
-        .then(() => handleMessage(envelope, currentContext)))
+      .then((currentContext) =>
+        syncLocalRecoveryBarrier.ensureReady().then(() => handleMessage(envelope, currentContext)),
+      )
       .then(sendResponse)
-      .catch((error) => sendResponse(error instanceof RuntimeBoundaryError
-        ? createRuntimeBoundaryErrorResponse(error, envelope)
-        : createBackgroundErrorResponse(
-          envelope,
-          error,
-          backgroundT('content.toolBlock.summaries.backgroundFailed'),
-        )));
+      .catch((error) =>
+        sendResponse(
+          error instanceof RuntimeBoundaryError
+            ? createRuntimeBoundaryErrorResponse(error, envelope)
+            : createBackgroundErrorResponse(
+                envelope,
+                error,
+                backgroundT('content.toolBlock.summaries.backgroundFailed'),
+              ),
+        ),
+      );
     return true;
   });
 
   chrome.storage.onChanged.addListener((changes) => {
     if (
-      'deepseek_pp_chat_enabled' in changes
-      || DEEPSEEK_API_KEY_STORAGE_KEY in changes
-      || LOCAL_BACKEND_CONFIG_STORAGE_KEY in changes
+      'deepseek_pp_chat_enabled' in changes ||
+      DEEPSEEK_API_KEY_STORAGE_KEY in changes ||
+      LOCAL_BACKEND_CONFIG_STORAGE_KEY in changes
     ) {
-      createContextMenus()
-        .catch((error) => reportBackgroundStartupError('context_menu_refresh_failed', error));
-      broadcastChatAuthStatus()
-        .catch((error) => reportBackgroundStartupError('chat_auth_broadcast_failed', error));
+      createContextMenus().catch((error) =>
+        reportBackgroundStartupError('context_menu_refresh_failed', error),
+      );
+      broadcastChatAuthStatus().catch((error) =>
+        reportBackgroundStartupError('chat_auth_broadcast_failed', error),
+      );
     }
   });
 });
@@ -848,15 +829,20 @@ export default defineBackground(() => {
 function registerAutomationAlarmListener() {
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === AUTO_SYNC_ALARM_NAME) {
-      syncLocalRecoveryBarrier.ensureReady()
+      syncLocalRecoveryBarrier
+        .ensureReady()
         .then(() => autoSyncScheduler.flush('periodic_alarm'))
         .catch(acknowledgeReportedSyncRecoveryFailure);
       return;
     }
     if (alarm.name !== AUTOMATION_WAKE_ALARM_NAME) return;
-    syncLocalRecoveryBarrier.ensureReady()
-      .then(() => scanDueAutomationsFromWake()
-        .catch((error) => reportBackgroundStartupError('automation_alarm_scan_failed', error)))
+    syncLocalRecoveryBarrier
+      .ensureReady()
+      .then(() =>
+        scanDueAutomationsFromWake().catch((error) =>
+          reportBackgroundStartupError('automation_alarm_scan_failed', error),
+        ),
+      )
       .catch(acknowledgeReportedSyncRecoveryFailure);
   });
 }
@@ -906,7 +892,8 @@ function enableSidePanelActionClick() {
   const sidePanel = readOptionalChromeApi(
     () => (chrome as typeof chrome & { sidePanel?: SidePanelApi }).sidePanel,
   );
-  sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true })
+  sidePanel
+    ?.setPanelBehavior?.({ openPanelOnActionClick: true })
     .catch((error) => reportBackgroundStartupError('sidepanel_behavior_failed', error));
 }
 
@@ -927,7 +914,8 @@ function registerFirefoxActionClickOpen() {
   );
   if (!action?.onClicked?.addListener || !sidebarAction?.open) return;
   action.onClicked.addListener(() => {
-    sidebarAction.open()
+    sidebarAction
+      .open()
       .catch((error) => reportBackgroundStartupError('firefox_sidebar_open_failed', error));
   });
 }
@@ -994,43 +982,46 @@ async function createContextMenus() {
 }
 
 function registerContextMenuClickListener(): void {
-  chrome.contextMenus.onClicked.addListener(async (
-    info: chrome.contextMenus.OnClickData,
-    tab?: chrome.tabs.Tab,
-  ) => {
-    if (!info.selectionText) return;
-    const selectedText = info.selectionText.trim();
-    if (!selectedText) return;
+  chrome.contextMenus.onClicked.addListener(
+    async (info: chrome.contextMenus.OnClickData, tab?: chrome.tabs.Tab) => {
+      if (!info.selectionText) return;
+      const selectedText = info.selectionText.trim();
+      if (!selectedText) return;
 
-    // Open the sidepanel before async boundaries so the user gesture remains valid.
-    const tabId = tab?.id;
-    if (tabId && chrome.sidePanel?.open) {
-      chrome.sidePanel.open({ tabId })
-        .catch((error) => reportBackgroundStartupError('context_menu_sidepanel_open_failed', error));
-    }
+      // Open the sidepanel before async boundaries so the user gesture remains valid.
+      const tabId = tab?.id;
+      if (tabId && chrome.sidePanel?.open) {
+        chrome.sidePanel
+          .open({ tabId })
+          .catch((error) =>
+            reportBackgroundStartupError('context_menu_sidepanel_open_failed', error),
+          );
+      }
 
-    const chatEnabled = await getChatEnabled();
-    if (!chatEnabled) return;
+      const chatEnabled = await getChatEnabled();
+      if (!chatEnabled) return;
 
-    if (info.menuItemId === 'send-to-chat') {
-      openSidePanelAndSendText(selectedText)
-        .catch((error) => reportBackgroundStartupError('pending_chat_text_write_failed', error));
-      return;
-    }
+      if (info.menuItemId === 'send-to-chat') {
+        openSidePanelAndSendText(selectedText).catch((error) =>
+          reportBackgroundStartupError('pending_chat_text_write_failed', error),
+        );
+        return;
+      }
 
-    if (typeof info.menuItemId === 'string' && info.menuItemId.startsWith('scenario-')) {
-      const scenarioId = info.menuItemId.slice('scenario-'.length);
-      getAllScenarios()
-        .then((scenarios) => {
-          const scenario = scenarios.find((s) => s.id === scenarioId);
-          if (!scenario) return;
-          const processed = applyScenarioTemplate(scenario.template, selectedText);
-          return openSidePanelAndSendText(processed);
-        })
-        .catch((error) => reportBackgroundStartupError('scenario_context_menu_failed', error));
-      return;
-    }
-  });
+      if (typeof info.menuItemId === 'string' && info.menuItemId.startsWith('scenario-')) {
+        const scenarioId = info.menuItemId.slice('scenario-'.length);
+        getAllScenarios()
+          .then((scenarios) => {
+            const scenario = scenarios.find((s) => s.id === scenarioId);
+            if (!scenario) return;
+            const processed = applyScenarioTemplate(scenario.template, selectedText);
+            return openSidePanelAndSendText(processed);
+          })
+          .catch((error) => reportBackgroundStartupError('scenario_context_menu_failed', error));
+        return;
+      }
+    },
+  );
 }
 
 async function openSidePanelAndSendText(text: string) {
@@ -1061,12 +1052,17 @@ async function ensureShellMcpCompatibility(server: McpServerConfig) {
   let nextServer = server;
   const upgradedAllowlist = buildShellAllowlistUpgrade(server.allowlist);
   if (upgradedAllowlist) {
-    nextServer = await updateMcpServer(server.id, {
-      allowlist: upgradedAllowlist,
-    }) ?? server;
+    nextServer =
+      (await updateMcpServer(server.id, {
+        allowlist: upgradedAllowlist,
+      })) ?? server;
   }
 
-  if (!nextServer.enabled || !nextServer.execution.enabled || nextServer.execution.mode === 'disabled') {
+  if (
+    !nextServer.enabled ||
+    !nextServer.execution.enabled ||
+    nextServer.execution.mode === 'disabled'
+  ) {
     return;
   }
 
@@ -1091,10 +1087,7 @@ function acknowledgeReportedSyncRecoveryFailure(error: unknown): void {
   void error;
 }
 
-async function handleMessage(
-  message: RuntimeMessageEnvelope,
-  context: RuntimeMessageContext,
-) {
+async function handleMessage(message: RuntimeMessageEnvelope, context: RuntimeMessageContext) {
   return runtimeCommandRegistry.dispatch(message, context);
 }
 
@@ -1112,7 +1105,9 @@ async function broadcastToTabs(payload: Record<string, unknown>, excludeTabId?: 
   });
 }
 
-async function loadOrRefreshClientHeaders(preferredTabId?: number): Promise<Record<string, string> | null> {
+async function loadOrRefreshClientHeaders(
+  preferredTabId?: number,
+): Promise<Record<string, string> | null> {
   const cached = await loadClientHeadersFromStorage();
   if (cached) return cached;
 
@@ -1140,14 +1135,16 @@ async function getDeepSeekTabsForAuthRefresh(preferredTabId?: number): Promise<c
 }
 
 async function broadcastStateUpdate(excludeTabId?: number) {
-  const [memories, skills, activePreset, modelType, promptSettings, skillAutoActivation] = await Promise.all([
-    getAllMemories(),
-    getAllSkills({ locale: currentBackgroundLocale }),
-    getActivePreset(),
-    getModelType(),
-    getPromptInjectionSettings(),
-    getSkillAutoActivationSettings(),
-  ]);
+  const [memories, skills, activePreset, modelType, promptSettings, skillAutoActivation] =
+    await Promise.all([
+      getAllMemories(),
+      getAllSkills({ locale: currentBackgroundLocale }),
+      getActivePreset(),
+      getModelType(),
+      getPromptInjectionSettings(),
+      getSkillAutoActivationSettings(),
+    ]);
+  // biome-ignore format: keep single-line broadcast call for runtime-command-contract
   await broadcastToTabs({ type: 'STATE_UPDATED', memories, skills, activePreset, modelType, promptSettings, skillAutoActivation }, excludeTabId);
 }
 
@@ -1215,7 +1212,9 @@ async function getCurrentDeepSeekConversation(): Promise<
   if (!tab?.id) return { ok: false, error: 'no_active_deepseek_conversation' };
 
   try {
-    const response = await chrome.tabs.sendMessage(tab.id, { type: 'GET_CURRENT_DEEPSEEK_CONVERSATION' });
+    const response = await chrome.tabs.sendMessage(tab.id, {
+      type: 'GET_CURRENT_DEEPSEEK_CONVERSATION',
+    });
     if (response?.ok && response.conversation) {
       return { ok: true, conversation: response.conversation as CurrentDeepSeekConversation };
     }
@@ -1300,7 +1299,8 @@ async function getChatAuthStatus(_preferredTabId?: number) {
   const available = health.ok && health.authorized && health.geminiApiKeyConfigured;
   let error = health.error;
   if (!error && health.reachable && !health.authorized) {
-    error = 'Pairing token mismatch. Copy the token printed by the local backend into Settings -> Local Backend.';
+    error =
+      'Pairing token mismatch. Copy the token printed by the local backend into Settings -> Local Backend.';
   } else if (!error && health.reachable && !health.geminiApiKeyConfigured) {
     error = 'GEMINI_API_KEY is not set in the local backend .env file.';
   }
@@ -1338,12 +1338,7 @@ async function executeBackgroundRuntimeToolCall(
 ): Promise<ToolResult> {
   return executeRuntimeToolCall(
     call,
-    createTrustedToolExecutionContext(
-      call,
-      source,
-      undefined,
-      options?.trustedCapabilityScopeId,
-    ),
+    createTrustedToolExecutionContext(call, source, undefined, options?.trustedCapabilityScopeId),
     currentBackgroundLocale,
     options,
   );
@@ -1373,11 +1368,13 @@ async function runBrowserSandboxToolResult(request: SandboxRunRequest): Promise<
     summary: result.ok ? backgroundT('tool.sandbox.executed') : backgroundT('tool.sandbox.failed'),
     detail,
     output: sandboxExecutionResultToJson(result),
-    error: result.ok ? undefined : {
-      code: result.error || 'sandbox_execution_failed',
-      message: detail,
-      retryable: result.error === 'sandbox_timeout' || result.error === 'sandbox_frame_timeout',
-    },
+    error: result.ok
+      ? undefined
+      : {
+          code: result.error || 'sandbox_execution_failed',
+          message: detail,
+          retryable: result.error === 'sandbox_timeout' || result.error === 'sandbox_frame_timeout',
+        },
     startedAt,
     completedAt,
     durationMs: result.durationMs,
@@ -1385,7 +1382,9 @@ async function runBrowserSandboxToolResult(request: SandboxRunRequest): Promise<
   };
 }
 
-async function requestOffscreenSandboxRun(request: SandboxRunRequest): Promise<SandboxExecutionResult> {
+async function requestOffscreenSandboxRun(
+  request: SandboxRunRequest,
+): Promise<SandboxExecutionResult> {
   if (!chrome.offscreen?.createDocument || !chrome.offscreen?.hasDocument) {
     return createSandboxFailure(
       backgroundT('tool.sandbox.offscreenUnavailableDetail'),
@@ -1409,10 +1408,12 @@ async function ensureSandboxOffscreenDocument(): Promise<void> {
   if (await chrome.offscreen.hasDocument()) return;
 
   if (!sandboxOffscreenCreation) {
+    // biome-ignore format: manifest-policy-check matches single-line createDocument call
     sandboxOffscreenCreation = chrome.offscreen.createDocument({
       url: SANDBOX_OFFSCREEN_URL,
       reasons: [chrome.offscreen.Reason.IFRAME_SCRIPTING, chrome.offscreen.Reason.WORKERS],
-      justification: 'Run DeepSeek-requested JavaScript, TypeScript, Python, and HTML in an isolated extension sandbox instead of the DeepSeek page.',
+      justification:
+        'Run DeepSeek-requested JavaScript, TypeScript, Python, and HTML in an isolated extension sandbox instead of the DeepSeek page.',
     }).finally(() => {
       sandboxOffscreenCreation = null;
     });
@@ -1440,14 +1441,26 @@ function sendSandboxRunToOffscreen(request: SandboxRunRequest): Promise<SandboxE
       resolve(result);
     };
     const timeout = setTimeout(() => {
-      settle(createSandboxFailure('Sandbox offscreen document timed out.', 'sandbox_offscreen_timeout', timeoutMs));
+      settle(
+        createSandboxFailure(
+          'Sandbox offscreen document timed out.',
+          'sandbox_offscreen_timeout',
+          timeoutMs,
+        ),
+      );
     }, timeoutMs);
 
     port.onMessage.addListener((message: unknown) => {
-      const envelope = parseSandboxEnvelope(message, SANDBOX_MESSAGE_TYPES.offscreenResult, requestId);
+      const envelope = parseSandboxEnvelope(
+        message,
+        SANDBOX_MESSAGE_TYPES.offscreenResult,
+        requestId,
+      );
       if (!envelope) {
         if (readSandboxRequestId(message, SANDBOX_MESSAGE_TYPES.offscreenResult) === requestId) {
-          settle(createSandboxFailure('Invalid sandbox offscreen result.', 'sandbox_invalid_result'));
+          settle(
+            createSandboxFailure('Invalid sandbox offscreen result.', 'sandbox_invalid_result'),
+          );
         }
         return;
       }
@@ -1457,7 +1470,12 @@ function sendSandboxRunToOffscreen(request: SandboxRunRequest): Promise<SandboxE
     port.onDisconnect.addListener(() => {
       const lastError = chrome.runtime.lastError?.message;
       if (settled) return;
-      settle(createSandboxFailure(lastError || 'Sandbox offscreen document disconnected.', 'sandbox_offscreen_disconnected'));
+      settle(
+        createSandboxFailure(
+          lastError || 'Sandbox offscreen document disconnected.',
+          'sandbox_offscreen_disconnected',
+        ),
+      );
     });
 
     port.postMessage({
@@ -1468,7 +1486,11 @@ function sendSandboxRunToOffscreen(request: SandboxRunRequest): Promise<SandboxE
   });
 }
 
-function createSandboxFailure(message: string, code: string, durationMs = 0): SandboxExecutionResult {
+function createSandboxFailure(
+  message: string,
+  code: string,
+  durationMs = 0,
+): SandboxExecutionResult {
   return {
     ok: false,
     stdout: '',
@@ -1479,7 +1501,9 @@ function createSandboxFailure(message: string, code: string, durationMs = 0): Sa
   };
 }
 
-function sandboxExecutionResultToJson(result: SandboxExecutionResult): Record<string, string | number | boolean> {
+function sandboxExecutionResultToJson(
+  result: SandboxExecutionResult,
+): Record<string, string | number | boolean> {
   return {
     ok: result.ok,
     stdout: result.stdout,
@@ -1540,9 +1564,9 @@ async function executeAutomationWithContext(
   }).descriptors;
   const [project, projectPromptContext] = request.chatSessionId
     ? await Promise.all([
-      getProjectForConversation(request.chatSessionId),
-      getProjectPromptContextForConversation(request.chatSessionId),
-    ])
+        getProjectForConversation(request.chatSessionId),
+        getProjectPromptContextForConversation(request.chatSessionId),
+      ])
     : [null, null];
   execution.assertActive();
 
@@ -1560,30 +1584,32 @@ async function executeAutomationWithContext(
     );
   }
 
-  return runDeepSeekAutomation({
-    ...request,
-    locale: currentBackgroundLocale,
-    promptContext: {
-      memories: filterMemoriesByProjectScope(memories, project?.id ?? null),
-      presetContent: activePreset?.content ?? null,
-      projectContext: projectPromptContext ? formatProjectPromptContext(projectPromptContext) : null,
-      toolDescriptors: enabledDescriptors,
-    },
-  }, {
-    deepSeekClient: deepSeekAutomationClient,
-    executeToolCall: (call, toolExecution) => executeBackgroundRuntimeToolCall(
-      call,
-      'automation',
-      {
-        signal: toolExecution.signal,
-        idempotencyKey: toolExecution.idempotencyKey,
-        assertActive: () => execution.assertActive(),
-        trustedCapabilityScopeId: `automation:${execution.runId}:${execution.attempt}`,
+  return runDeepSeekAutomation(
+    {
+      ...request,
+      locale: currentBackgroundLocale,
+      promptContext: {
+        memories: filterMemoriesByProjectScope(memories, project?.id ?? null),
+        presetContent: activePreset?.content ?? null,
+        projectContext: projectPromptContext
+          ? formatProjectPromptContext(projectPromptContext)
+          : null,
+        toolDescriptors: enabledDescriptors,
       },
-    ),
-    clientHeaders,
-    execution,
-  });
+    },
+    {
+      deepSeekClient: deepSeekAutomationClient,
+      executeToolCall: (call, toolExecution) =>
+        executeBackgroundRuntimeToolCall(call, 'automation', {
+          signal: toolExecution.signal,
+          idempotencyKey: toolExecution.idempotencyKey,
+          assertActive: () => execution.assertActive(),
+          trustedCapabilityScopeId: `automation:${execution.runId}:${execution.attempt}`,
+        }),
+      clientHeaders,
+      execution,
+    },
+  );
 }
 
 async function notifyDownloadedSyncState(
@@ -1626,13 +1652,14 @@ async function buildSidepanelPrompt(request: ChatPromptBuildRequest): Promise<{
   const modelFacingDescriptors = filterRetiredModelFacingTools(enabledDescriptors);
   const { augmented } = buildPromptAugmentation(request.prompt, {
     memories: memories.filter((memory) => memory.scope !== 'project'),
-    presetContent: shouldInjectPreset ? activePreset?.content ?? null : null,
+    presetContent: shouldInjectPreset ? (activePreset?.content ?? null) : null,
     toolDescriptors: modelFacingDescriptors,
     thinkingEnabled: false,
     locale: currentBackgroundLocale,
     memoryEnabled: promptSettings.memoryEnabled,
     systemPromptEnabled: promptSettings.systemPromptEnabled,
-    forceResponseLanguage: promptSettings.forceResponseLanguage === 'auto' ? null : promptSettings.forceResponseLanguage,
+    forceResponseLanguage:
+      promptSettings.forceResponseLanguage === 'auto' ? null : promptSettings.forceResponseLanguage,
   });
 
   return { augmented, enabledDescriptors };
@@ -1657,7 +1684,9 @@ async function composeAiStudioContext(): Promise<string> {
   });
 }
 
-async function buildLocalBackendSystemInstruction(request: ChatPromptBuildRequest): Promise<string> {
+async function buildLocalBackendSystemInstruction(
+  request: ChatPromptBuildRequest,
+): Promise<string> {
   const [memories, activePreset, skills, promptSettings] = await Promise.all([
     getAllMemories(),
     getActivePreset(),
@@ -1677,10 +1706,7 @@ async function buildLocalBackendSystemInstruction(request: ChatPromptBuildReques
   });
 }
 
-function broadcastChatChunk(
-  chunk: ChatStreamChunk,
-  _excludeTabId?: number,
-) {
+function broadcastChatChunk(chunk: ChatStreamChunk, _excludeTabId?: number) {
   deliverRuntimeMessageBestEffort(
     chrome.runtime.sendMessage({ type: 'CHAT_STREAM_CHUNK', ...chunk }),
     'chat_stream_notification_failed',

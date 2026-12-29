@@ -29,13 +29,16 @@ export function copyHostRuntime(nativeSourceDir, installDir) {
   cpSync(packageMetadataPath, resolve(installDir, 'package.json'), { force: true });
   const hostPath = resolve(installDir, 'shell-mcp-host.mjs');
   const missing = getMissingHostRuntimeFiles(installDir);
-  if (missing.length > 0) throw new Error(`Shell Host runtime copy is incomplete: ${missing.join(', ')}`);
+  if (missing.length > 0)
+    throw new Error(`Shell Host runtime copy is incomplete: ${missing.join(', ')}`);
   if (platform() !== 'win32') chmodSync(hostPath, 0o755);
   return hostPath;
 }
 
 export function getMissingHostRuntimeFiles(installDir) {
-  return REQUIRED_HOST_RUNTIME_FILES.filter(filename => !existsSync(resolve(installDir, filename)));
+  return REQUIRED_HOST_RUNTIME_FILES.filter(
+    (filename) => !existsSync(resolve(installDir, filename)),
+  );
 }
 
 export function createWrapper(hostPath, logFile) {
@@ -70,7 +73,9 @@ export function detectLogFile(wrapperPath) {
     const data = JSON.parse(readFileSync(metaPath, 'utf8'));
     return typeof data.logFile === 'string' ? data.logFile : null;
   } catch (error) {
-    throw new Error(`Invalid Shell Host log metadata at ${metaPath}: ${error instanceof Error ? error.message : String(error)}`);
+    throw new Error(
+      `Invalid Shell Host log metadata at ${metaPath}: ${error instanceof Error ? error.message : String(error)}`,
+    );
   }
 }
 

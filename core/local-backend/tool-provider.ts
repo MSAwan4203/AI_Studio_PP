@@ -12,43 +12,47 @@ export function createLocalBackendToolProvider(): RuntimeToolProvider {
       const config = await getLocalBackendConfig();
       if (!config.enableLocalTools || !config.pairingToken) return [];
       const tools = await listLocalBackendTools(config);
-      return tools.map((tool): ToolDescriptor => ({
-        id: `${LOCAL_BACKEND_TOOL_PROVIDER_ID}:${tool.name}`,
-        provider: {
-          kind: 'local',
-          id: LOCAL_BACKEND_TOOL_PROVIDER_ID,
-          displayName: tool.provider === 'local-mcp' ? 'Local Backend MCP' : 'Local Backend Shell',
-          transport: 'in_process',
-        },
-        name: tool.name,
-        invocationName: tool.name,
-        title: tool.name,
-        description: tool.description,
-        inputSchema: {
-          type: 'object',
-          properties: Object.fromEntries(
-            Object.entries(tool.parameters.properties).map(([key, prop]) => [
-              key,
-              { type: prop.type, description: prop.description },
-            ]),
-          ),
-          required: tool.parameters.required ?? [],
-        },
-        execution: {
-          enabled: true,
-          mode: 'auto',
-          risk: tool.risk === 'read' ? 'low' : tool.risk === 'write' ? 'medium' : 'high',
-          timeoutMs: 30_000,
-          maxResultBytes: 64 * 1024,
-        },
-      }));
+      return tools.map(
+        (tool): ToolDescriptor => ({
+          id: `${LOCAL_BACKEND_TOOL_PROVIDER_ID}:${tool.name}`,
+          provider: {
+            kind: 'local',
+            id: LOCAL_BACKEND_TOOL_PROVIDER_ID,
+            displayName:
+              tool.provider === 'local-mcp' ? 'Local Backend MCP' : 'Local Backend Shell',
+            transport: 'in_process',
+          },
+          name: tool.name,
+          invocationName: tool.name,
+          title: tool.name,
+          description: tool.description,
+          inputSchema: {
+            type: 'object',
+            properties: Object.fromEntries(
+              Object.entries(tool.parameters.properties).map(([key, prop]) => [
+                key,
+                { type: prop.type, description: prop.description },
+              ]),
+            ),
+            required: tool.parameters.required ?? [],
+          },
+          execution: {
+            enabled: true,
+            mode: 'auto',
+            risk: tool.risk === 'read' ? 'low' : tool.risk === 'write' ? 'medium' : 'high',
+            timeoutMs: 30_000,
+            maxResultBytes: 64 * 1024,
+          },
+        }),
+      );
     },
     async execute(call, _authorizedDescriptor, context): Promise<ToolResult> {
       const config = await getLocalBackendConfig();
       const startedAt = Date.now();
-      const args = (call.payload && typeof call.payload === 'object' && !Array.isArray(call.payload))
-        ? (call.payload as Record<string, unknown>)
-        : {};
+      const args =
+        call.payload && typeof call.payload === 'object' && !Array.isArray(call.payload)
+          ? (call.payload as Record<string, unknown>)
+          : {};
       try {
         const result = await executeLocalBackendTool(
           config,

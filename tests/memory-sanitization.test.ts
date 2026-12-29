@@ -126,7 +126,8 @@ describe('sanitizeContent', () => {
   });
 
   it('keeps normal prose, URLs, C#, issue numbers, and inline code readable', () => {
-    const prose = 'Uses C# & TypeScript; see https://example.com/docs?a=1&b=2#section (issue #42) and run `npm test`.';
+    const prose =
+      'Uses C# & TypeScript; see https://example.com/docs?a=1&b=2#section (issue #42) and run `npm test`.';
     expect(sanitizeContent(prose)).toBe(prose);
   });
 });

@@ -4,11 +4,7 @@ import {
   AutomationStorageContractError,
   decodeAutomationStorageState,
 } from '../core/automation/storage-codec';
-import {
-  createAutomation,
-  getAllAutomations,
-  setAutomationStatus,
-} from '../core/automation/store';
+import { createAutomation, getAllAutomations, setAutomationStatus } from '../core/automation/store';
 import type { Automation, AutomationCreateInput, AutomationRun } from '../core/automation/types';
 
 afterEach(() => {
@@ -36,41 +32,45 @@ describe('automation storage contract', () => {
       version: 1,
       additiveRootField: 'retained',
       automations: [rawAutomation],
-      runs: [makeRun({
-        status: 'succeeded',
-        request: {
-          runId: 'run-1',
-          automationId: 'auto-1',
-          prompt: 'Run',
-          trigger: 'manual',
-          chatSessionId: null,
-          parentMessageId: '42',
-          promptOptions: makeAutomation().promptOptions,
-          requestedAt,
-        } as never,
-        result: {
-          ok: true,
-          chatSessionId: 'chat-1',
-          sessionUrl: null,
-          parentMessageId: '',
-          assistantMessageId: '',
-          assistantText: 'done',
-          history: {
+      runs: [
+        makeRun({
+          status: 'succeeded',
+          request: {
+            runId: 'run-1',
+            automationId: 'auto-1',
+            prompt: 'Run',
+            trigger: 'manual',
+            chatSessionId: null,
+            parentMessageId: '42',
+            promptOptions: makeAutomation().promptOptions,
+            requestedAt,
+          } as never,
+          result: {
+            ok: true,
             chatSessionId: 'chat-1',
-            parentMessageId: '8',
-            assistantMessageId: null,
-            messageCount: 2,
-            verifiedAt: requestedAt + 10,
-          },
+            sessionUrl: null,
+            parentMessageId: '',
+            assistantMessageId: '',
+            assistantText: 'done',
+            history: {
+              chatSessionId: 'chat-1',
+              parentMessageId: '8',
+              assistantMessageId: null,
+              messageCount: 2,
+              verifiedAt: requestedAt + 10,
+            },
+            completedAt: requestedAt + 10,
+          } as never,
           completedAt: requestedAt + 10,
-        } as never,
-        completedAt: requestedAt + 10,
-      })],
+        }),
+      ],
     });
 
     expect(decoded.additiveRootField).toBe('retained');
-    expect((decoded.automations[0] as Automation & { additiveAutomationField: unknown }).additiveAutomationField)
-      .toEqual({ retained: true });
+    expect(
+      (decoded.automations[0] as Automation & { additiveAutomationField: unknown })
+        .additiveAutomationField,
+    ).toEqual({ retained: true });
     expect(decoded.automations[0].deepseek).toEqual({
       chatSessionId: null,
       parentMessageId: null,
@@ -103,50 +103,75 @@ describe('automation storage contract', () => {
     expect(storage.get(AUTOMATION_STORAGE_KEY)).toMatchObject({
       version: 1,
       additiveRootField: { retained: true },
-      automations: [{
-        id: 'auto-1',
-        status: 'paused',
-        additiveAutomationField: 'retained',
-      }],
+      automations: [
+        {
+          id: 'auto-1',
+          status: 'paused',
+          additiveAutomationField: 'retained',
+        },
+      ],
     });
   });
 
   it.each([
-    ['future root', { version: 2, automations: [], runs: [] }, 'automation_storage_version_unsupported'],
-    ['future record', {
-      version: 1,
-      automations: [{ ...makeAutomation(), version: 2 }],
-      runs: [],
-    }, 'automation_storage_version_unsupported'],
+    [
+      'future root',
+      { version: 2, automations: [], runs: [] },
+      'automation_storage_version_unsupported',
+    ],
+    [
+      'future record',
+      {
+        version: 1,
+        automations: [{ ...makeAutomation(), version: 2 }],
+        runs: [],
+      },
+      'automation_storage_version_unsupported',
+    ],
     ['missing version', { automations: [], runs: [] }, 'automation_storage_corrupt'],
-    ['corrupt rows', { version: 1, automations: [{ id: 'broken' }], runs: [] }, 'automation_storage_corrupt'],
-    ['duplicate ids', {
-      version: 1,
-      automations: [makeAutomation(), makeAutomation()],
-      runs: [],
-    }, 'automation_storage_corrupt'],
-  ])('rejects %s without overwriting the original value', async (_label, original, expectedCode) => {
-    const { storage, chromeStub } = createChromeStub({ [AUTOMATION_STORAGE_KEY]: original });
-    vi.stubGlobal('chrome', chromeStub);
+    [
+      'corrupt rows',
+      { version: 1, automations: [{ id: 'broken' }], runs: [] },
+      'automation_storage_corrupt',
+    ],
+    [
+      'duplicate ids',
+      {
+        version: 1,
+        automations: [makeAutomation(), makeAutomation()],
+        runs: [],
+      },
+      'automation_storage_corrupt',
+    ],
+  ])(
+    'rejects %s without overwriting the original value',
+    async (_label, original, expectedCode) => {
+      const { storage, chromeStub } = createChromeStub({ [AUTOMATION_STORAGE_KEY]: original });
+      vi.stubGlobal('chrome', chromeStub);
 
-    const read = getAllAutomations();
-    await expect(read).rejects.toMatchObject({
-      name: AutomationStorageContractError.name,
-      code: expectedCode,
-    });
-    await expect(createAutomation(makeCreateInput('new'))).rejects.toMatchObject({ code: expectedCode });
-    expect(chromeStub.storage.local.set).not.toHaveBeenCalled();
-    expect(storage.get(AUTOMATION_STORAGE_KEY)).toBe(original);
-  });
+      const read = getAllAutomations();
+      await expect(read).rejects.toMatchObject({
+        name: AutomationStorageContractError.name,
+        code: expectedCode,
+      });
+      await expect(createAutomation(makeCreateInput('new'))).rejects.toMatchObject({
+        code: expectedCode,
+      });
+      expect(chromeStub.storage.local.set).not.toHaveBeenCalled();
+      expect(storage.get(AUTOMATION_STORAGE_KEY)).toBe(original);
+    },
+  );
 
   it('accepts historical orphan runs created by the pre-serialization writer race', () => {
     const run = makeRun();
 
-    expect(decodeAutomationStorageState({
-      version: 1,
-      automations: [],
-      runs: [run],
-    }).runs).toEqual([run]);
+    expect(
+      decodeAutomationStorageState({
+        version: 1,
+        automations: [],
+        runs: [run],
+      }).runs,
+    ).toEqual([run]);
   });
 
   it('serializes concurrent mutations and reads the exact state after module restart', async () => {
@@ -158,16 +183,18 @@ describe('automation storage contract', () => {
       createAutomation(makeCreateInput('second')),
     ]);
     expect(new Set(created.map((automation) => automation.id)).size).toBe(2);
-    expect((storage.get(AUTOMATION_STORAGE_KEY) as { automations: Automation[] }).automations)
-      .toHaveLength(2);
+    expect(
+      (storage.get(AUTOMATION_STORAGE_KEY) as { automations: Automation[] }).automations,
+    ).toHaveLength(2);
 
     const writesBeforeRestart = chromeStub.storage.local.set.mock.calls.length;
     vi.resetModules();
     const restartedStore = await import('../core/automation/store');
     const afterRestart = await restartedStore.getAllAutomations();
 
-    expect(afterRestart.map((automation) => automation.id).sort())
-      .toEqual(created.map((automation) => automation.id).sort());
+    expect(afterRestart.map((automation) => automation.id).sort()).toEqual(
+      created.map((automation) => automation.id).sort(),
+    );
     expect(chromeStub.storage.local.set).toHaveBeenCalledTimes(writesBeforeRestart);
   });
 });

@@ -1,7 +1,7 @@
 import type { Memory } from '../types';
 import { MEMORY_TOKEN_BUDGET, STOP_WORDS } from '../constants';
 import { DEFAULT_LOCALE, translate, type SupportedLocale } from '../i18n/background';
-import { estimateTokens, estimateTokenUnits } from '../token/estimator';
+import { estimateTokenUnits } from '../token/estimator';
 
 export { estimateTokens } from '../token/estimator';
 
@@ -22,13 +22,13 @@ export function segmentText(text: string): string[] {
 
   const words = segmenter
     ? [...segmenter.segment(text)]
-      .filter((s) => s.isWordLike)
-      .map((s) => s.segment.toLowerCase())
-      .filter((w) => w.length > 1 && !STOP_WORDS.has(w))
+        .filter((s) => s.isWordLike)
+        .map((s) => s.segment.toLowerCase())
+        .filter((w) => w.length > 1 && !STOP_WORDS.has(w))
     : text
-      .toLowerCase()
-      .split(/[\s,，。！？；：、\-_/]+/)
-      .filter((w) => w.length > 1 && !STOP_WORDS.has(w));
+        .toLowerCase()
+        .split(/[\s,，。！？；：、\-_/]+/)
+        .filter((w) => w.length > 1 && !STOP_WORDS.has(w));
 
   if (segmentCache.size >= SEGMENT_CACHE_LIMIT) {
     const firstKey = segmentCache.keys().next().value;
@@ -124,7 +124,9 @@ export function selectMemories(
 
   scored.sort((a, b) => b.score - a.score);
 
-  const wrapperUnits = estimateTokenUnits(getMemoriesWrapperPrefix(locale) + getMemoriesWrapperSuffix());
+  const wrapperUnits = estimateTokenUnits(
+    getMemoriesWrapperPrefix(locale) + getMemoriesWrapperSuffix(),
+  );
   const newlineUnits = estimateTokenUnits('\n');
   const selected: Memory[] = [];
   let usedUnits = wrapperUnits;
@@ -146,8 +148,18 @@ export function sanitizeContent(text: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/^(\s*)(#+)(?=\s|$)/gm, '$1\\$2')
-    .replace(/`{3,}/g, (match) => match.split('').map((ch) => `\\${ch}`).join(''))
-    .replace(/~{3,}/g, (match) => match.split('').map((ch) => `\\${ch}`).join(''))
+    .replace(/`{3,}/g, (match) =>
+      match
+        .split('')
+        .map((ch) => `\\${ch}`)
+        .join(''),
+    )
+    .replace(/~{3,}/g, (match) =>
+      match
+        .split('')
+        .map((ch) => `\\${ch}`)
+        .join(''),
+    )
     .replace(/[\r\n\u2028\u2029]+/g, ' ')
     .trim();
 }
