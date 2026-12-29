@@ -79,11 +79,10 @@ describe('external platform capability contract', () => {
       },
     });
 
-    await expect(ensureMcpServerOriginPermission(mcpServer()))
-      .rejects.toMatchObject({
-        code: 'mcp_origin_permission_denied',
-        retryable: false,
-      });
+    await expect(ensureMcpServerOriginPermission(mcpServer())).rejects.toMatchObject({
+      code: 'mcp_origin_permission_denied',
+      retryable: false,
+    });
     expect(request).not.toHaveBeenCalled();
   });
 

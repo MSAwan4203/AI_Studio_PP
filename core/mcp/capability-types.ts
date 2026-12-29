@@ -1,12 +1,8 @@
 import type { ToolDescriptor } from '../tool/types';
 
-export const MCP_CAPABILITY_EXPOSURE_MODES = [
-  'direct',
-  'adaptive',
-  'on_demand',
-] as const;
+export const MCP_CAPABILITY_EXPOSURE_MODES = ['direct', 'adaptive', 'on_demand'] as const;
 
-export type McpCapabilityExposureMode = typeof MCP_CAPABILITY_EXPOSURE_MODES[number];
+export type McpCapabilityExposureMode = (typeof MCP_CAPABILITY_EXPOSURE_MODES)[number];
 
 export const MCP_CAPABILITY_SETTINGS_VERSION = 1 as const;
 

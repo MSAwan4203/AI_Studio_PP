@@ -94,7 +94,9 @@ describe('AI Studio and local backend context builders', () => {
       const block = extractUserMemoriesSection(rendered);
       expect(block).not.toBeNull();
       const lines = block!.split('\n');
-      expect(lines[0]).toBe('- #51 [user] Pinned Preference: Always use strict TypeScript and Vitest.');
+      expect(lines[0]).toBe(
+        '- #51 [user] Pinned Preference: Always use strict TypeScript and Vitest.',
+      );
     }
   });
 
@@ -141,7 +143,9 @@ describe('AI Studio and local backend context builders', () => {
 
   it('ranks keyword-matching memories when composeAiStudioContext receives an optional prompt and stays within token budgets', () => {
     const now = Date.now();
-    const longContent = 'Detailed architectural specification and deployment guidelines '.repeat(12);
+    const longContent = 'Detailed architectural specification and deployment guidelines '.repeat(
+      12,
+    );
     const memories: Memory[] = Array.from({ length: 50 }, (_, index) => {
       const id = index + 1;
       if (id === 48) {

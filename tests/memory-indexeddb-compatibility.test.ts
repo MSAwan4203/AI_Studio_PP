@@ -53,26 +53,32 @@ describe('Memory historical IndexedDB compatibility', () => {
     const memories = db.table(MEMORY_TABLE_NAME);
 
     await db.open();
-    expect(await memories.toArray()).toEqual([{
-      ...MEMORY_V3_RECORD,
-      futureRecordField: MEMORY_V1_ADDITIVE_RECORD.futureRecordField,
-    }]);
+    expect(await memories.toArray()).toEqual([
+      {
+        ...MEMORY_V3_RECORD,
+        futureRecordField: MEMORY_V1_ADDITIVE_RECORD.futureRecordField,
+      },
+    ]);
     db.close();
     await db.open();
-    expect(await memories.toArray()).toEqual([{
-      ...MEMORY_V3_RECORD,
-      futureRecordField: MEMORY_V1_ADDITIVE_RECORD.futureRecordField,
-    }]);
+    expect(await memories.toArray()).toEqual([
+      {
+        ...MEMORY_V3_RECORD,
+        futureRecordField: MEMORY_V1_ADDITIVE_RECORD.futureRecordField,
+      },
+    ]);
 
     db.close();
     await deleteIndexedDb(MEMORY_DATABASE_NAME);
     await seedMemoryDatabase(2, MEMORY_V2_ADDITIVE_RECORD);
 
     await db.open();
-    expect(await memories.toArray()).toEqual([{
-      ...MEMORY_V3_RECORD,
-      futureRecordField: MEMORY_V2_ADDITIVE_RECORD.futureRecordField,
-    }]);
+    expect(await memories.toArray()).toEqual([
+      {
+        ...MEMORY_V3_RECORD,
+        futureRecordField: MEMORY_V2_ADDITIVE_RECORD.futureRecordField,
+      },
+    ]);
     await memories.add({
       ...MEMORY_V3_PROJECT_ADDITIVE_RECORD,
       tags: [...MEMORY_V3_PROJECT_ADDITIVE_RECORD.tags],
@@ -90,7 +96,9 @@ describe('Memory historical IndexedDB compatibility', () => {
     expect(db.name).toBe(MEMORY_DATABASE_NAME);
     expect(memories.schema.primKey).toMatchObject({ name: 'id', auto: true });
 
-    await memories.update(MEMORY_V3_RECORD.id, { recoveryFutureField: { preserve: true } } as never);
+    await memories.update(MEMORY_V3_RECORD.id, {
+      recoveryFutureField: { preserve: true },
+    } as never);
     const rawBefore = await captureRawMemoryRecordsForSyncRecovery();
     await replaceAllMemories([{ ...MEMORY_V3_RECORD, id: 99, tags: [...MEMORY_V3_RECORD.tags] }]);
     await restoreRawMemoryRecordsForSyncRecovery(rawBefore);
@@ -114,20 +122,21 @@ describe('Memory historical IndexedDB compatibility', () => {
     });
     await addIndexedDbRecords(MEMORY_DATABASE_NAME, MEMORY_TABLE_NAME, [futureRecord]);
 
-    const {
-      db,
-      getAllMemories,
-      importMemoriesAtomically,
-    } = await import('../core/memory/store');
+    const { db, getAllMemories, importMemoriesAtomically } = await import('../core/memory/store');
     await expect(getAllMemories()).rejects.toBeInstanceOf(Error);
-    await expect(importMemoriesAtomically([{
-      ...MEMORY_IMPORT_PREVIEW_RECORD,
-      tags: [...MEMORY_IMPORT_PREVIEW_RECORD.tags],
-    }])).rejects.toBeInstanceOf(Error);
+    await expect(
+      importMemoriesAtomically([
+        {
+          ...MEMORY_IMPORT_PREVIEW_RECORD,
+          tags: [...MEMORY_IMPORT_PREVIEW_RECORD.tags],
+        },
+      ]),
+    ).rejects.toBeInstanceOf(Error);
     db.close();
 
-    expect(await readIndexedDbRecords(MEMORY_DATABASE_NAME, MEMORY_TABLE_NAME))
-      .toEqual([futureRecord]);
+    expect(await readIndexedDbRecords(MEMORY_DATABASE_NAME, MEMORY_TABLE_NAME)).toEqual([
+      futureRecord,
+    ]);
   });
 });
 

@@ -1,12 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  summarizeUsage,
-  toLocalDayKey,
-} from '../core/usage/stats';
-import {
-  getUsageSummary,
-  recordUsageTurn,
-} from '../core/usage/store';
+import { summarizeUsage, toLocalDayKey } from '../core/usage/stats';
+import { getUsageSummary, recordUsageTurn } from '../core/usage/store';
 import type { UsageTurnRecord } from '../core/usage/types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -22,11 +16,26 @@ describe('summarizeUsage', () => {
     const yesterday = now - DAY_MS;
     const outsideRange = now - 8 * DAY_MS;
 
-    const summary = summarizeUsage([
-      makeRecord({ id: 'old', recordedAt: outsideRange, totalTokens: 999 }),
-      makeRecord({ id: 'vision', recordedAt: yesterday, chatSessionId: 'session-a', modelType: 'vision', totalTokens: 100 }),
-      makeRecord({ id: 'expert', recordedAt: now, chatSessionId: 'session-b', modelType: 'expert', totalTokens: 240 }),
-    ], { rangeDays: 7, now });
+    const summary = summarizeUsage(
+      [
+        makeRecord({ id: 'old', recordedAt: outsideRange, totalTokens: 999 }),
+        makeRecord({
+          id: 'vision',
+          recordedAt: yesterday,
+          chatSessionId: 'session-a',
+          modelType: 'vision',
+          totalTokens: 100,
+        }),
+        makeRecord({
+          id: 'expert',
+          recordedAt: now,
+          chatSessionId: 'session-b',
+          modelType: 'expert',
+          totalTokens: 240,
+        }),
+      ],
+      { rangeDays: 7, now },
+    );
 
     expect(summary.days).toHaveLength(7);
     expect(summary.heatmap).toHaveLength(7);
@@ -46,9 +55,10 @@ describe('summarizeUsage', () => {
 
   it('breaks the current streak when today has no usage', () => {
     const now = new Date(2026, 5, 18, 12).getTime();
-    const summary = summarizeUsage([
-      makeRecord({ id: 'yesterday', recordedAt: now - DAY_MS, totalTokens: 100 }),
-    ], { rangeDays: 7, now });
+    const summary = summarizeUsage(
+      [makeRecord({ id: 'yesterday', recordedAt: now - DAY_MS, totalTokens: 100 })],
+      { rangeDays: 7, now },
+    );
 
     expect(summary.activeDays).toBe(1);
     expect(summary.currentStreak).toBe(0);

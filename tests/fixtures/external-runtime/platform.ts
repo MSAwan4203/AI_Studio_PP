@@ -22,8 +22,25 @@ export const PLATFORM_PROFILE_FIXTURES = {
     unsupported: ['downloads'],
   },
   firefox: {
-    supported: ['storage', 'runtimeMessaging', 'assetUrl', 'nativeMessaging', 'contextMenus', 'alarms'],
-    unsupported: ['downloads', 'filePicker', 'folderPicker', 'sidePanel', 'tabs', 'tabGroups', 'debugger', 'browserControl', 'accessibilityTree'],
+    supported: [
+      'storage',
+      'runtimeMessaging',
+      'assetUrl',
+      'nativeMessaging',
+      'contextMenus',
+      'alarms',
+    ],
+    unsupported: [
+      'downloads',
+      'filePicker',
+      'folderPicker',
+      'sidePanel',
+      'tabs',
+      'tabGroups',
+      'debugger',
+      'browserControl',
+      'accessibilityTree',
+    ],
   },
 } as const;
 

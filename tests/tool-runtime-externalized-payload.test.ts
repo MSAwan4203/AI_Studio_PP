@@ -20,11 +20,9 @@ beforeEach(async () => {
   vi.stubGlobal('chrome', {
     storage: {
       local: {
-        get: vi.fn(async (key: string) => (
-          Object.prototype.hasOwnProperty.call(storage, key)
-            ? { [key]: storage[key] }
-            : {}
-        )),
+        get: vi.fn(async (key: string) =>
+          Object.prototype.hasOwnProperty.call(storage, key) ? { [key]: storage[key] } : {},
+        ),
         set: vi.fn(async (values: Record<string, unknown>) => {
           storage = { ...storage, ...values };
         }),
@@ -51,8 +49,9 @@ describe('runtime externalized tool payloads', () => {
     const failure = Promise.reject(new Error('middle chunk failed'));
     const laterWrite = vi.fn(async () => undefined);
 
-    await expect(externalizedPayload.chainExternalizedPayloadWrite(failure, laterWrite))
-      .rejects.toThrow('middle chunk failed');
+    await expect(
+      externalizedPayload.chainExternalizedPayloadWrite(failure, laterWrite),
+    ).rejects.toThrow('middle chunk failed');
     expect(laterWrite).not.toHaveBeenCalled();
   });
 
@@ -64,16 +63,28 @@ describe('runtime externalized tool payloads', () => {
       mimeType: 'text/markdown',
     });
 
-    externalizedPayload.appendExternalizedToolPayloadChunk(callId, 'artifact_create', payloadText.slice(0, 50000));
-    externalizedPayload.appendExternalizedToolPayloadChunk(callId, 'artifact_create', payloadText.slice(50000));
+    externalizedPayload.appendExternalizedToolPayloadChunk(
+      callId,
+      'artifact_create',
+      payloadText.slice(0, 50000),
+    );
+    externalizedPayload.appendExternalizedToolPayloadChunk(
+      callId,
+      'artifact_create',
+      payloadText.slice(50000),
+    );
 
-    const result = await executeRuntimeToolCall({
-      id: callId,
-      name: 'artifact_create',
-      invocationName: 'artifact_create',
-      payload: externalizedPayload.createExternalizedToolPayload(callId, 'artifact_create'),
-      raw: '<artifact_create>\n...[payload externalized]\n</artifact_create>',
-    } satisfies ToolCall, 'manual_chat', 'en');
+    const result = await executeRuntimeToolCall(
+      {
+        id: callId,
+        name: 'artifact_create',
+        invocationName: 'artifact_create',
+        payload: externalizedPayload.createExternalizedToolPayload(callId, 'artifact_create'),
+        raw: '<artifact_create>\n...[payload externalized]\n</artifact_create>',
+      } satisfies ToolCall,
+      'manual_chat',
+      'en',
+    );
 
     expect(result.ok).toBe(true);
     const output = result.output as { artifactId: string; filename: string };
@@ -85,13 +96,17 @@ describe('runtime externalized tool payloads', () => {
   it('returns a retryable parse result without provider I/O when the payload chunk is missing', async () => {
     const callId = 'call-artifact-missing';
 
-    const result = await executeRuntimeToolCall({
-      id: callId,
-      name: 'artifact_create',
-      invocationName: 'artifact_create',
-      payload: externalizedPayload.createExternalizedToolPayload(callId, 'artifact_create'),
-      raw: '<artifact_create>...[payload externalized]</artifact_create>',
-    } satisfies ToolCall, 'manual_chat', 'en');
+    const result = await executeRuntimeToolCall(
+      {
+        id: callId,
+        name: 'artifact_create',
+        invocationName: 'artifact_create',
+        payload: externalizedPayload.createExternalizedToolPayload(callId, 'artifact_create'),
+        raw: '<artifact_create>...[payload externalized]</artifact_create>',
+      } satisfies ToolCall,
+      'manual_chat',
+      'en',
+    );
 
     expect(result).toMatchObject({
       ok: false,
@@ -102,15 +117,23 @@ describe('runtime externalized tool payloads', () => {
 
   it('returns the released external-payload parse code without provider I/O for malformed chunks', async () => {
     const callId = 'call-artifact-malformed';
-    externalizedPayload.appendExternalizedToolPayloadChunk(callId, 'artifact_create', '{"filename":');
+    externalizedPayload.appendExternalizedToolPayloadChunk(
+      callId,
+      'artifact_create',
+      '{"filename":',
+    );
 
-    const result = await executeRuntimeToolCall({
-      id: callId,
-      name: 'artifact_create',
-      invocationName: 'artifact_create',
-      payload: externalizedPayload.createExternalizedToolPayload(callId, 'artifact_create'),
-      raw: '<artifact_create>...[payload externalized]</artifact_create>',
-    } satisfies ToolCall, 'manual_chat', 'en');
+    const result = await executeRuntimeToolCall(
+      {
+        id: callId,
+        name: 'artifact_create',
+        invocationName: 'artifact_create',
+        payload: externalizedPayload.createExternalizedToolPayload(callId, 'artifact_create'),
+        raw: '<artifact_create>...[payload externalized]</artifact_create>',
+      } satisfies ToolCall,
+      'manual_chat',
+      'en',
+    );
 
     expect(result).toMatchObject({
       ok: false,

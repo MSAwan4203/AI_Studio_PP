@@ -30,9 +30,13 @@ if (status) {
 
 mkdirSync(distDir, { recursive: true });
 rmSync(output, { force: true });
-execFileSync('git', ['archive', '--format=zip', '--output', output, 'HEAD', '--', '.', ':(exclude)dist'], {
-  cwd: root,
-  stdio: 'inherit',
-});
+execFileSync(
+  'git',
+  ['archive', '--format=zip', '--output', output, 'HEAD', '--', '.', ':(exclude)dist'],
+  {
+    cwd: root,
+    stdio: 'inherit',
+  },
+);
 
 console.log(`Created ${output}`);

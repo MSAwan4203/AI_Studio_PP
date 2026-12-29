@@ -131,11 +131,14 @@ export function insertTextIntoAiStudioElement(
 
   // Fallback for contenteditable textbox
   const existing = element.textContent ?? '';
-  const nextText = mode === 'replace'
-    ? text
-    : mode === 'prepend'
-      ? (existing.trim() ? `${text}\n\n${existing}` : text)
-      : `${existing}${text}`;
+  const nextText =
+    mode === 'replace'
+      ? text
+      : mode === 'prepend'
+        ? existing.trim()
+          ? `${text}\n\n${existing}`
+          : text
+        : `${existing}${text}`;
   element.textContent = nextText;
   element.dispatchEvent(createAngularInputEvent(text));
   element.dispatchEvent(new Event('change', { bubbles: true }));
@@ -160,7 +163,11 @@ export function injectSystemContextIntoAiStudio(
   const systemInput = findAiStudioSystemInstructionInput(root);
   if (systemInput) {
     const existing = systemInput.value.trim();
-    if (options.skipIfUserAuthored && existing.length > 0 && !existing.includes(AI_STUDIO_CONTEXT_MARKER)) {
+    if (
+      options.skipIfUserAuthored &&
+      existing.length > 0 &&
+      !existing.includes(AI_STUDIO_CONTEXT_MARKER)
+    ) {
       return { ok: true, target: 'system-instructions', insertedLength: 0 };
     }
     if (existing === marked) {
@@ -214,13 +221,16 @@ export function findAiStudioRunButton(root: ParentNode = document): HTMLButtonEl
   for (const selector of RUN_BUTTON_SELECTORS) {
     const candidate = root.querySelector<HTMLButtonElement>(selector);
     if (candidate && isVisibleInput(candidate) && !candidate.disabled) {
-      const label = `${candidate.getAttribute('aria-label') ?? ''} ${candidate.textContent ?? ''}`.toLowerCase();
+      const label =
+        `${candidate.getAttribute('aria-label') ?? ''} ${candidate.textContent ?? ''}`.toLowerCase();
       if (label.includes('stop')) continue;
       return candidate;
     }
   }
 
-  const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('ms-prompt-box button, footer button'));
+  const buttons = Array.from(
+    root.querySelectorAll<HTMLButtonElement>('ms-prompt-box button, footer button'),
+  );
   for (const button of buttons) {
     if (button.disabled || !isVisibleInput(button)) continue;
     const text = (button.textContent ?? '').trim().toLowerCase();
@@ -252,14 +262,16 @@ export function submitAiStudioPrompt(root: ParentNode = document): boolean {
   if (!promptInput) return false;
   promptInput.focus();
   const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform ?? '');
-  promptInput.dispatchEvent(new KeyboardEvent('keydown', {
-    key: 'Enter',
-    code: 'Enter',
-    ctrlKey: !isMac,
-    metaKey: isMac,
-    bubbles: true,
-    cancelable: true,
-  }));
+  promptInput.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Enter',
+      code: 'Enter',
+      ctrlKey: !isMac,
+      metaKey: isMac,
+      bubbles: true,
+      cancelable: true,
+    }),
+  );
   return true;
 }
 

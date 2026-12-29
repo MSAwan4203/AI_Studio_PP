@@ -31,7 +31,10 @@ export interface McpHeaderValue {
 }
 
 export interface McpServerTransportConfig {
-  kind: Extract<ToolTransportKind, 'http' | 'sse' | 'streamable_http' | 'stdio_bridge' | 'native_messaging'>;
+  kind: Extract<
+    ToolTransportKind,
+    'http' | 'sse' | 'streamable_http' | 'stdio_bridge' | 'native_messaging'
+  >;
   url?: string;
   nativeHost?: string;
   command?: string;
@@ -80,10 +83,7 @@ export interface McpServerConfig {
   updatedAt: number;
 }
 
-export type McpServerCreateInput = Pick<
-  McpServerConfig,
-  'displayName' | 'transport'
-> &
+export type McpServerCreateInput = Pick<McpServerConfig, 'displayName' | 'transport'> &
   Partial<
     Pick<
       McpServerConfig,
@@ -134,14 +134,18 @@ export interface McpToolCacheEntry {
 
 export type McpRequestId = string | number;
 
-export interface McpJsonRpcRequest<TParams extends Record<string, unknown> | undefined = Record<string, unknown>> {
+export interface McpJsonRpcRequest<
+  TParams extends Record<string, unknown> | undefined = Record<string, unknown>,
+> {
   jsonrpc: '2.0';
   id: McpRequestId;
   method: string;
   params?: TParams;
 }
 
-export interface McpJsonRpcNotification<TParams extends Record<string, unknown> | undefined = Record<string, unknown>> {
+export interface McpJsonRpcNotification<
+  TParams extends Record<string, unknown> | undefined = Record<string, unknown>,
+> {
   jsonrpc: '2.0';
   method: string;
   params?: TParams;
@@ -219,6 +223,7 @@ export interface McpTransportRequestOptions {
   timeoutMs?: number;
   maxResponseBytes?: number;
   signal?: AbortSignal;
+  retryOnAmbiguousFailure?: boolean;
 }
 
 export interface McpToolDescriptorMapping {
