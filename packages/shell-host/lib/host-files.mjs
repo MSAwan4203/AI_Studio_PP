@@ -38,6 +38,10 @@ export function getMissingHostRuntimeFiles(installDir) {
   return REQUIRED_HOST_RUNTIME_FILES.filter(filename => !existsSync(resolve(installDir, filename)));
 }
 
+export function getWrapperPath(installDir) {
+  return resolve(installDir, platform() === 'win32' ? 'shell-mcp-host.bat' : 'shell-mcp-host');
+}
+
 export function createWrapper(hostPath, logFile) {
   if (logFile && /[\0\r\n]/.test(logFile)) {
     throw new Error('--log-file must be a single filesystem path without control characters.');
@@ -45,9 +49,9 @@ export function createWrapper(hostPath, logFile) {
   const installDir = dirname(hostPath);
   const nodePath = process.execPath;
   const metaPath = resolve(installDir, LOG_META_FILENAME);
+  const wrapperPath = getWrapperPath(installDir);
 
   if (platform() === 'win32') {
-    const wrapperPath = resolve(installDir, 'shell-mcp-host.bat');
     const setLine = logFile ? `set "DPP_LOG_FILE=${logFile.replaceAll('%', '%%')}"\r\n` : '';
     const content = `@echo off\r\n${setLine}"${nodePath}" "${hostPath}" %*\r\n`;
     writeFileSync(wrapperPath, content);
@@ -55,7 +59,6 @@ export function createWrapper(hostPath, logFile) {
     return wrapperPath;
   }
 
-  const wrapperPath = resolve(installDir, 'shell-mcp-host');
   const envPrefix = logFile ? `DPP_LOG_FILE=${escapeShellValue(logFile)} ` : '';
   const content = `#!/bin/sh\n${envPrefix}exec "${nodePath}" "${hostPath}" "$@"\n`;
   writeFileSync(wrapperPath, content, { mode: 0o755 });

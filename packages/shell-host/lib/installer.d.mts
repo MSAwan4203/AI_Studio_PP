@@ -9,6 +9,7 @@ export interface InstallerArgs {
   skipOfficecli: boolean;
   forceOfficecli: boolean;
   logFile: string | null;
+  noLogFile: boolean;
 }
 
 export interface NativeHostLocations {
@@ -32,6 +33,7 @@ export function createNativeHostManifest(
 ): Record<string, unknown>;
 export function copyHostRuntime(nativeSourceDir: string, installDir: string): string;
 export function getMissingHostRuntimeFiles(installDir: string): string[];
+export function getWrapperPath(installDir: string): string;
 export function createWrapper(hostPath: string, logFile: string | null): string;
 export function detectLogFile(wrapperPath: string): string | null;
 export function escapeShellValue(value: string): string;

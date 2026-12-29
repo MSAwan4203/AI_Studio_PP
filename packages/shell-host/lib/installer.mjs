@@ -10,6 +10,7 @@ import {
   detectLogFile,
   escapeShellValue,
   getMissingHostRuntimeFiles,
+  getWrapperPath,
 } from './host-files.mjs';
 import {
   FIREFOX_EXTENSION_ID,
@@ -34,6 +35,7 @@ export {
   detectLogFile,
   escapeShellValue,
   getMissingHostRuntimeFiles,
+  getWrapperPath,
   resolveNativeHostLocations,
 };
 
@@ -49,6 +51,7 @@ export function parseArgs(argv) {
     skipOfficecli: false,
     forceOfficecli: false,
     logFile: null,
+    noLogFile: false,
   };
   const tokens = [...argv];
   if (tokens[0] && commands.has(tokens[0])) args.command = tokens.shift();
@@ -62,6 +65,10 @@ export function parseArgs(argv) {
     else if (token === '--log-file') {
       if (!tokens[index + 1]) throw new Error('--log-file requires a path argument');
       args.logFile = tokens[++index];
+      args.noLogFile = false;
+    } else if (token === '--no-log-file') {
+      args.logFile = null;
+      args.noLogFile = true;
     } else if (token === '--help' || token === '-h') {
       printHelp();
       process.exit(0);
@@ -93,6 +100,7 @@ Options:
   --skip-officecli     Install only the Shell Native Host
   --force-officecli    Reinstall OfficeCLI even if a compatible binary exists
   --log-file <path>    Write native host diagnostic logs to this file (for troubleshooting)
+  --no-log-file        Disable diagnostic logging and clear any previously configured log file
   --help               Show this help
 
 Examples:
@@ -131,9 +139,13 @@ function readManifest(manifestPath) {
 }
 
 function install(args) {
+  const installDir = getHostInstallDir();
   const manifestPath = getManifestPath(args.browser);
-  const hostPath = copyHostRuntime(nativeSourceDir, getHostInstallDir());
-  const wrapperPath = createWrapper(hostPath, args.logFile);
+  const effectiveLogFile = args.noLogFile
+    ? null
+    : (args.logFile ?? detectLogFile(getWrapperPath(installDir)));
+  const hostPath = copyHostRuntime(nativeSourceDir, installDir);
+  const wrapperPath = createWrapper(hostPath, effectiveLogFile);
   const manifest = createNativeHostManifest(args, wrapperPath);
 
   mkdirSync(dirname(manifestPath), { recursive: true });
@@ -148,7 +160,7 @@ function install(args) {
   console.log(`Browser:     ${args.browser}`);
   if (manifest.allowed_origins) console.log(`Origin:      ${manifest.allowed_origins[0]}`);
   if (manifest.allowed_extensions) console.log(`Extension:   ${manifest.allowed_extensions[0]}`);
-  if (args.logFile) console.log(`Log file:    ${args.logFile}`);
+  if (effectiveLogFile) console.log(`Log file:    ${effectiveLogFile}`);
   console.log('');
   if (args.skipOfficecli) console.log('OfficeCLI install skipped by --skip-officecli.');
 }
@@ -156,7 +168,7 @@ function install(args) {
 function status(args) {
   const installDir = getHostInstallDir();
   const hostPath = resolve(installDir, 'shell-mcp-host.mjs');
-  const wrapperPath = resolve(installDir, platform() === 'win32' ? 'shell-mcp-host.bat' : 'shell-mcp-host');
+  const wrapperPath = getWrapperPath(installDir);
   const manifestPath = getManifestPath(args.browser);
   const manifest = readManifest(manifestPath);
   const officeCli = findCompatibleOfficeCli();
@@ -190,7 +202,14 @@ function uninstall(args) {
   const manifestPath = getManifestPath(args.browser);
   rmSync(manifestPath, { force: true });
   if (platform() === 'win32') removeWindowsRegistry(args.browser);
-  rmSync(getHostInstallDir(), { recursive: true, force: true });
+  const remainingBrowsers = SUPPORTED_BROWSER_NAMES.filter(
+    browser => browser !== args.browser && existsSync(getManifestPath(browser)),
+  );
+  if (remainingBrowsers.length === 0) {
+    rmSync(getHostInstallDir(), { recursive: true, force: true });
+  } else {
+    console.log(`Kept shared host runtime directory because manifests remain for: ${remainingBrowsers.join(', ')}`);
+  }
   console.log(`Removed Shell Native Host for ${args.browser}.`);
   console.log('OfficeCLI was left in place because it may be shared by other tools.');
 }
