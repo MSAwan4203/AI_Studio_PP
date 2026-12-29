@@ -34,6 +34,7 @@ describe('sync-owned local-state mutation lock', () => {
       'core/saved-items/store.ts',
       'core/scenario/store.ts',
       'core/skill/registry.ts',
+      'core/trusted-directory/store.ts',
     ]) {
       expect(readFileSync(path, 'utf8')).toContain('withSyncLocalStateLock');
     }
