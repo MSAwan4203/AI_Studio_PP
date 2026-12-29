@@ -62,21 +62,29 @@ describe('tool record compatibility contract', () => {
   });
 
   it('freezes visible runtime tool errors', async () => {
-    const unsupported = await executeRuntimeToolCall({
-      name: 'unsupported_contract_tool',
-      payload: {},
-      raw: '<unsupported_contract_tool>{}</unsupported_contract_tool>',
-    }, 'test', 'en');
-    const parseFailure = await executeRuntimeToolCall({
-      name: 'capture_page',
-      payload: {},
-      raw: '<capture_page>{bad json}</capture_page>',
-      parseError: {
-        code: 'tool_call_json_invalid',
-        message: 'Tool payload is not valid JSON.',
-        retryable: false,
+    const unsupported = await executeRuntimeToolCall(
+      {
+        name: 'unsupported_contract_tool',
+        payload: {},
+        raw: '<unsupported_contract_tool>{}</unsupported_contract_tool>',
       },
-    }, 'test', 'en');
+      'test',
+      'en',
+    );
+    const parseFailure = await executeRuntimeToolCall(
+      {
+        name: 'capture_page',
+        payload: {},
+        raw: '<capture_page>{bad json}</capture_page>',
+        parseError: {
+          code: 'tool_call_json_invalid',
+          message: 'Tool payload is not valid JSON.',
+          retryable: false,
+        },
+      },
+      'test',
+      'en',
+    );
 
     expect(unsupported).toMatchObject({
       ok: false,
@@ -91,7 +99,11 @@ describe('tool record compatibility contract', () => {
   });
 
   it('rejects a malformed runtime call before history or provider I/O', async () => {
-    const result = await executeRuntimeToolCall({ payload: {} } as unknown as Parameters<typeof executeRuntimeToolCall>[0], 'test', 'en');
+    const result = await executeRuntimeToolCall(
+      { payload: {} } as unknown as Parameters<typeof executeRuntimeToolCall>[0],
+      'test',
+      'en',
+    );
 
     expect(result).toMatchObject({
       ok: false,
@@ -122,7 +134,9 @@ describe('tool record compatibility contract', () => {
 
     const payloadWithFunction = { callback: () => 'not serializable', stable: 42 };
     expect(JSON.parse(JSON.stringify(payloadWithFunction))).toEqual({ stable: 42 });
-    expect(isToolCallRecord({ ...LEGAL_TOOL_RECORDS.call, payload: payloadWithFunction })).toBe(false);
+    expect(isToolCallRecord({ ...LEGAL_TOOL_RECORDS.call, payload: payloadWithFunction })).toBe(
+      false,
+    );
     const cyclicPayload: Record<string, unknown> = {};
     cyclicPayload.self = cyclicPayload;
     expect(() => JSON.stringify(cyclicPayload)).toThrow();

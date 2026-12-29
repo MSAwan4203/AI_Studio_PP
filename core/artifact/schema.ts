@@ -25,10 +25,7 @@ export function isArtifactRecord(value: unknown): value is ArtifactRecord {
   }
 }
 
-export function decodeArtifactRecord(
-  value: unknown,
-  path = 'artifact',
-): ArtifactRecord {
+export function decodeArtifactRecord(value: unknown, path = 'artifact'): ArtifactRecord {
   const record = objectValue(value, path);
   nonEmptyString(record.id, `${path}.id`);
   if (record.kind !== 'file' && record.kind !== 'bundle') {
@@ -45,14 +42,9 @@ export function decodeArtifactRecord(
   return record as unknown as ArtifactRecord;
 }
 
-export function decodeArtifactRecords(
-  value: unknown,
-  path = 'artifacts',
-): ArtifactRecord[] {
+export function decodeArtifactRecords(value: unknown, path = 'artifacts'): ArtifactRecord[] {
   if (!Array.isArray(value)) throw new Error(`${path} must be an array`);
-  const records = value.map((record, index) => (
-    decodeArtifactRecord(record, `${path}[${index}]`)
-  ));
+  const records = value.map((record, index) => decodeArtifactRecord(record, `${path}[${index}]`));
   const ids = new Set<string>();
   for (const record of records) {
     if (ids.has(record.id)) throw new Error(`${path} contains duplicate id: ${record.id}`);
@@ -79,11 +71,11 @@ function decodeArtifactView(value: unknown, path: string): void {
     throw new Error(`${path}.previewMode must be none, html, or code`);
   }
   if (
-    view.language !== 'html'
-    && view.language !== 'javascript'
-    && view.language !== 'typescript'
-    && view.language !== 'python'
-    && view.language !== 'text'
+    view.language !== 'html' &&
+    view.language !== 'javascript' &&
+    view.language !== 'typescript' &&
+    view.language !== 'python' &&
+    view.language !== 'text'
   ) {
     throw new Error(`${path}.language is not supported`);
   }

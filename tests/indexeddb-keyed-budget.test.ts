@@ -13,7 +13,7 @@ import {
   MEMORY_TABLE_NAME,
   measureMemoryRecordBytes,
 } from '../core/memory/schema';
-import type { Memory, NewMemory } from '../core/types';
+import type { NewMemory } from '../core/types';
 import { deleteIndexedDb } from './helpers/indexeddb';
 
 let indexedDbFactory: IDBFactory;
@@ -31,11 +31,9 @@ beforeEach(async () => {
   vi.stubGlobal('chrome', {
     storage: {
       local: {
-        get: vi.fn(async (key: string) => (
-          Object.prototype.hasOwnProperty.call(storage, key)
-            ? { [key]: storage[key] }
-            : {}
-        )),
+        get: vi.fn(async (key: string) =>
+          Object.prototype.hasOwnProperty.call(storage, key) ? { [key]: storage[key] } : {},
+        ),
         set: vi.fn(async (values: Record<string, unknown>) => {
           storage = { ...storage, ...values };
         }),
@@ -61,8 +59,12 @@ afterEach(async () => {
 
 describe('Keyed IndexedDB point operations and byte budgets', () => {
   it('executes memory point operations without calling table.toArray() or full store cursors', async () => {
-    const id1 = await memoryStore.saveMemory(memoryDraft('mem-1', { projectId: 'proj-a', scope: 'project' }));
-    const id2 = await memoryStore.saveMemory(memoryDraft('mem-2', { projectId: 'proj-a', scope: 'project' }));
+    const id1 = await memoryStore.saveMemory(
+      memoryDraft('mem-1', { projectId: 'proj-a', scope: 'project' }),
+    );
+    const id2 = await memoryStore.saveMemory(
+      memoryDraft('mem-2', { projectId: 'proj-a', scope: 'project' }),
+    );
     const id3 = await memoryStore.saveMemory(memoryDraft('mem-3'));
 
     const memoriesTable = memoryStore.db.table(MEMORY_TABLE_NAME);
@@ -123,8 +125,9 @@ describe('Keyed IndexedDB point operations and byte budgets', () => {
     // Reading the valid target succeeds without scanning or tripping on the unrelated corrupt row.
     await expect(artifactStore.getArtifact(saved.id)).resolves.toEqual(saved);
     // Reading the corrupt target itself still fails validation.
-    await expect(artifactStore.getArtifact('corrupt-unrelated'))
-      .rejects.toThrow('artifactDatabase[corrupt-unrelated].content must be a string');
+    await expect(artifactStore.getArtifact('corrupt-unrelated')).rejects.toThrow(
+      'artifactDatabase[corrupt-unrelated].content must be a string',
+    );
 
     expect(tableToArraySpy).not.toHaveBeenCalled();
     expect(objectStoreOpenCursorSpy).not.toHaveBeenCalled();
@@ -132,25 +135,30 @@ describe('Keyed IndexedDB point operations and byte budgets', () => {
 
   it('rejects single artifact and memory writes exceeding per-record byte budgets', async () => {
     const oversizedArtifact = 'a'.repeat(ARTIFACT_MAX_RECORD_BYTES + 1);
-    await expect(artifactStore.saveArtifact({
-      kind: 'file',
-      filename: 'too-big.txt',
-      mimeType: 'text/plain',
-      content: oversizedArtifact,
-    })).rejects.toThrow(`Artifact record exceeds the ${ARTIFACT_MAX_RECORD_BYTES} byte limit`);
+    await expect(
+      artifactStore.saveArtifact({
+        kind: 'file',
+        filename: 'too-big.txt',
+        mimeType: 'text/plain',
+        content: oversizedArtifact,
+      }),
+    ).rejects.toThrow(`Artifact record exceeds the ${ARTIFACT_MAX_RECORD_BYTES} byte limit`);
     await expect(artifactStore.getArtifacts()).resolves.toEqual([]);
 
     const oversizedMemory = 'm'.repeat(MEMORY_MAX_RECORD_BYTES + 1);
-    await expect(memoryStore.saveMemory(memoryDraft('too-big', { content: oversizedMemory })))
-      .rejects.toThrow(`Memory record exceeds the ${MEMORY_MAX_RECORD_BYTES} byte limit`);
+    await expect(
+      memoryStore.saveMemory(memoryDraft('too-big', { content: oversizedMemory })),
+    ).rejects.toThrow(`Memory record exceeds the ${MEMORY_MAX_RECORD_BYTES} byte limit`);
     await expect(memoryStore.getAllMemories()).resolves.toEqual([]);
 
     const validId = await memoryStore.saveMemory(memoryDraft('valid-mem'));
     const validRecord = (await memoryStore.getMemoryById(validId))!;
-    await expect(memoryStore.updateMemory({
-      ...validRecord,
-      content: oversizedMemory,
-    })).rejects.toThrow(`Memory record exceeds the ${MEMORY_MAX_RECORD_BYTES} byte limit`);
+    await expect(
+      memoryStore.updateMemory({
+        ...validRecord,
+        content: oversizedMemory,
+      }),
+    ).rejects.toThrow(`Memory record exceeds the ${MEMORY_MAX_RECORD_BYTES} byte limit`);
     expect((await memoryStore.getMemoryById(validId))?.content).toBe('content:valid-mem');
   });
 
@@ -175,7 +183,10 @@ describe('Keyed IndexedDB point operations and byte budgets', () => {
     }
 
     const remaining = await artifactStore.getArtifacts();
-    const totalBytes = remaining.reduce((sum, record) => sum + measureArtifactRecordBytes(record), 0);
+    const totalBytes = remaining.reduce(
+      (sum, record) => sum + measureArtifactRecordBytes(record),
+      0,
+    );
     expect(totalBytes).toBeLessThanOrEqual(ARTIFACT_MAX_TOTAL_BYTES);
     expect(remaining.length).toBeLessThanOrEqual(ARTIFACT_PERSISTENCE_CONTRACT.maxRecords);
     expect(remaining.length).toBe(6);
@@ -196,18 +207,22 @@ describe('Keyed IndexedDB point operations and byte budgets', () => {
     const payload = 'y'.repeat(240 * 1024);
 
     // Save a pinned memory first (oldest lastAccessedAt, must never be evicted).
-    const pinnedId = await memoryStore.saveMemory(memoryDraft('pinned-oldest', {
-      content: payload,
-      pinned: true,
-    }));
+    const pinnedId = await memoryStore.saveMemory(
+      memoryDraft('pinned-oldest', {
+        content: payload,
+        pinned: true,
+      }),
+    );
 
     // Save 17 unpinned memories; touch the earliest unpinned one so it becomes recently accessed.
     const unpinnedIds: number[] = [];
     for (let i = 0; i < 17; i += 1) {
-      const id = await memoryStore.saveMemory(memoryDraft(`unpinned-${i}`, {
-        content: payload,
-        pinned: false,
-      }));
+      const id = await memoryStore.saveMemory(
+        memoryDraft(`unpinned-${i}`, {
+          content: payload,
+          pinned: false,
+        }),
+      );
       unpinnedIds.push(id);
       if (i === 0) {
         // Touch unpinned-0 after creating unpinned-1 later; we'll touch after i === 1 below.
@@ -236,11 +251,14 @@ describe('Keyed IndexedDB point operations and byte budgets', () => {
       { path: 'src/app.ts', content: 'console.log("hello");\n'.repeat(200) },
       { path: 'README.md', content: '# Bundle Test\n'.repeat(200) },
     ];
-    const result = await artifactTool.executeArtifactToolCall({
-      name: 'artifact_bundle_create',
-      payload: { filename: 'sample-bundle', files },
-      raw: '<artifact_bundle_create>',
-    }, 'en');
+    const result = await artifactTool.executeArtifactToolCall(
+      {
+        name: 'artifact_bundle_create',
+        payload: { filename: 'sample-bundle', files },
+        raw: '<artifact_bundle_create>',
+      },
+      'en',
+    );
 
     expect(result.ok).toBe(true);
     const output = result.output as { artifactId: string; fileCount: number };
@@ -267,10 +285,7 @@ describe('Keyed IndexedDB point operations and byte budgets', () => {
   });
 });
 
-function memoryDraft(
-  name: string,
-  overrides: Partial<NewMemory> = {},
-): NewMemory {
+function memoryDraft(name: string, overrides: Partial<NewMemory> = {}): NewMemory {
   return {
     type: 'reference',
     name,

@@ -11,7 +11,8 @@ beforeEach(() => {
       local: {
         get: vi.fn(async (key: string | string[] | null | undefined) => {
           if (typeof key === 'string') return { [key]: storage[key] };
-          if (Array.isArray(key)) return Object.fromEntries(key.map((item) => [item, storage[item]]));
+          if (Array.isArray(key))
+            return Object.fromEntries(key.map((item) => [item, storage[item]]));
           return { ...storage };
         }),
         set: vi.fn(async (values: Record<string, unknown>) => {
@@ -31,7 +32,8 @@ describe('GitHub Skill importer', () => {
   it('loads Skill files from raw GitHub content without per-file contents API calls', async () => {
     const commitSha = '0123456789abcdef0123456789abcdef01234567';
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      const url = input instanceof URL ? input.toString() : typeof input === 'string' ? input : input.url;
+      const url =
+        input instanceof URL ? input.toString() : typeof input === 'string' ? input : input.url;
 
       if (url === 'https://api.github.com/repos/owner/repo') {
         return jsonResponse({
@@ -69,22 +71,33 @@ describe('GitHub Skill importer', () => {
           ],
         });
       }
-      if (url.endsWith('/.codex-plugin/plugin.json') || url.endsWith('/.claude-plugin/plugin.json') || url.endsWith('/package.json')) {
+      if (
+        url.endsWith('/.codex-plugin/plugin.json') ||
+        url.endsWith('/.claude-plugin/plugin.json') ||
+        url.endsWith('/package.json')
+      ) {
         return new Response('', { status: 404 });
       }
-      if (url === `https://raw.githubusercontent.com/owner/repo/${commitSha}/skills/demo/SKILL.md`) {
-        return textResponse([
-          '---',
-          'name: demo',
-          'description: Demo Skill',
-          '---',
-          '',
-          '# Demo',
-          '',
-          'Read references/guide.md before use.',
-        ].join('\n'));
+      if (
+        url === `https://raw.githubusercontent.com/owner/repo/${commitSha}/skills/demo/SKILL.md`
+      ) {
+        return textResponse(
+          [
+            '---',
+            'name: demo',
+            'description: Demo Skill',
+            '---',
+            '',
+            '# Demo',
+            '',
+            'Read references/guide.md before use.',
+          ].join('\n'),
+        );
       }
-      if (url === `https://raw.githubusercontent.com/owner/repo/${commitSha}/skills/demo/references/guide.md`) {
+      if (
+        url ===
+        `https://raw.githubusercontent.com/owner/repo/${commitSha}/skills/demo/references/guide.md`
+      ) {
         return textResponse('Guide content');
       }
 
@@ -100,7 +113,9 @@ describe('GitHub Skill importer', () => {
       importName: 'demo',
       includedFiles: [{ path: 'skills/demo/references/guide.md', bytes: 13 }],
     });
-    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/contents/'))).toBe(false);
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/contents/'))).toBe(
+      false,
+    );
   });
 
   it('strips a leading UTF-8 BOM and falls back to H1 title when frontmatter name is omitted', async () => {
@@ -153,8 +168,9 @@ describe('GitHub Skill importer', () => {
       ].join('\n'),
     });
 
-    await expect(previewGitHubSkillSource('https://github.com/owner/repo'))
-      .rejects.toThrow('GitHub Skill 缺少有效名称');
+    await expect(previewGitHubSkillSource('https://github.com/owner/repo')).rejects.toThrow(
+      'GitHub Skill 缺少有效名称',
+    );
   });
 
   it('imports selected GitHub Skills and preserves Chinese errors for missing selected paths', async () => {
@@ -175,15 +191,23 @@ describe('GitHub Skill importer', () => {
       },
     };
 
-    await expect(importGitHubSkillSource({
-      url: 'https://github.com/owner/repo',
-      selectedPaths: ['skills/missing/SKILL.md'],
-    }, deps)).rejects.toThrow('选中的 Skill 路径在 GitHub 源中不存在: skills/missing/SKILL.md');
+    await expect(
+      importGitHubSkillSource(
+        {
+          url: 'https://github.com/owner/repo',
+          selectedPaths: ['skills/missing/SKILL.md'],
+        },
+        deps,
+      ),
+    ).rejects.toThrow('选中的 Skill 路径在 GitHub 源中不存在: skills/missing/SKILL.md');
 
-    const result = await importGitHubSkillSource({
-      url: 'https://github.com/owner/repo',
-      selectedPaths: ['skills/demo/SKILL.md'],
-    }, deps);
+    const result = await importGitHubSkillSource(
+      {
+        url: 'https://github.com/owner/repo',
+        selectedPaths: ['skills/demo/SKILL.md'],
+      },
+      deps,
+    );
 
     expect(result.ok).toBe(true);
     expect(result.source.skillPaths).toEqual(['skills/demo/SKILL.md']);
@@ -196,7 +220,8 @@ describe('GitHub Skill importer', () => {
 function stubGitHubRepoFetch(files: Record<string, string>): void {
   const commitSha = '0123456789abcdef0123456789abcdef01234567';
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-    const url = input instanceof URL ? input.toString() : typeof input === 'string' ? input : input.url;
+    const url =
+      input instanceof URL ? input.toString() : typeof input === 'string' ? input : input.url;
 
     if (url === 'https://api.github.com/repos/owner/repo') {
       return jsonResponse({
@@ -224,7 +249,11 @@ function stubGitHubRepoFetch(files: Record<string, string>): void {
         })),
       });
     }
-    if (url.endsWith('/.codex-plugin/plugin.json') || url.endsWith('/.claude-plugin/plugin.json') || url.endsWith('/package.json')) {
+    if (
+      url.endsWith('/.codex-plugin/plugin.json') ||
+      url.endsWith('/.claude-plugin/plugin.json') ||
+      url.endsWith('/package.json')
+    ) {
       return new Response('', { status: 404 });
     }
     for (const [path, content] of Object.entries(files)) {

@@ -1,9 +1,6 @@
 import type { Memory, NewMemory } from '../types';
 import { withSyncLocalStateLock } from '../persistence/local-state-lock';
-import {
-  IndexedDb,
-  type IndexedDbTransaction,
-} from '../persistence/indexeddb';
+import { IndexedDb, type IndexedDbTransaction } from '../persistence/indexeddb';
 import {
   MEMORY_DATABASE_NAME,
   MEMORY_DATABASE_VERSION,
@@ -15,10 +12,7 @@ import {
   migrateMemoryV1RecordToV2,
   migrateMemoryV2RecordToV3,
 } from './schema';
-import {
-  decodeImportedMemory,
-  decodePersistedMemoryRecord,
-} from './codec';
+import { decodeImportedMemory, decodePersistedMemoryRecord } from './codec';
 
 // The IndexedDB version is the logical schema version x10 (the convention
 // dexie established internally): released databases live at 10/20/30 and
@@ -66,9 +60,7 @@ export async function getMemoryById(id: number): Promise<Memory | undefined> {
   return decodePersistedMemoryRecord(record, `memories[${id}]`);
 }
 
-export async function saveMemory(
-  mem: NewMemory,
-): Promise<number> {
+export async function saveMemory(mem: NewMemory): Promise<number> {
   const [id] = await importMemoriesAtomically([mem]);
   if (id === undefined) throw new Error('Memory save did not create a record');
   return id;
@@ -77,9 +69,9 @@ export async function saveMemory(
 export async function importMemoriesAtomically(
   memoriesToImport: readonly NewMemory[],
 ): Promise<number[]> {
-  const validated = memoriesToImport.map((memory, index) => (
-    decodeImportedMemory(memory, `memories[${index}]`)
-  ));
+  const validated = memoriesToImport.map((memory, index) =>
+    decodeImportedMemory(memory, `memories[${index}]`),
+  );
   const validationNow = Date.now();
   for (const memory of validated) {
     assertMemoryRecordWithinByteBudget({
@@ -93,72 +85,74 @@ export async function importMemoriesAtomically(
   }
   await assertCurrentMemoryDatabaseVersion();
 
-  return withSyncLocalStateLock(() => db.transaction('rw', memories, async (tx) => {
-    const table = tx.table(MEMORY_TABLE_NAME);
-    const current = await readValidatedMemoryRecords(tx);
-    const now = Date.now();
-    const ids: number[] = [];
-    // Rows this import already created, keyed by syncId, so a syncId repeated
-    // *within one batch* merges into the same row instead of creating a second
-    // duplicate (duplicate syncIds break sync apply occurrence matching, M10).
-    const batchRows = new Map<string, Memory>();
-    for (const memory of validated) {
-      // Dedup by caller-supplied syncId: importing a record whose syncId
-      // already exists locally (e.g. re-importing an export) must update the
-      // existing row instead of creating a duplicate.
-      const syncId = memory.syncId ?? crypto.randomUUID();
-      const existing = memory.syncId
-        ? current.find((record) => record.syncId === memory.syncId)
-        : undefined;
-      if (existing?.id !== undefined) {
-        const merged: Memory = {
-          ...existing,
-          ...memory,
-          id: existing.id,
-          syncId,
-          updatedAt: now,
-        };
-        assertMemoryRecordWithinByteBudget(merged);
-        await table.put(merged);
-        ids.push(existing.id);
-        continue;
-      }
-      if (memory.syncId) {
-        const batchRow = batchRows.get(memory.syncId);
-        if (batchRow?.id !== undefined) {
+  return withSyncLocalStateLock(() =>
+    db.transaction('rw', memories, async (tx) => {
+      const table = tx.table(MEMORY_TABLE_NAME);
+      const current = await readValidatedMemoryRecords(tx);
+      const now = Date.now();
+      const ids: number[] = [];
+      // Rows this import already created, keyed by syncId, so a syncId repeated
+      // *within one batch* merges into the same row instead of creating a second
+      // duplicate (duplicate syncIds break sync apply occurrence matching, M10).
+      const batchRows = new Map<string, Memory>();
+      for (const memory of validated) {
+        // Dedup by caller-supplied syncId: importing a record whose syncId
+        // already exists locally (e.g. re-importing an export) must update the
+        // existing row instead of creating a duplicate.
+        const syncId = memory.syncId ?? crypto.randomUUID();
+        const existing = memory.syncId
+          ? current.find((record) => record.syncId === memory.syncId)
+          : undefined;
+        if (existing?.id !== undefined) {
           const merged: Memory = {
-            ...batchRow,
+            ...existing,
             ...memory,
-            id: batchRow.id,
+            id: existing.id,
             syncId,
             updatedAt: now,
           };
           assertMemoryRecordWithinByteBudget(merged);
           await table.put(merged);
-          batchRows.set(memory.syncId, merged);
-          ids.push(batchRow.id);
+          ids.push(existing.id);
           continue;
         }
+        if (memory.syncId) {
+          const batchRow = batchRows.get(memory.syncId);
+          if (batchRow?.id !== undefined) {
+            const merged: Memory = {
+              ...batchRow,
+              ...memory,
+              id: batchRow.id,
+              syncId,
+              updatedAt: now,
+            };
+            assertMemoryRecordWithinByteBudget(merged);
+            await table.put(merged);
+            batchRows.set(memory.syncId, merged);
+            ids.push(batchRow.id);
+            continue;
+          }
+        }
+        const record: Memory = {
+          ...memory,
+          syncId,
+          createdAt: now,
+          updatedAt: now,
+          accessCount: 0,
+          lastAccessedAt: now,
+        } as Memory;
+        assertMemoryRecordWithinByteBudget(record);
+        const id = await table.add(record);
+        const numericId = id as number;
+        if (memory.syncId) batchRows.set(memory.syncId, { ...record, id: numericId });
+        ids.push(numericId);
       }
-      const record: Memory = {
-        ...memory,
-        syncId,
-        createdAt: now,
-        updatedAt: now,
-        accessCount: 0,
-        lastAccessedAt: now,
-      } as Memory;
-      assertMemoryRecordWithinByteBudget(record);
-      const id = await table.add(record);
-      const numericId = id as number;
-      if (memory.syncId) batchRows.set(memory.syncId, { ...record, id: numericId });
-      ids.push(numericId);
-    }
-    if (ids.length > 0) {
-      await pruneMemoryDb(tx, new Set(ids));
-    }
-    return ids;
-  }));
+      if (ids.length > 0) {
+        await pruneMemoryDb(tx, new Set(ids));
+      }
+      return ids;
+    }),
+  );
 }
 
 export async function updateMemory(mem: Memory): Promise<void> {
@@ -168,33 +162,37 @@ export async function updateMemory(mem: Memory): Promise<void> {
   const updated: Memory = { ...validated, updatedAt: Date.now() };
   assertMemoryRecordWithinByteBudget(updated);
   await assertCurrentMemoryDatabaseVersion();
-  await withSyncLocalStateLock(() => db.transaction('rw', memories, async (tx) => {
-    const table = tx.table(MEMORY_TABLE_NAME);
-    const existing = await table.get(id);
-    if (existing === undefined) return;
-    decodePersistedMemoryRecord(existing, `memories[${id}]`);
-    const existingBytes = measureMemoryRecordBytes(existing);
-    const merged: Memory = {
-      ...(existing as Record<string, unknown>),
-      ...updated,
-    } as Memory;
-    const mergedBytes = assertMemoryRecordWithinByteBudget(merged);
-    await table.put(merged);
-    if (mergedBytes > existingBytes) {
-      await pruneMemoryDb(tx, new Set([id]));
-    }
-  }));
+  await withSyncLocalStateLock(() =>
+    db.transaction('rw', memories, async (tx) => {
+      const table = tx.table(MEMORY_TABLE_NAME);
+      const existing = await table.get(id);
+      if (existing === undefined) return;
+      decodePersistedMemoryRecord(existing, `memories[${id}]`);
+      const existingBytes = measureMemoryRecordBytes(existing);
+      const merged: Memory = {
+        ...(existing as Record<string, unknown>),
+        ...updated,
+      } as Memory;
+      const mergedBytes = assertMemoryRecordWithinByteBudget(merged);
+      await table.put(merged);
+      if (mergedBytes > existingBytes) {
+        await pruneMemoryDb(tx, new Set([id]));
+      }
+    }),
+  );
 }
 
 export async function deleteMemory(id: number): Promise<void> {
   await assertCurrentMemoryDatabaseVersion();
-  await withSyncLocalStateLock(() => db.transaction('rw', memories, async (tx) => {
-    const table = tx.table(MEMORY_TABLE_NAME);
-    const existing = await table.get(id);
-    if (existing === undefined) return;
-    decodePersistedMemoryRecord(existing, `memories[${id}]`);
-    await table.delete(id);
-  }));
+  await withSyncLocalStateLock(() =>
+    db.transaction('rw', memories, async (tx) => {
+      const table = tx.table(MEMORY_TABLE_NAME);
+      const existing = await table.get(id);
+      if (existing === undefined) return;
+      decodePersistedMemoryRecord(existing, `memories[${id}]`);
+      await table.delete(id);
+    }),
+  );
 }
 
 export async function deleteMemoriesForProject(projectId: string): Promise<number> {
@@ -207,9 +205,9 @@ export async function deleteMemoriesForProjectAlreadyLocked(projectId: string): 
   const trimmedProjectId = projectId.trim();
   if (!trimmedProjectId) throw new Error('Project id is required.');
   await assertCurrentMemoryDatabaseVersion();
-  return db.transaction('rw', memories, async (tx) => (
-    tx.table(MEMORY_TABLE_NAME).where('projectId').equals(trimmedProjectId).delete()
-  ));
+  return db.transaction('rw', memories, async (tx) =>
+    tx.table(MEMORY_TABLE_NAME).where('projectId').equals(trimmedProjectId).delete(),
+  );
 }
 
 export async function assertMemoryRecordsValidAlreadyLocked(): Promise<void> {
@@ -244,10 +242,12 @@ export async function replaceAllMemories(memoriesToReplace: readonly Memory[]): 
   await withSyncLocalStateLock(() => replaceAllMemoriesForSyncApply(memoriesToReplace));
 }
 
-export async function replaceAllMemoriesForSyncApply(memoriesToReplace: readonly Memory[]): Promise<void> {
-  const validated = memoriesToReplace.map((memory, index) => (
-    decodePersistedMemoryRecord(memory, `memories[${index}]`)
-  ));
+export async function replaceAllMemoriesForSyncApply(
+  memoriesToReplace: readonly Memory[],
+): Promise<void> {
+  const validated = memoriesToReplace.map((memory, index) =>
+    decodePersistedMemoryRecord(memory, `memories[${index}]`),
+  );
   await assertCurrentMemoryDatabaseVersion();
   await db.transaction('rw', memories, async (tx) => {
     const table = tx.table(MEMORY_TABLE_NAME);
@@ -285,11 +285,12 @@ export async function archiveStaleMemories(): Promise<number> {
       const threshold = Date.now() - STALE_THRESHOLD_DAYS * 86_400_000;
       const current = await readValidatedMemoryRecords(tx);
       const ids = current
-        .filter((memory) => (
-          memory.lastAccessedAt < threshold
-          && !memory.pinned
-          && memory.accessCount < MIN_ACCESS_FOR_RETENTION
-        ))
+        .filter(
+          (memory) =>
+            memory.lastAccessedAt < threshold &&
+            !memory.pinned &&
+            memory.accessCount < MIN_ACCESS_FOR_RETENTION,
+        )
         .map((memory) => memory.id)
         .filter((id): id is number => id !== undefined);
 
@@ -316,9 +317,7 @@ async function pruneMemoryDb(
   preserveIds: ReadonlySet<number>,
 ): Promise<void> {
   const table = tx.table(MEMORY_TABLE_NAME);
-  const orderedIds = await table
-    .orderBy('lastAccessedAt')
-    .primaryKeys() as number[];
+  const orderedIds = (await table.orderBy('lastAccessedAt').primaryKeys()) as number[];
 
   let totalBytes = 0;
   const evictable: Array<{ id: number; bytes: number }> = [];
@@ -349,10 +348,8 @@ async function pruneMemoryDb(
 async function readValidatedMemoryRecords(tx?: IndexedDbTransaction): Promise<Memory[]> {
   await assertCurrentMemoryDatabaseVersion();
   const table = tx ? tx.table(MEMORY_TABLE_NAME) : memories;
-  const records = await table.toArray() as unknown[];
-  return records.map((record, index) => (
-    decodePersistedMemoryRecord(record, `memories[${index}]`)
-  ));
+  const records = (await table.toArray()) as unknown[];
+  return records.map((record, index) => decodePersistedMemoryRecord(record, `memories[${index}]`));
 }
 
 async function assertCurrentMemoryDatabaseVersion(): Promise<void> {

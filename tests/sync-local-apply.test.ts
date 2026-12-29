@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { Memory } from '../core/types';
 import { createSha256Checksum } from '../core/sync/checksum';
 import {
   SYNC_APPLY_STEP_ORDER,
@@ -57,11 +56,13 @@ describe('sync local apply coordinator', () => {
     const journal = new FakeJournal();
     const coordinator = createCoordinator(state, journal);
 
-    await expect(coordinator.runMutation(async () => {
-      state.values.projectContext = 'target:projectContext';
-      state.values.memories = 'target:memories';
-      return 3;
-    })).resolves.toBe(3);
+    await expect(
+      coordinator.runMutation(async () => {
+        state.values.projectContext = 'target:projectContext';
+        state.values.memories = 'target:memories';
+        return 3;
+      }),
+    ).resolves.toBe(3);
 
     expect(state.values.projectContext).toBe('target:projectContext');
     expect(state.values.memories).toBe('target:memories');
@@ -74,11 +75,13 @@ describe('sync local apply coordinator', () => {
     const journal = new FakeJournal();
     const coordinator = createCoordinator(state, journal);
 
-    await expect(coordinator.runMutation(async () => {
-      state.values.projectContext = 'target:projectContext';
-      state.values.memories = 'target:memories';
-      throw new Error('project Memory delete failed');
-    })).rejects.toThrow('project Memory delete failed');
+    await expect(
+      coordinator.runMutation(async () => {
+        state.values.projectContext = 'target:projectContext';
+        state.values.memories = 'target:memories';
+        throw new Error('project Memory delete failed');
+      }),
+    ).rejects.toThrow('project Memory delete failed');
 
     expect(state.values).toEqual(beforeValues());
     expect(state.restoreCalls).toEqual([...SYNC_APPLY_STEP_ORDER].reverse());
@@ -200,7 +203,8 @@ describe('sync local apply coordinator', () => {
   it('recovers every interrupted apply prefix after a worker restart', async () => {
     for (let prefix = 0; prefix <= SYNC_APPLY_STEP_ORDER.length; prefix += 1) {
       const state = new FakeLocalState();
-      for (const step of SYNC_APPLY_STEP_ORDER.slice(0, prefix)) state.values[step] = `target:${step}`;
+      for (const step of SYNC_APPLY_STEP_ORDER.slice(0, prefix))
+        state.values[step] = `target:${step}`;
       const journal = new FakeJournal();
       journal.current = await createJournal('crashed-operation');
 
@@ -229,7 +233,10 @@ describe('sync local apply coordinator', () => {
   it('preserves corrupt and future journals without touching local state', async () => {
     const invalidRecords: unknown[] = [
       { ...(await createJournal('future')), schemaVersion: 2 },
-      { ...(await createJournal('checksum')), preimageChecksum: { algorithm: 'sha256', value: '0'.repeat(64) } },
+      {
+        ...(await createJournal('checksum')),
+        preimageChecksum: { algorithm: 'sha256', value: '0'.repeat(64) },
+      },
       { kind: 'corrupt' },
     ];
 
@@ -254,10 +261,12 @@ class FakeLocalState implements SyncLocalStatePort {
   applyFailure: { step: SyncApplyStep; mode: 'before' | 'after' } | null;
   restoreFailure: { step: SyncApplyStep; mode: 'before' | 'after' } | null;
 
-  constructor(options: {
-    applyFailure?: { step: SyncApplyStep; mode: 'before' | 'after' };
-    restoreFailure?: { step: SyncApplyStep; mode: 'before' | 'after' };
-  } = {}) {
+  constructor(
+    options: {
+      applyFailure?: { step: SyncApplyStep; mode: 'before' | 'after' };
+      restoreFailure?: { step: SyncApplyStep; mode: 'before' | 'after' };
+    } = {},
+  ) {
     this.applyFailure = options.applyFailure ?? null;
     this.restoreFailure = options.restoreFailure ?? null;
   }
@@ -304,11 +313,13 @@ class FakeJournal implements SyncLocalApplyJournalPort {
   private readonly failReadAt: number | null;
   private readCount = 0;
 
-  constructor(options: {
-    writeMode?: 'success' | 'before' | 'after';
-    clearModes?: Array<'success' | 'before' | 'after'>;
-    failReadAt?: number;
-  } = {}) {
+  constructor(
+    options: {
+      writeMode?: 'success' | 'before' | 'after';
+      clearModes?: Array<'success' | 'before' | 'after'>;
+      failReadAt?: number;
+    } = {},
+  ) {
     this.writeMode = options.writeMode ?? 'success';
     this.clearModes = [...(options.clearModes ?? [])];
     this.failReadAt = options.failReadAt ?? null;

@@ -22,10 +22,7 @@ import type {
   McpToolDefinition,
 } from './types';
 import { getExtensionVersion } from '../version';
-import {
-  MCP_PROTOCOL_VERSION,
-  MCP_SUPPORTED_PROTOCOL_VERSIONS,
-} from './constants';
+import { MCP_PROTOCOL_VERSION, MCP_SUPPORTED_PROTOCOL_VERSIONS } from './constants';
 import { createMcpDescriptorId, createMcpInvocationName } from './descriptor-identity';
 import { isShellMcpServer } from '../shell/policy';
 
@@ -36,7 +33,11 @@ export class McpProtocolError extends Error {
   readonly retryable: boolean;
   readonly details?: Record<string, unknown>;
 
-  constructor(code: string, message: string, options?: { retryable?: boolean; details?: Record<string, unknown> }) {
+  constructor(
+    code: string,
+    message: string,
+    options?: { retryable?: boolean; details?: Record<string, unknown> },
+  ) {
     super(message);
     this.name = 'McpProtocolError';
     this.code = code;
@@ -96,7 +97,7 @@ export async function initializeMcpServer(
   if (
     typeof protocolVersion !== 'string' ||
     !MCP_SUPPORTED_PROTOCOL_VERSIONS.includes(
-      protocolVersion as typeof MCP_SUPPORTED_PROTOCOL_VERSIONS[number],
+      protocolVersion as (typeof MCP_SUPPORTED_PROTOCOL_VERSIONS)[number],
     )
   ) {
     throw new McpProtocolError(
@@ -150,10 +151,11 @@ export async function listMcpTools(
     const result = unwrapMcpResponse(response, 'mcp_tools_list_failed') as McpListToolsResult;
     const nextTools = Array.isArray(result.tools) ? result.tools : [];
     const remaining = maxToolCount - tools.length;
-    tools.push(...nextTools
-      .slice(0, remaining)
-      .map((tool) => normalizeMcpToolDescriptor(server, tool)));
-    cursor = typeof result.nextCursor === 'string' && result.nextCursor ? result.nextCursor : undefined;
+    tools.push(
+      ...nextTools.slice(0, remaining).map((tool) => normalizeMcpToolDescriptor(server, tool)),
+    );
+    cursor =
+      typeof result.nextCursor === 'string' && result.nextCursor ? result.nextCursor : undefined;
   } while (cursor && tools.length < maxToolCount);
 
   return applyMcpToolPolicy(tools, server);
@@ -187,7 +189,13 @@ export async function callMcpTool(
       },
     );
     const result = unwrapMcpResponse(response, 'mcp_tool_call_failed') as McpCallToolResult;
-    const normalized = normalizeMcpToolResult(server, options.call, result, startedAt, options.maxResultBytes);
+    const normalized = normalizeMcpToolResult(
+      server,
+      options.call,
+      result,
+      startedAt,
+      options.maxResultBytes,
+    );
     return normalized;
   } catch (err) {
     return {
@@ -204,13 +212,14 @@ export async function callMcpTool(
         code: err instanceof McpProtocolError ? err.code : 'mcp_tool_call_failed',
         message: err instanceof Error ? err.message : String(err),
         retryable: err instanceof McpProtocolError ? err.retryable : true,
-        details: err instanceof McpProtocolError && err.details?.externalOutcome === 'confirmed'
-          ? err.details
-          : {
-            ...(err instanceof McpProtocolError ? err.details : undefined),
-            externalOutcome: 'ambiguous',
-            retrySafe: false,
-          },
+        details:
+          err instanceof McpProtocolError && err.details?.externalOutcome === 'confirmed'
+            ? err.details
+            : {
+                ...(err instanceof McpProtocolError ? err.details : undefined),
+                externalOutcome: 'ambiguous',
+                retrySafe: false,
+              },
       },
     };
   }
@@ -242,16 +251,19 @@ export async function callLocalFileReadAuto(
   // max_chars 保持已发布契约的「本次最多返回字符数」总量语义：它是本次调用返回内容的总预算，
   // 由多个窗口分摊消耗；AUTO_READ_WINDOW_CHARS 仅是传输切片，绝不上浮为调用方上限。
   const requestedMaxChars = payload?.max_chars;
-  const totalBudget = typeof requestedMaxChars === 'number'
-    && Number.isFinite(requestedMaxChars) && requestedMaxChars >= 1
-    ? Math.min(Math.floor(requestedMaxChars), AUTO_READ_MAX_TOTAL_CHARS)
-    : AUTO_READ_DEFAULT_TOTAL_CHARS;
+  const totalBudget =
+    typeof requestedMaxChars === 'number' &&
+    Number.isFinite(requestedMaxChars) &&
+    requestedMaxChars >= 1
+      ? Math.min(Math.floor(requestedMaxChars), AUTO_READ_MAX_TOTAL_CHARS)
+      : AUTO_READ_DEFAULT_TOTAL_CHARS;
   // L4：兼容模型显式传入的起始偏移（与宿主 createLocalFileReadResult 的 start 语义一致）；
   // 未传或非法时从 0 开始完整读取。
   const requestedStart = payload?.start;
-  const start0 = typeof requestedStart === 'number' && Number.isFinite(requestedStart) && requestedStart >= 0
-    ? Math.floor(requestedStart)
-    : 0;
+  const start0 =
+    typeof requestedStart === 'number' && Number.isFinite(requestedStart) && requestedStart >= 0
+      ? Math.floor(requestedStart)
+      : 0;
 
   const contents: string[] = [];
   let totalChars = 0;
@@ -283,14 +295,30 @@ export async function callLocalFileReadAuto(
       );
       windowResult = unwrapMcpResponse(response, 'mcp_tool_call_failed') as McpCallToolResult;
     } catch (err) {
-      return buildAutoReadResult(server, options, startedAt, contents, totalChars, false, `第 ${contents.length + 1} 窗调用失败: ${err instanceof Error ? err.message : String(err)}`);
+      return buildAutoReadResult(
+        server,
+        options,
+        startedAt,
+        contents,
+        totalChars,
+        false,
+        `第 ${contents.length + 1} 窗调用失败: ${err instanceof Error ? err.message : String(err)}`,
+      );
     }
     const data = (windowResult.structuredContent as Record<string, unknown> | undefined)?.data as
       | Record<string, unknown>
       | undefined;
     const content = typeof data?.content === 'string' ? data.content : undefined;
     if (typeof content !== 'string') {
-      return buildAutoReadResult(server, options, startedAt, contents, totalChars, false, '无法从工具结果解析窗口内容');
+      return buildAutoReadResult(
+        server,
+        options,
+        startedAt,
+        contents,
+        totalChars,
+        false,
+        '无法从工具结果解析窗口内容',
+      );
     }
     contents.push(content);
     // 按 Unicode 码点计数扣减预算，与宿主 charsRead 同义（代理对不会被重复计为两个字符）。
@@ -305,14 +333,31 @@ export async function callLocalFileReadAuto(
     }
     const nextStart = typeof data?.nextStart === 'number' ? data.nextStart : NaN;
     if (!Number.isFinite(nextStart) || nextStart <= prevNextStart) {
-      return buildAutoReadResult(server, options, startedAt, contents, totalChars, false, `nextStart 未前进 (${prevNextStart} -> ${nextStart})`);
+      return buildAutoReadResult(
+        server,
+        options,
+        startedAt,
+        contents,
+        totalChars,
+        false,
+        `nextStart 未前进 (${prevNextStart} -> ${nextStart})`,
+      );
     }
     prevNextStart = nextStart;
     start = nextStart;
   }
   // 预算耗尽是调用方通过 max_chars 主动设定的上限，属正常成功返回，只需如实标记 truncated。
   if (budgetExhausted) {
-    return buildAutoReadResult(server, options, startedAt, contents, totalChars, true, undefined, true);
+    return buildAutoReadResult(
+      server,
+      options,
+      startedAt,
+      contents,
+      totalChars,
+      true,
+      undefined,
+      true,
+    );
   }
   // M1 修复：若因达到最大窗口数而退出循环，且最后一窗仍 truncated（文件超过上限），
   // 必须 fail-closed（ok:false 且 truncated:true），不得谎报为成功读取（fail-open）。
@@ -366,7 +411,13 @@ function buildAutoReadResult(
     },
     isError: !ok,
   };
-  const normalized = normalizeMcpToolResult(server, call, aggregated, startedAt, options.maxResultBytes);
+  const normalized = normalizeMcpToolResult(
+    server,
+    call,
+    aggregated,
+    startedAt,
+    options.maxResultBytes,
+  );
   return {
     ...normalized,
     summary: ok ? 'local_file_read auto 续读完成' : 'local_file_read auto 续读失败',
@@ -374,15 +425,18 @@ function buildAutoReadResult(
     error: ok
       ? undefined
       : {
-        code: 'local_file_read_auto_failed',
-        message: failReason ?? 'auto 续读失败',
-        retryable: false,
-        details: { externalOutcome: 'confirmed', retrySafe: false },
-      },
+          code: 'local_file_read_auto_failed',
+          message: failReason ?? 'auto 续读失败',
+          retryable: false,
+          details: { externalOutcome: 'confirmed', retrySafe: false },
+        },
   };
 }
 
-export function normalizeMcpToolDescriptor(server: McpServerConfig, tool: McpToolDefinition): ToolDescriptor {
+export function normalizeMcpToolDescriptor(
+  server: McpServerConfig,
+  tool: McpToolDefinition,
+): ToolDescriptor {
   const invocationName = createMcpInvocationName(server.id, tool.name);
   return {
     id: createMcpDescriptorId(server.id, tool.name),
@@ -413,15 +467,19 @@ export function normalizeMcpToolDescriptor(server: McpServerConfig, tool: McpToo
   };
 }
 
-export function applyMcpToolPolicy(tools: ToolDescriptor[], server: McpServerConfig): ToolDescriptor[] {
+export function applyMcpToolPolicy(
+  tools: ToolDescriptor[],
+  server: McpServerConfig,
+): ToolDescriptor[] {
   const names = new Set(server.allowlist.toolNames);
   return tools.map((tool) => {
     const selected = names.has(tool.name) || names.has(tool.invocationName);
-    const allowed = server.allowlist.mode === 'all'
-      ? true
-      : server.allowlist.mode === 'allow'
-        ? selected
-        : !selected;
+    const allowed =
+      server.allowlist.mode === 'all'
+        ? true
+        : server.allowlist.mode === 'allow'
+          ? selected
+          : !selected;
     return {
       ...tool,
       provider: {
@@ -432,7 +490,11 @@ export function applyMcpToolPolicy(tools: ToolDescriptor[], server: McpServerCon
       execution: {
         ...tool.execution,
         mode: server.execution.mode,
-        enabled: server.enabled && server.execution.enabled && server.execution.mode !== 'disabled' && allowed,
+        enabled:
+          server.enabled &&
+          server.execution.enabled &&
+          server.execution.mode !== 'disabled' &&
+          allowed,
         timeoutMs: server.timeouts.requestMs,
         maxResultBytes: server.limits.maxResultBytes,
       },
@@ -521,19 +583,22 @@ function normalizeMcpToolResult(
     truncated: detailProjection.truncated,
     error: result.isError
       ? {
-        code: 'mcp_tool_result_error',
-        message: detail || 'MCP tool returned isError=true.',
-        retryable: false,
-        details: {
-          externalOutcome: 'confirmed',
-          retrySafe: false,
-        },
-      }
+          code: 'mcp_tool_result_error',
+          message: detail || 'MCP tool returned isError=true.',
+          retryable: false,
+          details: {
+            externalOutcome: 'confirmed',
+            retrySafe: false,
+          },
+        }
       : undefined,
   };
 }
 
-function truncateUtf8ToByteLimit(value: string, maxBytes: number): { value: string; truncated: boolean } {
+function truncateUtf8ToByteLimit(
+  value: string,
+  maxBytes: number,
+): { value: string; truncated: boolean } {
   const limit = Number.isFinite(maxBytes) ? Math.max(0, Math.floor(maxBytes)) : 0;
   const bytes = new TextEncoder().encode(value);
   if (bytes.byteLength <= limit) return { value, truncated: false };
@@ -595,15 +660,17 @@ function getMcpToolName(call: ToolCall, descriptor?: ToolDescriptor): string {
 }
 
 function normalizeToolSchema(value: unknown): ToolDescriptorSchema {
-  const schema = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, JsonValue>
-    : {};
+  const schema =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, JsonValue>)
+      : {};
   return {
     ...schema,
     type: 'object',
-    properties: schema.properties && typeof schema.properties === 'object'
-      ? schema.properties as Record<string, JsonValue>
-      : {},
+    properties:
+      schema.properties && typeof schema.properties === 'object'
+        ? (schema.properties as Record<string, JsonValue>)
+        : {},
   };
 }
 
@@ -636,13 +703,21 @@ function jsonRecordValue(value: unknown): Record<string, JsonValue> {
 }
 
 function jsonValue(value: unknown): JsonValue {
-  if (value === null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  ) {
     return value;
   }
   if (Array.isArray(value)) return value.map(jsonValue);
   if (value && typeof value === 'object') {
     return Object.fromEntries(
-      Object.entries(value as Record<string, unknown>).map(([key, entry]) => [key, jsonValue(entry)]),
+      Object.entries(value as Record<string, unknown>).map(([key, entry]) => [
+        key,
+        jsonValue(entry),
+      ]),
     );
   }
   return null;

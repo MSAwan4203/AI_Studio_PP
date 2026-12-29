@@ -18,11 +18,9 @@ beforeEach(async () => {
   vi.stubGlobal('chrome', {
     storage: {
       local: {
-        get: vi.fn(async (key: string) => (
-          Object.prototype.hasOwnProperty.call(storage, key)
-            ? { [key]: storage[key] }
-            : {}
-        )),
+        get: vi.fn(async (key: string) =>
+          Object.prototype.hasOwnProperty.call(storage, key) ? { [key]: storage[key] } : {},
+        ),
         set: vi.fn(async (values: Record<string, unknown>) => {
           storage = { ...storage, ...values };
         }),
@@ -51,15 +49,23 @@ describe('artifact tool provider', () => {
   });
 
   it('creates a sanitized downloadable single-file artifact', async () => {
-    const result = await artifact.executeArtifactToolCall(toolCall('artifact_create', {
-      filename: '../reports/summary.md',
-      content: '# Summary',
-      mimeType: 'text/markdown',
-    }), 'en');
+    const result = await artifact.executeArtifactToolCall(
+      toolCall('artifact_create', {
+        filename: '../reports/summary.md',
+        content: '# Summary',
+        mimeType: 'text/markdown',
+      }),
+      'en',
+    );
 
     expect(result.ok).toBe(true);
     expect(result.summary).toBe('File ready');
-    const output = result.output as { artifactId: string; filename: string; artifactKind: string; view?: { previewMode: string; language: string } };
+    const output = result.output as {
+      artifactId: string;
+      filename: string;
+      artifactKind: string;
+      view?: { previewMode: string; language: string };
+    };
     expect(output.filename).toBe('reports/summary.md');
     expect(output.artifactKind).toBe('file');
     expect(output.view).toEqual({ previewMode: 'none', language: 'text' });
@@ -70,14 +76,20 @@ describe('artifact tool provider', () => {
   });
 
   it('marks HTML and Python artifacts as previewable or runnable files', async () => {
-    const html = await artifact.executeArtifactToolCall(toolCall('artifact_create', {
-      filename: 'demo.html',
-      content: '<!doctype html><h1>Hello</h1>',
-    }), 'en');
-    const python = await artifact.executeArtifactToolCall(toolCall('artifact_create', {
-      filename: 'calc.py',
-      content: 'print(21 * 2)',
-    }), 'en');
+    const html = await artifact.executeArtifactToolCall(
+      toolCall('artifact_create', {
+        filename: 'demo.html',
+        content: '<!doctype html><h1>Hello</h1>',
+      }),
+      'en',
+    );
+    const python = await artifact.executeArtifactToolCall(
+      toolCall('artifact_create', {
+        filename: 'calc.py',
+        content: 'print(21 * 2)',
+      }),
+      'en',
+    );
 
     expect(html.output).toMatchObject({
       filename: 'demo.html',
@@ -92,10 +104,13 @@ describe('artifact tool provider', () => {
   });
 
   it('reconstructs historical HTML artifact tool calls as transient previewable outputs', () => {
-    const result = artifact.createRestoredArtifactToolResult(toolCall('artifact_create', {
-      filename: 'demo.html',
-      content: '<!doctype html><h1>Restored</h1>',
-    }), 'en');
+    const result = artifact.createRestoredArtifactToolResult(
+      toolCall('artifact_create', {
+        filename: 'demo.html',
+        content: '<!doctype html><h1>Restored</h1>',
+      }),
+      'en',
+    );
 
     expect(result?.ok).toBe(true);
     expect(result?.summary).toBe('File ready');
@@ -111,13 +126,15 @@ describe('artifact tool provider', () => {
   });
 
   it('creates a stored zip bundle for multi-file project output', async () => {
-    const result = await artifact.executeArtifactToolCall(toolCall('artifact_bundle_create', {
-      filename: 'demo',
-      files: [
-        { path: 'src/index.ts', content: 'export const ok = true;' },
-        { path: '../README.md', content: '# Demo' },
-      ],
-    }));
+    const result = await artifact.executeArtifactToolCall(
+      toolCall('artifact_bundle_create', {
+        filename: 'demo',
+        files: [
+          { path: 'src/index.ts', content: 'export const ok = true;' },
+          { path: '../README.md', content: '# Demo' },
+        ],
+      }),
+    );
 
     expect(result.ok).toBe(true);
     const output = result.output as { artifactId: string; filename: string; fileCount: number };
@@ -136,10 +153,12 @@ describe('artifact tool provider', () => {
   });
 
   it('fails visibly on malformed bundle payloads', async () => {
-    const result = await artifact.executeArtifactToolCall(toolCall('artifact_bundle_create', {
-      filename: 'empty.zip',
-      files: [],
-    }));
+    const result = await artifact.executeArtifactToolCall(
+      toolCall('artifact_bundle_create', {
+        filename: 'empty.zip',
+        files: [],
+      }),
+    );
 
     expect(result.ok).toBe(false);
     expect(result.error?.code).toBe('artifact_failed');
