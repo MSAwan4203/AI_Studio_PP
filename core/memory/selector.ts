@@ -28,13 +28,13 @@ export function segmentText(text: string): string[] {
 
   const words = segmenter
     ? [...segmenter.segment(text)]
-      .filter((s) => s.isWordLike)
-      .map((s) => s.segment.toLowerCase())
-      .filter(isKeepableToken)
+        .filter((s) => s.isWordLike)
+        .map((s) => s.segment.toLowerCase())
+        .filter(isKeepableToken)
     : text
-      .toLowerCase()
-      .split(/[\s,，。！？；：、\-_/]+/)
-      .filter(isKeepableToken);
+        .toLowerCase()
+        .split(/[\s,，。！？；：、\-_/]+/)
+        .filter(isKeepableToken);
 
   if (segmentCache.size >= SEGMENT_CACHE_LIMIT) {
     const firstKey = segmentCache.keys().next().value;
@@ -48,11 +48,7 @@ const NAME_AVG_LEN = 4;
 const CONTENT_AVG_LEN = 15;
 const LENGTH_NORM_B = 0.5;
 
-function normalizedFieldHits(
-  promptSet: Set<string>,
-  fieldWords: string[],
-  avgLen: number,
-): number {
+function normalizedFieldHits(promptSet: Set<string>, fieldWords: string[], avgLen: number): number {
   if (fieldWords.length === 0 || promptSet.size === 0) return 0;
 
   const matched = new Set<string>();

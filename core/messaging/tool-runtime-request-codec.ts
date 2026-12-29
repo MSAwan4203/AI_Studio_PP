@@ -1,7 +1,4 @@
-import type {
-  McpServerCreateInput,
-  McpServerUpdateInput,
-} from '../mcp/types';
+import type { McpServerCreateInput, McpServerUpdateInput } from '../mcp/types';
 import { normalizeSandboxRunRequest } from '../sandbox/tool';
 import type { SandboxRunRequest } from '../sandbox/types';
 import type { ToolCall } from '../tool/types';
@@ -25,10 +22,9 @@ const { stringRecord } = createCodecPrimitives(undefined, { plainStringRecord: t
 type ToolRuntimeCommandType = keyof ToolRuntimeCommandContracts;
 
 export type ToolRuntimePayloadCommandType = {
-  [TType in ToolRuntimeCommandType]:
-    'payload' extends keyof ToolRuntimeCommandContracts[TType]['request']
-      ? TType
-      : never;
+  [TType in ToolRuntimeCommandType]: 'payload' extends keyof ToolRuntimeCommandContracts[TType]['request']
+    ? TType
+    : never;
 }[ToolRuntimeCommandType];
 
 export type ToolRuntimePayload<TType extends ToolRuntimePayloadCommandType> =
@@ -48,17 +44,13 @@ export interface InvalidDecodedPayload {
   error: string;
 }
 
-export type DecodedDomainPayload<TPayload> =
-  | ValidDecodedPayload<TPayload>
-  | InvalidDecodedPayload;
+export type DecodedDomainPayload<TPayload> = ValidDecodedPayload<TPayload> | InvalidDecodedPayload;
 
 export type DecodedSandboxPayload =
-  | ValidDecodedPayload<SandboxRunRequest>
-  | { ok: false; detail: string };
+  ValidDecodedPayload<SandboxRunRequest> | { ok: false; detail: string };
 
 export type DecodedToolCallPayload =
-  | { ok: true; call: ToolCall; authorizationId?: string }
-  | { ok: false; call: unknown };
+  { ok: true; call: ToolCall; authorizationId?: string } | { ok: false; call: unknown };
 
 interface DecodedCreateToolAuthorizationPayload {
   requestId: string;
@@ -94,9 +86,7 @@ export type ToolRuntimeDecodedPayload<TType extends ToolRuntimePayloadCommandTyp
     : ToolRuntimePayload<TType>;
 
 type ToolRuntimePayloadDecoderMap = {
-  [TType in ToolRuntimePayloadCommandType]: (
-    value: unknown,
-  ) => ToolRuntimeDecodedPayload<TType>;
+  [TType in ToolRuntimePayloadCommandType]: (value: unknown) => ToolRuntimeDecodedPayload<TType>;
 };
 
 export const TOOL_RUNTIME_PAYLOAD_DECODERS: ToolRuntimePayloadDecoderMap = {
@@ -104,20 +94,37 @@ export const TOOL_RUNTIME_PAYLOAD_DECODERS: ToolRuntimePayloadDecoderMap = {
     const payload = recordValue(value, 'UPDATE_MCP_CAPABILITY_SETTINGS.payload');
     assertOnlyCapabilitySettingsPatchKeys(payload, 'UPDATE_MCP_CAPABILITY_SETTINGS.payload');
     if (payload.adaptiveMaxDirectTools !== undefined) {
-      positiveInteger(payload.adaptiveMaxDirectTools, 'UPDATE_MCP_CAPABILITY_SETTINGS.payload.adaptiveMaxDirectTools');
+      positiveInteger(
+        payload.adaptiveMaxDirectTools,
+        'UPDATE_MCP_CAPABILITY_SETTINGS.payload.adaptiveMaxDirectTools',
+      );
     }
     if (payload.adaptiveMaxPromptBytes !== undefined) {
-      positiveInteger(payload.adaptiveMaxPromptBytes, 'UPDATE_MCP_CAPABILITY_SETTINGS.payload.adaptiveMaxPromptBytes');
+      positiveInteger(
+        payload.adaptiveMaxPromptBytes,
+        'UPDATE_MCP_CAPABILITY_SETTINGS.payload.adaptiveMaxPromptBytes',
+      );
     }
     return typedPayload<'UPDATE_MCP_CAPABILITY_SETTINGS'>(payload);
   },
   SET_MCP_CAPABILITY_SERVER_EXPOSURE(value) {
     const payload = recordValue(value, 'SET_MCP_CAPABILITY_SERVER_EXPOSURE.payload');
-    assertOnlyKeys(payload, ['serverId', 'mode', 'pinnedDescriptorIds'], 'SET_MCP_CAPABILITY_SERVER_EXPOSURE.payload');
+    assertOnlyKeys(
+      payload,
+      ['serverId', 'mode', 'pinnedDescriptorIds'],
+      'SET_MCP_CAPABILITY_SERVER_EXPOSURE.payload',
+    );
     stringValue(payload.serverId, 'SET_MCP_CAPABILITY_SERVER_EXPOSURE.payload.serverId');
-    enumValue(payload.mode, ['direct', 'adaptive', 'on_demand'], 'SET_MCP_CAPABILITY_SERVER_EXPOSURE.payload.mode');
+    enumValue(
+      payload.mode,
+      ['direct', 'adaptive', 'on_demand'],
+      'SET_MCP_CAPABILITY_SERVER_EXPOSURE.payload.mode',
+    );
     if (payload.pinnedDescriptorIds !== undefined) {
-      stringArray(payload.pinnedDescriptorIds, 'SET_MCP_CAPABILITY_SERVER_EXPOSURE.payload.pinnedDescriptorIds');
+      stringArray(
+        payload.pinnedDescriptorIds,
+        'SET_MCP_CAPABILITY_SERVER_EXPOSURE.payload.pinnedDescriptorIds',
+      );
     }
     return typedPayload<'SET_MCP_CAPABILITY_SERVER_EXPOSURE'>(payload);
   },
@@ -207,25 +214,19 @@ export const TOOL_RUNTIME_PAYLOAD_DECODERS: ToolRuntimePayloadDecoderMap = {
       return invalidDecodedPayload('invalid_tool_authorization_request');
     }
     if (
-      typeof value.requestId !== 'string'
-      || (value.trigger !== 'manual_chat' && value.trigger !== 'agent_run')
-      || (
-        value.chatSessionId !== undefined
-        && value.chatSessionId !== null
-        && typeof value.chatSessionId !== 'string'
-      )
-      || (value.runId !== undefined && typeof value.runId !== 'string')
-      || (value.toolIntent !== undefined && (
-        typeof value.toolIntent !== 'string' || value.toolIntent.length > MAX_TOOL_INTENT_CHARS
-      ))
-      || (
-        value.descriptorIds !== undefined
-        && (
-          !Array.isArray(value.descriptorIds)
-          || !value.descriptorIds.every((id) => typeof id === 'string')
-        )
-      )
-      || (value.localSkillDir !== undefined && typeof value.localSkillDir !== 'string')
+      typeof value.requestId !== 'string' ||
+      (value.trigger !== 'manual_chat' && value.trigger !== 'agent_run') ||
+      (value.chatSessionId !== undefined &&
+        value.chatSessionId !== null &&
+        typeof value.chatSessionId !== 'string') ||
+      (value.runId !== undefined && typeof value.runId !== 'string') ||
+      (value.toolIntent !== undefined &&
+        (typeof value.toolIntent !== 'string' ||
+          value.toolIntent.length > MAX_TOOL_INTENT_CHARS)) ||
+      (value.descriptorIds !== undefined &&
+        (!Array.isArray(value.descriptorIds) ||
+          !value.descriptorIds.every((id) => typeof id === 'string'))) ||
+      (value.localSkillDir !== undefined && typeof value.localSkillDir !== 'string')
     ) {
       return invalidDecodedPayload('invalid_tool_authorization_request');
     }
@@ -250,10 +251,10 @@ export const TOOL_RUNTIME_PAYLOAD_DECODERS: ToolRuntimePayloadDecoderMap = {
       return invalidDecodedPayload('invalid_external_payload_chunk');
     }
     if (
-      typeof value.authorizationId !== 'string'
-      || typeof value.callId !== 'string'
-      || typeof value.invocationName !== 'string'
-      || typeof value.chunk !== 'string'
+      typeof value.authorizationId !== 'string' ||
+      typeof value.callId !== 'string' ||
+      typeof value.invocationName !== 'string' ||
+      typeof value.chunk !== 'string'
     ) {
       return invalidDecodedPayload('invalid_external_payload_chunk');
     }
@@ -384,10 +385,7 @@ function validateMcpTransport(payload: Record<string, unknown>, path: string): v
   if (payload.env !== undefined) stringRecord(payload.env, `${path}.env`);
 }
 
-function validateBrowserControlSettingsPatch(
-  payload: Record<string, unknown>,
-  path: string,
-): void {
+function validateBrowserControlSettingsPatch(payload: Record<string, unknown>, path: string): void {
   optionalBoolean(payload.enabled, `${path}.enabled`);
   if (payload.targetTabId !== undefined && payload.targetTabId !== null) {
     integerValue(payload.targetTabId, `${path}.targetTabId`);
@@ -444,7 +442,11 @@ function assertOnlyCapabilitySettingsPatchKeys(value: Record<string, unknown>, p
   assertOnlyKeys(value, ['adaptiveMaxDirectTools', 'adaptiveMaxPromptBytes'], path);
 }
 
-function assertOnlyKeys(value: Record<string, unknown>, allowed: readonly string[], path: string): void {
+function assertOnlyKeys(
+  value: Record<string, unknown>,
+  allowed: readonly string[],
+  path: string,
+): void {
   for (const key of Object.keys(value)) {
     if (!allowed.includes(key)) throw new Error(`${path}.${key} is not allowed`);
   }

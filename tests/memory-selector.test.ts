@@ -7,7 +7,9 @@ import {
 } from '../core/memory/selector';
 import type { Memory } from '../core/types';
 
-function makeMemory(overrides: Partial<Memory> & { id: number; name: string; content: string }): Memory {
+function makeMemory(
+  overrides: Partial<Memory> & { id: number; name: string; content: string },
+): Memory {
   const now = Date.now();
   return {
     syncId: `sync-${overrides.id}`,
@@ -86,12 +88,7 @@ describe('selectMemories', () => {
     ]);
     expect(rSelected.map((m) => m.id)).toEqual([2]);
 
-    const cjkSelected = selectMemories('帮我复习树', [
-      cMemory,
-      rMemory,
-      cjkMemory,
-      unrelated,
-    ]);
+    const cjkSelected = selectMemories('帮我复习树', [cMemory, rMemory, cjkMemory, unrelated]);
     expect(cjkSelected.map((m) => m.id)).toEqual([3]);
   });
 
@@ -131,10 +128,10 @@ describe('selectMemories', () => {
       lastAccessedAt: now - 10_000,
     });
 
-    const selected = selectMemories(
-      'typescript typescript typescript typescript typescript',
-      [substringTagMemory, exactNameMemory],
-    );
+    const selected = selectMemories('typescript typescript typescript typescript typescript', [
+      substringTagMemory,
+      exactNameMemory,
+    ]);
     expect(selected.map((m) => m.id)).toEqual([2, 1]);
   });
 
@@ -245,13 +242,15 @@ describe('selectMemories', () => {
 
     // Unrelated prompt preserves pinned memories but excludes zero-relevance unpinned ones
     expect(
-      selectMemories('weather forecast tomorrow', [unpinnedTopic, pinnedRef, userIdentity]).map((m) => m.id),
+      selectMemories('weather forecast tomorrow', [unpinnedTopic, pinnedRef, userIdentity]).map(
+        (m) => m.id,
+      ),
     ).toEqual([2]);
 
     // Empty prompt preserves pinned memories only when identityOnly is false
-    expect(
-      selectMemories('', [unpinnedTopic, pinnedRef, userIdentity]).map((m) => m.id),
-    ).toEqual([2]);
+    expect(selectMemories('', [unpinnedTopic, pinnedRef, userIdentity]).map((m) => m.id)).toEqual([
+      2,
+    ]);
 
     // identityOnly preserves user, feedback, and pinned memories even on empty or unrelated prompts
     const identityOnEmpty = selectMemories(

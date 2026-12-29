@@ -3,10 +3,7 @@ import {
   createBrowserToolRuntimeHandlers,
   type BrowserToolRuntimeHandlerDependencies,
 } from './browser-tool-handlers';
-import {
-  createMcpRuntimeHandlers,
-  type McpRuntimeHandlerDependencies,
-} from './mcp-handlers';
+import { createMcpRuntimeHandlers, type McpRuntimeHandlerDependencies } from './mcp-handlers';
 import {
   createToolExecutionRuntimeHandlers,
   type ToolExecutionRuntimeHandlerDependencies,

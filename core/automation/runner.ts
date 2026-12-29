@@ -18,10 +18,7 @@ import { clampText, createToolExecutionRecord, runToolContinuationLoop } from '.
 import type { ToolCall, ToolExecutionRecord, ToolResult } from '../types';
 import { NetworkPolicyError } from '../network/request-policy';
 import { createAutomationRunnerFailure } from './messages';
-import {
-  AutomationExecutionStoppedError,
-  type AutomationExecutionContext,
-} from './execution';
+import { AutomationExecutionStoppedError, type AutomationExecutionContext } from './execution';
 import type {
   AutomationRunnerRequest,
   AutomationRunnerResult,
@@ -65,10 +62,15 @@ export async function runDeepSeekAutomation(
 
   try {
     options.execution?.assertActive();
-    parentMessageId = deepSeekClient.normalizeMessageId(request.parentMessageId, 'parent_message_id');
-    const clientHeaders = options.clientHeaders ?? deepSeekClient.createClientHeaders({
-      missingTokenMessage: AUTOMATION_MISSING_TOKEN_MESSAGE,
-    });
+    parentMessageId = deepSeekClient.normalizeMessageId(
+      request.parentMessageId,
+      'parent_message_id',
+    );
+    const clientHeaders =
+      options.clientHeaders ??
+      deepSeekClient.createClientHeaders({
+        missingTokenMessage: AUTOMATION_MISSING_TOKEN_MESSAGE,
+      });
     if (chatSessionId === null) {
       externalOutcome = 'ambiguous';
       chatSessionId = await deepSeekClient.createChatSession(clientHeaders, requestContext);
@@ -91,7 +93,9 @@ export async function runDeepSeekAutomation(
       options.execution,
       deepSeekClient,
       requestContext,
-      () => { externalOutcome = 'ambiguous'; },
+      () => {
+        externalOutcome = 'ambiguous';
+      },
     );
     options.execution?.assertActive();
     const assistantMessageId = stream.responseMessageId;
@@ -155,12 +159,10 @@ export async function runDeepSeekAutomation(
     const isNetworkError = err instanceof NetworkPolicyError;
     const isAmbiguousToolError = err instanceof AutomationToolOutcomeAmbiguousError;
     const isRetryablePayloadError = isPayloadError && err.retryable;
-    const retrySafe = externalOutcome === 'not_started' && (
-      isPowError || (isNetworkError && err.phase === 'pow' && err.retryable)
-    );
-    const networkFailurePhase = isNetworkError
-      ? normalizeAutomationNetworkPhase(err.phase)
-      : null;
+    const retrySafe =
+      externalOutcome === 'not_started' &&
+      (isPowError || (isNetworkError && err.phase === 'pow' && err.retryable));
+    const networkFailurePhase = isNetworkError ? normalizeAutomationNetworkPhase(err.phase) : null;
     return createAutomationRunnerFailure(
       { ...request, chatSessionId, parentMessageId },
       isAuthError
@@ -173,9 +175,9 @@ export async function runDeepSeekAutomation(
               ? 'deepseek_payload_invalid'
               : isNetworkError
                 ? `deepseek_${err.code}`
-              : isAmbiguousToolError
-                ? 'automation_tool_outcome_ambiguous'
-              : 'deepseek_runner_failed',
+                : isAmbiguousToolError
+                  ? 'automation_tool_outcome_ambiguous'
+                  : 'deepseek_runner_failed',
       err instanceof Error ? err.message : String(err),
       isAuthError
         ? 'auth'
@@ -185,7 +187,7 @@ export async function runDeepSeekAutomation(
             ? 'session'
             : isPayloadError
               ? 'completion'
-              : networkFailurePhase ?? 'runner',
+              : (networkFailurePhase ?? 'runner'),
       retrySafe && !isAuthError && (!isPayloadError || isRetryablePayloadError),
       Date.now(),
       { externalOutcome, retrySafe },
@@ -228,17 +230,20 @@ async function submitAutomationPrompt(
   execution?.assertActive();
   const powHeaders = await deepSeekClient.createPowHeaders(clientHeaders, requestContext);
   execution?.assertActive();
-  return deepSeekClient.submitPrompt({
-    chatSessionId,
-    parentMessageId,
-    modelType: request.promptOptions.modelType,
-    prompt,
-    refFileIds: request.promptOptions.refFileIds,
-    thinkingEnabled: request.promptOptions.thinkingEnabled,
-    searchEnabled: request.promptOptions.searchEnabled,
-    clientHeaders,
-    powHeaders,
-  }, onDispatch ? { ...requestContext, onDispatch } : requestContext);
+  return deepSeekClient.submitPrompt(
+    {
+      chatSessionId,
+      parentMessageId,
+      modelType: request.promptOptions.modelType,
+      prompt,
+      refFileIds: request.promptOptions.refFileIds,
+      thinkingEnabled: request.promptOptions.thinkingEnabled,
+      searchEnabled: request.promptOptions.searchEnabled,
+      clientHeaders,
+      powHeaders,
+    },
+    onDispatch ? { ...requestContext, onDispatch } : requestContext,
+  );
 }
 
 async function runAutomationToolLoop(
@@ -266,17 +271,21 @@ async function runAutomationToolLoop(
     maxDepth: AUTOMATION_MCP_CONTINUATION_LIMIT,
     getAssistantText: (turn) => turn.assistantText,
     getParentMessageId: (turn) => turn.responseMessageId,
-    extractToolCalls: (text) => extractToolCalls(text, {
-      descriptors: request.promptContext?.toolDescriptors ?? DEFAULT_TOOL_DESCRIPTORS,
-    }).filter((call) => (
-      call.provider?.kind === 'mcp' ||
-      call.provider?.id === MCP_CAPABILITY_TOOL_PROVIDER_ID ||
-      call.provider?.id === 'web'
-    )),
+    extractToolCalls: (text) =>
+      extractToolCalls(text, {
+        descriptors: request.promptContext?.toolDescriptors ?? DEFAULT_TOOL_DESCRIPTORS,
+      }).filter(
+        (call) =>
+          call.provider?.kind === 'mcp' ||
+          call.provider?.id === MCP_CAPABILITY_TOOL_PROVIDER_ID ||
+          call.provider?.id === 'web',
+      ),
     async executeToolCall(call, parentMessageId, position) {
-      const idempotencyKey = options.execution?.createIdempotencyKey(
-        `tool:${parentMessageId}:${position.depth}:${position.callIndex}`,
-      ) ?? `automation:${request.runId}:tool:${parentMessageId}:${position.depth}:${position.callIndex}`;
+      const idempotencyKey =
+        options.execution?.createIdempotencyKey(
+          `tool:${parentMessageId}:${position.depth}:${position.callIndex}`,
+        ) ??
+        `automation:${request.runId}:tool:${parentMessageId}:${position.depth}:${position.callIndex}`;
       options.execution?.assertActive();
       const executionCall: ToolCall = {
         ...call,
@@ -289,15 +298,12 @@ async function runAutomationToolLoop(
           messageId: parentMessageId,
         },
       };
-      const result = await options.executeToolCall!(
-        executionCall,
-        { signal: options.execution?.signal, idempotencyKey },
-      );
+      const result = await options.executeToolCall!(executionCall, {
+        signal: options.execution?.signal,
+        idempotencyKey,
+      });
       options.execution?.assertActive();
-      if (
-        !result.ok &&
-        result.error?.details?.externalOutcome === 'ambiguous'
-      ) {
+      if (!result.ok && result.error?.details?.externalOutcome === 'ambiguous') {
         throw new AutomationToolOutcomeAmbiguousError(executionCall.name);
       }
       return createToolExecutionRecord(executionCall, result, {
@@ -305,17 +311,19 @@ async function runAutomationToolLoop(
         outputMaxLength: 8000,
       });
     },
-    buildContinuationPrompt: (executions) => buildAutomationToolContinuationPrompt(executions, locale),
-    submitContinuation: (prompt, parentMessageId) => submitAutomationPrompt(
-      request,
-      chatSessionId,
-      parentMessageId,
-      prompt,
-      clientHeaders,
-      options.execution,
-      deepSeekClient,
-      requestContext,
-    ),
+    buildContinuationPrompt: (executions) =>
+      buildAutomationToolContinuationPrompt(executions, locale),
+    submitContinuation: (prompt, parentMessageId) =>
+      submitAutomationPrompt(
+        request,
+        chatSessionId,
+        parentMessageId,
+        prompt,
+        clientHeaders,
+        options.execution,
+        deepSeekClient,
+        requestContext,
+      ),
     signal: options.execution?.signal,
     assertActive: () => options.execution?.assertActive(),
   });
