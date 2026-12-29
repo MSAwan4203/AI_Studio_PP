@@ -1,5 +1,65 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type FakeWorkerMessage = {
+  runId?: string;
+  code?: string;
+  input?: string;
+  outputLimit?: number;
+  pyodideBaseUrl?: string;
+};
+
+const fakePythonWorkers = vi.hoisted(() => {
+  const instances: Array<{
+    posted: FakeWorkerMessage[];
+    terminated: boolean;
+    onmessage: ((event: MessageEvent) => void) | null;
+    onerror: ((event: ErrorEvent) => void) | null;
+    postMessage: (data: FakeWorkerMessage) => void;
+    terminate: () => void;
+    emitMessage: (data: unknown) => void;
+    emitError: (message: string) => void;
+  }> = [];
+
+  class MockPythonWorker {
+    posted: FakeWorkerMessage[] = [];
+    terminated = false;
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    onerror: ((event: ErrorEvent) => void) | null = null;
+
+    constructor() {
+      instances.push(this);
+    }
+
+    postMessage(data: FakeWorkerMessage): void {
+      this.posted.push(data);
+    }
+
+    terminate(): void {
+      this.terminated = true;
+    }
+
+    emitMessage(data: unknown): void {
+      this.onmessage?.({ data } as MessageEvent);
+    }
+
+    emitError(message: string): void {
+      this.onerror?.({ message } as ErrorEvent);
+    }
+  }
+
+  return { instances, MockPythonWorker };
+});
+
+vi.mock('../core/sandbox/python-worker?worker&inline', () => ({
+  default: fakePythonWorkers.MockPythonWorker,
+}));
+
+import {
+  PYTHON_WORKER_IDLE_MS,
+  runWorkerSandbox,
+  terminateWarmPythonWorker,
+} from '../core/sandbox/worker-runner';
 import {
   executeSandboxToolCall,
   isTrustedSandboxMessageEvent,
@@ -265,6 +325,286 @@ describe('sandbox compatibility contract', () => {
       ok: false,
       detail: 'language must be javascript, typescript, python, or html',
     });
+  });
+});
+
+describe('warm serialized Python worker lifecycle (SB-004)', () => {
+  const pyodideBaseUrl = 'chrome-extension://contract/pyodide/';
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    fakePythonWorkers.instances.length = 0;
+    vi.stubGlobal('Worker', fakePythonWorkers.MockPythonWorker);
+    terminateWarmPythonWorker();
+  });
+
+  afterEach(() => {
+    terminateWarmPythonWorker();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it('reuses one warm PythonWorker across consecutive calls and attaches distinct runIds', async () => {
+    const firstPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'print(1)',
+      timeoutMs: 5_000,
+      pyodideBaseUrl,
+    });
+    expect(fakePythonWorkers.instances).toHaveLength(1);
+    const worker = fakePythonWorkers.instances[0];
+    expect(worker.posted).toHaveLength(1);
+    const firstRunId = worker.posted[0].runId;
+    expect(typeof firstRunId).toBe('string');
+    expect(firstRunId?.length).toBeGreaterThan(0);
+
+    worker.emitMessage({
+      runId: firstRunId,
+      ok: true,
+      stdout: '1',
+      stderr: '',
+      result: '',
+      truncated: false,
+    });
+    const firstResult = await firstPromise;
+    expect(firstResult).toMatchObject({ ok: true, stdout: '1', stderr: '', truncated: false });
+    expect(worker.terminated).toBe(false);
+
+    const secondPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'print(2)',
+      timeoutMs: 5_000,
+      pyodideBaseUrl,
+    });
+    expect(fakePythonWorkers.instances).toHaveLength(1);
+    expect(worker.posted).toHaveLength(2);
+    const secondRunId = worker.posted[1].runId;
+    expect(secondRunId).not.toBe(firstRunId);
+
+    worker.emitMessage({
+      runId: secondRunId,
+      ok: true,
+      stdout: '2',
+      stderr: '',
+      result: '',
+      truncated: false,
+    });
+    const secondResult = await secondPromise;
+    expect(secondResult).toMatchObject({ ok: true, stdout: '2', stderr: '', truncated: false });
+    expect(worker.terminated).toBe(false);
+  });
+
+  it('serializes simultaneous Python calls in FIFO order on a single worker', async () => {
+    const firstPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'first()',
+      timeoutMs: 5_000,
+      pyodideBaseUrl,
+    });
+    const secondPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'second()',
+      timeoutMs: 5_000,
+      pyodideBaseUrl,
+    });
+
+    expect(fakePythonWorkers.instances).toHaveLength(1);
+    const worker = fakePythonWorkers.instances[0];
+    expect(worker.posted).toHaveLength(1);
+    expect(worker.posted[0].code).toBe('first()');
+
+    worker.emitMessage({
+      runId: worker.posted[0].runId,
+      ok: true,
+      stdout: 'first',
+      stderr: '',
+      result: '1',
+      truncated: false,
+    });
+    expect(await firstPromise).toMatchObject({ ok: true, stdout: 'first', result: '1' });
+
+    expect(fakePythonWorkers.instances).toHaveLength(1);
+    expect(worker.posted).toHaveLength(2);
+    expect(worker.posted[1].code).toBe('second()');
+
+    worker.emitMessage({
+      runId: worker.posted[1].runId,
+      ok: true,
+      stdout: 'second',
+      stderr: '',
+      result: '2',
+      truncated: false,
+    });
+    expect(await secondPromise).toMatchObject({ ok: true, stdout: 'second', result: '2' });
+  });
+
+  it('enforces timeoutMs for queued calls waiting behind a slow active run', async () => {
+    const slowPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'slow()',
+      timeoutMs: 10_000,
+      pyodideBaseUrl,
+    });
+    const queuedPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'queued()',
+      timeoutMs: 2_000,
+      pyodideBaseUrl,
+    });
+
+    const worker = fakePythonWorkers.instances[0];
+    vi.advanceTimersByTime(2_000);
+
+    const queuedResult = await queuedPromise;
+    expect(queuedResult).toMatchObject({
+      ok: false,
+      error: 'sandbox_timeout',
+    });
+    expect(worker.terminated).toBe(false);
+    expect(worker.posted).toHaveLength(1);
+
+    worker.emitMessage({
+      runId: worker.posted[0].runId,
+      ok: true,
+      stdout: 'slow done',
+      stderr: '',
+      result: '',
+      truncated: false,
+    });
+    expect(await slowPromise).toMatchObject({ ok: true, stdout: 'slow done' });
+  });
+
+  it('terminates and discards the worker on timeout, worker error, and invalid result before the next call', async () => {
+    // 1. Timeout on active run terminates worker and next queued run spawns a fresh worker
+    const timedOutPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'while True: pass',
+      timeoutMs: 1_000,
+      pyodideBaseUrl,
+    });
+    const queuedAfterTimeout = runWorkerSandbox({
+      language: 'python',
+      code: 'print("recovered")',
+      timeoutMs: 5_000,
+      pyodideBaseUrl,
+    });
+
+    const worker1 = fakePythonWorkers.instances[0];
+    vi.advanceTimersByTime(1_000);
+    expect(await timedOutPromise).toMatchObject({ ok: false, error: 'sandbox_timeout' });
+    expect(worker1.terminated).toBe(true);
+
+    expect(fakePythonWorkers.instances).toHaveLength(2);
+    const worker2 = fakePythonWorkers.instances[1];
+    worker2.emitMessage({
+      runId: worker2.posted[0].runId,
+      ok: true,
+      stdout: 'recovered',
+      stderr: '',
+      result: '',
+      truncated: false,
+    });
+    expect(await queuedAfterTimeout).toMatchObject({ ok: true, stdout: 'recovered' });
+
+    // 2. Worker error terminates worker2 and next call spawns worker3
+    const erroredPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'crash()',
+      timeoutMs: 5_000,
+      pyodideBaseUrl,
+    });
+    worker2.emitError('WASM crash');
+    expect(await erroredPromise).toMatchObject({
+      ok: false,
+      stderr: 'WASM crash',
+      error: 'sandbox_pyodide_worker_error',
+    });
+    expect(worker2.terminated).toBe(true);
+
+    // 3. Malformed / forged envelope terminates worker3 and next call spawns worker4
+    const forgedPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'forge()',
+      timeoutMs: 5_000,
+      pyodideBaseUrl,
+    });
+    expect(fakePythonWorkers.instances).toHaveLength(3);
+    const worker3 = fakePythonWorkers.instances[2];
+    worker3.emitMessage({ runId: 'wrong-run-id', ok: true, stdout: 'spoofed', stderr: '', truncated: false });
+    expect(await forgedPromise).toMatchObject({
+      ok: false,
+      error: 'sandbox_invalid_result',
+    });
+    expect(worker3.terminated).toBe(true);
+
+    const recoveredPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'print("fresh")',
+      timeoutMs: 5_000,
+      pyodideBaseUrl,
+    });
+    expect(fakePythonWorkers.instances).toHaveLength(4);
+    const worker4 = fakePythonWorkers.instances[3];
+    worker4.emitMessage({
+      runId: worker4.posted[0].runId,
+      ok: true,
+      stdout: 'fresh',
+      stderr: '',
+      result: '',
+      truncated: false,
+    });
+    expect(await recoveredPromise).toMatchObject({ ok: true, stdout: 'fresh' });
+  });
+
+  it('ignores stray worker messages when no run is active and evicts the warm worker after idle timeout', async () => {
+    const firstPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'print("warm")',
+      timeoutMs: 5_000,
+      pyodideBaseUrl,
+    });
+    const worker = fakePythonWorkers.instances[0];
+    worker.emitMessage({
+      runId: worker.posted[0].runId,
+      ok: true,
+      stdout: 'warm',
+      stderr: '',
+      result: '',
+      truncated: false,
+    });
+    expect(await firstPromise).toMatchObject({ ok: true, stdout: 'warm' });
+
+    // Stray messages while idle must be ignored without terminating or breaking the warm worker
+    worker.emitMessage({ runId: 'stray', ok: true, stdout: 'unexpected', stderr: '', truncated: false });
+    worker.emitMessage('raw stray payload');
+    expect(worker.terminated).toBe(false);
+
+    // Advance just under idle window: worker remains warm
+    vi.advanceTimersByTime(PYTHON_WORKER_IDLE_MS - 1);
+    expect(worker.terminated).toBe(false);
+
+    // Advance final millisecond: idle eviction terminates the warm worker
+    vi.advanceTimersByTime(1);
+    expect(worker.terminated).toBe(true);
+
+    // Next call boots a fresh worker
+    const nextPromise = runWorkerSandbox({
+      language: 'python',
+      code: 'print("rebooted")',
+      timeoutMs: 5_000,
+      pyodideBaseUrl,
+    });
+    expect(fakePythonWorkers.instances).toHaveLength(2);
+    const freshWorker = fakePythonWorkers.instances[1];
+    freshWorker.emitMessage({
+      runId: freshWorker.posted[0].runId,
+      ok: true,
+      stdout: 'rebooted',
+      stderr: '',
+      result: '',
+      truncated: false,
+    });
+    expect(await nextPromise).toMatchObject({ ok: true, stdout: 'rebooted' });
   });
 });
 

@@ -79,6 +79,44 @@ export function runWorkerSandbox(input: {
   });
 }
 
+export const PYTHON_WORKER_IDLE_MS = 60_000;
+
+interface PythonSandboxInput {
+  language: SandboxLanguage;
+  code: string;
+  userInput?: string;
+  timeoutMs: number;
+  pyodideBaseUrl: string;
+}
+
+interface QueuedPythonRun {
+  input: PythonSandboxInput;
+  startedAt: number;
+  deadlineAt: number;
+  runId: string | null;
+  settled: boolean;
+  timer: ReturnType<typeof setTimeout>;
+  resolve: (result: SandboxExecutionResult) => void;
+}
+
+let warmPythonWorker: Worker | null = null;
+let warmPythonWorkerBaseUrl: string | null = null;
+let pythonIdleTimer: ReturnType<typeof setTimeout> | null = null;
+let activePythonRun: QueuedPythonRun | null = null;
+const pythonRunQueue: QueuedPythonRun[] = [];
+let pythonRunSequence = 0;
+
+export function terminateWarmPythonWorker(): void {
+  clearPythonIdleTimer();
+  const worker = warmPythonWorker;
+  warmPythonWorker = null;
+  warmPythonWorkerBaseUrl = null;
+  if (!worker) return;
+  worker.onmessage = null;
+  worker.onerror = null;
+  worker.terminate();
+}
+
 function runPythonWorkerSandbox(input: {
   language: SandboxLanguage;
   code: string;
@@ -97,52 +135,214 @@ function runPythonWorkerSandbox(input: {
     });
   }
 
+  const pyodideBaseUrl = input.pyodideBaseUrl;
   return new Promise((resolve) => {
     const startedAt = Date.now();
-    const worker = new PythonWorker();
-    let settled = false;
-
-    const settle = (result: Omit<SandboxExecutionResult, 'durationMs'>) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      worker.terminate();
-      resolve({
-        ...result,
-        durationMs: Date.now() - startedAt,
-      });
+    const timeoutMs = Math.max(0, input.timeoutMs);
+    const entry: QueuedPythonRun = {
+      input: {
+        ...input,
+        pyodideBaseUrl,
+      },
+      startedAt,
+      deadlineAt: startedAt + timeoutMs,
+      runId: null,
+      settled: false,
+      timer: setTimeout(() => {
+        handlePythonRunTimeout(entry);
+      }, timeoutMs),
+      resolve,
     };
 
-    const timeout = setTimeout(() => {
-      settle({
+    pythonRunQueue.push(entry);
+    pumpPythonQueue();
+  });
+}
+
+function handlePythonRunTimeout(entry: QueuedPythonRun): void {
+  if (entry.settled) return;
+  const timeoutResult: Omit<SandboxExecutionResult, 'durationMs'> = {
+    ok: false,
+    stdout: '',
+    stderr: 'Python sandbox execution timed out.',
+    truncated: false,
+    error: 'sandbox_timeout',
+  };
+
+  if (activePythonRun === entry) {
+    finishActivePythonRun(timeoutResult, true);
+    return;
+  }
+
+  const index = pythonRunQueue.indexOf(entry);
+  if (index !== -1) pythonRunQueue.splice(index, 1);
+  settlePythonEntry(entry, timeoutResult);
+  if (!activePythonRun && pythonRunQueue.length === 0) {
+    schedulePythonIdleEviction();
+  }
+}
+
+function pumpPythonQueue(): void {
+  if (activePythonRun) return;
+
+  while (pythonRunQueue.length > 0) {
+    const next = pythonRunQueue.shift()!;
+    if (next.settled) continue;
+
+    if (Date.now() >= next.deadlineAt) {
+      settlePythonEntry(next, {
         ok: false,
         stdout: '',
         stderr: 'Python sandbox execution timed out.',
         truncated: false,
         error: 'sandbox_timeout',
       });
-    }, input.timeoutMs);
+      continue;
+    }
 
-    worker.onmessage = (event) => {
-      settle(normalizeWorkerResult(event.data));
-    };
-    worker.onerror = (event) => {
-      settle({
+    clearPythonIdleTimer();
+    const runId = createPythonRunId();
+    next.runId = runId;
+    activePythonRun = next;
+
+    try {
+      const worker = ensureWarmPythonWorker(next.input.pyodideBaseUrl);
+      worker.postMessage({
+        runId,
+        code: next.input.code,
+        input: next.input.userInput ?? '',
+        outputLimit: WORKER_OUTPUT_LIMIT,
+        pyodideBaseUrl: next.input.pyodideBaseUrl,
+      });
+      return;
+    } catch (error) {
+      finishActivePythonRun({
         ok: false,
         stdout: '',
-        stderr: event.message,
+        stderr: error instanceof Error ? error.message : String(error),
         truncated: false,
         error: 'sandbox_pyodide_worker_error',
-      });
-    };
+      }, true);
+      return;
+    }
+  }
 
-    worker.postMessage({
-      code: input.code,
-      input: input.userInput ?? '',
-      outputLimit: WORKER_OUTPUT_LIMIT,
-      pyodideBaseUrl: input.pyodideBaseUrl,
-    });
+  schedulePythonIdleEviction();
+}
+
+function ensureWarmPythonWorker(pyodideBaseUrl: string): Worker {
+  if (warmPythonWorker && warmPythonWorkerBaseUrl !== pyodideBaseUrl) {
+    terminateWarmPythonWorker();
+  }
+  if (warmPythonWorker) return warmPythonWorker;
+
+  const worker = new PythonWorker();
+  warmPythonWorker = worker;
+  warmPythonWorkerBaseUrl = pyodideBaseUrl;
+
+  worker.onmessage = (event) => {
+    if (worker !== warmPythonWorker || !activePythonRun || !activePythonRun.runId) return;
+    const result = parsePythonWorkerMessage(event.data, activePythonRun.runId);
+    const shouldTerminate = result.error === 'sandbox_invalid_result';
+    finishActivePythonRun(result, shouldTerminate);
+  };
+
+  worker.onerror = (event) => {
+    if (worker !== warmPythonWorker) return;
+    if (!activePythonRun) {
+      terminateWarmPythonWorker();
+      return;
+    }
+    finishActivePythonRun({
+      ok: false,
+      stdout: '',
+      stderr: event.message,
+      truncated: false,
+      error: 'sandbox_pyodide_worker_error',
+    }, true);
+  };
+
+  return worker;
+}
+
+function finishActivePythonRun(
+  result: Omit<SandboxExecutionResult, 'durationMs'>,
+  shouldTerminate: boolean,
+): void {
+  const entry = activePythonRun;
+  activePythonRun = null;
+  if (shouldTerminate) {
+    terminateWarmPythonWorker();
+  }
+  if (entry) {
+    settlePythonEntry(entry, result);
+  }
+  pumpPythonQueue();
+}
+
+function settlePythonEntry(
+  entry: QueuedPythonRun,
+  result: Omit<SandboxExecutionResult, 'durationMs'>,
+): void {
+  if (entry.settled) return;
+  entry.settled = true;
+  clearTimeout(entry.timer);
+  entry.resolve({
+    ...result,
+    durationMs: Date.now() - entry.startedAt,
   });
+}
+
+function schedulePythonIdleEviction(): void {
+  clearPythonIdleTimer();
+  if (!warmPythonWorker || activePythonRun || pythonRunQueue.length > 0) return;
+  pythonIdleTimer = setTimeout(() => {
+    pythonIdleTimer = null;
+    if (!activePythonRun && pythonRunQueue.length === 0) {
+      terminateWarmPythonWorker();
+    }
+  }, PYTHON_WORKER_IDLE_MS);
+}
+
+function clearPythonIdleTimer(): void {
+  if (pythonIdleTimer !== null) {
+    clearTimeout(pythonIdleTimer);
+    pythonIdleTimer = null;
+  }
+}
+
+function createPythonRunId(): string {
+  pythonRunSequence += 1;
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return `py-${Date.now()}-${pythonRunSequence}`;
+}
+
+function parsePythonWorkerMessage(
+  value: unknown,
+  expectedRunId: string,
+): Omit<SandboxExecutionResult, 'durationMs'> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    return {
+      ok: false,
+      stdout: '',
+      stderr: 'Invalid sandbox worker result.',
+      truncated: false,
+      error: 'sandbox_invalid_result',
+    };
+  }
+  const record = value as Record<string, unknown>;
+  if (record.runId !== expectedRunId || typeof record.ok !== 'boolean') {
+    return {
+      ok: false,
+      stdout: '',
+      stderr: 'Invalid sandbox worker result.',
+      truncated: false,
+      error: 'sandbox_invalid_result',
+    };
+  }
+  return normalizeWorkerResult(record);
 }
 
 function normalizeWorkerResult(value: unknown): Omit<SandboxExecutionResult, 'durationMs'> {

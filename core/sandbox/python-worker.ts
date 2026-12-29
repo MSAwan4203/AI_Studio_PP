@@ -1,6 +1,7 @@
 import { loadPyodide } from 'pyodide';
 
 type PythonWorkerRequest = {
+  runId?: unknown;
   code?: unknown;
   input?: unknown;
   outputLimit?: unknown;
@@ -12,7 +13,8 @@ type PyodideRuntime = Awaited<ReturnType<typeof loadPyodide>>;
 let pyodidePromise: Promise<PyodideRuntime> | null = null;
 
 self.onmessage = async (event: MessageEvent<PythonWorkerRequest>) => {
-  const { code, input, outputLimit, pyodideBaseUrl } = event.data || {};
+  const { runId: rawRunId, code, input, outputLimit, pyodideBaseUrl } = event.data || {};
+  const runId = typeof rawRunId === 'string' && rawRunId.length > 0 ? rawRunId : undefined;
   const limit = typeof outputLimit === 'number' && Number.isFinite(outputLimit) ? outputLimit : 12_000;
   const stdin = typeof input === 'string' ? input : '';
   const stdoutLines: string[] = [];
@@ -27,23 +29,41 @@ self.onmessage = async (event: MessageEvent<PythonWorkerRequest>) => {
     }
 
     const pyodide = await getPyodide(pyodideBaseUrl);
-    pyodide.setStdin({ stdin: () => stdin || null });
+    let stdinConsumed = stdin.length === 0;
+    pyodide.setStdin({
+      stdin: () => {
+        if (stdinConsumed) return null;
+        stdinConsumed = true;
+        return stdin;
+      },
+    });
     pyodide.setStdout({ batched: (text) => { if (text) stdoutLines.push(String(text)); } });
     pyodide.setStderr({ batched: (text) => { if (text) stderrLines.push(String(text)); } });
 
-    const result = await pyodide.runPythonAsync(code);
-    const stdout = limitText(stdoutLines.join('\n'), limit);
-    const stderr = limitText(stderrLines.join('\n'), limit);
-    const resultText = limitText(formatPythonValue(result), PYTHON_RESULT_MAX_CHARS);
-    postMessage({
-      ok: true,
-      stdout: stdout.text,
-      stderr: stderr.text,
-      result: resultText.text,
-      truncated: stdout.truncated || stderr.truncated || resultText.truncated,
-    });
-    if (result && typeof result === 'object' && 'destroy' in result && typeof result.destroy === 'function') {
-      result.destroy();
+    const globals = typeof pyodide.toPy === 'function' ? pyodide.toPy({}) : undefined;
+    let result: unknown;
+    try {
+      result = globals
+        ? await pyodide.runPythonAsync(code, { globals })
+        : await pyodide.runPythonAsync(code);
+      const stdout = limitText(stdoutLines.join('\n'), limit);
+      const stderr = limitText(stderrLines.join('\n'), limit);
+      const resultText = limitText(formatPythonValue(result), PYTHON_RESULT_MAX_CHARS);
+      postMessage({
+        ...(runId ? { runId } : {}),
+        ok: true,
+        stdout: stdout.text,
+        stderr: stderr.text,
+        result: resultText.text,
+        truncated: stdout.truncated || stderr.truncated || resultText.truncated,
+      });
+    } finally {
+      if (result && typeof result === 'object' && 'destroy' in result && typeof result.destroy === 'function') {
+        result.destroy();
+      }
+      if (globals && typeof globals === 'object' && 'destroy' in globals && typeof globals.destroy === 'function') {
+        globals.destroy();
+      }
     }
   } catch (error) {
     const stdout = limitText(stdoutLines.join('\n'), limit);
@@ -52,6 +72,7 @@ self.onmessage = async (event: MessageEvent<PythonWorkerRequest>) => {
       error instanceof Error && error.stack ? error.stack : String(error),
     ].filter(Boolean).join('\n'), limit);
     postMessage({
+      ...(runId ? { runId } : {}),
       ok: false,
       stdout: stdout.text,
       stderr: stderr.text,
@@ -66,6 +87,9 @@ function getPyodide(pyodideBaseUrl: string): Promise<PyodideRuntime> {
     pyodidePromise = loadPyodide({
       indexURL: pyodideBaseUrl,
       packageBaseUrl: pyodideBaseUrl,
+    }).catch((error) => {
+      pyodidePromise = null;
+      throw error;
     });
   }
   return pyodidePromise;
