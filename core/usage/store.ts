@@ -1,20 +1,8 @@
-import {
-  normalizeUsageRangeDays,
-  summarizeUsage,
-  toLocalDayKey,
-} from './stats';
-import type {
-  UsageRangeDays,
-  UsageSummary,
-  UsageTurnInput,
-  UsageTurnRecord,
-} from './types';
+import { normalizeUsageRangeDays, summarizeUsage, toLocalDayKey } from './stats';
+import type { UsageRangeDays, UsageSummary, UsageTurnInput, UsageTurnRecord } from './types';
 import { decodeUsageRecords, encodeUsageRecords } from './codec';
 import { createCoalescingMutationQueue } from '../persistence/coalescing-mutation-queue';
-import {
-  getStorageKeyBudgetBytes,
-  measureStorageEntryBytes,
-} from '../persistence/storage-quota';
+import { getStorageKeyBudgetBytes, measureStorageEntryBytes } from '../persistence/storage-quota';
 import { normalizeUsageTurnInput } from './input-codec';
 import type { TokenMetricSource } from '../deepseek/stream-metrics';
 
@@ -44,9 +32,7 @@ async function persistUsageBurst(
   const results: UsageTurnRecord[] = [];
   for (const incoming of incomingRecords) {
     const existing = recordsById.get(incoming.id);
-    const nextRecord = existing
-      ? mergeUsageRecord(existing, incoming)
-      : incoming;
+    const nextRecord = existing ? mergeUsageRecord(existing, incoming) : incoming;
     recordsById.set(nextRecord.id, nextRecord);
     results.push(nextRecord);
   }
@@ -81,8 +67,18 @@ export async function getUsageRecords(): Promise<UsageTurnRecord[]> {
 }
 
 function mergeUsageRecord(existing: UsageTurnRecord, incoming: UsageTurnRecord): UsageTurnRecord {
-  const preferIncomingTokens = shouldPreferIncomingMetric(existing.tokenSource, incoming.tokenSource, incoming.recordedAt, existing.recordedAt);
-  const preferIncomingSpeed = shouldPreferIncomingMetric(existing.speedSource, incoming.speedSource, incoming.recordedAt, existing.recordedAt);
+  const preferIncomingTokens = shouldPreferIncomingMetric(
+    existing.tokenSource,
+    incoming.tokenSource,
+    incoming.recordedAt,
+    existing.recordedAt,
+  );
+  const preferIncomingSpeed = shouldPreferIncomingMetric(
+    existing.speedSource,
+    incoming.speedSource,
+    incoming.recordedAt,
+    existing.recordedAt,
+  );
   const preferIncomingMetadata = incoming.recordedAt >= existing.recordedAt;
   const recordedAt = Math.max(existing.recordedAt, incoming.recordedAt);
 
@@ -93,14 +89,14 @@ function mergeUsageRecord(existing: UsageTurnRecord, incoming: UsageTurnRecord):
     day: toLocalDayKey(recordedAt),
     source: preferIncomingMetadata ? incoming.source : existing.source,
     chatSessionId: preferIncomingMetadata
-      ? incoming.chatSessionId ?? existing.chatSessionId
-      : existing.chatSessionId ?? incoming.chatSessionId,
+      ? (incoming.chatSessionId ?? existing.chatSessionId)
+      : (existing.chatSessionId ?? incoming.chatSessionId),
     assistantMessageId: preferIncomingMetadata
-      ? incoming.assistantMessageId ?? existing.assistantMessageId
-      : existing.assistantMessageId ?? incoming.assistantMessageId,
+      ? (incoming.assistantMessageId ?? existing.assistantMessageId)
+      : (existing.assistantMessageId ?? incoming.assistantMessageId),
     modelType: preferIncomingMetadata
-      ? incoming.modelType ?? existing.modelType
-      : existing.modelType ?? incoming.modelType,
+      ? (incoming.modelType ?? existing.modelType)
+      : (existing.modelType ?? incoming.modelType),
     totalTokens: preferIncomingTokens ? incoming.totalTokens : existing.totalTokens,
     tokenSource: preferIncomingTokens ? incoming.tokenSource : existing.tokenSource,
     tps: preferIncomingSpeed ? incoming.tps : existing.tps,
@@ -126,19 +122,14 @@ function pruneUsageRecords(records: readonly UsageTurnRecord[]): UsageTurnRecord
   const retained = records
     .filter((record) => record.recordedAt >= cutoff)
     .sort((a, b) => a.recordedAt - b.recordedAt);
-  return retained.length > MAX_RECORDS
-    ? retained.slice(retained.length - MAX_RECORDS)
-    : retained;
+  return retained.length > MAX_RECORDS ? retained.slice(retained.length - MAX_RECORDS) : retained;
 }
 
-function trimUsageRecordsToFit(
-  records: UsageTurnRecord[],
-  budgetBytes: number,
-): UsageTurnRecord[] {
+function trimUsageRecordsToFit(records: UsageTurnRecord[], budgetBytes: number): UsageTurnRecord[] {
   if (records.length <= 1) return records;
-  const fitsFrom = (startIndex: number): boolean => (
-    measureStorageEntryBytes(USAGE_STORAGE_KEY, encodeUsageRecords(records.slice(startIndex))) <= budgetBytes
-  );
+  const fitsFrom = (startIndex: number): boolean =>
+    measureStorageEntryBytes(USAGE_STORAGE_KEY, encodeUsageRecords(records.slice(startIndex))) <=
+    budgetBytes;
   if (fitsFrom(0)) return records;
 
   // Binary search for the smallest number of oldest records to evict while
@@ -159,7 +150,7 @@ function trimUsageRecordsToFit(
 }
 
 async function readUsageRecordsAlreadyOwned(): Promise<UsageTurnRecord[]> {
-  const data = await chrome.storage.local.get(USAGE_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(USAGE_STORAGE_KEY)) as Record<string, unknown>;
   return decodeUsageRecords(data[USAGE_STORAGE_KEY]);
 }
 

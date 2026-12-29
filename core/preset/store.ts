@@ -38,7 +38,7 @@ export async function savePreset(preset: SystemPromptPreset): Promise<void> {
   await presetRepository.mutate((presets) => {
     const decoded = decodePreset(preset, 'preset');
     const matchingIndexes = presets
-      .map((item, index) => item.id === decoded.id ? index : -1)
+      .map((item, index) => (item.id === decoded.id ? index : -1))
       .filter((index) => index >= 0);
     if (matchingIndexes.length > 1) {
       throw new Error('Preset edit is ambiguous because the id is duplicated');
@@ -58,9 +58,7 @@ export async function savePreset(preset: SystemPromptPreset): Promise<void> {
   });
 }
 
-export async function stageDeletePresetAlreadyLocked(
-  id: string,
-): Promise<() => Promise<void>> {
+export async function stageDeletePresetAlreadyLocked(id: string): Promise<() => Promise<void>> {
   requireNonEmptyPresetId(id);
   const [presets, activeId] = await Promise.all([
     getAllPresetsAlreadyLocked(),
@@ -126,9 +124,7 @@ export async function replacePresetCollectionForSyncApply(
 }
 
 function decodeActivePresetSlot(slot: RawStorageSlot): string | null {
-  return slot.present
-    ? decodeActivePresetId(slot.value, 'activePresetId')
-    : null;
+  return slot.present ? decodeActivePresetId(slot.value, 'activePresetId') : null;
 }
 
 function requireNonEmptyPresetId(value: unknown): asserts value is string {

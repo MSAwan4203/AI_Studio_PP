@@ -1,10 +1,7 @@
 import type { ToolCall, ToolCallHistoryRecord, ToolExecutionTrigger, ToolResult } from './types';
 import { decodeToolCallHistory, encodeToolCallHistory } from './history-codec';
 import { createCoalescingMutationQueue } from '../persistence/coalescing-mutation-queue';
-import {
-  getStorageKeyBudgetBytes,
-  measureStorageEntryBytes,
-} from '../persistence/storage-quota';
+import { getStorageKeyBudgetBytes, measureStorageEntryBytes } from '../persistence/storage-quota';
 
 export const TOOL_HISTORY_STORAGE_KEY = 'deepseek_pp_tool_history';
 // Lowered from 200 → 100. Each record carries detail/output snapshots, and each
@@ -60,7 +57,9 @@ async function persistToolHistoryBurst(
   return results;
 }
 
-export async function getToolCallHistory(limit: number = MAX_HISTORY): Promise<ToolCallHistoryRecord[]> {
+export async function getToolCallHistory(
+  limit: number = MAX_HISTORY,
+): Promise<ToolCallHistoryRecord[]> {
   return toolHistoryOperations.barrier(async () => {
     const history = orderToolCallHistory(await readToolCallHistoryAlreadyOwned());
     return history.slice(0, limit);
@@ -75,13 +74,14 @@ export async function clearToolCallHistory(): Promise<void> {
 }
 
 async function readToolCallHistoryAlreadyOwned(): Promise<ToolCallHistoryRecord[]> {
-  const data = await chrome.storage.local.get(TOOL_HISTORY_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(TOOL_HISTORY_STORAGE_KEY)) as Record<
+    string,
+    unknown
+  >;
   return decodeToolCallHistory(data[TOOL_HISTORY_STORAGE_KEY]);
 }
 
-function orderToolCallHistory(
-  history: readonly ToolCallHistoryRecord[],
-): ToolCallHistoryRecord[] {
+function orderToolCallHistory(history: readonly ToolCallHistoryRecord[]): ToolCallHistoryRecord[] {
   return [...history].sort((a, b) => b.createdAt - a.createdAt);
 }
 
@@ -97,18 +97,24 @@ function sanitizeResult(result: ToolResult): ToolResult {
   return {
     ...result,
     detail: truncateString(result.detail, 4_000),
-    output: result.output === undefined ? undefined : truncateString(JSON.stringify(result.output), 8_000),
+    output:
+      result.output === undefined
+        ? undefined
+        : truncateString(JSON.stringify(result.output), 8_000),
     error: result.error
       ? {
-        ...result.error,
-        message: truncateString(result.error.message, 2_000) ?? '',
-        details: result.error.details ? truncateRecord(result.error.details, 2_000) : undefined,
-      }
+          ...result.error,
+          message: truncateString(result.error.message, 2_000) ?? '',
+          details: result.error.details ? truncateRecord(result.error.details, 2_000) : undefined,
+        }
       : undefined,
   };
 }
 
-function truncateRecord(value: Record<string, unknown>, maxLength: number): Record<string, unknown> {
+function truncateRecord(
+  value: Record<string, unknown>,
+  maxLength: number,
+): Record<string, unknown> {
   const json = JSON.stringify(value);
   if (json.length <= maxLength) return value;
   return { truncated: true, preview: json.slice(0, maxLength) };
@@ -127,9 +133,11 @@ function truncateString(value: string | undefined, maxLength: number): string | 
  */
 function trimToFit(records: ToolCallHistoryRecord[], budgetBytes: number): ToolCallHistoryRecord[] {
   if (records.length <= 1) return records;
-  const fits = (count: number): boolean => (
-    measureStorageEntryBytes(TOOL_HISTORY_STORAGE_KEY, encodeToolCallHistory(records.slice(0, count))) <= budgetBytes
-  );
+  const fits = (count: number): boolean =>
+    measureStorageEntryBytes(
+      TOOL_HISTORY_STORAGE_KEY,
+      encodeToolCallHistory(records.slice(0, count)),
+    ) <= budgetBytes;
   if (fits(records.length)) return records;
 
   // Binary search for the largest prefix (at least 1 newest record) that fits.

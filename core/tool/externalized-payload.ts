@@ -40,7 +40,10 @@ export function chainExternalizedPayloadWrite(
   return previous.then(write);
 }
 
-export function createExternalizedToolPayload(ref: string, invocationName: string): ExternalizedToolPayload {
+export function createExternalizedToolPayload(
+  ref: string,
+  invocationName: string,
+): ExternalizedToolPayload {
   return {
     [EXTERNALIZED_TOOL_PAYLOAD_MARKER]: true,
     version: EXTERNALIZED_TOOL_PAYLOAD_VERSION,
@@ -53,11 +56,13 @@ export function createExternalizedToolPayload(ref: string, invocationName: strin
 export function isExternalizedToolPayload(value: unknown): value is ExternalizedToolPayload {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const payload = value as Record<string, unknown>;
-  return payload[EXTERNALIZED_TOOL_PAYLOAD_MARKER] === true &&
+  return (
+    payload[EXTERNALIZED_TOOL_PAYLOAD_MARKER] === true &&
     payload.version === EXTERNALIZED_TOOL_PAYLOAD_VERSION &&
     typeof payload.ref === 'string' &&
     typeof payload.invocationName === 'string' &&
-    typeof payload.createdAt === 'number';
+    typeof payload.createdAt === 'number'
+  );
 }
 
 export function isExternalizedToolPayloadCall(call: ToolCall): boolean {
@@ -81,7 +86,9 @@ export function appendExternalizedToolPayloadChunk(
     // Budget check: streaming externalization caps a single call body well
     // below this, so an over-budget entry means a flood of chunks (M1).
     if (nextTotalChars > EXTERNALIZED_PAYLOAD_MAX_CHARS) {
-      throw new Error(`Externalized tool payload ${ref} exceeded ${EXTERNALIZED_PAYLOAD_MAX_CHARS} chars.`);
+      throw new Error(
+        `Externalized tool payload ${ref} exceeded ${EXTERNALIZED_PAYLOAD_MAX_CHARS} chars.`,
+      );
     }
     evictOldestExternalizedPayloadsForChars(chunk.length, key);
     if (getTotalBufferedChars() + chunk.length > EXTERNALIZED_PAYLOAD_MAX_TOTAL_CHARS) {
@@ -95,7 +102,9 @@ export function appendExternalizedToolPayloadChunk(
   }
 
   if (chunk.length > EXTERNALIZED_PAYLOAD_MAX_CHARS) {
-    throw new Error(`Externalized tool payload ${ref} exceeded ${EXTERNALIZED_PAYLOAD_MAX_CHARS} chars.`);
+    throw new Error(
+      `Externalized tool payload ${ref} exceeded ${EXTERNALIZED_PAYLOAD_MAX_CHARS} chars.`,
+    );
   }
   evictOldestExternalizedPayloadsForNewEntry(chunk.length);
   if (getTotalBufferedChars() + chunk.length > EXTERNALIZED_PAYLOAD_MAX_TOTAL_CHARS) {
@@ -165,10 +174,7 @@ export function parseExternalizedToolPayload(
   }
 }
 
-function createExternalizedToolParseError(
-  invocationName: string,
-  message: string,
-): ToolError {
+function createExternalizedToolParseError(invocationName: string, message: string): ToolError {
   return {
     code: 'tool_call_external_payload_invalid',
     message,

@@ -16,15 +16,17 @@ import { createSidepanelRuntimeClient } from '../entrypoints/sidepanel/runtime-c
 describe('sidepanel MCP and Tools controller', () => {
   it('loads one validated snapshot through typed runtime requests', async () => {
     const requests: unknown[] = [];
-    const controller = createMcpToolsController(createSidepanelRuntimeClient(async (request) => {
-      requests.push(request);
-      if (request.type === 'GET_MCP_SERVERS') return [server];
-      if (request.type === 'GET_PLATFORM_CAPABILITIES') return platform;
-      if (request.type === 'GET_MCP_TOOL_CACHE') return null;
-      if (request.type === 'GET_TOOL_CALL_HISTORY') return [];
-      if (request.type === 'GET_MCP_CAPABILITY_SETTINGS') return capabilitySettings;
-      throw new Error(`Unexpected command: ${request.type}`);
-    }));
+    const controller = createMcpToolsController(
+      createSidepanelRuntimeClient(async (request) => {
+        requests.push(request);
+        if (request.type === 'GET_MCP_SERVERS') return [server];
+        if (request.type === 'GET_PLATFORM_CAPABILITIES') return platform;
+        if (request.type === 'GET_MCP_TOOL_CACHE') return null;
+        if (request.type === 'GET_TOOL_CALL_HISTORY') return [];
+        if (request.type === 'GET_MCP_CAPABILITY_SETTINGS') return capabilitySettings;
+        throw new Error(`Unexpected command: ${request.type}`);
+      }),
+    );
 
     await expect(controller.loadMcpSnapshot()).resolves.toMatchObject({
       servers: [server],
@@ -33,33 +35,38 @@ describe('sidepanel MCP and Tools controller', () => {
       platform,
       capabilitySettings,
     });
-    expect(requests).toEqual(expect.arrayContaining([
-      { type: 'GET_MCP_SERVERS' },
-      { type: 'GET_PLATFORM_CAPABILITIES' },
-      { type: 'GET_MCP_TOOL_CACHE', payload: { serverId: 'server-1' } },
-      { type: 'GET_TOOL_CALL_HISTORY', payload: { limit: 12 } },
-      { type: 'GET_MCP_CAPABILITY_SETTINGS' },
-    ]));
+    expect(requests).toEqual(
+      expect.arrayContaining([
+        { type: 'GET_MCP_SERVERS' },
+        { type: 'GET_PLATFORM_CAPABILITIES' },
+        { type: 'GET_MCP_TOOL_CACHE', payload: { serverId: 'server-1' } },
+        { type: 'GET_TOOL_CALL_HISTORY', payload: { limit: 12 } },
+        { type: 'GET_MCP_CAPABILITY_SETTINGS' },
+      ]),
+    );
   });
 
   it('uses the typed capability exposure setting command and preserves a copied pin list', async () => {
     const sendMessage = vi.fn(async (request: { type: string; payload?: unknown }) => {
-      if (request.type === 'SET_MCP_CAPABILITY_SERVER_EXPOSURE') return {
-        ...capabilitySettings,
-        servers: {
-          'server-1': { mode: 'adaptive', pinnedDescriptorIds: ['tool-1'] },
-        },
-      };
+      if (request.type === 'SET_MCP_CAPABILITY_SERVER_EXPOSURE')
+        return {
+          ...capabilitySettings,
+          servers: {
+            'server-1': { mode: 'adaptive', pinnedDescriptorIds: ['tool-1'] },
+          },
+        };
       throw new Error(`Unexpected command: ${request.type}`);
     });
     const controller = createMcpToolsController(createSidepanelRuntimeClient(sendMessage));
     const pins = ['tool-1'] as const;
 
-    await expect(controller.setServerExposure({
-      serverId: 'server-1',
-      mode: 'adaptive',
-      pinnedDescriptorIds: pins,
-    })).resolves.toMatchObject({
+    await expect(
+      controller.setServerExposure({
+        serverId: 'server-1',
+        mode: 'adaptive',
+        pinnedDescriptorIds: pins,
+      }),
+    ).resolves.toMatchObject({
       servers: { 'server-1': { mode: 'adaptive', pinnedDescriptorIds: ['tool-1'] } },
     });
     expect(sendMessage).toHaveBeenCalledWith({
@@ -70,19 +77,22 @@ describe('sidepanel MCP and Tools controller', () => {
 
   it('updates the shared adaptive prompt budget through the typed settings command', async () => {
     const sendMessage = vi.fn(async (request: { type: string; payload?: unknown }) => {
-      if (request.type === 'UPDATE_MCP_CAPABILITY_SETTINGS') return {
-        ...capabilitySettings,
-        adaptiveMaxDirectTools: 12,
-        adaptiveMaxPromptBytes: 48_000,
-      };
+      if (request.type === 'UPDATE_MCP_CAPABILITY_SETTINGS')
+        return {
+          ...capabilitySettings,
+          adaptiveMaxDirectTools: 12,
+          adaptiveMaxPromptBytes: 48_000,
+        };
       throw new Error(`Unexpected command: ${request.type}`);
     });
     const controller = createMcpToolsController(createSidepanelRuntimeClient(sendMessage));
 
-    await expect(controller.updateCapabilitySettings({
-      adaptiveMaxDirectTools: 12,
-      adaptiveMaxPromptBytes: 48_000,
-    })).resolves.toMatchObject({
+    await expect(
+      controller.updateCapabilitySettings({
+        adaptiveMaxDirectTools: 12,
+        adaptiveMaxPromptBytes: 48_000,
+      }),
+    ).resolves.toMatchObject({
       adaptiveMaxDirectTools: 12,
       adaptiveMaxPromptBytes: 48_000,
     });
@@ -143,10 +153,9 @@ describe('sidepanel MCP and Tools controller', () => {
       permissions,
     );
 
-    await expect(controller.requestHostPermission([
-      'http://*/*',
-      'https://*/*',
-    ])).resolves.toBe(true);
+    await expect(controller.requestHostPermission(['http://*/*', 'https://*/*'])).resolves.toBe(
+      true,
+    );
     expect(permissions.request).toHaveBeenCalledWith(['http://*/*', 'https://*/*']);
     expect(sendMessage).not.toHaveBeenCalled();
   });
@@ -160,10 +169,12 @@ describe('sidepanel MCP and Tools controller', () => {
     expect(createPythonToolTogglePatch(server, pythonTool)).toMatchObject({
       allowlist: { mode: 'deny', toolNames: ['python_exec'] },
     });
-    expect(normalizeHostPermissionOrigin('https://example.test/path?q=1'))
-      .toBe('https://example.test/*');
-    expect(() => normalizeHostPermissionOrigin('file:///tmp/data'))
-      .toThrow('only supports http/https');
+    expect(normalizeHostPermissionOrigin('https://example.test/path?q=1')).toBe(
+      'https://example.test/*',
+    );
+    expect(() => normalizeHostPermissionOrigin('file:///tmp/data')).toThrow(
+      'only supports http/https',
+    );
   });
 
   it('keeps allowlist selection independent of execution policy for disabled-mode toggles', () => {
@@ -189,10 +200,11 @@ describe('sidepanel MCP and Tools controller', () => {
     expect(off).toEqual({ mode: 'deny', toolNames: ['python_exec'] });
     expect(isMcpToolSelected({ ...disabledModeServer, allowlist: off }, pythonTool)).toBe(false);
 
-    const backOn = nextMcpToolAllowlist(off, pythonTool, !isMcpToolSelected(
-      { ...disabledModeServer, allowlist: off },
+    const backOn = nextMcpToolAllowlist(
+      off,
       pythonTool,
-    ));
+      !isMcpToolSelected({ ...disabledModeServer, allowlist: off }, pythonTool),
+    );
     expect(backOn).toEqual({ mode: 'all', toolNames: [] });
     expect(isMcpToolSelected({ ...disabledModeServer, allowlist: backOn }, pythonTool)).toBe(true);
   });
@@ -217,8 +229,9 @@ describe('sidepanel MCP and Tools controller', () => {
 
   it('keeps native controls disabled until the platform snapshot loads', () => {
     expect(isMcpNativeMessagingSupported(null)).toBe(false);
-    expect(getAllowedMcpTransportKinds(['streamable_http', 'native_messaging'], null))
-      .toEqual(['streamable_http']);
+    expect(getAllowedMcpTransportKinds(['streamable_http', 'native_messaging'], null)).toEqual([
+      'streamable_http',
+    ]);
   });
 });
 

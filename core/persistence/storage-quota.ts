@@ -17,15 +17,10 @@ export class StorageQuotaExceededError extends Error {
   readonly budgetBytes: number;
   readonly quotaBytes: number;
 
-  constructor(
-    key: string,
-    requiredBytes: number,
-    budgetBytes: number,
-    quotaBytes: number,
-  ) {
+  constructor(key: string, requiredBytes: number, budgetBytes: number, quotaBytes: number) {
     super(
-      `Storage quota exceeded for "${key}": requires ${requiredBytes} bytes, `
-      + `but available budget is ${budgetBytes} bytes (total quota ${quotaBytes} bytes).`,
+      `Storage quota exceeded for "${key}": requires ${requiredBytes} bytes, ` +
+        `but available budget is ${budgetBytes} bytes (total quota ${quotaBytes} bytes).`,
     );
     this.name = 'StorageQuotaExceededError';
     this.key = key;
@@ -55,11 +50,10 @@ export function measureStoragePatchBytes(patch: Record<string, unknown>): number
 }
 
 export function getLocalStorageQuotaBytes(): number {
-  const rawQuota = (
+  const rawQuota =
     typeof chrome !== 'undefined'
       ? (chrome.storage?.local as { QUOTA_BYTES?: unknown } | undefined)?.QUOTA_BYTES
-      : undefined
-  );
+      : undefined;
   return typeof rawQuota === 'number' && Number.isFinite(rawQuota) && rawQuota > 0
     ? rawQuota
     : DEFAULT_LOCAL_STORAGE_QUOTA_BYTES;
@@ -103,14 +97,13 @@ export async function getStorageKeysBudgetBytes(
   const safetyMarginBytes = getStorageSafetyMarginBytes(quotaBytes);
   const [totalBytesInUse, targetBytesInUse] = await Promise.all([
     getLocalStorageBytesInUse(null),
-    keys.length === 1
-      ? getLocalStorageBytesInUse(keys[0])
-      : getLocalStorageBytesInUse([...keys]),
+    keys.length === 1 ? getLocalStorageBytesInUse(keys[0]) : getLocalStorageBytesInUse([...keys]),
   ]);
 
-  const otherKeysBytes = totalBytesInUse !== null && targetBytesInUse !== null
-    ? Math.max(0, totalBytesInUse - targetBytesInUse)
-    : 0;
+  const otherKeysBytes =
+    totalBytesInUse !== null && targetBytesInUse !== null
+      ? Math.max(0, totalBytesInUse - targetBytesInUse)
+      : 0;
   const dynamicHeadroom = Math.max(0, quotaBytes - otherKeysBytes - safetyMarginBytes);
 
   const ratio = options.maxQuotaRatio;

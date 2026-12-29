@@ -120,16 +120,19 @@ export async function getUserSkillsAlreadyLocked(): Promise<Skill[]> {
 export async function saveSkill(skill: Skill, previousName?: string): Promise<void> {
   await userSkillRepository.mutate((userSkills) => {
     if (previousName !== undefined) requireNonEmptyString(previousName, 'Previous Skill name');
-    const incomingSkill = decodeUserSkill({
-      ...skill,
-      source: 'custom',
-      enabled: skill.enabled === undefined ? true : skill.enabled,
-    }, 'skill');
+    const incomingSkill = decodeUserSkill(
+      {
+        ...skill,
+        source: 'custom',
+        enabled: skill.enabled === undefined ? true : skill.enabled,
+      },
+      'skill',
+    );
     const custom = userSkills.filter((s) => s.source === 'custom');
     const namesToReplace = new Set<string>([incomingSkill.name]);
     if (previousName) namesToReplace.add(previousName);
     const matchingIndexes = custom
-      .map((item, index) => namesToReplace.has(item.name) ? index : -1)
+      .map((item, index) => (namesToReplace.has(item.name) ? index : -1))
       .filter((index) => index >= 0);
     if (matchingIndexes.length > 1) {
       throw new Error('Skill edit is ambiguous because multiple custom Skills use the same name');
@@ -138,12 +141,15 @@ export async function saveSkill(skill: Skill, previousName?: string): Promise<vo
     const next = custom.filter((s) => !namesToReplace.has(s.name));
     const remote = userSkills.filter((s) => s.source === 'remote');
     const existingSkill = insertIndex >= 0 ? custom[insertIndex] : undefined;
-    const savedSkill = decodeUserSkill({
-      ...existingSkill,
-      ...incomingSkill,
-      source: 'custom',
-      enabled: incomingSkill.enabled !== false,
-    }, 'skill');
+    const savedSkill = decodeUserSkill(
+      {
+        ...existingSkill,
+        ...incomingSkill,
+        source: 'custom',
+        enabled: incomingSkill.enabled !== false,
+      },
+      'skill',
+    );
 
     if (insertIndex >= 0) {
       next.splice(Math.min(insertIndex, next.length), 0, savedSkill);
@@ -158,9 +164,7 @@ export async function saveSkill(skill: Skill, previousName?: string): Promise<vo
   });
 }
 
-export async function stageDeleteSkillAlreadyLocked(
-  name: string,
-): Promise<() => Promise<void>> {
+export async function stageDeleteSkillAlreadyLocked(name: string): Promise<() => Promise<void>> {
   requireNonEmptyString(name, 'Skill name');
   const [userSkills, sources] = await Promise.all([
     getUserSkillsAlreadyLocked(),
@@ -168,11 +172,13 @@ export async function stageDeleteSkillAlreadyLocked(
   ]);
   const removedSkills = userSkills.filter((skill) => skill.name === name);
   const nextSkills = userSkills.filter((skill) => skill.name !== name);
-  const nextSources = removedSkills.reduce((current, skill) => (
-    skill.source === 'remote' && skill.remote
-      ? removeSkillFromSources(current, skill.remote.sourceId, skill.remote.path, skill.name)
-      : current
-  ), sources);
+  const nextSources = removedSkills.reduce(
+    (current, skill) =>
+      skill.source === 'remote' && skill.remote
+        ? removeSkillFromSources(current, skill.remote.sourceId, skill.remote.path, skill.name)
+        : current,
+    sources,
+  );
 
   return async () => {
     if (nextSkills.length !== userSkills.length) {
@@ -197,7 +203,9 @@ export async function setSkillEnabled(name: string, enabled: boolean): Promise<v
   await setSkillsEnabled([{ name, enabled }]);
 }
 
-export async function setSkillsEnabled(updates: Array<{ name: string; enabled: boolean }>): Promise<void> {
+export async function setSkillsEnabled(
+  updates: Array<{ name: string; enabled: boolean }>,
+): Promise<void> {
   if (updates.length === 0) return;
   for (const update of updates) {
     requireNonEmptyString(update.name, 'Skill name');
@@ -207,7 +215,9 @@ export async function setSkillsEnabled(updates: Array<{ name: string; enabled: b
   await withSyncLocalStateLock(() => setSkillsEnabledUnlocked(updates));
 }
 
-async function setSkillsEnabledUnlocked(updates: Array<{ name: string; enabled: boolean }>): Promise<void> {
+async function setSkillsEnabledUnlocked(
+  updates: Array<{ name: string; enabled: boolean }>,
+): Promise<void> {
   const updateByName = new Map<string, boolean>();
   for (const update of updates) {
     updateByName.set(update.name, update.enabled);
@@ -228,7 +238,8 @@ async function setSkillsEnabledUnlocked(updates: Array<{ name: string; enabled: 
   const bundledUpdates: Record<string, boolean> = {};
   for (const [name, enabled] of updateByName) {
     const bundledSkill = BUNDLED_SKILL_REGISTRATIONS.find((skill) => skill.name === name);
-    if (!bundledSkill) throw new Error(`Skill cannot be enabled or disabled because it was not found: ${name}`);
+    if (!bundledSkill)
+      throw new Error(`Skill cannot be enabled or disabled because it was not found: ${name}`);
     bundledUpdates[name] = enabled;
   }
 
@@ -266,7 +277,9 @@ export async function getSkillSourceById(sourceId: string): Promise<SkillImportS
   return findUniqueSourceById(sources, sourceId);
 }
 
-export async function getGitHubSkillSourceById(sourceId: string): Promise<GitHubSkillSource | null> {
+export async function getGitHubSkillSourceById(
+  sourceId: string,
+): Promise<GitHubSkillSource | null> {
   const source = await getSkillSourceById(sourceId);
   return source?.provider === 'github' ? source : null;
 }
@@ -284,7 +297,8 @@ export async function updateGitHubSkillSourceLastCheckedAt(
   if (!Number.isFinite(lastCheckedAt)) throw new Error('Skill source lastCheckedAt must be finite');
   return skillSourceRepository.mutate((sources) => {
     const source = findUniqueSourceById(sources, sourceId);
-    if (!source || source.provider !== 'github') throw new Error('GitHub Skill source was not found');
+    if (!source || source.provider !== 'github')
+      throw new Error('GitHub Skill source was not found');
     const index = sources.indexOf(source);
     const updated = decodeGitHubSkillSource({ ...source, lastCheckedAt }, 'skillSource');
     const next = [...sources];
@@ -318,14 +332,17 @@ async function stageUpsertImportedSkillSourceAlreadyLocked(
   expectedSkillPaths?: readonly string[],
 ): Promise<() => Promise<ImportedSkillMutationResult>> {
   const decodedSource = decodeSkillImportSource(source, 'skillSource');
-  const decodedIncoming = incomingSkills.map((skill, index) => (
-    decodeUserSkill(skill, `skills[${index}]`)
-  ));
+  const decodedIncoming = incomingSkills.map((skill, index) =>
+    decodeUserSkill(skill, `skills[${index}]`),
+  );
   for (const [index, skill] of decodedIncoming.entries()) {
     if (skill.source !== 'remote' || !skill.remote) {
       throw new Error(`skills[${index}] must be a remote Skill`);
     }
-    if (skill.remote.sourceId !== decodedSource.id || skill.remote.provider !== decodedSource.provider) {
+    if (
+      skill.remote.sourceId !== decodedSource.id ||
+      skill.remote.provider !== decodedSource.provider
+    ) {
       throw new Error(`skills[${index}].remote does not match its Skill source`);
     }
   }
@@ -336,7 +353,11 @@ async function stageUpsertImportedSkillSourceAlreadyLocked(
   const existingSource = findUniqueSourceById(existingSources, decodedSource.id);
   if (expectedSkillPaths) {
     const currentSource = existingSource;
-    if (!currentSource || currentSource.provider !== 'github' || !sameStrings(currentSource.skillPaths, expectedSkillPaths)) {
+    if (
+      !currentSource ||
+      currentSource.provider !== 'github' ||
+      !sameStrings(currentSource.skillPaths, expectedSkillPaths)
+    ) {
       throw new Error('GitHub Skill source changed while its update was loading; retry the update');
     }
   }
@@ -345,8 +366,14 @@ async function stageUpsertImportedSkillSourceAlreadyLocked(
     (skill) => skill.source === 'remote' && skill.remote?.sourceId === decodedSource.id,
   );
   const sourceSkillByPath = new Map(sourceSkills.map((skill) => [skill.remote?.path, skill]));
-  const incomingPaths = new Set(decodedIncoming.map((skill) => skill.remote?.path).filter((path): path is string => Boolean(path)));
-  const replaced = sourceSkills.filter((skill) => incomingPaths.has(skill.remote?.path ?? '')).length;
+  const incomingPaths = new Set(
+    decodedIncoming
+      .map((skill) => skill.remote?.path)
+      .filter((path): path is string => Boolean(path)),
+  );
+  const replaced = sourceSkills.filter((skill) =>
+    incomingPaths.has(skill.remote?.path ?? ''),
+  ).length;
 
   const occupiedNames = new Set([
     ...BUILTIN_SKILLS.map((skill) => skill.name),
@@ -369,9 +396,7 @@ async function stageUpsertImportedSkillSourceAlreadyLocked(
       name,
       source: 'remote' as const,
       enabled: existing?.enabled ?? skill.enabled ?? true,
-      ...(skill.remote
-        ? { remote: { ...existing?.remote, ...skill.remote } }
-        : {}),
+      ...(skill.remote ? { remote: { ...existing?.remote, ...skill.remote } } : {}),
     };
   });
 
@@ -382,7 +407,9 @@ async function stageUpsertImportedSkillSourceAlreadyLocked(
   const nextSource: SkillImportSource = {
     ...existingSource,
     ...decodedSource,
-    skillPaths: imported.map((skill) => skill.remote?.path).filter((path): path is string => Boolean(path)),
+    skillPaths: imported
+      .map((skill) => skill.remote?.path)
+      .filter((path): path is string => Boolean(path)),
     importedSkillNames: imported.map((skill) => skill.name),
   };
   const nextSources = [
@@ -417,25 +444,37 @@ export async function replaceAllSkillSources(sources: SkillImportSource[]): Prom
   await withSyncLocalStateLock(() => replaceAllSkillSourcesForSyncApply(sources));
 }
 
-export async function replaceAllSkillSourcesForSyncApply(sources: SkillImportSource[]): Promise<void> {
+export async function replaceAllSkillSourcesForSyncApply(
+  sources: SkillImportSource[],
+): Promise<void> {
   const decoded = decodeSkillSourceCollection(sources, 'skillSources');
   await skillSourceRepository.replaceAlreadyLocked(decoded);
 }
 
 async function getBundledSkillEnabledOverrides(): Promise<Record<string, boolean>> {
-  const data = await chrome.storage.local.get(BUNDLED_ENABLED_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(BUNDLED_ENABLED_STORAGE_KEY)) as Record<
+    string,
+    unknown
+  >;
   const value = data[BUNDLED_ENABLED_STORAGE_KEY];
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
 
   return Object.fromEntries(
-    Object.entries(value as Record<string, unknown>)
-      .filter(([name, enabled]) => typeof name === 'string' && typeof enabled === 'boolean'),
+    Object.entries(value as Record<string, unknown>).filter(
+      ([name, enabled]) => typeof name === 'string' && typeof enabled === 'boolean',
+    ),
   ) as Record<string, boolean>;
 }
 
-function applyBundledSkillEnabledOverrides(skills: Skill[], bundledEnabled: Record<string, boolean>): Skill[] {
+function applyBundledSkillEnabledOverrides(
+  skills: Skill[],
+  bundledEnabled: Record<string, boolean>,
+): Skill[] {
   return skills.map((skill) => {
-    if (!TOGGLEABLE_BUNDLED_SKILL_SOURCES.has(skill.source) || bundledEnabled[skill.name] === undefined) {
+    if (
+      !TOGGLEABLE_BUNDLED_SKILL_SOURCES.has(skill.source) ||
+      bundledEnabled[skill.name] === undefined
+    ) {
       return { ...skill };
     }
     return { ...skill, enabled: bundledEnabled[skill.name] };
@@ -453,7 +492,12 @@ function createUniqueSkillName(preferred: string, occupiedNames: Set<string>): s
 }
 
 function normalizeSkillName(name: string): string {
-  const normalized = name.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
+  const normalized = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
   if (!normalized) throw new Error('Skill name cannot be empty');
   return normalized;
 }

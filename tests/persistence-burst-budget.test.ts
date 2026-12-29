@@ -30,7 +30,11 @@ import {
   getAutomationRuns,
 } from '../core/automation/store';
 import { AUTOMATION_STORAGE_KEY } from '../core/automation/storage-codec';
-import { SAVED_ITEMS_STORAGE_KEY, getAllSavedItems, saveSavedItem } from '../core/saved-items/store';
+import {
+  SAVED_ITEMS_STORAGE_KEY,
+  getAllSavedItems,
+  saveSavedItem,
+} from '../core/saved-items/store';
 import {
   PROJECT_CONTEXT_STORAGE_KEY,
   createProjectContext,
@@ -103,10 +107,12 @@ describe('persistence 100-mutation trace', () => {
     let lastSyncAt: number | null = null;
     const syncStartedAt = performance.now();
     for (let index = 0; index < MUTATION_COUNT; index += 1) {
-      const result = await sync.upload(createSyncCommandTarget(
-        webdav(`target-${String(index).padStart(3, '0')}`, lastSyncAt),
-        expectedRevision,
-      ));
+      const result = await sync.upload(
+        createSyncCommandTarget(
+          webdav(`target-${String(index).padStart(3, '0')}`, lastSyncAt),
+          expectedRevision,
+        ),
+      );
       expectedRevision = result.revision;
       lastSyncAt = result.lastSyncAt;
     }
@@ -170,14 +176,26 @@ describe('persistence 100-mutation trace', () => {
     });
     assertBudget(metrics.usage, PERSISTENCE_BURST_BUDGET.usage);
     assertBudget(metrics.toolHistory, PERSISTENCE_BURST_BUDGET.toolHistory);
-    expect(metrics.syncConfigStatus.writes).toBe(PERSISTENCE_BURST_BUDGET.syncConfigStatus.exactWrites);
-    expect(metrics.syncConfigStatus.bytes).toBeLessThanOrEqual(PERSISTENCE_BURST_BUDGET.syncConfigStatus.maxBytes);
-    expect(metrics.syncConfigStatus.elapsedMs).toBeLessThanOrEqual(PERSISTENCE_BURST_BUDGET.syncConfigStatus.maxElapsedMs);
+    expect(metrics.syncConfigStatus.writes).toBe(
+      PERSISTENCE_BURST_BUDGET.syncConfigStatus.exactWrites,
+    );
+    expect(metrics.syncConfigStatus.bytes).toBeLessThanOrEqual(
+      PERSISTENCE_BURST_BUDGET.syncConfigStatus.maxBytes,
+    );
+    expect(metrics.syncConfigStatus.elapsedMs).toBeLessThanOrEqual(
+      PERSISTENCE_BURST_BUDGET.syncConfigStatus.maxElapsedMs,
+    );
     expect(burst.usageResults.map((record) => record.id)).toEqual(
-      Array.from({ length: MUTATION_COUNT }, (_, index) => `usage-${String(index).padStart(3, '0')}`),
+      Array.from(
+        { length: MUTATION_COUNT },
+        (_, index) => `usage-${String(index).padStart(3, '0')}`,
+      ),
     );
     expect(usage.map((record) => record.id)).toEqual(
-      Array.from({ length: MUTATION_COUNT }, (_, index) => `usage-${String(index).padStart(3, '0')}`),
+      Array.from(
+        { length: MUTATION_COUNT },
+        (_, index) => `usage-${String(index).padStart(3, '0')}`,
+      ),
     );
     expect(burst.historyResults.map((record) => record.call.name)).toEqual(
       Array.from({ length: MUTATION_COUNT }, (_, index) => `tool_${index}`),
@@ -186,7 +204,10 @@ describe('persistence 100-mutation trace', () => {
       Array.from({ length: MUTATION_COUNT }, (_, index) => `tool_${99 - index}`),
     );
     expect(syncTargetsSeen).toEqual(
-      Array.from({ length: MUTATION_COUNT }, (_, index) => `target-${String(index).padStart(3, '0')}`),
+      Array.from(
+        { length: MUTATION_COUNT },
+        (_, index) => `target-${String(index).padStart(3, '0')}`,
+      ),
     );
     expect(syncConfig).toMatchObject({
       provider: 'webdav',
@@ -208,7 +229,9 @@ describe('persistence 100-mutation trace', () => {
     await expect(restartedHistory.getToolCallHistory()).resolves.toEqual(history);
     await expect(createSyncCoordinator(syncStorage).getConfig()).resolves.toEqual(syncConfig);
     expect(burst.local.metric(USAGE_STORAGE_KEY).writes).toBe(writesBeforeRestart.usage);
-    expect(burst.local.metric(TOOL_HISTORY_STORAGE_KEY).writes).toBe(writesBeforeRestart.toolHistory);
+    expect(burst.local.metric(TOOL_HISTORY_STORAGE_KEY).writes).toBe(
+      writesBeforeRestart.toolHistory,
+    );
     expect(syncStorage.writes).toBe(writesBeforeRestart.syncConfigStatus);
   });
 
@@ -241,10 +264,9 @@ describe('persistence 100-mutation trace', () => {
 
     const usageFailure = new Error('usage write failed');
     local.failNextWrite(usageFailure);
-    await expect(Promise.allSettled([
-      recordUsageTurn(usageInput(1)),
-      recordUsageTurn(usageInput(2)),
-    ])).resolves.toEqual([
+    await expect(
+      Promise.allSettled([recordUsageTurn(usageInput(1)), recordUsageTurn(usageInput(2))]),
+    ).resolves.toEqual([
       { status: 'rejected', reason: usageFailure },
       { status: 'rejected', reason: usageFailure },
     ]);
@@ -253,16 +275,19 @@ describe('persistence 100-mutation trace', () => {
 
     const historyFailure = new Error('tool history write failed');
     local.failNextWrite(historyFailure);
-    await expect(Promise.allSettled([
-      appendToolCallHistory(toolCall(1), toolResult(1), 'manual_chat'),
-      appendToolCallHistory(toolCall(2), toolResult(2), 'manual_chat'),
-    ])).resolves.toEqual([
+    await expect(
+      Promise.allSettled([
+        appendToolCallHistory(toolCall(1), toolResult(1), 'manual_chat'),
+        appendToolCallHistory(toolCall(2), toolResult(2), 'manual_chat'),
+      ]),
+    ).resolves.toEqual([
       { status: 'rejected', reason: historyFailure },
       { status: 'rejected', reason: historyFailure },
     ]);
     await expect(getToolCallHistory()).resolves.toEqual([]);
-    await expect(appendToolCallHistory(toolCall(3), toolResult(3), 'manual_chat'))
-      .resolves.toMatchObject({ call: { name: 'tool_3' } });
+    await expect(
+      appendToolCallHistory(toolCall(3), toolResult(3), 'manual_chat'),
+    ).resolves.toMatchObject({ call: { name: 'tool_3' } });
 
     await expect(getUsageRecords()).resolves.toMatchObject([{ id: 'usage-003' }]);
     await expect(getToolCallHistory()).resolves.toMatchObject([{ call: { name: 'tool_3' } }]);
@@ -282,22 +307,24 @@ describe('shared 10 MiB quota headroom, single-pass pruning, and collection stor
 
     // 1. Tool history burst of large records must dynamically trim to headroom
     // and always preserve the newest record.
-    await Promise.all(Array.from({ length: 40 }, (_, index) => (
-      appendToolCallHistory(
-        {
-          name: `heavy_tool_${index}`,
-          payload: { index, blob: 'a'.repeat(3_500) },
-          raw: `<heavy_tool_${index}>${'b'.repeat(3_500)}</heavy_tool_${index}>`,
-        },
-        {
-          ok: true,
-          summary: `summary ${index}`,
-          detail: 'c'.repeat(3_500),
-          output: 'd'.repeat(7_500),
-        },
-        'manual_chat',
-      )
-    )));
+    await Promise.all(
+      Array.from({ length: 40 }, (_, index) =>
+        appendToolCallHistory(
+          {
+            name: `heavy_tool_${index}`,
+            payload: { index, blob: 'a'.repeat(3_500) },
+            raw: `<heavy_tool_${index}>${'b'.repeat(3_500)}</heavy_tool_${index}>`,
+          },
+          {
+            ok: true,
+            summary: `summary ${index}`,
+            detail: 'c'.repeat(3_500),
+            output: 'd'.repeat(7_500),
+          },
+          'manual_chat',
+        ),
+      ),
+    );
     const history = await getToolCallHistory();
     expect(history.length).toBeGreaterThanOrEqual(1);
     expect(history.length).toBeLessThan(40);
@@ -306,12 +333,14 @@ describe('shared 10 MiB quota headroom, single-pass pruning, and collection stor
     expect(local.totalBytesInUse()).toBeLessThanOrEqual(local.chromeStub.storage.local.QUOTA_BYTES);
 
     // 2. Usage burst must also fit within remaining shared headroom via oldest-record eviction.
-    await Promise.all(Array.from({ length: 300 }, (_, index) => (
-      recordUsageTurn({
-        ...usageInput(index),
-        chatSessionId: `session-${index}-${'u'.repeat(1_500)}`,
-      })
-    )));
+    await Promise.all(
+      Array.from({ length: 300 }, (_, index) =>
+        recordUsageTurn({
+          ...usageInput(index),
+          chatSessionId: `session-${index}-${'u'.repeat(1_500)}`,
+        }),
+      ),
+    );
     const usage = await getUsageRecords();
     expect(usage.length).toBeGreaterThanOrEqual(1);
     expect(usage.length).toBeLessThan(300);
@@ -401,7 +430,9 @@ describe('shared 10 MiB quota headroom, single-pass pruning, and collection stor
 
     const runs = await getAutomationRuns({ automationId: auto.id });
     expect(runs.length).toBeLessThan(31);
-    expect(runs.some((run) => run.id === 'active-running-run' && run.status === 'running')).toBe(true);
+    expect(runs.some((run) => run.id === 'active-running-run' && run.status === 'running')).toBe(
+      true,
+    );
     expect(local.totalBytesInUse()).toBeLessThanOrEqual(local.chromeStub.storage.local.QUOTA_BYTES);
   });
 
@@ -411,17 +442,19 @@ describe('shared 10 MiB quota headroom, single-pass pruning, and collection stor
     vi.stubGlobal('chrome', local.chromeStub);
 
     const sortSpy = vi.spyOn(Array.prototype, 'sort');
-    await Promise.all(Array.from({ length: MUTATION_COUNT }, (_, index) => (
-      recordUsageTurn(usageInput(index))
-    )));
+    await Promise.all(
+      Array.from({ length: MUTATION_COUNT }, (_, index) => recordUsageTurn(usageInput(index))),
+    );
     // Single-pass pruneUsageRecords sorts once per burst instead of 200 times.
     expect(sortSpy).toHaveBeenCalledTimes(1);
     expect(local.metric(USAGE_STORAGE_KEY).writes).toBe(1);
 
     local.chromeStub.storage.local.getBytesInUse.mockClear();
-    await Promise.all(Array.from({ length: MUTATION_COUNT }, (_, index) => (
-      appendToolCallHistory(toolCall(index), toolResult(index), 'manual_chat')
-    )));
+    await Promise.all(
+      Array.from({ length: MUTATION_COUNT }, (_, index) =>
+        appendToolCallHistory(toolCall(index), toolResult(index), 'manual_chat'),
+      ),
+    );
     // getStorageKeyBudgetBytes queries getBytesInUse(null) and getBytesInUse(key) once per burst (2 calls total).
     expect(local.chromeStub.storage.local.getBytesInUse).toHaveBeenCalledTimes(2);
     expect(local.metric(TOOL_HISTORY_STORAGE_KEY).writes).toBe(1);
@@ -433,88 +466,100 @@ describe('shared 10 MiB quota headroom, single-pass pruning, and collection stor
     vi.stubGlobal('chrome', local.chromeStub);
 
     // 1. Automation store
-    await Promise.all(Array.from({ length: 10 }, (_, index) => (
-      createAutomation({
-        name: `Auto ${index}`,
-        prompt: `Prompt ${index}`,
-        schedule: {
-          kind: 'manual',
-          expression: null,
-          timezone: 'UTC',
-          enabled: true,
-          minimumIntervalMinutes: 5,
-        },
-        promptOptions: {
-          modelType: null,
-          searchEnabled: false,
-          thinkingEnabled: false,
-          refFileIds: [],
-        },
-      })
-    )));
+    await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        createAutomation({
+          name: `Auto ${index}`,
+          prompt: `Prompt ${index}`,
+          schedule: {
+            kind: 'manual',
+            expression: null,
+            timezone: 'UTC',
+            enabled: true,
+            minimumIntervalMinutes: 5,
+          },
+          promptOptions: {
+            modelType: null,
+            searchEnabled: false,
+            thinkingEnabled: false,
+            refFileIds: [],
+          },
+        }),
+      ),
+    );
     expect(local.metric(AUTOMATION_STORAGE_KEY).writes).toBe(1);
     expect(await getAllAutomations()).toHaveLength(10);
 
     // 2. Saved items store
-    await Promise.all(Array.from({ length: 10 }, (_, index) => (
-      saveSavedItem({
-        kind: 'snippet',
-        title: `Item ${index}`,
-        content: `Content ${index}`,
-        tags: ['burst'],
-      })
-    )));
+    await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        saveSavedItem({
+          kind: 'snippet',
+          title: `Item ${index}`,
+          content: `Content ${index}`,
+          tags: ['burst'],
+        }),
+      ),
+    );
     expect(local.metric(SAVED_ITEMS_STORAGE_KEY).writes).toBe(1);
     expect(await getAllSavedItems()).toHaveLength(10);
 
     // 3. Project store
-    await Promise.all(Array.from({ length: 10 }, (_, index) => (
-      createProjectContext({ name: `Project ${index}` })
-    )));
+    await Promise.all(
+      Array.from({ length: 10 }, (_, index) => createProjectContext({ name: `Project ${index}` })),
+    );
     expect(local.metric(PROJECT_CONTEXT_STORAGE_KEY).writes).toBe(1);
     expect((await getProjectContextState()).projects).toHaveLength(10);
 
     // 4. Skill registry
-    await Promise.all(Array.from({ length: 10 }, (_, index) => (
-      saveSkill({
-        name: `custom-skill-${index}`,
-        description: `Skill ${index}`,
-        instructions: `Do thing ${index}`,
-        source: 'custom',
-        memoryEnabled: false,
-        enabled: true,
-      })
-    )));
+    await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        saveSkill({
+          name: `custom-skill-${index}`,
+          description: `Skill ${index}`,
+          instructions: `Do thing ${index}`,
+          source: 'custom',
+          memoryEnabled: false,
+          enabled: true,
+        }),
+      ),
+    );
     expect(local.metric(SKILLS_STORAGE_KEY).writes).toBe(1);
     expect(await getUserSkills()).toHaveLength(10);
 
     // 5. MCP store
-    await Promise.all(Array.from({ length: 10 }, (_, index) => (
-      createMcpServer({
-        displayName: `MCP ${index}`,
-        transport: { kind: 'streamable_http', url: `https://mcp-${index}.example.test` },
-      })
-    )));
+    await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        createMcpServer({
+          displayName: `MCP ${index}`,
+          transport: { kind: 'streamable_http', url: `https://mcp-${index}.example.test` },
+        }),
+      ),
+    );
     expect(local.metric(MCP_STORAGE_KEY).writes).toBe(1);
     expect(await getAllMcpServers()).toHaveLength(10);
 
     // 6. Preset store
-    await Promise.all(Array.from({ length: 10 }, (_, index) => (
-      savePreset({
-        id: `preset-${index}`,
-        name: `Preset ${index}`,
-        content: `System prompt ${index}`,
-        createdAt: NOW + index,
-        updatedAt: NOW + index,
-      })
-    )));
+    await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        savePreset({
+          id: `preset-${index}`,
+          name: `Preset ${index}`,
+          content: `System prompt ${index}`,
+          createdAt: NOW + index,
+          updatedAt: NOW + index,
+        }),
+      ),
+    );
     expect(local.metric(PRESETS_STORAGE_KEY).writes).toBe(1);
     expect(await getAllPresets()).toHaveLength(10);
 
     // 7. Scenario store
-    await Promise.all(Array.from({ length: 10 }, (_, index) => (
-      addCustomScenario(`Scenario ${index}`, `Template ${index}: {text}`)
-    )));
+    await Promise.all(
+      Array.from({ length: 10 }, (_, index) =>
+        addCustomScenario(`Scenario ${index}`, `Template ${index}: {text}`),
+      ),
+    );
     expect(local.metric(SCENARIO_STORAGE_KEY).writes).toBe(1);
     expect((await getAllScenarios()).filter((scenario) => !scenario.builtIn)).toHaveLength(10);
 
@@ -522,24 +567,30 @@ describe('shared 10 MiB quota headroom, single-pass pruning, and collection stor
     const tinyLocal = new InstrumentedLocalStorage(2_048);
     vi.stubGlobal('chrome', tinyLocal.chromeStub);
 
-    await expect(saveSavedItem({
-      kind: 'snippet',
-      title: 'Oversized item',
-      content: 'x'.repeat(2_000),
-      tags: [],
-    })).rejects.toBeInstanceOf(StorageQuotaExceededError);
+    await expect(
+      saveSavedItem({
+        kind: 'snippet',
+        title: 'Oversized item',
+        content: 'x'.repeat(2_000),
+        tags: [],
+      }),
+    ).rejects.toBeInstanceOf(StorageQuotaExceededError);
     expect(tinyLocal.metric(SAVED_ITEMS_STORAGE_KEY).writes).toBe(0);
 
-    await expect(createProjectContext({
-      name: 'Oversized project',
-      instructions: 'y'.repeat(2_000),
-    })).rejects.toBeInstanceOf(StorageQuotaExceededError);
+    await expect(
+      createProjectContext({
+        name: 'Oversized project',
+        instructions: 'y'.repeat(2_000),
+      }),
+    ).rejects.toBeInstanceOf(StorageQuotaExceededError);
     expect(tinyLocal.metric(PROJECT_CONTEXT_STORAGE_KEY).writes).toBe(0);
 
-    await expect(createMcpServer({
-      displayName: 'Oversized MCP',
-      transport: { kind: 'streamable_http', url: `https://example.test/${'z'.repeat(2_000)}` },
-    })).rejects.toBeInstanceOf(StorageQuotaExceededError);
+    await expect(
+      createMcpServer({
+        displayName: 'Oversized MCP',
+        transport: { kind: 'streamable_http', url: `https://example.test/${'z'.repeat(2_000)}` },
+      }),
+    ).rejects.toBeInstanceOf(StorageQuotaExceededError);
     expect(tinyLocal.metric(MCP_STORAGE_KEY).writes).toBe(0);
     expect(tinyLocal.totalBytesInUse()).toBeLessThanOrEqual(2_048);
   });
@@ -559,15 +610,18 @@ describe('shared 10 MiB quota headroom, single-pass pruning, and collection stor
     };
     vi.stubGlobal('chrome', firefoxStub);
 
-    await expect(appendToolCallHistory(toolCall(1), toolResult(1), 'manual_chat'))
-      .resolves.toMatchObject({ call: { name: 'tool_1' } });
+    await expect(
+      appendToolCallHistory(toolCall(1), toolResult(1), 'manual_chat'),
+    ).resolves.toMatchObject({ call: { name: 'tool_1' } });
     await expect(recordUsageTurn(usageInput(1))).resolves.toMatchObject({ id: 'usage-001' });
-    await expect(saveSavedItem({
-      kind: 'snippet',
-      title: 'Firefox item',
-      content: 'Works without getBytesInUse',
-      tags: [],
-    })).resolves.toMatchObject({ title: 'Firefox item' });
+    await expect(
+      saveSavedItem({
+        kind: 'snippet',
+        title: 'Firefox item',
+        content: 'Works without getBytesInUse',
+        tags: [],
+      }),
+    ).resolves.toMatchObject({ title: 'Firefox item' });
   });
 });
 
@@ -580,14 +634,18 @@ describe('externalized tool payload memory caps', () => {
 
   it('rejects a single first chunk exceeding EXTERNALIZED_PAYLOAD_MAX_CHARS', () => {
     const oversizedFirstChunk = 'a'.repeat(EXTERNALIZED_PAYLOAD_MAX_CHARS + 1);
-    expect(() => appendExternalizedToolPayloadChunk(
-      'oversized-first',
-      'artifact_create',
-      oversizedFirstChunk,
-      namespace,
-    )).toThrow(`exceeded ${EXTERNALIZED_PAYLOAD_MAX_CHARS} chars`);
+    expect(() =>
+      appendExternalizedToolPayloadChunk(
+        'oversized-first',
+        'artifact_create',
+        oversizedFirstChunk,
+        namespace,
+      ),
+    ).toThrow(`exceeded ${EXTERNALIZED_PAYLOAD_MAX_CHARS} chars`);
 
-    expect(takeExternalizedToolPayloadText('oversized-first', 'artifact_create', namespace)).toBeNull();
+    expect(
+      takeExternalizedToolPayloadText('oversized-first', 'artifact_create', namespace),
+    ).toBeNull();
   });
 
   it('enforces EXTERNALIZED_PAYLOAD_MAX_ENTRIES by evicting oldest entries', () => {
@@ -603,11 +661,13 @@ describe('externalized tool payload memory caps', () => {
     // Oldest 5 entries should have been evicted; newest entries remain.
     expect(takeExternalizedToolPayloadText('entry-0', 'artifact_create', namespace)).toBeNull();
     expect(takeExternalizedToolPayloadText('entry-4', 'artifact_create', namespace)).toBeNull();
-    expect(takeExternalizedToolPayloadText(
-      `entry-${EXTERNALIZED_PAYLOAD_MAX_ENTRIES + 4}`,
-      'artifact_create',
-      namespace,
-    )).toBe(`{"i":${EXTERNALIZED_PAYLOAD_MAX_ENTRIES + 4}}`);
+    expect(
+      takeExternalizedToolPayloadText(
+        `entry-${EXTERNALIZED_PAYLOAD_MAX_ENTRIES + 4}`,
+        'artifact_create',
+        namespace,
+      ),
+    ).toBe(`{"i":${EXTERNALIZED_PAYLOAD_MAX_ENTRIES + 4}}`);
   });
 
   it('enforces EXTERNALIZED_PAYLOAD_MAX_TOTAL_CHARS across payloadEntries by evicting oldest entries', () => {
@@ -621,11 +681,13 @@ describe('externalized tool payload memory caps', () => {
 
     // Oldest 4 MiB entry must have been evicted to stay within the 16 MiB global cap.
     expect(takeExternalizedToolPayloadText('big-0', 'artifact_create', namespace)).toBeNull();
-    expect(takeExternalizedToolPayloadText(
-      `big-${entriesNeededToExceed - 1}`,
-      'artifact_create',
-      namespace,
-    )?.length).toBe(chunkSize);
+    expect(
+      takeExternalizedToolPayloadText(
+        `big-${entriesNeededToExceed - 1}`,
+        'artifact_create',
+        namespace,
+      )?.length,
+    ).toBe(chunkSize);
   });
 });
 
@@ -757,11 +819,13 @@ function createSyncCoordinator(
     test: overrides.test ?? (async () => {}),
     authorize: overrides.authorize ?? (async () => 'refresh'),
     upload: overrides.upload ?? (async () => COUNTS),
-    download: overrides.download ?? (async () => ({
-      counts: COUNTS,
-      projectContextChanged: false,
-      savedItemsChanged: false,
-    })),
+    download:
+      overrides.download ??
+      (async () => ({
+        counts: COUNTS,
+        projectContextChanged: false,
+        savedItemsChanged: false,
+      })),
     now: overrides.now,
   });
 }
@@ -826,21 +890,25 @@ async function runLocalTrace(mode: 'concurrent' | 'sequential') {
   vi.stubGlobal('chrome', local.chromeStub);
 
   const usageStartedAt = performance.now();
-  const usageResults = mode === 'concurrent'
-    ? await Promise.all(Array.from({ length: MUTATION_COUNT }, (_, index) => (
-      recordUsageTurn(usageInput(index))
-    )))
-    : await runSequentially((index) => recordUsageTurn(usageInput(index)));
+  const usageResults =
+    mode === 'concurrent'
+      ? await Promise.all(
+          Array.from({ length: MUTATION_COUNT }, (_, index) => recordUsageTurn(usageInput(index))),
+        )
+      : await runSequentially((index) => recordUsageTurn(usageInput(index)));
   const usageElapsedMs = performance.now() - usageStartedAt;
 
   const historyStartedAt = performance.now();
-  const historyResults = mode === 'concurrent'
-    ? await Promise.all(Array.from({ length: MUTATION_COUNT }, (_, index) => (
-      appendToolCallHistory(toolCall(index), toolResult(index), 'manual_chat')
-    )))
-    : await runSequentially((index) => (
-      appendToolCallHistory(toolCall(index), toolResult(index), 'manual_chat')
-    ));
+  const historyResults =
+    mode === 'concurrent'
+      ? await Promise.all(
+          Array.from({ length: MUTATION_COUNT }, (_, index) =>
+            appendToolCallHistory(toolCall(index), toolResult(index), 'manual_chat'),
+          ),
+        )
+      : await runSequentially((index) =>
+          appendToolCallHistory(toolCall(index), toolResult(index), 'manual_chat'),
+        );
   const historyElapsedMs = performance.now() - historyStartedAt;
 
   return { local, usageResults, historyResults, usageElapsedMs, historyElapsedMs };
@@ -858,7 +926,10 @@ function installDeterministicEnvironment(): void {
   vi.spyOn(Date, 'now').mockReturnValue(NOW);
   let nextUuid = 0;
   vi.stubGlobal('crypto', {
-    randomUUID: () => `00000000-0000-4000-8000-${String(nextUuid += 1).padStart(12, '0')}`,
+    randomUUID: () => {
+      nextUuid += 1;
+      return `00000000-0000-4000-8000-${String(nextUuid).padStart(12, '0')}`;
+    },
   });
 }
 

@@ -9,9 +9,9 @@ afterEach(() => {
 
 describe('sync identity port', () => {
   it('keeps Firefox Google Drive and OneDrive OAuth available from the generated manifest', async () => {
-    const launchWebAuthFlow = vi.fn(async () => (
-      'https://deepseek-pp.extensions.allizom.org/#code=firefox-authorization-code'
-    ));
+    const launchWebAuthFlow = vi.fn(
+      async () => 'https://deepseek-pp.extensions.allizom.org/#code=firefox-authorization-code',
+    );
     const manifest = createManifest(firefoxBuildEnvironment());
     vi.stubGlobal('chrome', {
       runtime: { getManifest: () => manifest },
@@ -24,10 +24,12 @@ describe('sync identity port', () => {
     const identity = getCurrentSyncIdentityPort();
 
     expect(identity?.getRedirectUri()).toBe('https://deepseek-pp.extensions.allizom.org/');
-    await expect(identity?.launchWebAuthFlow({
-      url: 'https://accounts.example.test/auth',
-      interactive: true,
-    })).resolves.toContain('firefox-authorization-code');
+    await expect(
+      identity?.launchWebAuthFlow({
+        url: 'https://accounts.example.test/auth',
+        interactive: true,
+      }),
+    ).resolves.toContain('firefox-authorization-code');
     expect(launchWebAuthFlow).toHaveBeenCalledOnce();
   });
 });

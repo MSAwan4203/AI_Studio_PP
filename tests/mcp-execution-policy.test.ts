@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MCP_PROTOCOL_VERSION } from '../core/mcp';
 import { createMcpDescriptorId, createMcpInvocationName } from '../core/mcp/descriptor-identity';
-import { executeMcpToolCall, getMcpToolDescriptors, refreshMcpServerDiscovery } from '../core/mcp/discovery';
+import {
+  executeMcpToolCall,
+  getMcpToolDescriptors,
+  refreshMcpServerDiscovery,
+} from '../core/mcp/discovery';
 import {
   createMcpServer,
   getMcpServerById,
@@ -67,37 +71,47 @@ describe('MCP execution policy', () => {
 
   it('discovers tools through a Streamable HTTP initialized session', async () => {
     const requests: Array<{ method: string; headers: Headers }> = [];
-    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      const headers = new Headers(init?.headers as HeadersInit);
-      requests.push({ method: body.method, headers });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        const headers = new Headers(init?.headers as HeadersInit);
+        requests.push({ method: body.method, headers });
 
-      const responseHeaders = new Headers({ 'content-type': 'application/json' });
-      if (body.method === 'initialize') responseHeaders.set('Mcp-Session-Id', 'discover-session-254');
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0',
-        id: body.id ?? null,
-        result: body.method === 'tools/list'
-          ? {
-              tools: [{
-                name: 'sample_tool',
-                title: 'Sample Tool',
-                description: 'Sample MCP tool.',
-                inputSchema: {
-                  type: 'object',
-                  properties: {
-                    group: {
-                      type: 'string',
-                      enum: ['playwright', 'filesystem'],
-                    },
-                  },
-                  required: ['group'],
-                },
-              }],
-            }
-          : { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
-      }), { status: 200, headers: responseHeaders });
-    }));
+        const responseHeaders = new Headers({ 'content-type': 'application/json' });
+        if (body.method === 'initialize')
+          responseHeaders.set('Mcp-Session-Id', 'discover-session-254');
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: body.id ?? null,
+            result:
+              body.method === 'tools/list'
+                ? {
+                    tools: [
+                      {
+                        name: 'sample_tool',
+                        title: 'Sample Tool',
+                        description: 'Sample MCP tool.',
+                        inputSchema: {
+                          type: 'object',
+                          properties: {
+                            group: {
+                              type: 'string',
+                              enum: ['playwright', 'filesystem'],
+                            },
+                          },
+                          required: ['group'],
+                        },
+                      },
+                    ],
+                  }
+                : { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
+          }),
+          { status: 200, headers: responseHeaders },
+        );
+      }),
+    );
 
     const server = await createMcpServer({
       displayName: 'Discoverable HTTP MCP',
@@ -137,8 +151,11 @@ describe('MCP execution policy', () => {
       descriptors: [expect.objectContaining({ name: 'sample_tool' })],
       health: { status: 'ready', toolCount: 1 },
     });
-    expect((storage[MCP_STORAGE_KEY] as { servers: Array<{ id: string; secrets: unknown }> }).servers
-      .find((item) => item.id === server.id)?.secrets).toEqual([{ kind: 'bearer', value: '' }]);
+    expect(
+      (
+        storage[MCP_STORAGE_KEY] as { servers: Array<{ id: string; secrets: unknown }> }
+      ).servers.find((item) => item.id === server.id)?.secrets,
+    ).toEqual([{ kind: 'bearer', value: '' }]);
     expect(requests.map((request) => request.method)).toEqual([
       'initialize',
       'notifications/initialized',
@@ -155,10 +172,18 @@ describe('MCP execution policy', () => {
 
   it('does not persist an error cache when stale discovery is cancelled', async () => {
     let observedSignal: AbortSignal | undefined;
-    vi.stubGlobal('fetch', vi.fn((_input, init) => new Promise<Response>((_resolve, reject) => {
-      observedSignal = init?.signal ?? undefined;
-      observedSignal?.addEventListener('abort', () => reject(observedSignal?.reason), { once: true });
-    })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            observedSignal = init?.signal ?? undefined;
+            observedSignal?.addEventListener('abort', () => reject(observedSignal?.reason), {
+              once: true,
+            });
+          }),
+      ),
+    );
     const server = await createMcpServer({
       displayName: 'Cancelled Discovery MCP',
       enabled: true,
@@ -190,35 +215,42 @@ describe('MCP execution policy', () => {
     const firstInitialize = deferred<Response>();
     let firstInitializeId: string | null = null;
     const requests: Array<{ url: string; method: string }> = [];
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = JSON.parse(String(init?.body)) as { id?: string; method: string };
-      const url = typeof input === 'string'
-        ? input
-        : input instanceof URL
-          ? input.href
-          : input.url;
-      requests.push({ url, method: request.method });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = JSON.parse(String(init?.body)) as { id?: string; method: string };
+        const url =
+          typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        requests.push({ url, method: request.method });
 
-      if (url === oldUrl && request.method === 'initialize') {
-        firstInitializeId = request.id ?? null;
-        return firstInitialize.promise;
-      }
-      if (request.method === 'notifications/initialized') return new Response(null, { status: 202 });
+        if (url === oldUrl && request.method === 'initialize') {
+          firstInitializeId = request.id ?? null;
+          return firstInitialize.promise;
+        }
+        if (request.method === 'notifications/initialized')
+          return new Response(null, { status: 202 });
 
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0',
-        id: request.id ?? null,
-        result: request.method === 'tools/list'
-          ? {
-              tools: [{
-                name: url === newUrl ? 'new_tool' : 'old_tool',
-                description: 'Configuration-bound discovery tool.',
-                inputSchema: { type: 'object', properties: {} },
-              }],
-            }
-          : { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
-    }));
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: request.id ?? null,
+            result:
+              request.method === 'tools/list'
+                ? {
+                    tools: [
+                      {
+                        name: url === newUrl ? 'new_tool' : 'old_tool',
+                        description: 'Configuration-bound discovery tool.',
+                        inputSchema: { type: 'object', properties: {} },
+                      },
+                    ],
+                  }
+                : { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }),
+    );
     const server = await createMcpServer({
       displayName: 'Mutable Discovery MCP',
       enabled: true,
@@ -230,11 +262,16 @@ describe('MCP execution policy', () => {
     await updateMcpServer(server.id, {
       transport: { kind: 'streamable_http', url: newUrl },
     });
-    firstInitialize.resolve(new Response(JSON.stringify({
-      jsonrpc: '2.0',
-      id: firstInitializeId,
-      result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
-    }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    firstInitialize.resolve(
+      new Response(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: firstInitializeId,
+          result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      ),
+    );
 
     await expect(pending).rejects.toMatchObject({
       code: 'mcp_discovery_config_changed',
@@ -257,9 +294,12 @@ describe('MCP execution policy', () => {
   });
 
   it('keeps the last successful tool snapshot when a refresh fails', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => {
-      throw new TypeError('provider offline');
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('provider offline');
+      }),
+    );
     const server = await createMcpServer({
       displayName: 'Cached MCP',
       enabled: true,
@@ -302,25 +342,34 @@ describe('MCP execution policy', () => {
   });
 
   it('does not recast discovery persistence failures as provider failures', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body)) as { id?: string; method: string };
-      if (body.method === 'notifications/initialized') {
-        return new Response(null, { status: 202 });
-      }
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0',
-        id: body.id ?? null,
-        result: body.method === 'tools/list'
-          ? {
-              tools: [{
-                name: 'persisted_tool',
-                description: 'Must not be reported as a provider failure.',
-                inputSchema: { type: 'object', properties: {} },
-              }],
-            }
-          : { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as { id?: string; method: string };
+        if (body.method === 'notifications/initialized') {
+          return new Response(null, { status: 202 });
+        }
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: body.id ?? null,
+            result:
+              body.method === 'tools/list'
+                ? {
+                    tools: [
+                      {
+                        name: 'persisted_tool',
+                        description: 'Must not be reported as a provider failure.',
+                        inputSchema: { type: 'object', properties: {} },
+                      },
+                    ],
+                  }
+                : { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }),
+    );
     const server = await createMcpServer({
       displayName: 'Persistence Failure MCP',
       enabled: true,
@@ -349,26 +398,34 @@ describe('MCP execution policy', () => {
       if (request.method === 'initialize') {
         initializeCount += 1;
         if (initializeCount === 1) return firstInitialize.promise;
-        return new Response(JSON.stringify({
-          jsonrpc: '2.0',
-          id: request.id ?? null,
-          result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
-        }), { status: 200, headers: { 'content-type': 'application/json' } });
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: request.id ?? null,
+            result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
       }
       if (request.method === 'notifications/initialized') {
         return new Response(null, { status: 202 });
       }
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0',
-        id: request.id ?? null,
-        result: {
-          tools: [{
-            name: 'queued_tool',
-            description: 'Discovered after the failed refresh.',
-            inputSchema: { type: 'object', properties: {} },
-          }],
-        },
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      return new Response(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: request.id ?? null,
+          result: {
+            tools: [
+              {
+                name: 'queued_tool',
+                description: 'Discovered after the failed refresh.',
+                inputSchema: { type: 'object', properties: {} },
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
     });
     vi.stubGlobal('fetch', fetchMock);
     const server = await createMcpServer({
@@ -398,25 +455,32 @@ describe('MCP execution policy', () => {
 
   it('initializes Streamable HTTP sessions before executing cached tools', async () => {
     const requests: Array<{ method: string; headers: Headers }> = [];
-    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      const headers = new Headers(init?.headers as HeadersInit);
-      requests.push({ method: body.method, headers });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        const headers = new Headers(init?.headers as HeadersInit);
+        requests.push({ method: body.method, headers });
 
-      const responseHeaders = new Headers({ 'content-type': 'application/json' });
-      if (body.method === 'initialize') responseHeaders.set('Mcp-Session-Id', 'exec-session-254');
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0',
-        id: body.id ?? null,
-        result: body.method === 'tools/call'
-          ? {
-              content: [{ type: 'text', text: 'done' }],
-              structuredContent: { ok: true },
-              isError: false,
-            }
-          : { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
-      }), { status: 200, headers: responseHeaders });
-    }));
+        const responseHeaders = new Headers({ 'content-type': 'application/json' });
+        if (body.method === 'initialize') responseHeaders.set('Mcp-Session-Id', 'exec-session-254');
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: body.id ?? null,
+            result:
+              body.method === 'tools/call'
+                ? {
+                    content: [{ type: 'text', text: 'done' }],
+                    structuredContent: { ok: true },
+                    isError: false,
+                  }
+                : { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
+          }),
+          { status: 200, headers: responseHeaders },
+        );
+      }),
+    );
 
     const server = await createMcpServer({
       displayName: 'Stateful HTTP MCP',

@@ -52,12 +52,10 @@ export function resolveBundledSkillNames(
   enabledOverrides: Readonly<Record<string, boolean>>,
   includeDisabled: boolean,
 ): string[] {
-  return BUNDLED_SKILL_REGISTRATIONS
-    .filter((registration) => (
-      includeDisabled
-      || (enabledOverrides[registration.name] ?? registration.enabled)
-    ))
-    .map((registration) => registration.name);
+  return BUNDLED_SKILL_REGISTRATIONS.filter(
+    (registration) =>
+      includeDisabled || (enabledOverrides[registration.name] ?? registration.enabled),
+  ).map((registration) => registration.name);
 }
 
 export function createBundledSkillResourceLoader(
@@ -81,9 +79,9 @@ export function createBundledSkillResourceLoader(
     }
 
     for (const [group, missingNames] of missingByGroup) {
-      const groupPromise = loaders[group](missingNames).then((skills) => (
-        validateLoadedSkills(group, missingNames, skills)
-      ));
+      const groupPromise = loaders[group](missingNames).then((skills) =>
+        validateLoadedSkills(group, missingNames, skills),
+      );
       for (const name of missingNames) {
         const skillPromise = groupPromise.then((skillByName) => skillByName.get(name)!);
         skillPromises.set(name, skillPromise);
@@ -127,9 +125,7 @@ export const loadBundledSkills = createBundledSkillResourceLoader({
     return loadThirdPartyOfficeCliSkills(names);
   },
   async 'spec-driven-develop'(names) {
-    const { loadThirdPartySpecDrivenDevelopSkills } = await import(
-      './spec-driven-develop-library'
-    );
+    const { loadThirdPartySpecDrivenDevelopSkills } = await import('./spec-driven-develop-library');
     return loadThirdPartySpecDrivenDevelopSkills(names);
   },
 });

@@ -1,6 +1,15 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { arch, homedir, platform, tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 
@@ -33,10 +42,13 @@ function getPathOfficeCliCandidates() {
   const command = platform() === 'win32' ? 'where.exe' : 'which';
   const args = platform() === 'win32' ? [OFFICECLI_BINARY] : ['-a', 'officecli'];
   try {
-    const out = execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const out = execFileSync(command, args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
     return out
       .split(/\r?\n/)
-      .map(line => line.trim())
+      .map((line) => line.trim())
       .filter(Boolean);
   } catch {
     return [];
@@ -45,8 +57,9 @@ function getPathOfficeCliCandidates() {
 
 function getOfficeCliCandidates() {
   const installPath = resolve(getOfficeCliInstallDir(), OFFICECLI_BINARY);
-  const candidates = [installPath, ...getPathOfficeCliCandidates()]
-    .filter(candidate => !isProjectNodeModulesPath(candidate));
+  const candidates = [installPath, ...getPathOfficeCliCandidates()].filter(
+    (candidate) => !isProjectNodeModulesPath(candidate),
+  );
   return [...new Set(candidates)];
 }
 
@@ -59,7 +72,7 @@ function isCompatibleOfficeCli(binaryPath) {
       env: { ...process.env, OFFICECLI_SKIP_UPDATE: '1' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    return OFFICECLI_REQUIRED_HELP_PATTERNS.every(pattern => pattern.test(help));
+    return OFFICECLI_REQUIRED_HELP_PATTERNS.every((pattern) => pattern.test(help));
   } catch {
     return false;
   }
@@ -72,10 +85,15 @@ export function findCompatibleOfficeCli() {
 function detectLinuxMusl() {
   if (existsSync('/etc/alpine-release')) return true;
   try {
-    const out = execFileSync('ldd', ['--version'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    const out = execFileSync('ldd', ['--version'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     return /musl/i.test(out);
   } catch (error) {
-    console.log(`  could not inspect the Linux libc; using the released glibc asset fallback: ${error instanceof Error ? error.message : String(error)}`);
+    console.log(
+      `  could not inspect the Linux libc; using the released glibc asset fallback: ${error instanceof Error ? error.message : String(error)}`,
+    );
     return false;
   }
 }
@@ -120,7 +138,9 @@ async function downloadWithFallback(asset, outPath) {
     try {
       writeFileSync(outPath, await fetchBytes(fallback));
     } catch (fallbackError) {
-      throw new Error(`Failed to download ${asset}: mirror=${primaryError.message}; github=${fallbackError.message}`);
+      throw new Error(
+        `Failed to download ${asset}: mirror=${primaryError.message}; github=${fallbackError.message}`,
+      );
     }
   }
 }
@@ -135,7 +155,7 @@ async function verifyOfficeCliChecksum(asset, binaryPath) {
       return;
     }
     const sums = readFileSync(sumsPath, 'utf8');
-    const expectedLine = sums.split(/\r?\n/).find(line => line.includes(asset));
+    const expectedLine = sums.split(/\r?\n/).find((line) => line.includes(asset));
     if (!expectedLine) {
       console.log('  checksum entry not found, skipping verification');
       return;
@@ -168,31 +188,41 @@ function verifyDownloadedOfficeCli(binaryPath) {
 function addOfficeCliToUserPath(installDir) {
   if (platform() === 'win32') {
     try {
-      execFileSync('powershell.exe', [
-        '-NoProfile',
-        '-ExecutionPolicy',
-        'Bypass',
-        '-Command',
-        '$installDir=[Environment]::GetEnvironmentVariable("DPP_OFFICECLI_INSTALL_DIR","Process"); $p=[Environment]::GetEnvironmentVariable("Path","User"); if (($p -split ";") -notcontains $installDir) { [Environment]::SetEnvironmentVariable("Path", (($p.TrimEnd(";") + ";" + $installDir).TrimStart(";")), "User") }',
-      ], {
-        env: { ...process.env, DPP_OFFICECLI_INSTALL_DIR: installDir },
-        stdio: 'pipe',
-      });
+      execFileSync(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-Command',
+          '$installDir=[Environment]::GetEnvironmentVariable("DPP_OFFICECLI_INSTALL_DIR","Process"); $p=[Environment]::GetEnvironmentVariable("Path","User"); if (($p -split ";") -notcontains $installDir) { [Environment]::SetEnvironmentVariable("Path", (($p.TrimEnd(";") + ";" + $installDir).TrimStart(";")), "User") }',
+        ],
+        {
+          env: { ...process.env, DPP_OFFICECLI_INSTALL_DIR: installDir },
+          stdio: 'pipe',
+        },
+      );
       console.log(`Added ${installDir} to the user PATH.`);
     } catch {
-      console.log(`Could not update the user PATH automatically. Add this directory manually: ${installDir}`);
+      console.log(
+        `Could not update the user PATH automatically. Add this directory manually: ${installDir}`,
+      );
     }
     return;
   }
 
-  const shellRc = platform() === 'darwin' || process.env.SHELL?.includes('zsh')
-    ? resolve(homedir(), '.zshrc')
-    : resolve(homedir(), '.bashrc');
+  const shellRc =
+    platform() === 'darwin' || process.env.SHELL?.includes('zsh')
+      ? resolve(homedir(), '.zshrc')
+      : resolve(homedir(), '.bashrc');
   const pathLine = `export PATH="${installDir}:$PATH"`;
   try {
     const existing = existsSync(shellRc) ? readFileSync(shellRc, 'utf8') : '';
     if (!existing.includes(installDir)) {
-      writeFileSync(shellRc, `${existing}${existing.endsWith('\n') || existing.length === 0 ? '' : '\n'}\n${pathLine}\n`);
+      writeFileSync(
+        shellRc,
+        `${existing}${existing.endsWith('\n') || existing.length === 0 ? '' : '\n'}\n${pathLine}\n`,
+      );
       console.log(`Added ${installDir} to PATH in ${shellRc}.`);
     }
   } catch {
@@ -229,12 +259,16 @@ export async function ensureOfficeCliInstalled({ force }) {
     try {
       execFileSync('xattr', ['-d', 'com.apple.quarantine', stagedPath], { stdio: 'ignore' });
     } catch (error) {
-      console.log(`  could not clear macOS quarantine metadata: ${error instanceof Error ? error.message : String(error)}`);
+      console.log(
+        `  could not clear macOS quarantine metadata: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
     try {
       execFileSync('codesign', ['-s', '-', '-f', stagedPath], { stdio: 'ignore' });
     } catch (error) {
-      console.log(`  could not apply the ad-hoc macOS signature: ${error instanceof Error ? error.message : String(error)}`);
+      console.log(
+        `  could not apply the ad-hoc macOS signature: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
   renameSync(stagedPath, targetPath);
