@@ -174,10 +174,7 @@ describe('runtime sender and envelope boundary', () => {
 
   it('rejects an AI Studio sender with a missing or non-matching tab URL', () => {
     expect(() =>
-      createRuntimeMessageContext(
-        { ...AISTUDIO_SENDER, tab: { id: 17 } },
-        POLICY,
-      ),
+      createRuntimeMessageContext({ ...AISTUDIO_SENDER, tab: { id: 17 } }, POLICY),
     ).toThrow();
     expect(() =>
       createRuntimeMessageContext(
@@ -205,7 +202,9 @@ describe('runtime sender and envelope boundary', () => {
 
   it('authorizes COMPOSE_AISTUDIO_CONTEXT from an AI Studio content context', () => {
     const context = createRuntimeMessageContext(AISTUDIO_SENDER, POLICY);
-    expect(() => authorizeRuntimeMessage({ type: 'COMPOSE_AISTUDIO_CONTEXT' }, context)).not.toThrow();
+    expect(() =>
+      authorizeRuntimeMessage({ type: 'COMPOSE_AISTUDIO_CONTEXT' }, context),
+    ).not.toThrow();
   });
 
   it('rejects unauthorized commands from an AI Studio content context', () => {
