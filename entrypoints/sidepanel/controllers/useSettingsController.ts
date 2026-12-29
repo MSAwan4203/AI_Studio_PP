@@ -32,6 +32,12 @@ import type {
   WebdavSyncConfig,
 } from '../../../core/types';
 import {
+  createEmptyProfileBackupCounts,
+  type ProfileBackupCounts,
+  type ProfileBackupFormat,
+  type ProfileBackupPreview,
+} from '../../../core/sync/profile-backup-types';
+import {
   createSyncCommandTarget,
   decodeStoredSyncConfig,
   replaceSyncConfigProvider,
@@ -134,6 +140,12 @@ export interface CapturedSyncTarget {
   formVersion: number;
 }
 
+export interface PendingBackupRestore {
+  fileName: string;
+  rawText: string;
+  preview: ProfileBackupPreview;
+}
+
 const DEFAULT_MULTIMODAL: MultimodalSettingsStatus = {
   openaiConfigured: false,
   geminiConfigured: false,
@@ -153,6 +165,9 @@ function settingsLoadFallback<T>(label: string, fallback: T): (error: unknown) =
 export function useSettingsController() {
   // --- shared / general ---
   const [memoryCount, setMemoryCount] = useState(0);
+  const [profileCounts, setProfileCounts] = useState<ProfileBackupCounts>(createEmptyProfileBackupCounts);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [pendingBackupRestore, setPendingBackupRestore] = useState<PendingBackupRestore | null>(null);
   const [version, setVersion] = useState('');
   const [modelType, setModelTypeState] = useState<ModelType>(null);
   const [chatEnabled, setChatEnabledState] = useState(false);
@@ -260,12 +275,22 @@ export function useSettingsController() {
     applySyncSnapshot(record.config, record.revision);
   }, [applySyncSnapshot]);
 
+  const refreshProfileCounts = useCallback(async () => {
+    try {
+      const counts = await sidepanelRuntimeClient.request({ type: 'GET_PROFILE_BACKUP_COUNTS' });
+      setProfileCounts(counts);
+      setMemoryCount(counts.memories);
+    } catch (error) {
+      console.error('[AI Studio++] Failed to refresh profile counts.', error);
+    }
+  }, []);
+
   // --- initial load ---
   useEffect(() => {
     let cancelled = false;
     const initialPetLoadGeneration = ++petLoadGenerationRef.current;
     (async () => {
-      const [chatOn, floatingState, keyStatus, mmStatus, memories, cfg, syncCfg, modelType, bgCfg, petCfg, mcpRequestTimeout] = await Promise.all([
+      const [chatOn, floatingState, keyStatus, mmStatus, counts, cfg, syncCfg, modelType, bgCfg, petCfg, mcpRequestTimeout] = await Promise.all([
         getChatEnabled().catch((error) => {
           console.error('AI Studio++ failed to read sidepanel chat setting', error);
           return false;
@@ -278,8 +303,8 @@ export function useSettingsController() {
           .catch(settingsLoadFallback('DeepSeek API key status', undefined)),
         sidepanelRuntimeClient.request({ type: 'GET_MULTIMODAL_SETTINGS_STATUS' })
           .catch(settingsLoadFallback('multimodal status', undefined)),
-        libraryController.getMemories()
-          .catch(settingsLoadFallback('memory count', [])),
+        sidepanelRuntimeClient.request({ type: 'GET_PROFILE_BACKUP_COUNTS' })
+          .catch(settingsLoadFallback('profile counts', createEmptyProfileBackupCounts())),
         sidepanelRuntimeClient.request(
           { type: 'GET_CONFIG' },
           { decode: decodeRuntimeConfigResponse },
@@ -304,7 +329,11 @@ export function useSettingsController() {
       setApiKeyConfigured((keyStatus as { configured?: boolean } | undefined)?.configured === true);
       const mm = mmStatus as ({ ok?: boolean } & MultimodalSettingsStatus) | undefined;
       if (mm?.ok) syncMultimodalStatus(mm);
-      setMemoryCount(memories.length);
+      const normalizedCounts = counts && typeof counts === 'object' && typeof counts.memories === 'number'
+        ? counts
+        : createEmptyProfileBackupCounts();
+      setProfileCounts(normalizedCounts);
+      setMemoryCount(normalizedCounts.memories);
       setVersion(cfg && 'version' in cfg ? cfg.version : '');
       if (isRuntimeFailure(syncCfg)) {
         setSyncStatus('error');
@@ -922,10 +951,11 @@ export function useSettingsController() {
           const counts = result.counts as SyncCounts | undefined;
           setSyncMessage(labels.success(counts));
           setMemoryCount(counts?.memories ?? 0);
+          void refreshProfileCounts();
         },
       );
     },
-    [runSyncAction],
+    [refreshProfileCounts, runSyncAction],
   );
 
   // --- data ---
@@ -939,6 +969,116 @@ export function useSettingsController() {
     a.click();
     URL.revokeObjectURL(url);
   }, []);
+
+  const handleExportProfile = useCallback(
+    async (
+      onResult?: (result: { ok: boolean; counts?: ProfileBackupCounts; error?: string }) => void,
+    ) => {
+      setBackupBusy(true);
+      try {
+        const result = await sidepanelRuntimeClient.request(
+          { type: 'EXPORT_PROFILE_BACKUP' },
+          { acceptFailure: true },
+        );
+        if (!result.ok) {
+          onResult?.({ ok: false, error: result.error });
+          return;
+        }
+        const blob = new Blob([result.content], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        try {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = result.filename;
+          a.click();
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+        setProfileCounts(result.counts);
+        setMemoryCount(result.counts.memories);
+        onResult?.({ ok: true, counts: result.counts });
+      } catch (error) {
+        onResult?.({ ok: false, error: getRuntimeErrorMessage(error) });
+      } finally {
+        setBackupBusy(false);
+      }
+    },
+    [],
+  );
+
+  const handleSelectBackupFile = useCallback(
+    (onError?: (error: string) => void) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.onchange = async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        setBackupBusy(true);
+        try {
+          const rawText = await file.text();
+          const result = await sidepanelRuntimeClient.request(
+            { type: 'PREVIEW_PROFILE_BACKUP', payload: { rawText } },
+            { acceptFailure: true },
+          );
+          if (!result.ok) {
+            setPendingBackupRestore(null);
+            onError?.(result.error);
+            return;
+          }
+          setPendingBackupRestore({
+            fileName: file.name,
+            rawText,
+            preview: result.preview,
+          });
+        } catch (error) {
+          setPendingBackupRestore(null);
+          onError?.(getRuntimeErrorMessage(error));
+        } finally {
+          setBackupBusy(false);
+        }
+      };
+      input.click();
+    },
+    [],
+  );
+
+  const handleCancelBackupRestore = useCallback(() => {
+    setPendingBackupRestore(null);
+  }, []);
+
+  const handleConfirmBackupRestore = useCallback(
+    async (
+      onResult?: (result: {
+        ok: boolean;
+        format?: ProfileBackupFormat;
+        counts?: ProfileBackupCounts;
+        error?: string;
+      }) => void,
+    ) => {
+      if (!pendingBackupRestore) return;
+      setBackupBusy(true);
+      try {
+        const result = await sidepanelRuntimeClient.request(
+          { type: 'IMPORT_PROFILE_BACKUP', payload: { rawText: pendingBackupRestore.rawText } },
+          { acceptFailure: true },
+        );
+        if (!result.ok) {
+          onResult?.({ ok: false, error: result.error });
+          return;
+        }
+        setPendingBackupRestore(null);
+        setProfileCounts(result.currentCounts);
+        setMemoryCount(result.currentCounts.memories);
+        onResult?.({ ok: true, format: result.format, counts: result.counts });
+      } catch (error) {
+        onResult?.({ ok: false, error: getRuntimeErrorMessage(error) });
+      } finally {
+        setBackupBusy(false);
+      }
+    },
+    [pendingBackupRestore],
+  );
 
   const handleExportLogs = useCallback(async () => {
     const result = await sidepanelRuntimeClient.request({ type: 'EXPORT_DIAGNOSTIC_LOGS' });
@@ -997,6 +1137,7 @@ export function useSettingsController() {
       await libraryController.deleteMemory(id);
     }
     setMemoryCount(0);
+    setProfileCounts((prev) => ({ ...prev, memories: 0 }));
   }, []);
 
   return {
@@ -1080,7 +1221,14 @@ export function useSettingsController() {
     handleDownloadSync,
     handleAuthorizeSync,
     // data
+    profileCounts,
+    backupBusy,
+    pendingBackupRestore,
     handleExport,
+    handleExportProfile,
+    handleSelectBackupFile,
+    handleCancelBackupRestore,
+    handleConfirmBackupRestore,
     handleExportLogs,
     handleImport,
     handleClearAllMemories,

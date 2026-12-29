@@ -99,7 +99,7 @@ export function createSyncRuntimeService(
   return Object.freeze({ test, authorize, upload, download });
 }
 
-async function getLocalSyncDataSnapshot(): Promise<SyncDataSnapshot> {
+export async function getLocalSyncDataSnapshot(): Promise<SyncDataSnapshot> {
   return withSyncLocalStateLock(async () => {
     const [memories, userSkills, skillSources, presets, projectContext, savedItems] = await Promise.all([
       getAllMemoriesAlreadyLocked(),
@@ -220,7 +220,7 @@ function getRequiredSyncFile(
   return content;
 }
 
-async function mergeSyncSnapshotWithLocalImports(
+export async function mergeSyncSnapshotWithLocalImports(
   snapshot: SyncDataSnapshot,
 ): Promise<SyncDataSnapshot> {
   const [userSkills, skillSources] = await Promise.all([

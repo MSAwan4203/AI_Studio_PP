@@ -172,7 +172,7 @@ SCENARIOS_UPDATED
 EXPORT_DIAGNOSTIC_LOGS
 ```
 
-### AI Studio++ — Local backend and AI Studio integration (10)
+### AI Studio++ — Local backend and AI Studio integration (14)
 
 ```text
 GET_LOCAL_BACKEND_CONFIG
@@ -185,11 +185,15 @@ LOCAL_BACKEND_MCP_REFRESH
 COMPOSE_AISTUDIO_CONTEXT
 CHAT_APPROVE_TOOLS
 CHAT_ABORT_TURN
+GET_PROFILE_BACKUP_COUNTS
+EXPORT_PROFILE_BACKUP
+PREVIEW_PROFILE_BACKUP
+IMPORT_PROFILE_BACKUP
 ```
 
-`TOOL_CALL_EXECUTED` and `MEMORIES_UPDATED` remain declared-only compatibility records. They are not counted in the 141 live command owners and R3.1 must classify them explicitly rather than invent handlers.
+`TOOL_CALL_EXECUTED` and `MEMORIES_UPDATED` remain declared-only compatibility records. They are not counted in the 145 live command owners and R3.1 must classify them explicitly rather than invent handlers.
 
-## Live Background Router — 141
+## Live Background Router — 145
 
 ```text
 GET_MEMORIES
@@ -333,6 +337,10 @@ LOCAL_BACKEND_MCP_REFRESH
 COMPOSE_AISTUDIO_CONTEXT
 CHAT_APPROVE_TOOLS
 CHAT_ABORT_TURN
+GET_PROFILE_BACKUP_COUNTS
+EXPORT_PROFILE_BACKUP
+PREVIEW_PROFILE_BACKUP
+IMPORT_PROFILE_BACKUP
 ```
 
 ## Declared `MessageAction` Union — 100
@@ -440,7 +448,7 @@ GET_MCP_REQUEST_TIMEOUT
 SET_MCP_REQUEST_TIMEOUT
 ```
 
-## Live Router Only — 43
+## Live Router Only — 47
 
 ```text
 TOUCH_MEMORIES
@@ -486,6 +494,10 @@ LOCAL_BACKEND_MCP_REFRESH
 COMPOSE_AISTUDIO_CONTEXT
 CHAT_APPROVE_TOOLS
 CHAT_ABORT_TURN
+GET_PROFILE_BACKUP_COUNTS
+EXPORT_PROFILE_BACKUP
+PREVIEW_PROFILE_BACKUP
+IMPORT_PROFILE_BACKUP
 ```
 
 ## Declared Only — 2

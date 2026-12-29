@@ -1,9 +1,12 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { SVG_PATHS } from '../../constants';
 import { useI18n } from '../../i18n';
 import { SegmentedControl, SettingsSection, StatusMessage, TextField, useBanner, useConfirm } from './primitives';
 import type { SettingsState } from '../../controllers/useSettingsController';
+import type { ProfileBackupCounts } from '../../../../core/sync/profile-backup-types';
 import type { SyncConfig, SyncCounts, SyncProvider } from '../../../../core/types';
+
+const ProfileRestorePreviewCard = lazy(() => import('./ProfileRestorePreviewCard'));
 import {
   AUTO_SYNC_SETTINGS_STORAGE_KEY,
   DEFAULT_AUTO_SYNC_SETTINGS,
@@ -102,6 +105,42 @@ function OAuthConfigFields({ state }: { state: SettingsState }) {
         </div>
       )}
     </>
+  );
+}
+
+function ProfileDomainGrid({
+  counts,
+  onlyKey,
+  compact = false,
+}: {
+  counts: ProfileBackupCounts;
+  onlyKey?: keyof ProfileBackupCounts;
+  compact?: boolean;
+}) {
+  const { t } = useI18n();
+  const rows: Array<{ key: keyof ProfileBackupCounts; label: string }> = [
+    { key: 'memories', label: t('sidepanel.settings.domainMemories') },
+    { key: 'skills', label: t('sidepanel.settings.domainSkills') },
+    { key: 'skillSources', label: t('sidepanel.settings.domainSkillSources') },
+    { key: 'presets', label: t('sidepanel.settings.domainPresets') },
+    { key: 'projects', label: t('sidepanel.settings.domainProjects') },
+    { key: 'savedItems', label: t('sidepanel.settings.domainSavedItems') },
+  ];
+  const visible = onlyKey ? rows.filter((row) => row.key === onlyKey) : rows;
+  return (
+    <div
+      className={`grid ${visible.length > 1 ? 'grid-cols-2' : 'grid-cols-1'} gap-x-4 ${compact ? 'gap-y-1 px-2.5 py-2' : 'gap-y-2 px-3 py-2.5'} rounded-lg`}
+      style={{ background: 'var(--ds-bg)', border: '1px solid var(--ds-border)' }}
+    >
+      {visible.map(({ key, label }) => (
+        <div key={key} className="flex items-center justify-between text-xs">
+          <span style={{ color: 'var(--ds-text-secondary)' }}>{label}</span>
+          <span className="font-semibold tabular-nums" style={{ color: 'var(--ds-blue)' }}>
+            {counts[key]}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -392,28 +431,49 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
 
       <SettingsSection
         title={t('sidepanel.settings.dataSection')}
-        description={t('sidepanel.settings.dataDescription')}
+        description={t('sidepanel.settings.localDataDescription')}
       >
-        <div className="flex justify-between items-center text-sm">
-          <span style={{ color: 'var(--ds-text-secondary)' }}>{t('sidepanel.settings.memoryTotal')}</span>
-          <span className="text-lg font-semibold" style={{ color: 'var(--ds-blue)' }}>
-            {state.memoryCount}
-          </span>
-        </div>
+        <ProfileDomainGrid counts={state.profileCounts} />
 
-        <div className="flex gap-2">
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={state.backupBusy}
+              onClick={() => void state.handleExportProfile((result) => {
+                if (result.ok) {
+                  banner.show('success', t('sidepanel.settings.exportProfileSuccess'));
+                } else {
+                  banner.show('error', t('sidepanel.settings.exportProfileFailed', {
+                    error: result.error ?? t('sidepanel.settings.operationFailed'),
+                  }));
+                }
+              })}
+              className="ds-btn-secondary py-2 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5 disabled:opacity-40"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.download} />
+              </svg>
+              {t('sidepanel.settings.exportProfile')}
+            </button>
+            <button
+              type="button"
+              disabled={state.backupBusy}
+              onClick={() => state.handleSelectBackupFile((error) => {
+                banner.show('error', t('sidepanel.settings.restoreFailed', { error }));
+              })}
+              className="ds-btn-secondary py-2 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5 disabled:opacity-40"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.upload} />
+              </svg>
+              {t('sidepanel.settings.importBackup')}
+            </button>
+          </div>
           <button
-            onClick={state.handleExport}
-            className="ds-btn-secondary flex-1 py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.download} />
-            </svg>
-            {t('sidepanel.settings.exportMemories')}
-          </button>
-          <button
+            type="button"
             onClick={() => void state.handleExportLogs().catch(() => banner.show('error', t('sidepanel.settings.operationFailed')))}
-            className="ds-btn-secondary flex-1 py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5"
+            className="ds-btn-secondary w-full py-1.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5"
             title={t('sidepanel.settings.exportLogsHint')}
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -421,30 +481,22 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
             </svg>
             {t('sidepanel.settings.exportLogs')}
           </button>
-          <button
-            onClick={() => state.handleImport(
-              {
-                arrayError: t('sidepanel.settings.importMemoryArrayError'),
-                jsonError: t('sidepanel.settings.jsonFormatError'),
-              },
-              (result) => {
-                if (result.ok) {
-                  banner.show('success', t('sidepanel.settings.importSuccess', { count: result.imported ?? 0 }));
-                } else {
-                  banner.show('error', result.error ?? t('sidepanel.settings.jsonFormatError'));
-                }
-              },
-            )}
-            className="ds-btn-secondary flex-1 py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5"
-          >
-            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d={SVG_PATHS.upload} />
-            </svg>
-            {t('sidepanel.settings.importMemories')}
-          </button>
         </div>
 
+        {state.pendingBackupRestore && (
+          <Suspense fallback={null}>
+            <ProfileRestorePreviewCard
+              pending={state.pendingBackupRestore}
+              busy={state.backupBusy}
+              onCancel={state.handleCancelBackupRestore}
+              onConfirm={state.handleConfirmBackupRestore}
+              onBanner={banner.show}
+            />
+          </Suspense>
+        )}
+
         <button
+          type="button"
           onClick={onClearAll}
           className="ds-btn-danger w-full py-2.5 text-xs font-medium rounded-lg transition-all duration-150"
         >

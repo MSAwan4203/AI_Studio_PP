@@ -101,8 +101,13 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // Refreshed after PR #9 (07847cc, shared codec-primitives.ts refactor):
 // rolldown's shared-module wrapper added +44 raw / +10 gzip to initialShell
 // across chrome/edge/firefox (409132 raw / 124822 gzip under Node 22).
+// Refreshed for unified profile backup & restore: localized en/zh-CN i18n
+// strings for the 6-domain summary, dry-run preview card, and restore status
+// banners join the shared sidepanel resource tree (+3069 raw / +895 gzip
+// under Node 22: 412201 raw / 125717 gzip). DataSubPage stays within its
+// existing 16000 raw / 5500 gzip budget via lazy ProfileRestorePreviewCard.
 const BASELINE = Object.freeze({
-  initialShell: { raw: 409_132, gzip: 124_822 },
+  initialShell: { raw: 412_201, gzip: 125_717 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },
@@ -161,12 +166,16 @@ const GZIP_ENCODER_VARIANCE_BYTES = 256;
 // Raised 125500 -> 125600 for 1.14.0: the same-build measurement under the
 // CI Node-22.23.1 runtime is 125600 gzip (local Node-25: 125307), so the cap
 // is set to the CI measurement to stay green on both runtimes.
+// Raised 440000 -> 443100 (gzip 136000 -> 136900) for unified profile backup
+// & restore: the same en/zh-CN sidepanel i18n strings (+3069 raw / +895 gzip
+// under Node 22) flow into the first-chat-screen graph (measured 441489 raw /
+// 136280 gzip). ChatPage and DataSubPage budgets remain unchanged.
 const BUDGET = Object.freeze({
   initialShell: {
     raw: BASELINE.initialShell.raw,
     gzip: BASELINE.initialShell.gzip + GZIP_ENCODER_VARIANCE_BYTES,
   },
-  firstChatScreen: { raw: 440_000, gzip: 136_000 },
+  firstChatScreen: { raw: 443_100, gzip: 136_900 },
   richRendererIncrement: { raw: 120_000, gzip: 36_000 },
   routeChunks: {
     ChatPage: { raw: 25_000, gzip: 8_000 },

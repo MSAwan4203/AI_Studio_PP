@@ -125,8 +125,10 @@ import {
   deleteSavedItem,
   getAllSavedItems,
   getSavedItemsState,
+  getSavedItemsStateAlreadyLocked,
   saveSavedItem,
 } from '../core/saved-items';
+import { replaceSavedItemsStateForSyncApply } from '../core/saved-items/store';
 import {
   getPromptInjectionSettings,
   savePromptInjectionSettings,
@@ -277,7 +279,9 @@ import { createBackgroundRuntimeHandlers } from './background/background-runtime
 import { createLocalBackendRuntimeHandlers } from './background/local-backend-handlers';
 import { refreshRuntimeMessageContextFromBrowserTab } from './background/runtime-message-context';
 import { refreshDeepSeekAuthFromTabs } from './background/deepseek-auth-refresh';
-import { createSyncRuntimeService } from './background/sync-runtime-service';
+import { createSyncRuntimeService, getLocalSyncDataSnapshot, mergeSyncSnapshotWithLocalImports } from './background/sync-runtime-service';
+import { createProfileBackupService, type ProfileBackupImportResult } from './background/profile-backup-service';
+import { createProfileBackupRuntimeHandlers } from './background/profile-backup-handlers';
 import {
   AI_STUDIO_HOME_URL,
   AI_STUDIO_ORIGIN,
@@ -422,6 +426,25 @@ const syncRuntimeService = createSyncRuntimeService({
   translate: (key, params) => backgroundT(key, params),
   beginLocalApply(stage) {
     return syncLocalRecoveryBarrier.trackApply(stageAndApplySyncSnapshotLocally(stage));
+  },
+});
+const profileBackupService = createProfileBackupService({
+  getExtensionVersion,
+  getLocalSnapshot: getLocalSyncDataSnapshot,
+  mergeWithLocalSkillImports: mergeSyncSnapshotWithLocalImports,
+  stageAndApplySnapshotLocally(stage) {
+    return syncLocalRecoveryBarrier.trackApply(stageAndApplySyncSnapshotLocally(stage));
+  },
+  importMemoriesAtomically,
+  replaceSavedItemsWithRecovery(savedItems) {
+    return syncLocalRecoveryBarrier.trackApply(
+      runLocalStateMutationWithRecovery(async () => {
+        await getSavedItemsStateAlreadyLocked();
+        return async () => {
+          await replaceSavedItemsStateForSyncApply(savedItems);
+        };
+      }),
+    );
   },
 });
 const syncOperationCoordinator = createSyncOperationCoordinator(syncConfigStore, {
@@ -724,6 +747,10 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
         chatRuntimeService.approvePendingTools(payload, excludeTabId)
       ),
       abortActiveChatTurn: () => chatRuntimeService.abortActiveTurn(),
+    }),
+    ...createProfileBackupRuntimeHandlers({
+      service: profileBackupService,
+      notifyCommittedRestore: notifyCommittedProfileBackupRestore,
     }),
   ],
 });
@@ -1589,6 +1616,15 @@ async function notifyDownloadedSyncState(
   await broadcastStateUpdate(context.tabId);
   if (result.projectContextChanged) await broadcastProjectContextUpdate(context.tabId);
   if (result.savedItemsChanged) await broadcastSavedItemsUpdate(context.tabId);
+}
+
+async function notifyCommittedProfileBackupRestore(
+  result: ProfileBackupImportResult,
+  context: RuntimeMessageContext,
+): Promise<void> {
+  if (result.broadcastState) await broadcastStateUpdate(context.tabId);
+  if (result.broadcastProjectContext) await broadcastProjectContextUpdate(context.tabId);
+  if (result.broadcastSavedItems) await broadcastSavedItemsUpdate(context.tabId);
 }
 
 async function buildSidepanelPrompt(request: ChatPromptBuildRequest): Promise<{

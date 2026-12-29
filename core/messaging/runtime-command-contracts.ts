@@ -196,6 +196,10 @@ export const RUNTIME_COMMAND_CONTRACTS = {
   COMPOSE_AISTUDIO_CONTEXT: typedCommand('none', 'value-or-domain-error', 'background-error', 'live-only'),
   CHAT_APPROVE_TOOLS: typedCommand('payload-decoded', 'status-or-domain-error', 'background-error', 'live-only'),
   CHAT_ABORT_TURN: typedCommand('none', 'ack', 'background-error', 'live-only'),
+  GET_PROFILE_BACKUP_COUNTS: typedCommand('none', 'value', 'background-error', 'live-only'),
+  EXPORT_PROFILE_BACKUP: typedCommand('none', 'status-or-domain-error', 'background-error', 'live-only'),
+  PREVIEW_PROFILE_BACKUP: typedCommand('payload-decoded', 'status-or-domain-error', 'background-error', 'live-only'),
+  IMPORT_PROFILE_BACKUP: typedCommand('payload-decoded', 'status-or-domain-error', 'background-error', 'live-only'),
   TOOL_CALL_EXECUTED: command('client-only', 'payload-cast', 'unrouted', 'none', 'declared-only'),
   MEMORIES_UPDATED: command('client-only', 'none', 'unrouted', 'none', 'declared-only', 'none'),
 } as const satisfies Record<string, RuntimeCommandContract>;

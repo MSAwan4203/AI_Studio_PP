@@ -12,6 +12,7 @@ import type { ToolRuntimeCommandContracts } from './tool-runtime-contracts';
 import type { DeepSeekRuntimeCommandContracts } from './deepseek-runtime-contracts';
 import type { BackgroundRuntimeCommandContracts } from './background-runtime-contracts';
 import type { LocalBackendRuntimeCommandContracts } from './local-backend-runtime-contracts';
+import type { ProfileBackupRuntimeCommandContracts } from './profile-backup-runtime-contracts';
 
 export {
   CLIENT_ONLY_RUNTIME_COMMAND_TYPES,
@@ -32,7 +33,8 @@ export interface TypedRuntimeCommandContracts
   ToolRuntimeCommandContracts,
   DeepSeekRuntimeCommandContracts,
   BackgroundRuntimeCommandContracts,
-  LocalBackendRuntimeCommandContracts {
+  LocalBackendRuntimeCommandContracts,
+  ProfileBackupRuntimeCommandContracts {
   GET_CONFIG: {
     request: { type: 'GET_CONFIG' };
     response: { version: string };
