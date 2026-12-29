@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   DEFAULT_VOICE_SETTINGS,
   detectVoiceCapabilities,
@@ -29,18 +29,22 @@ export default function VoiceSettingsPanel() {
         { type: 'GET_VOICE_CAPABILITIES' },
         { decode: normalizeVoiceCapabilities },
       ),
-    ]).then(([voiceSettings, voiceCapabilities]) => {
-      if (!loadFence.current.isCurrent(generation)) return;
-      setSettings(voiceSettings);
-      setCapabilities({
-        speechRecognition: localCapabilities.speechRecognition || voiceCapabilities?.speechRecognition === true,
-        speechSynthesis: localCapabilities.speechSynthesis || voiceCapabilities?.speechSynthesis === true,
+    ])
+      .then(([voiceSettings, voiceCapabilities]) => {
+        if (!loadFence.current.isCurrent(generation)) return;
+        setSettings(voiceSettings);
+        setCapabilities({
+          speechRecognition:
+            localCapabilities.speechRecognition || voiceCapabilities?.speechRecognition === true,
+          speechSynthesis:
+            localCapabilities.speechSynthesis || voiceCapabilities?.speechSynthesis === true,
+        });
+      })
+      .catch((error) => {
+        if (loadFence.current.isCurrent(generation)) {
+          console.error('Failed to load voice settings', error);
+        }
       });
-    }).catch((error) => {
-      if (loadFence.current.isCurrent(generation)) {
-        console.error('Failed to load voice settings', error);
-      }
-    });
     return () => {
       loadFence.current.invalidate();
       saveFence.current.invalidate();
@@ -73,18 +77,22 @@ export default function VoiceSettingsPanel() {
       <div className="ds-surface-panel rounded-xl p-4 space-y-3">
         <VoiceToggle
           title={t('sidepanel.voice.input')}
-          description={capabilities.speechRecognition
-            ? t('sidepanel.voice.inputDescription')
-            : t('sidepanel.voice.inputUnsupported')}
+          description={
+            capabilities.speechRecognition
+              ? t('sidepanel.voice.inputDescription')
+              : t('sidepanel.voice.inputUnsupported')
+          }
           enabled={settings.inputEnabled}
           supported={capabilities.speechRecognition}
           onToggle={(enabled) => save({ inputEnabled: enabled })}
         />
         <VoiceToggle
           title={t('sidepanel.voice.readAloud')}
-          description={capabilities.speechSynthesis
-            ? t('sidepanel.voice.readAloudDescription')
-            : t('sidepanel.voice.readAloudUnsupported')}
+          description={
+            capabilities.speechSynthesis
+              ? t('sidepanel.voice.readAloudDescription')
+              : t('sidepanel.voice.readAloudUnsupported')
+          }
           enabled={settings.readAloudEnabled}
           supported={capabilities.speechSynthesis}
           onToggle={(enabled) => save({ readAloudEnabled: enabled })}
@@ -112,9 +120,10 @@ export default function VoiceSettingsPanel() {
 }
 
 function normalizeVoiceCapabilities(value: unknown): VoiceCapabilityState {
-  const record = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
+  const record =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
   return {
     speechRecognition: record.speechRecognition === true,
     speechSynthesis: record.speechSynthesis === true,
@@ -137,12 +146,15 @@ function VoiceToggle({
   return (
     <div className="flex justify-between items-center gap-3">
       <div>
-        <div className="text-xs font-medium" style={{ color: 'var(--ds-text)' }}>{title}</div>
+        <div className="text-xs font-medium" style={{ color: 'var(--ds-text)' }}>
+          {title}
+        </div>
         <div className="text-[11px] mt-0.5" style={{ color: 'var(--ds-text-tertiary)' }}>
           {description}
         </div>
       </div>
       <button
+        type="button"
         onClick={() => onToggle(!enabled)}
         disabled={!supported}
         className="relative shrink-0 w-10 h-[22px] rounded-full transition-colors duration-200 disabled:opacity-40"
@@ -172,10 +184,15 @@ function Slider({
   step: number;
   onChange: (value: number) => void;
 }) {
+  const sliderId = useId();
   return (
     <div>
       <div className="flex justify-between items-center mb-1.5">
-        <label className="text-[11px]" style={{ color: 'var(--ds-text-secondary)' }}>
+        <label
+          htmlFor={sliderId}
+          className="text-[11px]"
+          style={{ color: 'var(--ds-text-secondary)' }}
+        >
           {label}
         </label>
         <span className="text-[11px] font-mono" style={{ color: 'var(--ds-text-tertiary)' }}>
@@ -183,6 +200,7 @@ function Slider({
         </span>
       </div>
       <input
+        id={sliderId}
         type="range"
         min={min}
         max={max}

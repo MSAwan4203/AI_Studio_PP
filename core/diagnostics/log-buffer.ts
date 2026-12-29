@@ -35,13 +35,10 @@ export function createDiagnosticLogBuffer(
   let entries: DiagnosticLogEntry[] = [];
   let totalBytes = 0;
 
-  const entrySize = (entry: DiagnosticLogEntry): number =>
-    JSON.stringify(entry).length;
+  const entrySize = (entry: DiagnosticLogEntry): number => JSON.stringify(entry).length;
 
   const evict = (): void => {
-    while (entries.length > 0 && (
-      entries.length > maxEntries || totalBytes > maxBytes
-    )) {
+    while (entries.length > 0 && (entries.length > maxEntries || totalBytes > maxBytes)) {
       const removed = entries.shift();
       if (removed) totalBytes -= entrySize(removed);
     }

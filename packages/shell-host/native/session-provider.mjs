@@ -39,7 +39,8 @@ export function createSessionProvider({ logLine }) {
   }
 
   async function beginShellSession(args) {
-    const requestedShell = typeof args?.shell === 'string' && args.shell.trim() ? args.shell.trim() : null;
+    const requestedShell =
+      typeof args?.shell === 'string' && args.shell.trim() ? args.shell.trim() : null;
     const cwd = typeof args?.cwd === 'string' && args.cwd.trim() ? args.cwd.trim() : homedir();
     const env = createChildEnv(args?.env);
     const shellBin = requestedShell || DEFAULT_SHELL;
@@ -102,7 +103,9 @@ export function createSessionProvider({ logLine }) {
     armSessionIdleTimer(session);
 
     return {
-      content: [{ type: 'text', text: `Persistent shell session ${sessionId} started (${shellBin}).` }],
+      content: [
+        { type: 'text', text: `Persistent shell session ${sessionId} started (${shellBin}).` },
+      ],
       structuredContent: {
         ok: true,
         data: {
@@ -134,7 +137,9 @@ export function createSessionProvider({ logLine }) {
         process.kill(-child.pid, 'SIGKILL');
         return;
       } catch (error) {
-        logLine(`Could not kill session process group ${child.pid}; falling back to the shell process: ${error instanceof Error ? error.message : String(error)}`);
+        logLine(
+          `Could not kill session process group ${child.pid}; falling back to the shell process: ${error instanceof Error ? error.message : String(error)}`,
+        );
       }
     }
     // Windows has no process groups; fall back to killing the shell. Resident
@@ -143,7 +148,9 @@ export function createSessionProvider({ logLine }) {
     try {
       child.kill('SIGKILL');
     } catch (error) {
-      logLine(`Could not kill session shell ${child.pid}: ${error instanceof Error ? error.message : String(error)}`);
+      logLine(
+        `Could not kill session shell ${child.pid}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -167,27 +174,41 @@ export function createSessionProvider({ logLine }) {
       return { isError: true, content: [{ type: 'text', text: 'session_id is required.' }] };
     }
     if (typeof command !== 'string' || command.trim().length === 0) {
-      return { isError: true, content: [{ type: 'text', text: 'command is required and must be a non-empty string.' }] };
+      return {
+        isError: true,
+        content: [{ type: 'text', text: 'command is required and must be a non-empty string.' }],
+      };
     }
 
     const session = shellSessions.get(sessionId);
     if (!session) {
       return {
         isError: true,
-        content: [{ type: 'text', text: `Session not found: ${sessionId}. It may have been closed, expired (idle timeout), or its shell exited. Open a new session with shell_session_begin.` }],
+        content: [
+          {
+            type: 'text',
+            text: `Session not found: ${sessionId}. It may have been closed, expired (idle timeout), or its shell exited. Open a new session with shell_session_begin.`,
+          },
+        ],
       };
     }
     if (session.closed) {
       shellSessions.delete(sessionId);
       return {
         isError: true,
-        content: [{ type: 'text', text: `Session shell has exited: ${sessionId}. Open a new session with shell_session_begin.` }],
+        content: [
+          {
+            type: 'text',
+            text: `Session shell has exited: ${sessionId}. Open a new session with shell_session_begin.`,
+          },
+        ],
       };
     }
 
-    const timeoutMs = typeof args.timeout_ms === 'number' && args.timeout_ms >= 1000
-      ? Math.min(args.timeout_ms, 600_000)
-      : DEFAULT_TIMEOUT_MS;
+    const timeoutMs =
+      typeof args.timeout_ms === 'number' && args.timeout_ms >= 1000
+        ? Math.min(args.timeout_ms, 600_000)
+        : DEFAULT_TIMEOUT_MS;
 
     // Refresh idle window on activity.
     if (session.idleTimer) clearTimeout(session.idleTimer);
@@ -218,9 +239,8 @@ export function createSessionProvider({ logLine }) {
       // One write: the user's command, then the exit-code marker. POSIX shells
       // execute line by line; PowerShell in `-Command -` mode reads the whole
       // stdin script but still runs statements in order.
-      const script = platform() === 'win32'
-        ? `${command}\n${markerLine}\n`
-        : `${command}\n${markerLine}\n`;
+      const script =
+        platform() === 'win32' ? `${command}\n${markerLine}\n` : `${command}\n${markerLine}\n`;
       try {
         child.stdin.write(script);
       } catch (err) {
@@ -280,7 +300,8 @@ export function createSessionProvider({ logLine }) {
         const before = combined.slice(0, markerIdx);
         const afterMarker = combined.slice(markerIdx + markerText.length);
         const newlineIdx = afterMarker.indexOf('\n');
-        const exitToken = newlineIdx === -1 ? afterMarker.trim() : afterMarker.slice(0, newlineIdx).trim();
+        const exitToken =
+          newlineIdx === -1 ? afterMarker.trim() : afterMarker.slice(0, newlineIdx).trim();
         // Exit token may carry a leading ':' already consumed; strip any non-digit trailing chars.
         const exitMatch = exitToken.match(/^(-?\d+)/);
         const exitCode = exitMatch ? Number.parseInt(exitMatch[1], 10) : 0;
@@ -293,7 +314,8 @@ export function createSessionProvider({ logLine }) {
           exitCode: timedOut ? -1 : exitCode,
           stdout,
           stderr: stderrText,
-          truncated: stdoutBytes > SESSION_MAX_OUTPUT_BYTES || stderrBytes > SESSION_MAX_OUTPUT_BYTES,
+          truncated:
+            stdoutBytes > SESSION_MAX_OUTPUT_BYTES || stderrBytes > SESSION_MAX_OUTPUT_BYTES,
           timedOut,
         });
       }
@@ -315,7 +337,8 @@ export function createSessionProvider({ logLine }) {
           exitCode: typeof exitCode === 'number' ? exitCode : 1,
           stdout: stdoutChunks.join('').replace(/\r?\n$/, ''),
           stderr: stderrText,
-          truncated: stdoutBytes > SESSION_MAX_OUTPUT_BYTES || stderrBytes > SESSION_MAX_OUTPUT_BYTES,
+          truncated:
+            stdoutBytes > SESSION_MAX_OUTPUT_BYTES || stderrBytes > SESSION_MAX_OUTPUT_BYTES,
           timedOut: false,
           shellExited: true,
         });
@@ -332,7 +355,14 @@ export function createSessionProvider({ logLine }) {
     const existed = shellSessions.has(sessionId);
     closeShellSession(sessionId, 'ended');
     return {
-      content: [{ type: 'text', text: existed ? `Session ${sessionId} closed.` : `Session ${sessionId} was already gone (ignored).` }],
+      content: [
+        {
+          type: 'text',
+          text: existed
+            ? `Session ${sessionId} closed.`
+            : `Session ${sessionId} was already gone (ignored).`,
+        },
+      ],
       structuredContent: { ok: true, data: { session_id: sessionId, closed: existed } },
     };
   }

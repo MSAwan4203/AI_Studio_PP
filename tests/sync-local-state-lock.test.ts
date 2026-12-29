@@ -37,7 +37,8 @@ describe('sync-owned local-state mutation lock', () => {
     ]) {
       expect(readFileSync(path, 'utf8')).toContain('withSyncLocalStateLock');
     }
-    expect(readFileSync('core/sync/local-apply-runtime.ts', 'utf8'))
-      .toContain('withSyncLocalStateLock');
+    expect(readFileSync('core/sync/local-apply-runtime.ts', 'utf8')).toContain(
+      'withSyncLocalStateLock',
+    );
   });
 });

@@ -28,8 +28,8 @@ export function loadDotEnvFile(envFilePath: string): void {
     if (process.env[key] !== undefined && process.env[key] !== '') continue;
     let value = line.slice(eqIndex + 1).trim();
     if (
-      (value.startsWith('"') && value.endsWith('"'))
-      || (value.startsWith("'") && value.endsWith("'"))
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
     ) {
       value = value.slice(1, -1);
     }
@@ -42,19 +42,16 @@ export function loadLocalBackendConfig(cwd: string = process.cwd()): LocalBacken
   loadDotEnvFile(path.resolve(cwd, '.env.local'));
 
   const rawPort = Number.parseInt(process.env.AISTUDIO_BACKEND_PORT ?? '', 10);
-  const port = Number.isInteger(rawPort) && rawPort >= 1024 && rawPort <= 65535
-    ? rawPort
-    : DEFAULT_LOCAL_BACKEND_PORT;
+  const port =
+    Number.isInteger(rawPort) && rawPort >= 1024 && rawPort <= 65535
+      ? rawPort
+      : DEFAULT_LOCAL_BACKEND_PORT;
 
   const configuredToken = (process.env.AISTUDIO_BACKEND_TOKEN ?? '').trim();
   const authTokenGenerated = configuredToken.length === 0;
-  const authToken = authTokenGenerated
-    ? crypto.randomBytes(24).toString('hex')
-    : configuredToken;
+  const authToken = authTokenGenerated ? crypto.randomBytes(24).toString('hex') : configuredToken;
 
-  const shellRoot = path.resolve(
-    (process.env.AISTUDIO_SHELL_ROOT ?? '').trim() || cwd,
-  );
+  const shellRoot = path.resolve((process.env.AISTUDIO_SHELL_ROOT ?? '').trim() || cwd);
 
   const rawMcpFile = (process.env.AISTUDIO_MCP_SERVERS_FILE ?? '').trim();
   const mcpServersFile = rawMcpFile

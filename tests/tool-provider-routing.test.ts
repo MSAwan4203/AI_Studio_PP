@@ -22,10 +22,7 @@ vi.mock('../core/tool/history', () => ({
   appendToolCallHistory: vi.fn(),
 }));
 
-import {
-  executeMcpToolCall,
-  getMcpToolDescriptors,
-} from '../core/mcp/discovery';
+import { executeMcpToolCall, getMcpToolDescriptors } from '../core/mcp/discovery';
 import { deleteMemory } from '../core/memory/store';
 import {
   executeRuntimeToolCall,
@@ -91,7 +88,6 @@ describe('tool provider routing', () => {
       'memory_delete',
     ]);
   });
-
 });
 
 function makeCollidingMcpDescriptor(): ToolDescriptor {

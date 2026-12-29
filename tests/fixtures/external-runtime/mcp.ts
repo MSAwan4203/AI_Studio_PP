@@ -114,7 +114,11 @@ export const MCP_STRICT_RESPONSE_REJECTIONS = [
   },
   {
     name: 'fractional error code',
-    response: { jsonrpc: '2.0', id: 'expected-id', error: { code: -32000.5, message: 'invalid code' } },
+    response: {
+      jsonrpc: '2.0',
+      id: 'expected-id',
+      error: { code: -32000.5, message: 'invalid code' },
+    },
   },
 ] as const;
 

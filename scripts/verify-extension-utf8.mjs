@@ -3,11 +3,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TextDecoder } from 'node:util';
 
-const DIST_DIRS = [
-  'dist/chrome-mv3',
-  'dist/edge-mv3',
-  'dist/firefox-mv3',
-];
+const DIST_DIRS = ['dist/chrome-mv3', 'dist/edge-mv3', 'dist/firefox-mv3'];
 const TEXT_EXTENSIONS = new Set(['.css', '.html', '.js', '.json']);
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
@@ -15,8 +11,10 @@ let checked = 0;
 const errors = [];
 
 for (const dir of DIST_DIRS) {
-  if (!await isDirectory(dir)) {
-    errors.push(`${dir}: missing browser build directory. Run npm run build:all before npm run verify:extension-utf8.`);
+  if (!(await isDirectory(dir))) {
+    errors.push(
+      `${dir}: missing browser build directory. Run npm run build:all before npm run verify:extension-utf8.`,
+    );
     continue;
   }
   let dirChecked = 0;
@@ -36,12 +34,16 @@ for (const dir of DIST_DIRS) {
     if (file.endsWith('.js')) {
       const nonAscii = findFirstNonAscii(text);
       if (nonAscii) {
-        errors.push(`${file}: JavaScript output contains non-ASCII character ${nonAscii.codePoint} at offset ${nonAscii.offset}`);
+        errors.push(
+          `${file}: JavaScript output contains non-ASCII character ${nonAscii.codePoint} at offset ${nonAscii.offset}`,
+        );
       }
     }
   }
   if (dirChecked === 0) {
-    errors.push(`${dir}: no built extension text assets found. Run npm run build:all before npm run verify:extension-utf8.`);
+    errors.push(
+      `${dir}: no built extension text assets found. Run npm run build:all before npm run verify:extension-utf8.`,
+    );
   }
 }
 
@@ -51,7 +53,9 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`Extension UTF-8/ASCII asset check passed (${checked} files scanned across ${DIST_DIRS.length} browser targets)`);
+console.log(
+  `Extension UTF-8/ASCII asset check passed (${checked} files scanned across ${DIST_DIRS.length} browser targets)`,
+);
 
 async function isDirectory(path) {
   try {

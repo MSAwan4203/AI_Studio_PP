@@ -15,7 +15,9 @@ describe('sidepanel runtime retry transport', () => {
     vi.useFakeTimers();
     const transport = vi
       .fn<() => Promise<unknown>>()
-      .mockRejectedValueOnce(new Error('Could not establish connection. Receiving end does not exist.'))
+      .mockRejectedValueOnce(
+        new Error('Could not establish connection. Receiving end does not exist.'),
+      )
       .mockResolvedValueOnce({ version: '1.14.0' });
 
     const client = createSidepanelRuntimeClient(transport, { retry: { retryDelayMs: 400 } });
@@ -68,7 +70,9 @@ describe('sidepanel runtime retry transport', () => {
 
   it('leaves command-level failures untouched (no retry, same error kind)', async () => {
     vi.useFakeTimers();
-    const transport = vi.fn<() => Promise<unknown>>().mockResolvedValue({ ok: false, error: 'denied' });
+    const transport = vi
+      .fn<() => Promise<unknown>>()
+      .mockResolvedValue({ ok: false, error: 'denied' });
 
     const client = createSidepanelRuntimeClient(transport);
     const error = await client.request({ type: 'GET_CONFIG' }).catch((caught) => caught);
@@ -81,7 +85,9 @@ describe('sidepanel runtime retry transport', () => {
     vi.useFakeTimers();
     const raw = vi
       .fn<() => Promise<unknown>>()
-      .mockRejectedValueOnce(new Error('Could not establish connection. Receiving end does not exist.'))
+      .mockRejectedValueOnce(
+        new Error('Could not establish connection. Receiving end does not exist.'),
+      )
       .mockResolvedValueOnce({ ok: true });
 
     const retrying = createResendingTransport(raw, { retryDelayMs: 300 });
@@ -93,19 +99,33 @@ describe('sidepanel runtime retry transport', () => {
   });
 
   it('classifies the exact runtime failure messages that trigger retry', () => {
-    expect(isRetryableChannelError(new Error('Could not establish connection. Receiving end does not exist.'))).toBe(true);
-    expect(isRetryableChannelError(new Error('The message port closed before a response was received.'))).toBe(true);
+    expect(
+      isRetryableChannelError(
+        new Error('Could not establish connection. Receiving end does not exist.'),
+      ),
+    ).toBe(true);
+    expect(
+      isRetryableChannelError(new Error('The message port closed before a response was received.')),
+    ).toBe(true);
     expect(isRetryableChannelError(new Error('Extension context invalidated.'))).toBe(false);
     expect(isRetryableChannelError(new Error('boom'))).toBe(false);
-    expect(isRetryableChannelError(new SidepanelRuntimeError({
-      kind: 'transport',
-      command: 'GET_CONFIG',
-      message: 'x',
-    }))).toBe(true);
-    expect(isRetryableChannelError(new SidepanelRuntimeError({
-      kind: 'command',
-      command: 'GET_CONFIG',
-      message: 'x',
-    }))).toBe(false);
+    expect(
+      isRetryableChannelError(
+        new SidepanelRuntimeError({
+          kind: 'transport',
+          command: 'GET_CONFIG',
+          message: 'x',
+        }),
+      ),
+    ).toBe(true);
+    expect(
+      isRetryableChannelError(
+        new SidepanelRuntimeError({
+          kind: 'command',
+          command: 'GET_CONFIG',
+          message: 'x',
+        }),
+      ),
+    ).toBe(false);
   });
 });
