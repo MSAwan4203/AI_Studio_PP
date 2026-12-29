@@ -8,7 +8,7 @@ import {
   type GeminiBackendModel,
   type GeminiThinkingLevel,
   type LocalBackendClientConfig,
-} from '../../../../core/local-backend/config';
+} from '../../../../core/local-backend/codec';
 import type { LocalBackendStatusResponse } from '../../../../core/local-backend/client';
 import { SettingsSection, StatusBadge, StatusMessage, TextField, ToggleRow } from './primitives';
 import type { SettingsState } from '../../controllers/useSettingsController';

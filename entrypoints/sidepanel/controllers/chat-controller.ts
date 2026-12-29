@@ -8,7 +8,7 @@ import {
   DEFAULT_LOCAL_BACKEND_CONFIG,
   decodeLocalBackendConfig,
   type LocalBackendClientConfig,
-} from '../../../core/local-backend/config';
+} from '../../../core/local-backend/codec';
 import type { ChatApproveToolsPayload } from '../../../core/messaging/local-backend-runtime-contracts';
 import type { ModelType } from '../../../core/types';
 import {

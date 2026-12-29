@@ -26,7 +26,7 @@ import {
   type GeminiBackendModel,
   type GeminiThinkingLevel,
   type LocalBackendClientConfig,
-} from '../../../core/local-backend/config';
+} from '../../../core/local-backend/codec';
 import type { LocalBackendPendingApproval } from '../../../core/local-backend/client';
 import {
   DEFAULT_VOICE_SETTINGS,
