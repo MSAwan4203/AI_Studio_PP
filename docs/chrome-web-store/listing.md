@@ -6,8 +6,8 @@
 - Upload package: `dist/aistudio-plus-plus-1.14.0-chrome.zip`
 - Category: Productivity
 - Default language: English (United States)
-- Homepage URL: `<your-github-repo-url>`
-- Support URL: `<your-github-repo-url>/issues`
+- Homepage URL: `https://github.com/MSAwan4203/AI_Studio_PP`
+- Support URL: `https://github.com/MSAwan4203/AI_Studio_PP/issues`
 - Privacy policy URL: publish `docs/chrome-web-store/privacy-policy.md` and use its public URL.
 
 ## Store Listing
@@ -64,6 +64,7 @@ AI Studio++ 不运营云端收集服务。除非用户主动启用云同步或�
 Prepared store assets in this repository:
 
 - Extension icon: `assets/chrome-web-store-icon-128.png` (`128x128`)
-- Small promotional image: `assets/chrome-web-store-promo-small-440x280.png` (`440x280`) and `docs/chrome-web-store/assets/small-promo.png`
+- Small promotional image: `assets/chrome-web-store-promo-small-440x280.png` (`440x280`)
 - Top promotional image: `assets/chrome-web-store-promo-top-1400x560.png` (`1400x560`)
+- Store screenshot: `docs/chrome-web-store/assets/screenshot-inline-tools-1280x800.png` (`1280x800`)
 - README header banner: `assets/readme-header.png` (`1400x520`)

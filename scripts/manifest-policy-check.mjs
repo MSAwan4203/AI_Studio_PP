@@ -132,6 +132,12 @@ const syncIdentityPort = readText('core/sync/identity-port.ts');
 const wxtConfig = readText('wxt.config.ts');
 const privacyPolicy = readText('docs/chrome-web-store/privacy-policy.md');
 const submission = readText('docs/chrome-web-store/submission.md');
+const storeDocs = [
+  { path: 'docs/chrome-web-store/listing.md', content: readText('docs/chrome-web-store/listing.md') },
+  { path: 'docs/chrome-web-store/privacy-policy.md', content: privacyPolicy },
+  { path: 'docs/chrome-web-store/submission.md', content: submission },
+  { path: 'docs/chrome-web-store/README.md', content: readText('docs/chrome-web-store/README.md') },
+];
 
 assertIncludes(background, 'chrome.alarms.create', 'alarms permission must create a Chrome alarm');
 assertIncludes(background, 'chrome.alarms.onAlarm.addListener', 'alarms permission must listen for alarm wakeups');
@@ -161,29 +167,99 @@ for (const permission of ['storage', 'alarms', 'contextMenus', 'nativeMessaging'
   assertIncludes(submission, `#### \`${permission}\``, `Chrome Web Store submission notes must justify ${permission}`);
 }
 
-for (const hostPermission of [
-  '*://cn.bing.com/*',
-  '*://www.bing.com/*',
-  'https://accounts.google.com/*',
-  'https://oauth2.googleapis.com/*',
-  'https://www.googleapis.com/*',
-  'https://login.microsoftonline.com/*',
-  'https://graph.microsoft.com/*',
-]) {
-  assertIncludes(privacyPolicy, `\`${hostPermission}\``, `privacy policy must document ${hostPermission}`);
+const zhPolicyHeading = '# AI Studio++ 隐私政策';
+const zhPolicyIndex = privacyPolicy.indexOf(zhPolicyHeading);
+assert(zhPolicyIndex > 0, 'privacy policy must include both English and Chinese sections');
+const privacyPolicyEn = zhPolicyIndex > 0 ? privacyPolicy.slice(0, zhPolicyIndex) : privacyPolicy;
+const privacyPolicyZh = zhPolicyIndex > 0 ? privacyPolicy.slice(zhPolicyIndex) : '';
+
+for (const hostPermission of expectedHostPermissions) {
+  assertIncludes(privacyPolicyEn, `\`${hostPermission}\``, `English privacy policy must document ${hostPermission}`);
+  assertIncludes(privacyPolicyZh, `\`${hostPermission}\``, `Chinese privacy policy must document ${hostPermission}`);
   assertIncludes(submission, hostPermission, `Chrome Web Store submission notes must justify ${hostPermission}`);
 }
 
 assertIncludes(
-  privacyPolicy,
+  privacyPolicyEn,
+  '127.0.0.1:3456',
+  'English privacy policy must disclose the default local companion backend loopback address (127.0.0.1:3456)',
+);
+assertMatches(
+  privacyPolicyEn,
+  /local\s+(?:node\.js\s+)?companion\s+backend/i,
+  'English privacy policy must disclose the local companion backend',
+);
+assertMatches(
+  privacyPolicyEn,
+  /pairing\s+token/i,
+  'English privacy policy must disclose the local companion backend pairing token',
+);
+
+assertIncludes(
+  privacyPolicyZh,
+  '127.0.0.1:3456',
+  'Chinese privacy policy must disclose the default local companion backend loopback address (127.0.0.1:3456)',
+);
+assertIncludes(
+  privacyPolicyZh,
+  '\u4f34\u4fa3\u540e\u7aef',
+  'Chinese privacy policy must disclose the local companion backend',
+);
+assertIncludes(
+  privacyPolicyZh,
+  '\u914d\u5bf9\u4ee4\u724c',
+  'Chinese privacy policy must disclose the local companion backend pairing token',
+);
+
+assertIncludes(
+  submission,
+  '127.0.0.1:3456',
+  'Chrome Web Store submission notes must disclose the default local companion backend loopback address (127.0.0.1:3456)',
+);
+assertMatches(
+  submission,
+  /local\s+(?:node\.js\s+)?companion\s+backend/i,
+  'Chrome Web Store submission notes must disclose the local companion backend',
+);
+assertMatches(
+  submission,
+  /pairing\s+token/i,
+  'Chrome Web Store submission notes must disclose the local companion backend pairing token',
+);
+
+assertIncludes(
+  privacyPolicyEn,
   'To Bing (`cn.bing.com` or `www.bing.com`), when the user invokes the built-in web search tool',
   'privacy policy must disclose the English Bing search data transfer',
 );
 assertIncludes(
-  privacyPolicy,
+  privacyPolicyZh,
   '\u5c06\u641c\u7d22\u67e5\u8be2\u53d1\u9001\u5230 Bing\uff08`cn.bing.com` \u6216 `www.bing.com`\uff09',
   'privacy policy must disclose the Chinese Bing search data transfer',
 );
+
+for (const doc of storeDocs) {
+  assertNotIncludes(
+    doc.content,
+    '<your-github-repo-url>',
+    `${doc.path} must not contain <your-github-repo-url> placeholders`,
+  );
+  assertNotMatches(
+    doc.content,
+    /deepseek/i,
+    `${doc.path} must not contain legacy DeepSeek references`,
+  );
+}
+
+const requiredStoreAssets = [
+  { path: 'assets/chrome-web-store-icon-128.png', width: 128, height: 128 },
+  { path: 'assets/chrome-web-store-promo-small-440x280.png', width: 440, height: 280 },
+  { path: 'docs/chrome-web-store/assets/screenshot-inline-tools-1280x800.png', width: 1280, height: 800 },
+];
+
+for (const asset of requiredStoreAssets) {
+  assertPngDimensions(asset.path, asset.width, asset.height);
+}
 
 if (failures.length > 0) {
   console.error('Manifest policy check failed:');
@@ -210,6 +286,34 @@ function assertFileExists(relativePath, message) {
   }
 }
 
+function assertPngDimensions(relativePath, expectedWidth, expectedHeight) {
+  let buffer;
+  try {
+    buffer = readFileSync(resolve(root, relativePath));
+  } catch {
+    failures.push(`required store asset is missing: ${relativePath}`);
+    return;
+  }
+
+  const pngSignature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (
+    buffer.length < 24
+    || pngSignature.some((byte, index) => buffer[index] !== byte)
+    || buffer.toString('ascii', 12, 16) !== 'IHDR'
+  ) {
+    failures.push(`store asset is not a valid PNG: ${relativePath}`);
+    return;
+  }
+
+  const width = buffer.readUInt32BE(16);
+  const height = buffer.readUInt32BE(20);
+  if (width !== expectedWidth || height !== expectedHeight) {
+    failures.push(
+      `store asset ${relativePath} must be ${expectedWidth}x${expectedHeight} PNG, got ${width}x${height}`,
+    );
+  }
+}
+
 function readText(relativePath) {
   return readFileSync(resolve(root, relativePath), 'utf8');
 }
@@ -224,6 +328,18 @@ function assertEqual(actual, expected, message) {
 
 function assertIncludes(text, fragment, message) {
   if (!text.includes(fragment)) failures.push(message);
+}
+
+function assertNotIncludes(text, fragment, message) {
+  if (text.includes(fragment)) failures.push(message);
+}
+
+function assertMatches(text, pattern, message) {
+  if (!pattern.test(text)) failures.push(message);
+}
+
+function assertNotMatches(text, pattern, message) {
+  if (pattern.test(text)) failures.push(message);
 }
 
 function assertSetEqual(actual, expected, message) {

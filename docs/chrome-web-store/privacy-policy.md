@@ -16,7 +16,7 @@ AI Studio++ may handle the following data only when needed for its user-facing f
 
 - Google AI Studio conversation content, including prompts, model responses, and tool-call text shown on `aistudio.google.com`.
 - User-created extension data, including memories, skills, local Skill supporting files selected by the user, project context, project files or source notes, saved snippets, bookmarks, prompt presets, MCP server settings, automation tasks, theme settings, background settings, pet settings, and tool execution history.
-- Optional Gemini API Key, when the user configures official API chat in the side panel.
+- Optional local companion backend configuration, including the user's loopback backend URL (`http://127.0.0.1:3456` or `http://localhost:*`), Bearer pairing token, model and thinking preferences, and local tool settings, when the user pairs the extension with the local Node.js companion backend (plus any optional Gemini API Key configured by the user for local-backend side-panel chat).
 - Optional OpenAI and Gemini API keys, model names, and request URLs, when the user configures multimodal image or video analysis.
 - Optional sync settings, including WebDAV server URL, username, password, remote path, Google Drive or OneDrive OAuth app credentials, sync authorization tokens, provider selection, and sync state, when the user configures sync.
 - Optional MCP configuration, including endpoint URLs, request headers, environment variables, native host names, discovered tool metadata, and tool results, when the user configures MCP tools.
@@ -37,7 +37,7 @@ AI Studio++ uses handled data only to provide its disclosed features:
 - Select relevant memories, skills, projects, saved items, presets, and tool definitions for use in Google AI Studio prompts.
 - Detect tool-call markup in Google AI Studio responses, execute enabled tools, and render readable tool results.
 - Return selected tool results to the active Google AI Studio conversation when the user enables tool execution.
-- Send side-panel chat messages to the official Google AI Studio API when the user configures a Gemini API Key.
+- Connect to the user-started local Node.js companion backend (`http://127.0.0.1:3456` or `localhost`) authenticated with a Bearer pairing token to run local workspace/shell tools, query local MCP servers, and send optional local-backend side-panel chat messages.
 - Show a user-controllable AI Studio++ Chat floating launcher on normal web pages. The launcher can be turned off from Appearance settings and does not automatically send page body content.
 - Attach user-selected images to a side-panel web chat message in Vision mode when the user explicitly selects or pastes images and sends that message.
 - Analyze user-selected images or videos through the local Multimodal Native Host and the user's configured OpenAI/Gemini-compatible endpoints when the user attaches media for multimodal analysis.
@@ -51,7 +51,7 @@ The extension does not use handled data for advertising, user profiling for adve
 
 ## 4. Local Storage
 
-Most extension data is stored locally in the user's browser using extension storage and IndexedDB. This includes memories, custom skills, project context, saved items, presets, settings, automation tasks, MCP configuration, Gemini API Key, multimodal API settings, and tool execution history.
+Most extension data is stored locally in the user's browser using extension storage and IndexedDB. This includes memories, custom skills, project context, saved items, presets, settings, automation tasks, MCP configuration, local companion backend URL and Bearer pairing token, multimodal API settings, and tool execution history.
 
 Conversation export artifacts, saved-item exports, and generated downloadable files are created only after the user starts an export or download and are saved through the browser's local download flow. AI Studio++ does not upload exported files.
 
@@ -64,7 +64,7 @@ AI Studio++ does not operate a backend service for collecting extension data. Th
 Data may be transferred only as part of user-facing features:
 
 - To Google AI Studio, when the user sends a chat message, attaches selected images in side-panel Vision mode, runs an automation task, or allows the extension to return selected context or tool results to a Google AI Studio conversation.
-- To the official Google AI Studio API, when the user configures a Gemini API Key and sends a side-panel chat message.
+- To the user-started local Node.js companion backend (`http://127.0.0.1:3456` or `localhost`), authenticated with the user's Bearer pairing token, when the user pairs the local backend to run local workspace/shell tools, invoke local MCP servers, or send optional local-backend side-panel chat messages (which the local backend forwards to the Gemini API only when the user configures `GEMINI_API_KEY` in their local backend environment).
 - To Bing (`cn.bing.com` or `www.bing.com`), when the user invokes the built-in web search tool; the search query is sent to Bing and the resulting titles, links, and snippets are returned to the active Google AI Studio conversation.
 - To the local Multimodal Native Host, and from that host to user-configured OpenAI/Gemini-compatible endpoints, when the user attaches images or videos for multimodal analysis.
 - To a WebDAV server, Google Drive app data area, or OneDrive app folder selected and configured by the user, when the user enables sync.
@@ -89,7 +89,7 @@ AI Studio++ requests these Chrome permissions for the following purposes:
 - `sidePanel`: provide the extension management UI in Chrome's side panel.
 - `<all_urls>` content script match: show the optional AI Studio++ Chat floating launcher on normal web pages. The launcher skips Google AI Studio pages to avoid duplicate UI, can be turned off from Appearance settings, and does not automatically read or send page body content.
 - `*://aistudio.google.com/*`: run on the Google AI Studio web app so the extension can apply user-selected context, render tool results, export user-requested conversation history, support local downloads, and support automation inside Google AI Studio conversations.
-- `http://127.0.0.1/*` and `http://localhost/*`: send side-panel chat requests to the official Google AI Studio API when the user configures an API Key.
+- `http://127.0.0.1/*` and `http://localhost/*`: connect to the user-started local Node.js companion backend (default `http://127.0.0.1:3456`) authenticated with a Bearer pairing token for local workspace/shell tools, local MCP servers, and optional local-backend side-panel chat. The extension restricts loopback backend URLs to `http://` on `127.0.0.1` or `localhost` only.
 - `*://cn.bing.com/*` and `*://www.bing.com/*`: run the built-in web search tool only when the user requests a search, then return the resulting titles, links, and snippets to the active Google AI Studio conversation.
 - `https://accounts.google.com/*`, `https://oauth2.googleapis.com/*`, and `https://www.googleapis.com/*`: complete user-approved Google Drive sync sign-in and read/write the extension's sync file in the user's Google Drive app data area.
 - `https://login.microsoftonline.com/*` and `https://graph.microsoft.com/*`: complete user-approved OneDrive sync sign-in and read/write the extension's sync file in the user's OneDrive app folder.
@@ -111,7 +111,7 @@ Users can manage extension data from the AI Studio++ side panel. Users can:
 - Switch side-panel web chat between Default, Expert, and Vision modes, and attach or remove selected Vision images before sending.
 - Enable or disable Browser Control, select the target tab, tune snapshot budgets, and detach from the current tab.
 - Create, pause, run, edit, and delete automation tasks.
-- Configure or remove the Gemini API Key used for official API side-panel chat.
+- Configure, update, or remove the local companion backend URL (`http://127.0.0.1:3456` or `localhost`), Bearer pairing token, and local tool settings.
 - Turn the normal-page AI Studio++ Chat floating launcher on or off from Appearance settings.
 - Configure or remove WebDAV, Google Drive, or OneDrive sync settings.
 - Clear or change visual settings such as background and pet preferences.
@@ -119,9 +119,9 @@ Users can manage extension data from the AI Studio++ side panel. Users can:
 
 ## 8. Security
 
-AI Studio++ stores extension data locally in the browser by default. Users should only configure trusted WebDAV servers, cloud sync accounts, MCP endpoints, and Native Messaging hosts. HTTPS endpoints are recommended for remote WebDAV and MCP connections.
+AI Studio++ stores extension data locally in the browser by default. Users should only configure trusted local companion backend instances, WebDAV servers, cloud sync accounts, MCP endpoints, and Native Messaging hosts. HTTPS endpoints are recommended for remote WebDAV and MCP connections.
 
-The extension does not hardcode third-party credentials. Optional credentials, including Gemini API Key, OpenAI/Gemini API keys, WebDAV credentials, and Google/Microsoft OAuth app credentials or sync tokens, are provided by the user and stored locally for the features the user configures.
+The extension does not hardcode third-party credentials. Optional credentials, including the local companion backend Bearer pairing token, OpenAI/Gemini API keys, WebDAV credentials, and Google/Microsoft OAuth app credentials or sync tokens, are provided by the user and stored locally for the features the user configures.
 
 ## 9. Chrome Web Store Limited Use
 
@@ -146,7 +146,7 @@ This Privacy Policy may be updated when extension features, permissions, or data
 
 For privacy or support questions, open an issue at:
 
-`<your-github-repo-url>/issues`
+https://github.com/MSAwan4203/AI_Studio_PP/issues
 
 ---
 
@@ -168,11 +168,11 @@ AI Studio++ 只会在提供用户可见功能所需时处理以下数据：
 
 - Google AI Studio 对话内容，包括 `aistudio.google.com` 上的提示词、模型回复和工具调用文本。
 - 用户创建的扩展数据，包括记忆、技能、用户选择的本地 Skill 支持文件、项目上下文、项目文件或资料说明、保存片段、书签、提示词预设、MCP 服务设置、自动化任务、主题设置、背景设置、宠物设置和工具执行历史。
-- 用户配置官方 API 侧边栏对话时提供的 Gemini API Key。
+- 用户将扩展与本地 Node.js 伴侣后端配对时提供的可选本地伴侣后端配置，包括环回地址（`http://127.0.0.1:3456` 或 `http://localhost:*`）、Bearer 配对令牌、模型与思考强度偏好以及本地工具设置（以及用户在本地伴侣后端中可选配置的 Gemini API Key）。
 - 用户配置多模态图片或视频分析时提供的 OpenAI 和 Gemini API Key、模型名称和请求地址。
 - 用户配置同步时提供的同步设置，包括 WebDAV 服务器地址、用户名、密码、远程路径、Google Drive 或 OneDrive OAuth 应用凭据、同步授权令牌、同步提供方选择和同步状态。
 - 用户配置 MCP 工具时提供的 MCP 配置，包括端点地址、请求头、环境变量、本机 host 名称、工具元数据和工具结果。
-- 用户在侧边栏识图模式中明确附加图片时选择的图片文件、文件名、MIME 类型、文件大小、上传状态和 文件引用。
+- 用户在侧边栏识图模式中明确附加图片时选择的图片文件、文件名、MIME 类型、文件大小、上传状态和 Google AI Studio 文件引用。
 - 用户明确附加媒体进行多模态分析时选择的图片或视频文件、文件名、MIME 类型、文件大小和分析结果。
 - 用户启用浏览器控制并选择或使用受控标签页时处理的浏览器标签页标题、URL、Accessibility Tree 快照和浏览器控制工具结果。
 - 普通网页可能会被本地修改以显示 AI Studio++ Chat 悬浮入口；该入口不会自动读取或发送页面正文。
@@ -189,7 +189,7 @@ AI Studio++ 只会将数据用于已经披露的功能：
 - 为 Google AI Studio 提示词选择并使用相关记忆、技能、项目、保存项、预设和工具定义。
 - 识别 Google AI Studio 回复中的工具调用标记，执行已启用的工具，并展示可读的工具结果。
 - 在用户启用工具执行时，将选定工具结果回传到当前 Google AI Studio 对话。
-- 用户配置 Gemini API Key 时，将侧边栏对话消息发送到 本地伴侣后端 / Gemini API。
+- 使用 Bearer 配对令牌连接用户主动启动的本地 Node.js 伴侣后端（`http://127.0.0.1:3456` 或 `localhost`），用于执行本地工作区/Shell 工具、调用本地 MCP 服务以及发送可选的本地后端侧边栏对话消息。
 - 在普通网页显示用户可控的 AI Studio++ Chat 悬浮入口。该入口可在外观设置中关闭，且不会自动发送页面正文。
 - 用户在侧边栏识图模式中明确选择或粘贴图片并发送该消息时，将用户选择的图片附加到本次 Google AI Studio 对话。
 - 用户附加媒体进行多模态分析时，通过本机多模态 Native Host 和用户配置的 OpenAI/Gemini 兼容端点分析用户选择的图片或视频。
@@ -203,7 +203,7 @@ AI Studio++ 只会将数据用于已经披露的功能：
 
 ## 4. 本地存储
 
-大多数扩展数据默认通过浏览器扩展存储和 IndexedDB 保存在用户浏览器本地，包括记忆、自定义技能、项目上下文、保存项、预设、设置、自动化任务、MCP 配置、Gemini API Key、多模态 API 设置和工具执行历史。
+大多数扩展数据默认通过浏览器扩展存储和 IndexedDB 保存在用户浏览器本地，包括记忆、自定义技能、项目上下文、保存项、预设、设置、自动化任务、MCP 配置、本地伴侣后端地址与 Bearer 配对令牌、多模态 API 设置和工具执行历史。
 
 对话导出文件、保存项导出和生成的可下载文件只会在用户主动开始导出或下载后生成，并通过浏览器本地下载流程保存。AI Studio++ 不会上传导出的文件。
 
@@ -216,7 +216,7 @@ AI Studio++ 不运营用于收集扩展数据的后台服务。扩展不会出�
 数据只会在用户可见功能需要时传输：
 
 - 当用户发送聊天消息、在侧边栏识图模式附加用户选择的图片、运行自动化任务，或允许扩展将选定上下文/工具结果回传到 Google AI Studio 对话时，传输给 Google AI Studio。
-- 用户配置 Gemini API Key 并发送侧边栏对话时，传输给 本地伴侣后端 / Gemini API。
+- 当用户配对本地伴侣后端以执行本地工作区/Shell 工具、调用本地 MCP 服务或发送可选的本地后端侧边栏对话消息时，使用 Bearer 配对令牌传输给用户主动启动的本地 Node.js 伴侣后端（`http://127.0.0.1:3456` 或 `localhost`）；仅当用户在本地后端环境中自行配置了 `GEMINI_API_KEY` 时，本地后端才会将对话请求转发给 Gemini API。
 - 当用户调用内置联网搜索工具时，将搜索查询发送到 Bing（`cn.bing.com` 或 `www.bing.com`），并把结果标题、链接和摘要返回到当前 Google AI Studio 对话。
 - 用户附加图片或视频进行多模态分析时，传输给本机多模态 Native Host，并由该 host 传输给用户配置的 OpenAI/Gemini 兼容端点。
 - 当用户启用同步时，传输给用户选择并配置的 WebDAV 服务器、Google Drive 应用数据空间或 OneDrive 应用文件夹。
@@ -241,7 +241,7 @@ AI Studio++ 请求以下 Chrome 权限：
 - `sidePanel`：在 Chrome 侧边栏中提供扩展管理界面。
 - `<all_urls>` 内容脚本匹配：在普通网页显示可选 AI Studio++ Chat 悬浮入口。该入口会跳过 Google AI Studio 页面以避免重复界面，可在外观设置中关闭，且不会自动读取或发送页面正文。
 - `*://aistudio.google.com/*`：在 Google AI Studio 网页版中运行，用于应用用户选择的上下文、展示工具结果、导出用户主动请求的对话历史、支持本地下载，并支持 Google AI Studio 对话内的自动化。
-- `http://127.0.0.1/*` and `http://localhost/*`：当用户配置 API Key 时，将侧边栏对话请求发送到 本地伴侣后端 / Gemini API。
+- `http://127.0.0.1/*` 和 `http://localhost/*`：使用 Bearer 配对令牌连接用户主动启动的本地 Node.js 伴侣后端（默认 `http://127.0.0.1:3456`），用于本地工作区/Shell 工具、本地 MCP 服务以及可选的本地后端侧边栏对话。扩展仅允许通过 `http://` 访问 `127.0.0.1` 或 `localhost` 环回地址。
 - `*://cn.bing.com/*` 和 `*://www.bing.com/*`：仅在用户请求联网搜索时运行内置搜索工具，并把结果标题、链接和摘要返回到当前 Google AI Studio 对话。
 - `https://accounts.google.com/*`、`https://oauth2.googleapis.com/*` 和 `https://www.googleapis.com/*`：完成用户批准的 Google Drive 同步登录，并在用户的 Google Drive 应用数据空间读写扩展同步文件。
 - `https://login.microsoftonline.com/*` 和 `https://graph.microsoft.com/*`：完成用户批准的 OneDrive 同步登录，并在用户的 OneDrive 应用文件夹读写扩展同步文件。
@@ -263,7 +263,7 @@ AI Studio++ 请求以下 Chrome 权限：
 - 在侧边栏网页对话中切换默认、专家和识图模式，并在发送前附加或移除选择的识图图片。
 - 启用或停用浏览器控制、选择目标标签页、调整快照预算，并从当前标签页断开附着。
 - 创建、暂停、运行、编辑和删除自动化任务。
-- 配置或移除用于官方 API 侧边栏对话的 Gemini API Key。
+- 配置、更新或移除本地伴侣后端地址（`http://127.0.0.1:3456` 或 `localhost`）、Bearer 配对令牌以及本地工具设置。
 - 在外观设置中启用或停用普通网页 AI Studio++ Chat 悬浮入口。
 - 配置或移除 WebDAV、Google Drive 或 OneDrive 同步设置。
 - 清除或修改背景、宠物等视觉设置。
@@ -271,9 +271,9 @@ AI Studio++ 请求以下 Chrome 权限：
 
 ## 8. 安全
 
-AI Studio++ 默认将扩展数据保存在用户浏览器本地。用户应只配置可信的 WebDAV 服务器、云同步账户、MCP 端点和 Native Messaging host。远程 WebDAV 和 MCP 连接建议使用 HTTPS。
+AI Studio++ 默认将扩展数据保存在用户浏览器本地。用户应只配置可信的本地伴侣后端实例、WebDAV 服务器、云同步账户、MCP 端点和 Native Messaging host。远程 WebDAV 和 MCP 连接建议使用 HTTPS。
 
-扩展不会硬编码第三方凭据。包括 Gemini API Key、OpenAI/Gemini API Key、WebDAV 凭据以及 Google/Microsoft OAuth 应用凭据或同步令牌在内的可选凭据由用户提供，并仅为用户配置的功能本地保存和使用。
+扩展不会硬编码第三方凭据。包括本地伴侣后端 Bearer 配对令牌、OpenAI/Gemini API Key、WebDAV 凭据以及 Google/Microsoft OAuth 应用凭据或同步令牌在内的可选凭据由用户提供，并仅为用户配置的功能本地保存和使用。
 
 ## 9. Chrome Web Store Limited Use
 
@@ -298,4 +298,4 @@ AI Studio++ 不面向儿童，也不会有意收集儿童个人信息。
 
 如有隐私或支持问题，请在以下地址提交 issue：
 
-`<your-github-repo-url>/issues`
+https://github.com/MSAwan4203/AI_Studio_PP/issues

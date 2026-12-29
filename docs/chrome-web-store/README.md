@@ -9,6 +9,7 @@ This folder contains the Chrome Web Store submission materials for AI Studio++.
 
 Current prepared assets:
 
-- `assets/small-promo.png` (`440x280`)
+- `assets/screenshot-inline-tools-1280x800.png` (`1280x800`)
 - `../../assets/chrome-web-store-icon-128.png` (`128x128`)
+- `../../assets/chrome-web-store-promo-small-440x280.png` (`440x280`)
 - `../../assets/chrome-web-store-promo-top-1400x560.png` (`1400x560`)

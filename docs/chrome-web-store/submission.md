@@ -21,7 +21,6 @@ Official references:
 - Required small promo image exists at `assets/chrome-web-store-promo-small-440x280.png`.
 - Optional top promo image exists at `assets/chrome-web-store-promo-top-1400x560.png`.
 - Required screenshot exists at `docs/chrome-web-store/assets/screenshot-inline-tools-1280x800.png`.
-- Remote worker execution has been removed from the PoW path; the extension now uses packaged local code for PoW solving.
 
 ## Manual Dashboard Requirements
 
@@ -88,7 +87,7 @@ Rationale:
 
 - Website content: the extension runs on and reads/modifies the Google AI Studio web chat UI to provide user-facing features. It can also modify normal web pages locally to show the AI Studio++ Chat floating launcher; that launcher does not automatically read or send page body content.
 - Personal communications: Google AI Studio chat prompts and responses may include user communications and are processed to inject memory, skills, tool results, multimodal analysis results, and user-requested local conversation exports. User-selected images may be sent with a Google AI Studio conversation when the user explicitly attaches them in side-panel Vision mode; user-selected images or videos may also be processed when the user explicitly attaches them for multimodal analysis.
-- Authentication information: optional Gemini API Key, OpenAI/Gemini API keys for multimodal analysis, WebDAV credentials, user-provided Google/Microsoft OAuth app credentials and sync tokens, MCP headers, and native/local tool settings may be stored when the user configures them.
+- Authentication information: optional local companion backend Bearer pairing token, OpenAI/Gemini API keys for multimodal analysis, WebDAV credentials, user-provided Google/Microsoft OAuth app credentials and sync tokens, MCP headers, and native/local tool settings may be stored when the user configures them.
 
 Do not select financial/payment, health, location, or browsing history unless a future version adds those data types explicitly.
 
@@ -165,7 +164,7 @@ Shows an optional AI Studio++ Chat floating launcher on normal web pages so user
 #### Host permission: `http://127.0.0.1/*` and `http://localhost/*`
 
 ```text
-Allows side-panel chat to send user-entered prompts to the official Google AI Studio API when the user configures their own Gemini API Key. The extension stores the API Key locally and does not use this host unless the user enables the API-key path.
+Connects to the user-started local Node.js companion backend (default http://127.0.0.1:3456) authenticated with a Bearer pairing token for local workspace/shell tools, local MCP servers, and optional local-backend side-panel chat. The extension restricts backend URLs to http:// on 127.0.0.1 or localhost only and stores the pairing token locally.
 ```
 
 #### Host permissions: `*://cn.bing.com/*`, `*://www.bing.com/*`
