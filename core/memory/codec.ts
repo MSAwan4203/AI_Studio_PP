@@ -1,4 +1,14 @@
 import type { Memory, MemoryType, NewMemory } from '../types';
+import {
+  booleanValue,
+  createCodecPrimitives,
+  finiteNumber,
+  nonEmptyString,
+  recordValue as objectValue,
+  stringValue,
+} from '../persistence/codec-primitives';
+
+const { stringArray } = createCodecPrimitives(undefined, { wholeStringArrayError: true });
 
 const MEMORY_TYPES: readonly MemoryType[] = ['user', 'feedback', 'topic', 'reference'];
 
@@ -78,40 +88,9 @@ export function decodeImportedMemory(
   };
 }
 
-function objectValue(value: unknown, path: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${path} must be an object`);
-  }
-  return value as Record<string, unknown>;
-}
-
 function memoryScope(value: unknown, path: string): Memory['scope'] {
   if (value === 'global' || value === 'project') return value;
   throw new Error(`${path} must be global or project`);
-}
-
-function nonEmptyString(value: unknown, path: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${path} must be a non-empty string`);
-  }
-  return value;
-}
-
-function stringValue(value: unknown, path: string): string {
-  if (typeof value !== 'string') throw new Error(`${path} must be a string`);
-  return value;
-}
-
-function booleanValue(value: unknown, path: string): boolean {
-  if (typeof value !== 'boolean') throw new Error(`${path} must be a boolean`);
-  return value;
-}
-
-function finiteNumber(value: unknown, path: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(`${path} must be a finite number`);
-  }
-  return value;
 }
 
 function positiveSafeInteger(value: unknown, path: string): number {
@@ -119,13 +98,6 @@ function positiveSafeInteger(value: unknown, path: string): number {
     throw new Error(`${path} must be a positive safe integer`);
   }
   return value as number;
-}
-
-function stringArray(value: unknown, path: string): string[] {
-  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
-    throw new Error(`${path} must be a string array`);
-  }
-  return [...value];
 }
 
 function enumValue<T extends string>(value: unknown, allowed: readonly T[], path: string): T {

@@ -1,5 +1,17 @@
 import type { ScenarioConfig } from '../types';
 import { decodeScenario } from './codec';
+import {
+  createCodecPrimitives,
+  defaultCodecPrimitiveMessage,
+} from '../persistence/codec-primitives';
+
+const {
+  plainRecordValue: recordValue,
+  nonEmptyString,
+} = createCodecPrimitives(undefined, {
+  trimReturnValue: true,
+  formatMessage: (kind, path, context) => `${defaultCodecPrimitiveMessage(kind, path, context)}.`,
+});
 
 export type ScenarioRuntimeRequest =
   | { operation: 'refresh' }
@@ -41,24 +53,6 @@ export function decodeScenarioRuntimeRequest(value: unknown): ScenarioRuntimeReq
     };
   }
   throw new Error('SCENARIOS_UPDATED.payload.operation is not supported.');
-}
-
-function recordValue(value: unknown, label: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${label} must be a plain object.`);
-  }
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    throw new Error(`${label} must be a plain object.`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function nonEmptyString(value: unknown, label: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${label} must be a non-empty string.`);
-  }
-  return value.trim();
 }
 
 function assertOnlyKeys(value: Record<string, unknown>, keys: readonly string[]): void {
