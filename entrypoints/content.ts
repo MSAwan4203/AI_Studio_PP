@@ -9,6 +9,12 @@ import {
 } from '../core/aistudio/dom-adapter';
 import { AiStudioContextBar } from '../core/aistudio/context-bar';
 import { AiStudioPageAutoLoop, parseAiStudioToolCalls } from '../core/aistudio/page-auto-loop';
+import {
+  DEFAULT_PAGE_AUTOMATION_PREFS,
+  getPageAutomationPrefs,
+  updatePageAutomationPrefs,
+  type PageAutomationPrefs,
+} from '../core/aistudio/page-automation-store';
 import type { LocalBackendStatusResponse } from '../core/local-backend/client';
 import type {
   Memory,
@@ -19,18 +25,6 @@ import type {
   ToolResult,
 } from '../core/types';
 import { initSkillPopup, stopSkillPopup } from '../core/ui/skill-popup';
-
-const PAGE_AUTOMATION_STORAGE_KEY = 'aistudio_pp_page_automation';
-
-interface PageAutomationPrefs {
-  autoInjectEnabled: boolean;
-  autoLoopEnabled: boolean;
-}
-
-const DEFAULT_PAGE_AUTOMATION_PREFS: PageAutomationPrefs = {
-  autoInjectEnabled: true,
-  autoLoopEnabled: true,
-};
 
 let activeBar: AiStudioContextBar | null = null;
 let activeAutoLoop: AiStudioPageAutoLoop | null = null;
@@ -61,36 +55,15 @@ export default defineContentScript({
   },
 });
 
-async function loadPageAutomationPrefs(): Promise<PageAutomationPrefs> {
-  try {
-    const stored = await chrome.storage.local.get(PAGE_AUTOMATION_STORAGE_KEY) as Record<string, unknown>;
-    const raw = stored[PAGE_AUTOMATION_STORAGE_KEY];
-    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
-      const obj = raw as Record<string, unknown>;
-      return {
-        autoInjectEnabled: obj.autoInjectEnabled !== false,
-        autoLoopEnabled: obj.autoLoopEnabled !== false,
-      };
-    }
-  } catch {
-    // Fall back to defaults when storage is unavailable.
-  }
-  return { ...DEFAULT_PAGE_AUTOMATION_PREFS };
-}
-
-async function savePageAutomationPrefs(patch: Partial<PageAutomationPrefs>): Promise<void> {
-  try {
-    const current = await loadPageAutomationPrefs();
-    await chrome.storage.local.set({
-      [PAGE_AUTOMATION_STORAGE_KEY]: { ...current, ...patch },
-    });
-  } catch {
-    // Non-fatal persistence error.
-  }
-}
-
 async function startAiStudioContent(): Promise<void> {
-  const prefs = await loadPageAutomationPrefs();
+  let prefs: PageAutomationPrefs = { ...DEFAULT_PAGE_AUTOMATION_PREFS };
+  let prefsLoadError: string | null = null;
+  try {
+    prefs = await getPageAutomationPrefs();
+  } catch (error) {
+    prefsLoadError = error instanceof Error ? error.message : String(error);
+    console.error('[AI Studio++] Failed to load page automation settings:', error);
+  }
   autoInjectEnabled = prefs.autoInjectEnabled;
   contextSynced = false;
   lastHref = window.location.href;
@@ -147,16 +120,30 @@ async function startAiStudioContent(): Promise<void> {
         activeAutoLoop ? activeAutoLoop.submitApprovedResults([{ call, result }]) : false
       ),
       onToggleAutoLoop: (enabled) => {
-        activeAutoLoop?.setEnabled(enabled);
-        void savePageAutomationPrefs({ autoLoopEnabled: enabled });
+        void updatePageAutomationPrefs({ autoLoopEnabled: enabled })
+          .then((saved) => {
+            activeAutoLoop?.setEnabled(saved.autoLoopEnabled);
+          })
+          .catch((error) => {
+            const message = error instanceof Error ? error.message : String(error);
+            console.error('[AI Studio++] Failed to save auto-loop preference:', error);
+            activeBar?.showToast(`Failed to save page automation settings: ${message}`, 'error');
+          });
       },
       onToggleAutoInject: (enabled) => {
-        autoInjectEnabled = enabled;
-        activeBar?.update({ autoInjectEnabled: enabled });
-        void savePageAutomationPrefs({ autoInjectEnabled: enabled });
-        if (enabled) {
-          scheduleAutoInject(200);
-        }
+        void updatePageAutomationPrefs({ autoInjectEnabled: enabled })
+          .then((saved) => {
+            autoInjectEnabled = saved.autoInjectEnabled;
+            activeBar?.update({ autoInjectEnabled: saved.autoInjectEnabled });
+            if (saved.autoInjectEnabled) {
+              scheduleAutoInject(200);
+            }
+          })
+          .catch((error) => {
+            const message = error instanceof Error ? error.message : String(error);
+            console.error('[AI Studio++] Failed to save auto-inject preference:', error);
+            activeBar?.showToast(`Failed to save page automation settings: ${message}`, 'error');
+          });
       },
       onResetAutoLoopSteps: () => {
         activeAutoLoop?.resetSteps();
@@ -165,6 +152,9 @@ async function startAiStudioContent(): Promise<void> {
     },
   );
   activeBar.mount();
+  if (prefsLoadError) {
+    activeBar.showToast(`Failed to load page automation settings: ${prefsLoadError}`, 'error');
+  }
 
   startThemeSync();
   registerRuntimeListener();

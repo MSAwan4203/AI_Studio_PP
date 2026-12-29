@@ -6,7 +6,7 @@ import {
 import type { DeepSeekUploadedFile } from '../../../core/deepseek/contracts';
 import {
   DEFAULT_LOCAL_BACKEND_CONFIG,
-  normalizeLocalBackendConfig,
+  decodeLocalBackendConfig,
   type LocalBackendClientConfig,
 } from '../../../core/local-backend/config';
 import type { ChatApproveToolsPayload } from '../../../core/messaging/local-backend-runtime-contracts';
@@ -97,7 +97,7 @@ export function createChatController(
         loadOrReport(
           runtimeClient.request(
             { type: 'GET_LOCAL_BACKEND_CONFIG' },
-            { decode: normalizeLocalBackendConfig },
+            { decode: decodeLocalBackendConfig },
           ),
           DEFAULT_LOCAL_BACKEND_CONFIG,
           loadErrors,
@@ -138,7 +138,7 @@ export function createChatController(
     },
     saveLocalBackendConfig: (patch) => runtimeClient.request(
       { type: 'SAVE_LOCAL_BACKEND_CONFIG', payload: patch },
-      { decode: normalizeLocalBackendConfig },
+      { decode: decodeLocalBackendConfig },
     ),
     saveConfig: (config) => runtimeClient.request(
       { type: 'SAVE_OFFICIAL_API_CHAT_CONFIG', payload: config },

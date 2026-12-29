@@ -876,21 +876,26 @@ async function runBackgroundAutoSyncUpload(): Promise<void> {
   if (!stored || !shouldRunAutoSync(stored.config, settings)) {
     return;
   }
+  let result;
   try {
-    const result = await syncOperationCoordinator.upload(
+    result = await syncOperationCoordinator.upload(
       createSyncCommandTarget(stored.config, stored.revision),
     );
-    await updateAutoSyncSettings({
-      lastAutoSyncAt: result.lastSyncAt,
-      lastAutoSyncError: null,
-    });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    await updateAutoSyncSettings({
-      lastAutoSyncError: message,
-    });
+    try {
+      await updateAutoSyncSettings({
+        lastAutoSyncError: message,
+      });
+    } catch (settingsError) {
+      reportBackgroundStartupError('auto_sync_settings_update_failed', settingsError);
+    }
     throw error;
   }
+  await updateAutoSyncSettings({
+    lastAutoSyncAt: result.lastSyncAt,
+    lastAutoSyncError: null,
+  });
 }
 
 function enableSidePanelActionClick() {

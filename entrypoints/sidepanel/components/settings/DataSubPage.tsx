@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { SVG_PATHS } from '../../constants';
 import { useI18n } from '../../i18n';
 import { SegmentedControl, SettingsSection, StatusMessage, TextField, useBanner, useConfirm } from './primitives';
@@ -7,9 +7,9 @@ import type { SyncConfig, SyncCounts, SyncProvider } from '../../../../core/type
 import {
   AUTO_SYNC_SETTINGS_STORAGE_KEY,
   DEFAULT_AUTO_SYNC_SETTINGS,
+  decodeAutoSyncSettingsStorageChange,
   getAutoSyncSettings,
   isSyncConfigAuthorizedForAutoSync,
-  normalizeAutoSyncSettings,
   updateAutoSyncSettings,
   type AutoSyncSettings,
 } from '../../../../core/sync/auto-sync';
@@ -109,16 +109,28 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
   const { t, locale } = useI18n();
   const { confirm, node: confirmNode } = useConfirm();
   const banner = useBanner();
+  const bannerShowRef = useRef(banner.show);
+  bannerShowRef.current = banner.show;
   const [autoSync, setAutoSync] = useState<AutoSyncSettings>(DEFAULT_AUTO_SYNC_SETTINGS);
 
   useEffect(() => {
     let active = true;
-    void getAutoSyncSettings().then((loaded) => {
-      if (active) setAutoSync(loaded);
-    });
+    void getAutoSyncSettings()
+      .then((loaded) => {
+        if (active) setAutoSync(loaded);
+      })
+      .catch((error) => {
+        if (active) {
+          bannerShowRef.current('error', error instanceof Error ? error.message : String(error));
+        }
+      });
     const listener = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
       if (areaName !== 'local' || !(AUTO_SYNC_SETTINGS_STORAGE_KEY in changes)) return;
-      setAutoSync(normalizeAutoSyncSettings(changes[AUTO_SYNC_SETTINGS_STORAGE_KEY]?.newValue));
+      try {
+        setAutoSync(decodeAutoSyncSettingsStorageChange(changes[AUTO_SYNC_SETTINGS_STORAGE_KEY]?.newValue));
+      } catch (error) {
+        bannerShowRef.current('error', error instanceof Error ? error.message : String(error));
+      }
     };
     if (typeof chrome !== 'undefined' && chrome.storage?.onChanged) {
       chrome.storage.onChanged.addListener(listener);
@@ -132,8 +144,12 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
   }, []);
 
   const handleToggleAutoSync = async (enabled: boolean) => {
-    const updated = await updateAutoSyncSettings({ enabled, lastAutoSyncError: null });
-    setAutoSync(updated);
+    try {
+      const updated = await updateAutoSyncSettings({ enabled, lastAutoSyncError: null });
+      setAutoSync(updated);
+    } catch (error) {
+      banner.show('error', error instanceof Error ? error.message : String(error));
+    }
   };
 
   const autoSyncReady = isSyncConfigAuthorizedForAutoSync(state.syncConfig);

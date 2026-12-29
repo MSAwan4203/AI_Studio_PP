@@ -4,7 +4,7 @@ import {
   DEFAULT_LOCAL_BACKEND_CONFIG,
   GEMINI_BACKEND_MODELS,
   GEMINI_THINKING_LEVELS,
-  normalizeLocalBackendConfig,
+  decodeLocalBackendConfig,
   type GeminiBackendModel,
   type GeminiThinkingLevel,
   type LocalBackendClientConfig,
@@ -67,7 +67,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
       const [loadedConfig, loadedStatus] = await Promise.all([
         sidepanelRuntimeClient.request(
           { type: 'GET_LOCAL_BACKEND_CONFIG' },
-          { decode: normalizeLocalBackendConfig },
+          { decode: decodeLocalBackendConfig },
         ),
         sidepanelRuntimeClient.request({ type: 'GET_LOCAL_BACKEND_STATUS' }),
       ]);
@@ -99,7 +99,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             enableLocalTools: config.enableLocalTools,
           },
         },
-        { decode: normalizeLocalBackendConfig },
+        { decode: decodeLocalBackendConfig },
       );
       setConfig(saved);
       const nextStatus = await sidepanelRuntimeClient.request({

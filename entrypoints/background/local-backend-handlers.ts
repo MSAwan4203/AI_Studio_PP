@@ -7,9 +7,9 @@ import {
   type LocalBackendToolResultEvent,
 } from '../../core/local-backend/client';
 import {
+  decodeLocalBackendConfigPatch,
   getLocalBackendConfig,
   saveLocalBackendConfig,
-  type LocalBackendClientConfig,
 } from '../../core/local-backend/config';
 import type {
   ChatApproveToolsPayload,
@@ -52,7 +52,7 @@ export function createLocalBackendRuntimeHandlers(
 
     defineRuntimeCommandHandler({
       type: 'SAVE_LOCAL_BACKEND_CONFIG',
-      decode: (message) => asPlainRecord(message.payload) as Partial<LocalBackendClientConfig>,
+      decode: (message) => decodeLocalBackendConfigPatch(message.payload, 'SAVE_LOCAL_BACKEND_CONFIG.payload'),
       async handle(patch, context) {
         const saved = await saveLocalBackendConfig(patch);
         await dependencies.refreshToolDescriptors().catch(() => {});

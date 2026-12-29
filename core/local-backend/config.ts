@@ -1,4 +1,19 @@
+import {
+  booleanValue,
+  plainRecordValue,
+  stringValue,
+} from '../persistence/codec-primitives';
+import type {
+  StorageSlotPort,
+  VersionedValueCodec,
+} from '../persistence/versioned-repository';
+import {
+  createVersionedSettingsStore,
+  type VersionedSettingsStore,
+} from '../persistence/versioned-settings-store';
+
 export const LOCAL_BACKEND_CONFIG_STORAGE_KEY = 'aistudio_pp_local_backend_config';
+export const LOCAL_BACKEND_CONFIG_SCHEMA_VERSION = 1 as const;
 
 export const GEMINI_BACKEND_MODELS = [
   'gemini-helium',
@@ -20,6 +35,7 @@ export const GEMINI_THINKING_LEVELS = [
 export type GeminiThinkingLevel = typeof GEMINI_THINKING_LEVELS[number];
 
 export interface LocalBackendClientConfig {
+  schemaVersion: typeof LOCAL_BACKEND_CONFIG_SCHEMA_VERSION;
   baseUrl: string;
   pairingToken: string;
   model: GeminiBackendModel;
@@ -28,6 +44,7 @@ export interface LocalBackendClientConfig {
 }
 
 export const DEFAULT_LOCAL_BACKEND_CONFIG: LocalBackendClientConfig = {
+  schemaVersion: LOCAL_BACKEND_CONFIG_SCHEMA_VERSION,
   baseUrl: 'http://127.0.0.1:3456',
   pairingToken: '',
   model: 'gemini-helium',
@@ -35,22 +52,8 @@ export const DEFAULT_LOCAL_BACKEND_CONFIG: LocalBackendClientConfig = {
   enableLocalTools: true,
 };
 
-export function normalizeLoopbackBaseUrl(raw: unknown): string {
-  if (typeof raw !== 'string' || !raw.trim()) {
-    return DEFAULT_LOCAL_BACKEND_CONFIG.baseUrl;
-  }
-  try {
-    const parsed = new URL(raw.trim());
-    if (parsed.protocol !== 'http:') {
-      throw new Error('Local backend URL must use http://.');
-    }
-    if (parsed.hostname !== '127.0.0.1' && parsed.hostname !== 'localhost') {
-      throw new Error('Local backend URL must target 127.0.0.1 or localhost only.');
-    }
-    return parsed.origin;
-  } catch {
-    return DEFAULT_LOCAL_BACKEND_CONFIG.baseUrl;
-  }
+export function createDefaultLocalBackendConfig(): LocalBackendClientConfig {
+  return { ...DEFAULT_LOCAL_BACKEND_CONFIG };
 }
 
 export function validateLoopbackBaseUrl(raw: string): string {
@@ -64,41 +67,135 @@ export function validateLoopbackBaseUrl(raw: string): string {
   return parsed.origin;
 }
 
-export function normalizeLocalBackendConfig(value: unknown): LocalBackendClientConfig {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return { ...DEFAULT_LOCAL_BACKEND_CONFIG };
+function decodeModelValue(value: unknown, path: string): GeminiBackendModel {
+  const model = stringValue(value, path);
+  if (!(GEMINI_BACKEND_MODELS as readonly string[]).includes(model)) {
+    throw new Error(`${path} is not supported`);
   }
-  const obj = value as Record<string, unknown>;
-  const model = typeof obj.model === 'string' && (GEMINI_BACKEND_MODELS as readonly string[]).includes(obj.model)
-    ? (obj.model as GeminiBackendModel)
-    : DEFAULT_LOCAL_BACKEND_CONFIG.model;
-  const thinkingLevel = typeof obj.thinkingLevel === 'string'
-    && (GEMINI_THINKING_LEVELS as readonly string[]).includes(obj.thinkingLevel)
-    ? (obj.thinkingLevel as GeminiThinkingLevel)
-    : DEFAULT_LOCAL_BACKEND_CONFIG.thinkingLevel;
+  return model as GeminiBackendModel;
+}
+
+function decodeThinkingLevelValue(value: unknown, path: string): GeminiThinkingLevel {
+  const thinkingLevel = stringValue(value, path);
+  if (!(GEMINI_THINKING_LEVELS as readonly string[]).includes(thinkingLevel)) {
+    throw new Error(`${path} is not supported`);
+  }
+  return thinkingLevel as GeminiThinkingLevel;
+}
+
+function decodePairingTokenValue(value: unknown, path: string): string {
+  if (typeof value !== 'string') {
+    throw new Error(`${path} must be a string`);
+  }
+  return value.trim();
+}
+
+export function decodeLocalBackendConfig(
+  value: unknown,
+  path = LOCAL_BACKEND_CONFIG_STORAGE_KEY,
+): LocalBackendClientConfig {
+  const obj = plainRecordValue(value, path);
+  if (
+    obj.schemaVersion !== undefined
+    && obj.schemaVersion !== LOCAL_BACKEND_CONFIG_SCHEMA_VERSION
+  ) {
+    throw new Error(`${path}.schemaVersion is not supported`);
+  }
+
+  const baseUrl = obj.baseUrl === undefined
+    ? DEFAULT_LOCAL_BACKEND_CONFIG.baseUrl
+    : validateLoopbackBaseUrl(stringValue(obj.baseUrl, `${path}.baseUrl`));
+
+  const pairingToken = obj.pairingToken === undefined
+    ? DEFAULT_LOCAL_BACKEND_CONFIG.pairingToken
+    : decodePairingTokenValue(obj.pairingToken, `${path}.pairingToken`);
+
+  const model = obj.model === undefined
+    ? DEFAULT_LOCAL_BACKEND_CONFIG.model
+    : decodeModelValue(obj.model, `${path}.model`);
+
+  const thinkingLevel = obj.thinkingLevel === undefined
+    ? DEFAULT_LOCAL_BACKEND_CONFIG.thinkingLevel
+    : decodeThinkingLevelValue(obj.thinkingLevel, `${path}.thinkingLevel`);
+
+  const enableLocalTools = obj.enableLocalTools === undefined
+    ? DEFAULT_LOCAL_BACKEND_CONFIG.enableLocalTools
+    : booleanValue(obj.enableLocalTools, `${path}.enableLocalTools`);
 
   return {
-    baseUrl: normalizeLoopbackBaseUrl(obj.baseUrl),
-    pairingToken: typeof obj.pairingToken === 'string' ? obj.pairingToken.trim() : '',
+    ...obj,
+    schemaVersion: LOCAL_BACKEND_CONFIG_SCHEMA_VERSION,
+    baseUrl,
+    pairingToken,
     model,
     thinkingLevel,
-    enableLocalTools: obj.enableLocalTools !== false,
+    enableLocalTools,
   };
 }
 
-export async function getLocalBackendConfig(): Promise<LocalBackendClientConfig> {
-  const data = await chrome.storage.local.get(LOCAL_BACKEND_CONFIG_STORAGE_KEY) as Record<string, unknown>;
-  return normalizeLocalBackendConfig(data[LOCAL_BACKEND_CONFIG_STORAGE_KEY]);
+export function decodeLocalBackendConfigPatch(
+  value: unknown,
+  path = 'localBackendConfigPatch',
+): Partial<LocalBackendClientConfig> {
+  const obj = plainRecordValue(value, path);
+  if (
+    obj.schemaVersion !== undefined
+    && obj.schemaVersion !== LOCAL_BACKEND_CONFIG_SCHEMA_VERSION
+  ) {
+    throw new Error(`${path}.schemaVersion is not supported`);
+  }
+
+  const patch: Partial<LocalBackendClientConfig> = {};
+  if (obj.baseUrl !== undefined) {
+    patch.baseUrl = validateLoopbackBaseUrl(stringValue(obj.baseUrl, `${path}.baseUrl`));
+  }
+  if (obj.pairingToken !== undefined) {
+    patch.pairingToken = decodePairingTokenValue(obj.pairingToken, `${path}.pairingToken`);
+  }
+  if (obj.model !== undefined) {
+    patch.model = decodeModelValue(obj.model, `${path}.model`);
+  }
+  if (obj.thinkingLevel !== undefined) {
+    patch.thinkingLevel = decodeThinkingLevelValue(obj.thinkingLevel, `${path}.thinkingLevel`);
+  }
+  if (obj.enableLocalTools !== undefined) {
+    patch.enableLocalTools = booleanValue(obj.enableLocalTools, `${path}.enableLocalTools`);
+  }
+  return patch;
 }
 
-export async function saveLocalBackendConfig(
+export const localBackendConfigCodec: VersionedValueCodec<LocalBackendClientConfig> = {
+  decode: decodeLocalBackendConfig,
+  encode(value) {
+    return decodeLocalBackendConfig(value, LOCAL_BACKEND_CONFIG_STORAGE_KEY);
+  },
+};
+
+export function createLocalBackendConfigStore(
+  storage?: StorageSlotPort,
+): VersionedSettingsStore<LocalBackendClientConfig> {
+  return createVersionedSettingsStore<LocalBackendClientConfig>({
+    key: LOCAL_BACKEND_CONFIG_STORAGE_KEY,
+    label: LOCAL_BACKEND_CONFIG_STORAGE_KEY,
+    createDefault: createDefaultLocalBackendConfig,
+    codec: localBackendConfigCodec,
+    storage,
+  });
+}
+
+const localBackendConfigStore = createLocalBackendConfigStore();
+
+export function getLocalBackendConfig(): Promise<LocalBackendClientConfig> {
+  return localBackendConfigStore.read();
+}
+
+export function saveLocalBackendConfig(
   patch: Partial<LocalBackendClientConfig>,
 ): Promise<LocalBackendClientConfig> {
-  const current = await getLocalBackendConfig();
-  if (typeof patch.baseUrl === 'string') {
-    validateLoopbackBaseUrl(patch.baseUrl);
-  }
-  const next = normalizeLocalBackendConfig({ ...current, ...patch });
-  await chrome.storage.local.set({ [LOCAL_BACKEND_CONFIG_STORAGE_KEY]: next });
-  return next;
+  const validatedPatch = decodeLocalBackendConfigPatch(patch);
+  return localBackendConfigStore.update((current) => ({
+    ...current,
+    ...validatedPatch,
+    schemaVersion: LOCAL_BACKEND_CONFIG_SCHEMA_VERSION,
+  }));
 }

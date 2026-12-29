@@ -1,10 +1,18 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
+import {
+  DEFAULT_LOCAL_BACKEND_CONFIG,
+  LOCAL_BACKEND_CONFIG_STORAGE_KEY,
+  decodeLocalBackendConfig,
+  getLocalBackendConfig,
+  saveLocalBackendConfig,
+} from '../core/local-backend/config';
+import { createLocalBackendRuntimeHandlers } from '../entrypoints/background/local-backend-handlers';
 import {
   buildHealthPayload,
   handleAuthenticatedApiRoute,
@@ -572,4 +580,229 @@ describe('shared local backend api-routes helpers and router', () => {
     }
   });
 });
+
+describe('aistudio_pp_local_backend_config versioned settings store', () => {
+  function createChromeStorageMock(initial: Record<string, unknown> = {}) {
+    const store: Record<string, unknown> = { ...initial };
+    let readDelayMs = 0;
+
+    const getSpy = vi.fn(async (key: string) => {
+      if (readDelayMs > 0) {
+        const delay = readDelayMs;
+        readDelayMs = 0;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+      return Object.hasOwn(store, key) ? { [key]: structuredClone(store[key]) } : {};
+    });
+    const setSpy = vi.fn(async (items: Record<string, unknown>) => {
+      for (const [key, value] of Object.entries(items)) {
+        store[key] = structuredClone(value);
+      }
+    });
+    const removeSpy = vi.fn(async (key: string) => {
+      delete store[key];
+    });
+
+    vi.stubGlobal('chrome', {
+      storage: {
+        local: {
+          get: getSpy,
+          set: setSpy,
+          remove: removeSpy,
+        },
+      },
+    });
+
+    return {
+      store,
+      getSpy,
+      setSpy,
+      removeSpy,
+      setNextReadDelayMs: (ms: number) => {
+        readDelayMs = ms;
+      },
+    };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('returns default config without writing when storage key is missing', async () => {
+    const mock = createChromeStorageMock();
+    await expect(getLocalBackendConfig()).resolves.toEqual(DEFAULT_LOCAL_BACKEND_CONFIG);
+    expect(mock.setSpy).not.toHaveBeenCalled();
+    expect(LOCAL_BACKEND_CONFIG_STORAGE_KEY in mock.store).toBe(false);
+  });
+
+  it('projects legal legacy v0 config to schemaVersion 1 without eager write and preserves additive fields', async () => {
+    const mock = createChromeStorageMock({
+      [LOCAL_BACKEND_CONFIG_STORAGE_KEY]: {
+        baseUrl: 'http://localhost:4123/',
+        pairingToken: '  secret-pair-token  ',
+        model: 'gemini-4-neon',
+        thinkingLevel: 'high',
+        enableLocalTools: false,
+        futureCustomOption: { nested: true },
+      },
+    });
+
+    const loaded = await getLocalBackendConfig();
+    expect(loaded).toEqual({
+      schemaVersion: 1,
+      baseUrl: 'http://localhost:4123',
+      pairingToken: 'secret-pair-token',
+      model: 'gemini-4-neon',
+      thinkingLevel: 'high',
+      enableLocalTools: false,
+      futureCustomOption: { nested: true },
+    });
+    expect(mock.setSpy).not.toHaveBeenCalled();
+    expect((mock.store[LOCAL_BACKEND_CONFIG_STORAGE_KEY] as Record<string, unknown>).schemaVersion).toBeUndefined();
+
+    const saved = await saveLocalBackendConfig({ thinkingLevel: 'xhigh' });
+    expect(saved).toEqual({
+      schemaVersion: 1,
+      baseUrl: 'http://localhost:4123',
+      pairingToken: 'secret-pair-token',
+      model: 'gemini-4-neon',
+      thinkingLevel: 'xhigh',
+      enableLocalTools: false,
+      futureCustomOption: { nested: true },
+    });
+    expect(mock.setSpy).toHaveBeenCalledTimes(1);
+    expect(mock.store[LOCAL_BACKEND_CONFIG_STORAGE_KEY]).toEqual(saved);
+  });
+
+  it('rejects future schemaVersion, unrecognized model/thinkingLevel, invalid types, and non-loopback URLs without overwriting raw storage or leaking pairingToken', async () => {
+    const secretToken = 'super-secret-pairing-token-xyz-987';
+    const invalidRecords: Array<{ record: unknown; pattern: RegExp }> = [
+      { record: null, pattern: /plain object/ },
+      { record: 'corrupt', pattern: /plain object/ },
+      { record: ['array'], pattern: /plain object/ },
+      {
+        record: { schemaVersion: 2, pairingToken: secretToken, model: 'gemini-helium' },
+        pattern: /schemaVersion is not supported/,
+      },
+      {
+        record: { schemaVersion: 1, pairingToken: secretToken, model: 'gemini-5-future' },
+        pattern: /model is not supported/,
+      },
+      {
+        record: { schemaVersion: 1, pairingToken: secretToken, thinkingLevel: 'ultra-future' },
+        pattern: /thinkingLevel is not supported/,
+      },
+      {
+        record: { schemaVersion: 1, pairingToken: secretToken, baseUrl: 'https://evil.example.com' },
+        pattern: /http:\/\/ on loopback/,
+      },
+      {
+        record: { schemaVersion: 1, pairingToken: secretToken, enableLocalTools: 'false' },
+        pattern: /enableLocalTools must be a boolean/,
+      },
+      {
+        record: { schemaVersion: 1, pairingToken: 123456 },
+        pattern: /pairingToken must be a string/,
+      },
+    ];
+
+    for (const { record, pattern } of invalidRecords) {
+      let caughtError: unknown;
+      try {
+        decodeLocalBackendConfig(record);
+      } catch (error) {
+        caughtError = error;
+      }
+      expect(caughtError).toBeInstanceOf(Error);
+      const message = (caughtError as Error).message;
+      expect(message).toMatch(pattern);
+      expect(message).not.toContain(secretToken);
+
+      const mock = createChromeStorageMock({
+        [LOCAL_BACKEND_CONFIG_STORAGE_KEY]: record,
+      });
+      await expect(getLocalBackendConfig()).rejects.toThrow(pattern);
+      await expect(saveLocalBackendConfig({ enableLocalTools: true })).rejects.toThrow(pattern);
+      expect(mock.setSpy).not.toHaveBeenCalled();
+      expect(mock.store[LOCAL_BACKEND_CONFIG_STORAGE_KEY]).toEqual(record);
+    }
+  });
+
+  it('serializes concurrent saveLocalBackendConfig patches without lost updates or queue poisoning', async () => {
+    const mock = createChromeStorageMock({
+      [LOCAL_BACKEND_CONFIG_STORAGE_KEY]: {
+        schemaVersion: 1,
+        baseUrl: 'http://127.0.0.1:3456',
+        pairingToken: 'tok-initial',
+        model: 'gemini-helium',
+        thinkingLevel: 'medium',
+        enableLocalTools: true,
+      },
+    });
+    mock.setNextReadDelayMs(15);
+
+    const p1 = saveLocalBackendConfig({ model: 'gemini-4-carbon' });
+    const p2 = saveLocalBackendConfig({ thinkingLevel: 'low', enableLocalTools: false });
+
+    const [r1, r2] = await Promise.all([p1, p2]);
+    expect(r1.model).toBe('gemini-4-carbon');
+    expect(r2.model).toBe('gemini-4-carbon');
+    expect(r2.thinkingLevel).toBe('low');
+    expect(r2.enableLocalTools).toBe(false);
+
+    mock.setSpy.mockRejectedValueOnce(new Error('storage write error'));
+    await expect(saveLocalBackendConfig({ model: 'gemini-4-neon' })).rejects.toThrow('storage write error');
+    await expect(saveLocalBackendConfig({ thinkingLevel: 'high' })).resolves.toMatchObject({
+      model: 'gemini-4-carbon',
+      thinkingLevel: 'high',
+      enableLocalTools: false,
+    });
+  });
+
+  it('rejects malformed SAVE_LOCAL_BACKEND_CONFIG payloads at the runtime handler boundary', async () => {
+    const mock = createChromeStorageMock({
+      [LOCAL_BACKEND_CONFIG_STORAGE_KEY]: {
+        schemaVersion: 1,
+        baseUrl: 'http://127.0.0.1:3456',
+        pairingToken: 'tok-1',
+        model: 'gemini-helium',
+        thinkingLevel: 'medium',
+        enableLocalTools: true,
+      },
+    });
+    const handlers = createLocalBackendRuntimeHandlers({
+      composeAiStudioContext: vi.fn(async () => ''),
+      executeExtensionToolCall: vi.fn(),
+      refreshToolDescriptors: vi.fn(async () => {}),
+      broadcastToolDescriptorsUpdate: vi.fn(async () => {}),
+      broadcastLocalBackendStatusUpdate: vi.fn(async () => {}),
+      broadcastChatAuthStatus: vi.fn(async () => {}),
+      approvePendingChatTools: vi.fn(async () => ({ ok: true as const })),
+      abortActiveChatTurn: vi.fn(async () => {}),
+    });
+    const saveHandler = handlers.find((handler) => handler.type === 'SAVE_LOCAL_BACKEND_CONFIG');
+    expect(saveHandler).toBeDefined();
+    const context = {
+      runtimeId: 'test-runtime',
+      surface: 'extension_context' as const,
+      senderUrl: 'chrome-extension://test/sidepanel.html',
+      senderOrigin: 'chrome-extension://test',
+      documentSessionId: 'doc-1',
+    };
+    await expect(saveHandler!.handle(
+      { type: 'SAVE_LOCAL_BACKEND_CONFIG', payload: null },
+      context,
+    )).rejects.toThrow('plain object');
+    await expect(saveHandler!.handle(
+      { type: 'SAVE_LOCAL_BACKEND_CONFIG', payload: { model: 'gemini-unknown-model' } },
+      context,
+    )).rejects.toThrow('model is not supported');
+    await expect(saveHandler!.handle(
+      { type: 'SAVE_LOCAL_BACKEND_CONFIG', payload: { schemaVersion: 2 } },
+      context,
+    )).rejects.toThrow('schemaVersion is not supported');
+    expect(mock.setSpy).not.toHaveBeenCalled();
+  });
+});
+
 
