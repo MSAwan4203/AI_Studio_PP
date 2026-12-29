@@ -59,7 +59,8 @@ export function parseArgs(argv) {
   for (let index = 0; index < tokens.length; index += 1) {
     const token = tokens[index];
     if (token === '--extension-id' && tokens[index + 1]) args.extensionId = tokens[++index];
-    else if (token === '--browser' && tokens[index + 1]) args.browser = tokens[++index].toLowerCase();
+    else if (token === '--browser' && tokens[index + 1])
+      args.browser = tokens[++index].toLowerCase();
     else if (token === '--skip-officecli') args.skipOfficecli = true;
     else if (token === '--force-officecli') args.forceOfficecli = true;
     else if (token === '--log-file') {
@@ -114,7 +115,9 @@ function writeWindowsRegistry(browser, manifestPath) {
   const registryKey = getRegistryKey(browser);
   if (!registryKey) return;
   try {
-    execFileSync('reg', ['add', registryKey, '/ve', '/t', 'REG_SZ', '/d', manifestPath, '/f'], { stdio: 'pipe' });
+    execFileSync('reg', ['add', registryKey, '/ve', '/t', 'REG_SZ', '/d', manifestPath, '/f'], {
+      stdio: 'pipe',
+    });
     console.log(`Registry: ${registryKey}`);
   } catch {
     console.error('Warning: Failed to write registry key. You may need to run as Administrator.');
@@ -173,7 +176,9 @@ function status(args) {
   const manifest = readManifest(manifestPath);
   const officeCli = findCompatibleOfficeCli();
   const missingRuntimeFiles = getMissingHostRuntimeFiles(installDir);
-  const isReady = Boolean(manifest && missingRuntimeFiles.length === 0 && existsSync(manifest.path ?? wrapperPath));
+  const isReady = Boolean(
+    manifest && missingRuntimeFiles.length === 0 && existsSync(manifest.path ?? wrapperPath),
+  );
   const logFile = detectLogFile(wrapperPath);
 
   console.log('DeepSeek++ Shell Native Host status');
@@ -181,20 +186,26 @@ function status(args) {
   console.log(`Host name:    ${HOST_NAME}`);
   console.log(`Install dir:  ${installDir}`);
   console.log(`Host script:  ${existsSync(hostPath) ? 'found' : 'missing'} (${hostPath})`);
-  console.log(`Runtime:      ${missingRuntimeFiles.length === 0 ? 'complete' : `incomplete (${missingRuntimeFiles.join(', ')})`}`);
+  console.log(
+    `Runtime:      ${missingRuntimeFiles.length === 0 ? 'complete' : `incomplete (${missingRuntimeFiles.join(', ')})`}`,
+  );
   console.log(`Wrapper:      ${existsSync(wrapperPath) ? 'found' : 'missing'} (${wrapperPath})`);
   console.log(`Manifest:     ${manifest ? 'found' : 'missing'} (${manifestPath})`);
   if (manifest) {
     console.log(`Target path:  ${manifest.path}`);
-    if (manifest.allowed_origins) console.log(`Origins:      ${manifest.allowed_origins.join(', ')}`);
-    if (manifest.allowed_extensions) console.log(`Extensions:   ${manifest.allowed_extensions.join(', ')}`);
+    if (manifest.allowed_origins)
+      console.log(`Origins:      ${manifest.allowed_origins.join(', ')}`);
+    if (manifest.allowed_extensions)
+      console.log(`Extensions:   ${manifest.allowed_extensions.join(', ')}`);
   }
   console.log(`Log file:     ${logFile || 'disabled'}`);
   if (platform() === 'win32') {
     const registryKey = getRegistryKey(args.browser);
     if (registryKey) console.log(`Registry:     ${registryKey}`);
   }
-  console.log(`OfficeCLI:    ${officeCli ? `compatible (${officeCli})` : 'missing or incompatible'}`);
+  console.log(
+    `OfficeCLI:    ${officeCli ? `compatible (${officeCli})` : 'missing or incompatible'}`,
+  );
   if (!isReady) process.exitCode = 1;
 }
 
@@ -203,12 +214,14 @@ function uninstall(args) {
   rmSync(manifestPath, { force: true });
   if (platform() === 'win32') removeWindowsRegistry(args.browser);
   const remainingBrowsers = SUPPORTED_BROWSER_NAMES.filter(
-    browser => browser !== args.browser && existsSync(getManifestPath(browser)),
+    (browser) => browser !== args.browser && existsSync(getManifestPath(browser)),
   );
   if (remainingBrowsers.length === 0) {
     rmSync(getHostInstallDir(), { recursive: true, force: true });
   } else {
-    console.log(`Kept shared host runtime directory because manifests remain for: ${remainingBrowsers.join(', ')}`);
+    console.log(
+      `Kept shared host runtime directory because manifests remain for: ${remainingBrowsers.join(', ')}`,
+    );
   }
   console.log(`Removed Shell Native Host for ${args.browser}.`);
   console.log('OfficeCLI was left in place because it may be shared by other tools.');
@@ -226,7 +239,7 @@ export async function main(argv = process.argv.slice(2)) {
 
 const isDirect = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isDirect) {
-  main().catch(error => {
+  main().catch((error) => {
     console.error(`\nInstall failed: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   });

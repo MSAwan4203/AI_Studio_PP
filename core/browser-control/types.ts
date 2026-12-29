@@ -25,7 +25,7 @@ export const BROWSER_CONTROL_TOOL_NAMES = [
   'browser_evaluate_script',
 ] as const;
 
-export type BrowserControlToolName = typeof BROWSER_CONTROL_TOOL_NAMES[number];
+export type BrowserControlToolName = (typeof BROWSER_CONTROL_TOOL_NAMES)[number];
 
 export const BROWSER_CONTROL_TOOL_SET = new Set<string>(BROWSER_CONTROL_TOOL_NAMES);
 

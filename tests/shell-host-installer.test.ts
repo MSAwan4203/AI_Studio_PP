@@ -90,7 +90,7 @@ describe('installer createWrapper + detectLogFile round-trip', () => {
     tempRoots.push(dir);
     const hostPath = join(dir, 'shell-mcp-host.mjs');
     writeFileSync(hostPath, '', 'utf8');
-    const logFile = '/tmp/o\'reilly/dpp-host.log';
+    const logFile = "/tmp/o'reilly/dpp-host.log";
 
     const wrapperPath = createWrapper(hostPath, logFile);
     expect(detectLogFile(wrapperPath)).toBe(logFile);
@@ -150,8 +150,9 @@ describe('installer createWrapper + detectLogFile round-trip', () => {
     const hostPath = join(dir, 'shell-mcp-host.mjs');
     writeFileSync(hostPath, '', 'utf8');
 
-    expect(() => createWrapper(hostPath, '/tmp/host.log\nmalicious-command'))
-      .toThrow('--log-file must be a single filesystem path without control characters.');
+    expect(() => createWrapper(hostPath, '/tmp/host.log\nmalicious-command')).toThrow(
+      '--log-file must be a single filesystem path without control characters.',
+    );
   });
 });
 
@@ -205,7 +206,14 @@ describe('installer multi-browser runtime and log config preservation', () => {
     const home = createIsolatedHome();
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    await main(['install', '--browser', 'chrome', '--extension-id', 'chrome-ext-id', '--skip-officecli']);
+    await main([
+      'install',
+      '--browser',
+      'chrome',
+      '--extension-id',
+      'chrome-ext-id',
+      '--skip-officecli',
+    ]);
     await main(['install', '--browser', 'firefox', '--skip-officecli']);
 
     const chromeLocations = getLocationsForHome(home, 'chrome');
@@ -262,7 +270,15 @@ describe('installer multi-browser runtime and log config preservation', () => {
     expect(logSpy.mock.calls.flat().join('\n')).toContain(`Log file:    ${configuredLogFile}`);
 
     logSpy.mockClear();
-    await main(['install', '--browser', 'edge', '--extension-id', 'edge-ext-id', '--no-log-file', '--skip-officecli']);
+    await main([
+      'install',
+      '--browser',
+      'edge',
+      '--extension-id',
+      'edge-ext-id',
+      '--no-log-file',
+      '--skip-officecli',
+    ]);
 
     expect(detectLogFile(wrapperPath)).toBeNull();
     expect(readFileSync(wrapperPath, 'utf8')).not.toContain('DPP_LOG_FILE');
@@ -274,14 +290,22 @@ describe('installer multi-browser runtime and log config preservation', () => {
     const home = createIsolatedHome();
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    await main(['install', '--browser', 'chrome', '--extension-id', 'chrome-ext-id', '--skip-officecli']);
+    await main([
+      'install',
+      '--browser',
+      'chrome',
+      '--extension-id',
+      'chrome-ext-id',
+      '--skip-officecli',
+    ]);
     const { hostInstallDir } = getLocationsForHome(home, 'chrome');
     const wrapperPath = getWrapperPath(hostInstallDir);
     const metaPath = join(hostInstallDir, 'shell-mcp-host.log-meta');
     writeFileSync(metaPath, '{corrupt', 'utf8');
 
-    await expect(main(['install', '--browser', 'firefox', '--skip-officecli']))
-      .rejects.toThrow('Invalid Shell Host log metadata');
+    await expect(main(['install', '--browser', 'firefox', '--skip-officecli'])).rejects.toThrow(
+      'Invalid Shell Host log metadata',
+    );
 
     await main(['install', '--browser', 'firefox', '--no-log-file', '--skip-officecli']);
     expect(detectLogFile(wrapperPath)).toBeNull();

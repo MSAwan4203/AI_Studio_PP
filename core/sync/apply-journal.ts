@@ -24,8 +24,9 @@ const journal = syncRecoveryDb.table(SYNC_RECOVERY_JOURNAL_TABLE_NAME);
 
 export const indexedDbSyncLocalApplyJournal: SyncLocalApplyJournalPort = {
   async readCurrent() {
-    return await journal.get(SYNC_RECOVERY_JOURNAL_ID) as SyncRecoveryJournalRow | undefined
-      ?? null;
+    return (
+      ((await journal.get(SYNC_RECOVERY_JOURNAL_ID)) as SyncRecoveryJournalRow | undefined) ?? null
+    );
   },
 
   async writeCurrent(record: SyncLocalApplyJournalV1) {
