@@ -4,10 +4,7 @@ import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { buildHealthPayload, handleAuthenticatedApiRoute, sendJson } from './api-routes';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
-import {
-  CONSOLE_LOCALE_STORAGE_KEY,
-  serializeConsoleDictionariesForScript,
-} from './console-i18n';
+import { CONSOLE_LOCALE_STORAGE_KEY, serializeConsoleDictionariesForScript } from './console-i18n';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
 import { isMainModuleUrl } from './server';

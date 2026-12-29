@@ -18,7 +18,10 @@ import {
 } from '../packages/local-backend/src/console-i18n';
 import { LocalMcpManager, MCP_READONLY_PRESETS } from '../packages/local-backend/src/mcp-manager';
 import { renderDashboardHtml } from '../packages/local-backend/src/preview-server';
-import { LOCAL_SHELL_TOOLS, type LocalToolDefinition } from '../packages/local-backend/src/shell-service';
+import {
+  LOCAL_SHELL_TOOLS,
+  type LocalToolDefinition,
+} from '../packages/local-backend/src/shell-service';
 
 function extractPlaceholders(text: string): string[] {
   return Array.from(text.matchAll(/\{([a-zA-Z0-9_]+)\}/g), (m) => m[1]!).sort();
@@ -40,10 +43,9 @@ describe('console-i18n dictionaries and helpers', () => {
         expect(enVal.trim().length, `en key "${key}" should be non-empty`).toBeGreaterThan(0);
       }
       expect(zhVal.trim().length, `zh-CN key "${key}" should be non-empty`).toBeGreaterThan(0);
-      expect(
-        extractPlaceholders(zhVal),
-        `placeholder mismatch for key "${key}"`,
-      ).toEqual(extractPlaceholders(enVal));
+      expect(extractPlaceholders(zhVal), `placeholder mismatch for key "${key}"`).toEqual(
+        extractPlaceholders(enVal),
+      );
     }
   });
 
@@ -73,7 +75,9 @@ describe('console-i18n dictionaries and helpers', () => {
     // Unknown locale falls back to English
     expect(translateConsole('fr' as ConsoleLocale, 'topbar.refreshStatus')).toBe('Refresh Status');
     // Missing interpolation parameter preserves placeholder token
-    expect(translateConsole('en', 'overview.kpi.toolsMeta', {})).toBe('{count} MCP server(s) attached');
+    expect(translateConsole('en', 'overview.kpi.toolsMeta', {})).toBe(
+      '{count} MCP server(s) attached',
+    );
   });
 
   it('localizes MCP_READONLY_PRESETS while preserving machine-readable identifiers', () => {

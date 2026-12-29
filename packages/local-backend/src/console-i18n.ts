@@ -27,7 +27,8 @@ export const CONSOLE_EN_MESSAGES = {
 
   // View 1: Overview
   'overview.title': 'Local Backend & Extension Workspace',
-  'overview.desc': 'Open Google AI Studio, pick any model, and start chatting. AI Studio++ automatically syncs your memories, skills, and read-only MCPs (GitHub, Sentry, Cloudflare, or custom) without requiring a Gemini API key.',
+  'overview.desc':
+    'Open Google AI Studio, pick any model, and start chatting. AI Studio++ automatically syncs your memories, skills, and read-only MCPs (GitHub, Sentry, Cloudflare, or custom) without requiring a Gemini API key.',
   'overview.kpi.backendLabel': 'Local Backend',
   'overview.kpi.backendChecking': 'Checking...',
   'overview.kpi.backendWaiting': 'Waiting for health check',
@@ -52,11 +53,14 @@ export const CONSOLE_EN_MESSAGES = {
   'overview.quickstart.title': 'Quick Start Guide',
   'overview.quickstart.copyBtn': 'Copy Commands',
   'overview.quickstart.step1Title': 'Start the local backend on your computer',
-  'overview.quickstart.step1Desc': 'Leave GEMINI_API_KEY blank in .env for 100% keyless mode on aistudio.google.com, or add a key to also enable Side Panel chat.',
+  'overview.quickstart.step1Desc':
+    'Leave GEMINI_API_KEY blank in .env for 100% keyless mode on aistudio.google.com, or add a key to also enable Side Panel chat.',
   'overview.quickstart.step2Title': 'Load the unpacked extension in Chrome or Edge',
-  'overview.quickstart.step2Desc': 'Open chrome://extensions, enable Developer Mode, click Load unpacked, and select dist/chrome-mv3.',
+  'overview.quickstart.step2Desc':
+    'Open chrome://extensions, enable Developer Mode, click Load unpacked, and select dist/chrome-mv3.',
   'overview.quickstart.step3Title': 'Pair once, then just open AI Studio & chat',
-  'overview.quickstart.step3Desc': 'Paste your terminal pairing token once under Settings → Local Backend. After that, open aistudio.google.com, choose any model, and start chatting — context sync, read-only MCPs, auto-memory, and reusable skills run automatically.',
+  'overview.quickstart.step3Desc':
+    'Paste your terminal pairing token once under Settings → Local Backend. After that, open aistudio.google.com, choose any model, and start chatting — context sync, read-only MCPs, auto-memory, and reusable skills run automatically.',
 
   'overview.manifest.title': 'Extension Manifest Verification',
   'overview.manifest.loading': 'Loading manifest details...',
@@ -69,26 +73,33 @@ export const CONSOLE_EN_MESSAGES = {
 
   // View 2: Keyless Auto-Loop
   'autoloop.title': 'Zero-Click Auto-Loop, Memories & Skills',
-  'autoloop.desc': 'Automatically active on every Google AI Studio chat for any model you select — zero API key required.',
+  'autoloop.desc':
+    'Automatically active on every Google AI Studio chat for any model you select — zero API key required.',
   'autoloop.auto.title': 'What Happens Automatically',
   'autoloop.auto.step1Title': 'Auto-Synced System Instructions',
-  'autoloop.auto.step1Desc': 'Whenever you open a new chat on aistudio.google.com, AI Studio++ automatically populates System Instructions with your Memories, Active Preset, Skills, and local/MCP tool list (skipping if you typed your own custom instructions).',
+  'autoloop.auto.step1Desc':
+    'Whenever you open a new chat on aistudio.google.com, AI Studio++ automatically populates System Instructions with your Memories, Active Preset, Skills, and local/MCP tool list (skipping if you typed your own custom instructions).',
   'autoloop.auto.step2Title': 'Hands-Free Read-Only Tools & MCPs',
-  'autoloop.auto.step2Desc': 'Read-only workspace tools and Strict Read-Only MCP servers (GitHub, Sentry, Cloudflare, custom) execute automatically and return results to AI Studio (up to 8 steps). File writes, shell commands, and write-capable MCPs pause for your explicit click on Approve & Send Back.',
+  'autoloop.auto.step2Desc':
+    'Read-only workspace tools and Strict Read-Only MCP servers (GitHub, Sentry, Cloudflare, custom) execute automatically and return results to AI Studio (up to 8 steps). File writes, shell commands, and write-capable MCPs pause for your explicit click on Approve & Send Back.',
   'autoloop.auto.step3Title': 'Auto-Saved Memories & Reusable Skills',
-  'autoloop.auto.step3Desc': 'As you chat, the model saves durable preferences and project facts via memory_save and creates reusable slash-command skills via skill_draft_create whenever you ask or establish a repeatable workflow — saved straight to your Side Panel library.',
+  'autoloop.auto.step3Desc':
+    'As you chat, the model saves durable preferences and project facts via memory_save and creates reusable slash-command skills via skill_draft_create whenever you ask or establish a repeatable workflow — saved straight to your Side Panel library.',
   'autoloop.runner.title': 'Test Keyless Tool Runner Live',
-  'autoloop.runner.desc': 'Run a real read-only local workspace tool right now (zero Gemini API key required) and preview the exact XML block returned to Google AI Studio.',
+  'autoloop.runner.desc':
+    'Run a real read-only local workspace tool right now (zero Gemini API key required) and preview the exact XML block returned to Google AI Studio.',
   'autoloop.runner.pathPlaceholder': 'Relative path inside workspace (e.g. . or packages)',
   'autoloop.runner.runBtn': 'Run Workspace List',
-  'autoloop.runner.initialOutput': 'Click "Run Workspace List" to test keyless local tool execution.',
+  'autoloop.runner.initialOutput':
+    'Click "Run Workspace List" to test keyless local tool execution.',
   'autoloop.runner.running': 'Running local_workspace_list...',
   'autoloop.runner.failed': 'Error: {error}',
   'autoloop.runner.defaultError': 'Tool execution failed',
 
   // View 3: Workspace Tools
   'tools.title': 'Workspace & MCP Tools',
-  'tools.desc': 'All local file, shell, and MCP tools currently exposed to Google AI Studio and the extension side panel.',
+  'tools.desc':
+    'All local file, shell, and MCP tools currently exposed to Google AI Studio and the extension side panel.',
   'tools.filterAriaLabel': 'Filter tools by approval policy',
   'tools.filter.all': 'All',
   'tools.filter.readonly': 'Read-Only',
@@ -109,7 +120,8 @@ export const CONSOLE_EN_MESSAGES = {
   'tools.runner.closeBtn': 'Close',
   'tools.runner.argsLabel': 'JSON Arguments',
   'tools.runner.executeBtn': 'Execute Tool',
-  'tools.runner.policyApproval': 'Mutating or shell action — clicking Execute Tool provides explicit approval.',
+  'tools.runner.policyApproval':
+    'Mutating or shell action — clicking Execute Tool provides explicit approval.',
   'tools.runner.policyReadonly': 'Read-only workspace action confined to the workspace root.',
   'tools.runner.invalidJson': 'Invalid JSON arguments: {error}',
   'tools.runner.executing': 'Executing {name}...',
@@ -119,7 +131,8 @@ export const CONSOLE_EN_MESSAGES = {
 
   // View 4: MCP Servers
   'mcp.title': 'Read-Only & Custom MCP Servers',
-  'mcp.desc': 'Connect GitHub, Sentry, Cloudflare, or any custom HTTP/stdio MCP server. Strict Read-Only Mode blocks all mutating or destructive tools and lets safe read-only queries run automatically.',
+  'mcp.desc':
+    'Connect GitHub, Sentry, Cloudflare, or any custom HTTP/stdio MCP server. Strict Read-Only Mode blocks all mutating or destructive tools and lets safe read-only queries run automatically.',
   'mcp.registered.title': 'Registered Servers',
   'mcp.registered.countInitial': '0 servers',
   'mcp.registered.count': '{count} server(s)',
@@ -127,7 +140,8 @@ export const CONSOLE_EN_MESSAGES = {
   'mcp.registered.colMode': 'Mode & Transport',
   'mcp.registered.colStatus': 'Status',
   'mcp.registered.colActions': 'Actions',
-  'mcp.registered.empty': 'No MCP servers registered yet. Pick a Read-Only preset (GitHub, Sentry, Cloudflare) or add a custom MCP server on the right.',
+  'mcp.registered.empty':
+    'No MCP servers registered yet. Pick a Read-Only preset (GitHub, Sentry, Cloudflare) or add a custom MCP server on the right.',
   'mcp.registered.modeReadonly': 'Strict Read-Only',
   'mcp.registered.modeApproval': 'Approval-Gated',
   'mcp.registered.authHeaderHint': ' · auth header',
@@ -153,24 +167,29 @@ export const CONSOLE_EN_MESSAGES = {
   'mcp.form.authPlaceholder': 'Bearer ghp_... (or raw token)',
   'mcp.form.envLabel': 'Environment Variables (optional, one KEY=VALUE per line)',
   'mcp.form.readonlyTitle': 'Strict Read-Only Mode (Recommended)',
-  'mcp.form.readonlyDesc': 'Fail-closed filter blocks write, edit, create, delete, merge, and deploy tools. Allowed read-only tools execute automatically in AI Studio Auto-Loop.',
+  'mcp.form.readonlyDesc':
+    'Fail-closed filter blocks write, edit, create, delete, merge, and deploy tools. Allowed read-only tools execute automatically in AI Studio Auto-Loop.',
   'mcp.form.submitBtn': 'Register Server',
 
   // View 5: Google Drive Sync
   'gdrive.title': 'Google Drive Auto-Sync',
-  'gdrive.desc': 'Automatically back up your AI Studio++ workspace and Read-Only MCP server catalog in a private Google Drive app folder. Secrets and API tokens are stripped locally and never uploaded.',
+  'gdrive.desc':
+    'Automatically back up your AI Studio++ workspace and Read-Only MCP server catalog in a private Google Drive app folder. Secrets and API tokens are stripped locally and never uploaded.',
   'gdrive.signedOut.title': 'Connect Google Drive',
   'gdrive.signedOut.badge': 'Private App Data Folder',
-  'gdrive.signedOut.intro': 'Sign in with Google to enable automatic cloud backup in your private Google Drive app folder. AI Studio++ only accesses its own hidden app data folder and cannot read, modify, or delete any of your personal Google Drive files.',
+  'gdrive.signedOut.intro':
+    'Sign in with Google to enable automatic cloud backup in your private Google Drive app folder. AI Studio++ only accesses its own hidden app data folder and cannot read, modify, or delete any of your personal Google Drive files.',
   'gdrive.signedOut.signInBtn': 'Sign in with Google',
-  'gdrive.signedOut.sidepanelNote': 'For extension Memories, Skills, Presets & Projects auto-sync, you can also enable Auto-Sync in the Chrome Side Panel under Settings → Data.',
+  'gdrive.signedOut.sidepanelNote':
+    'For extension Memories, Skills, Presets & Projects auto-sync, you can also enable Auto-Sync in the Chrome Side Panel under Settings → Data.',
   'gdrive.signedIn.title': 'Connected Google Drive Account',
   'gdrive.signedIn.signOutBtn': 'Sign Out',
   'gdrive.signedIn.defaultUser': 'Signed in',
   'gdrive.signedIn.fallbackAccount': 'Google Account',
   'gdrive.signedIn.connectedBadge': 'Google Drive Connected',
   'gdrive.signedIn.autoSyncTitle': 'Auto-Sync on Workspace Changes',
-  'gdrive.signedIn.autoSyncDesc': 'Automatically uploads secret-redacted MCP server configurations to Google Drive whenever you add or remove servers and every 15 minutes while open.',
+  'gdrive.signedIn.autoSyncDesc':
+    'Automatically uploads secret-redacted MCP server configurations to Google Drive whenever you add or remove servers and every 15 minutes while open.',
   'gdrive.signedIn.syncNowBtn': 'Sync Now to Drive',
   'gdrive.signedIn.restoreBtn': 'Restore from Drive',
   'gdrive.signedIn.refreshBtn': 'Refresh',
@@ -178,7 +197,8 @@ export const CONSOLE_EN_MESSAGES = {
   'gdrive.remote.title': 'Remote Backup Status',
   'gdrive.remote.checking': 'Checking Google Drive app folder...',
   'gdrive.remote.fetching': 'Fetching live Google Drive app folder status...',
-  'gdrive.remote.empty': 'No AI Studio++ backup exists in your Google Drive app folder yet. Click "Sync Now to Drive" to create your first backup.',
+  'gdrive.remote.empty':
+    'No AI Studio++ backup exists in your Google Drive app folder yet. Click "Sync Now to Drive" to create your first backup.',
   'gdrive.remote.fileLabel': 'Backup File',
   'gdrive.remote.updatedLabel': 'Last Updated',
   'gdrive.remote.sizeLabel': 'Size',
@@ -187,7 +207,8 @@ export const CONSOLE_EN_MESSAGES = {
   'gdrive.nav.on': 'On',
   'gdrive.nav.auto': 'Auto',
   'gdrive.err.sessionExpired': 'Google Drive session expired. Please sign in again.',
-  'gdrive.err.sessionExpiredNotice': 'Your Google Drive session expired. Sign in with Google again to resume auto-sync.',
+  'gdrive.err.sessionExpiredNotice':
+    'Your Google Drive session expired. Sign in with Google again to resume auto-sync.',
   'gdrive.err.sessionExpired401': 'Google Drive session expired (401).',
   'gdrive.err.queryFailed': 'Drive query failed (HTTP {status})',
   'gdrive.err.unableToRead': 'Unable to read Google Drive status: {error}',
@@ -197,7 +218,8 @@ export const CONSOLE_EN_MESSAGES = {
   'gdrive.err.autoSyncFailed': 'Auto-sync failed ({reason}): {error}',
   'gdrive.err.notConfigured': 'Google Drive sign-in is not configured for this workspace yet.',
   'gdrive.err.noAccessToken': 'Could not obtain Google Drive access token.',
-  'gdrive.err.signInBlocked': 'Sign-in was cancelled or blocked. Allow pop-ups and try again. ({error})',
+  'gdrive.err.signInBlocked':
+    'Sign-in was cancelled or blocked. Allow pop-ups and try again. ({error})',
   'gdrive.err.syncFailed': 'Sync failed: {error}',
   'gdrive.err.downloadFailed': 'Download failed (HTTP {status})',
   'gdrive.err.restoreFailed': 'Restore failed: {error}',
@@ -210,31 +232,39 @@ export const CONSOLE_EN_MESSAGES = {
   'gdrive.status.restoredCount': 'Restored {count} MCP server(s) from Google Drive.',
   'gdrive.status.deleted': 'Deleted backup from Google Drive.',
   'gdrive.confirm.syncTitle': 'Sync to Google Drive',
-  'gdrive.confirm.syncOverwrite': 'Overwrite your existing Google Drive backup "{filename}" with your current local MCP server catalog? (Auth tokens and secrets are stripped locally and never uploaded.)',
-  'gdrive.confirm.syncCreate': 'Create a private Google Drive app-folder backup "{filename}" with your current local MCP server catalog? (Auth tokens and secrets are stripped locally.)',
+  'gdrive.confirm.syncOverwrite':
+    'Overwrite your existing Google Drive backup "{filename}" with your current local MCP server catalog? (Auth tokens and secrets are stripped locally and never uploaded.)',
+  'gdrive.confirm.syncCreate':
+    'Create a private Google Drive app-folder backup "{filename}" with your current local MCP server catalog? (Auth tokens and secrets are stripped locally.)',
   'gdrive.confirm.syncBtn': 'Sync Now',
   'gdrive.confirm.restoreTitle': 'Restore from Google Drive',
-  'gdrive.confirm.restoreBody': 'Restore {count} MCP server configuration(s) from "{filename}" into your local backend?',
+  'gdrive.confirm.restoreBody':
+    'Restore {count} MCP server configuration(s) from "{filename}" into your local backend?',
   'gdrive.confirm.restoreBtn': 'Restore Backup',
   'gdrive.confirm.deleteTitle': 'Delete Google Drive Backup',
-  'gdrive.confirm.deleteBody': 'Permanently delete "{filename}" from your Google Drive app folder? This action cannot be undone.',
+  'gdrive.confirm.deleteBody':
+    'Permanently delete "{filename}" from your Google Drive app folder? This action cannot be undone.',
   'gdrive.confirm.deleteBtn': 'Delete Backup',
 
   // View 6: Gemini Playground
   'playground.title': 'Local Gemini Playground',
-  'playground.desc': 'Optional API mode for testing streaming Gemini responses and native function calling through your local backend.',
+  'playground.desc':
+    'Optional API mode for testing streaming Gemini responses and native function calling through your local backend.',
   'playground.modelAriaLabel': 'Gemini model',
   'playground.thinkingAriaLabel': 'Thinking level',
   'playground.thinking.low': 'Thinking: Low',
   'playground.thinking.medium': 'Thinking: Medium',
   'playground.thinking.high': 'Thinking: High',
-  'playground.keyNotice': 'GEMINI_API_KEY is not set. Keyless Mode on aistudio.google.com still works without a key — add GEMINI_API_KEY to .env only if you want to chat here or in the Side Panel.',
-  'playground.promptPlaceholder': 'Ask Gemini to inspect files in the workspace or answer a question...',
+  'playground.keyNotice':
+    'GEMINI_API_KEY is not set. Keyless Mode on aistudio.google.com still works without a key — add GEMINI_API_KEY to .env only if you want to chat here or in the Side Panel.',
+  'playground.promptPlaceholder':
+    'Ask Gemini to inspect files in the workspace or answer a question...',
   'playground.toolsToggle': 'Enable local workspace & MCP tools',
   'playground.clearBtn': 'Clear',
   'playground.stopBtn': 'Stop',
   'playground.sendBtn': 'Send Message',
-  'playground.empty': 'No messages yet. Ask Gemini a question or ask it to inspect workspace files.',
+  'playground.empty':
+    'No messages yet. Ask Gemini a question or ask it to inspect workspace files.',
   'playground.role.user': 'You',
   'playground.role.assistant': 'Gemini',
   'playground.thinking': 'Thinking...',
@@ -270,31 +300,45 @@ export const CONSOLE_EN_MESSAGES = {
 
   // MCP Read-Only Presets (packages/local-backend/src/mcp-manager.ts)
   'preset.github-readonly.label': 'GitHub (Read-Only)',
-  'preset.github-readonly.description': 'Inspect repos, PRs, issues, code search, and commits. All write/merge/push tools are blocked.',
+  'preset.github-readonly.description':
+    'Inspect repos, PRs, issues, code search, and commits. All write/merge/push tools are blocked.',
   'preset.github-readonly.headerPlaceholder': 'Authorization: Bearer ghp_your_readonly_token',
   'preset.sentry-readonly.label': 'Sentry (Read-Only)',
-  'preset.sentry-readonly.description': 'Query Sentry issues, stack traces, events, and projects. All resolve/mutate tools are blocked.',
+  'preset.sentry-readonly.description':
+    'Query Sentry issues, stack traces, events, and projects. All resolve/mutate tools are blocked.',
   'preset.sentry-readonly.headerPlaceholder': 'Authorization: Bearer sntrys_your_readonly_token',
   'preset.cloudflare-readonly.label': 'Cloudflare (Read-Only)',
-  'preset.cloudflare-readonly.description': 'Search Cloudflare docs or attach Cloudflare Observability / Workers MCP strictly read-only.',
-  'preset.cloudflare-readonly.headerPlaceholder': 'Authorization: Bearer cf_readonly_token (optional for docs)',
+  'preset.cloudflare-readonly.description':
+    'Search Cloudflare docs or attach Cloudflare Observability / Workers MCP strictly read-only.',
+  'preset.cloudflare-readonly.headerPlaceholder':
+    'Authorization: Bearer cf_readonly_token (optional for docs)',
   'preset.custom-readonly.label': 'Custom MCP (Read-Only)',
-  'preset.custom-readonly.description': 'Connect any custom HTTP or stdio MCP server with automatic fail-closed read-only filtering.',
+  'preset.custom-readonly.description':
+    'Connect any custom HTTP or stdio MCP server with automatic fail-closed read-only filtering.',
   'preset.custom-readonly.headerPlaceholder': 'Authorization: Bearer your_token (optional)',
 
   // Local Shell Tools (packages/local-backend/src/shell-service.ts)
-  'tool.local_workspace_list.description': 'List files and subdirectories inside the configured local workspace directory.',
-  'tool.local_workspace_list.param.dir': 'Relative path inside the workspace root (defaults to ".").',
-  'tool.local_workspace_read.description': 'Read a UTF-8 text file from inside the configured local workspace directory.',
+  'tool.local_workspace_list.description':
+    'List files and subdirectories inside the configured local workspace directory.',
+  'tool.local_workspace_list.param.dir':
+    'Relative path inside the workspace root (defaults to ".").',
+  'tool.local_workspace_read.description':
+    'Read a UTF-8 text file from inside the configured local workspace directory.',
   'tool.local_workspace_read.param.path': 'Relative file path inside the workspace root.',
-  'tool.local_workspace_write.description': 'Write UTF-8 text content to a file inside the configured local workspace directory (requires approval).',
+  'tool.local_workspace_write.description':
+    'Write UTF-8 text content to a file inside the configured local workspace directory (requires approval).',
   'tool.local_workspace_write.param.path': 'Relative file path inside the workspace root.',
   'tool.local_workspace_write.param.content': 'UTF-8 content to write to the file.',
-  'tool.local_shell_exec.description': 'Run a local command without shell interpolation inside the configured workspace directory (requires approval).',
-  'tool.local_shell_exec.param.command': 'Executable name to run (for example: git, node, npm, ls, rg, python3).',
-  'tool.local_shell_exec.param.args': 'Array of command-line arguments passed directly to the executable.',
-  'tool.local_shell_exec.param.cwd': 'Optional relative working directory inside the workspace root.',
-  'tool.local_shell_exec.param.timeoutMs': 'Optional execution timeout in milliseconds (default 30000, max 120000).',
+  'tool.local_shell_exec.description':
+    'Run a local command without shell interpolation inside the configured workspace directory (requires approval).',
+  'tool.local_shell_exec.param.command':
+    'Executable name to run (for example: git, node, npm, ls, rg, python3).',
+  'tool.local_shell_exec.param.args':
+    'Array of command-line arguments passed directly to the executable.',
+  'tool.local_shell_exec.param.cwd':
+    'Optional relative working directory inside the workspace root.',
+  'tool.local_shell_exec.param.timeoutMs':
+    'Optional execution timeout in milliseconds (default 30000, max 120000).',
 } as const;
 
 export type ConsoleMessageKey = keyof typeof CONSOLE_EN_MESSAGES;
@@ -320,7 +364,8 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
 
   // View 1: Overview
   'overview.title': '本地后端与扩展工作区',
-  'overview.desc': '打开 Google AI Studio，选择任意模型即可开始对话。AI Studio++ 会自动同步你的记忆、技能与只读 MCP（GitHub、Sentry、Cloudflare 或自定义服务），无需配置 Gemini API 密钥。',
+  'overview.desc':
+    '打开 Google AI Studio，选择任意模型即可开始对话。AI Studio++ 会自动同步你的记忆、技能与只读 MCP（GitHub、Sentry、Cloudflare 或自定义服务），无需配置 Gemini API 密钥。',
   'overview.kpi.backendLabel': '本地后端',
   'overview.kpi.backendChecking': '检测中...',
   'overview.kpi.backendWaiting': '等待健康检查',
@@ -345,11 +390,14 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
   'overview.quickstart.title': '快速上手指南',
   'overview.quickstart.copyBtn': '复制命令',
   'overview.quickstart.step1Title': '在本机启动本地后端',
-  'overview.quickstart.step1Desc': '在 .env 中将 GEMINI_API_KEY 留空即可在 aistudio.google.com 上使用纯无密钥模式，或填写密钥以同时启用侧边栏对话。',
+  'overview.quickstart.step1Desc':
+    '在 .env 中将 GEMINI_API_KEY 留空即可在 aistudio.google.com 上使用纯无密钥模式，或填写密钥以同时启用侧边栏对话。',
   'overview.quickstart.step2Title': '在 Chrome 或 Edge 中加载已解压的扩展',
-  'overview.quickstart.step2Desc': '打开 chrome://extensions，开启开发者模式，点击「加载已解压的扩展程序」，然后选择 dist/chrome-mv3 目录。',
+  'overview.quickstart.step2Desc':
+    '打开 chrome://extensions，开启开发者模式，点击「加载已解压的扩展程序」，然后选择 dist/chrome-mv3 目录。',
   'overview.quickstart.step3Title': '配对一次，即可直接打开 AI Studio 开始对话',
-  'overview.quickstart.step3Desc': '在「设置 → 本地后端」中粘贴一次终端输出的配对令牌。之后打开 aistudio.google.com 选择任意模型即可对话——上下文同步、只读 MCP、自动记忆与可复用技能都会自动运行。',
+  'overview.quickstart.step3Desc':
+    '在「设置 → 本地后端」中粘贴一次终端输出的配对令牌。之后打开 aistudio.google.com 选择任意模型即可对话——上下文同步、只读 MCP、自动记忆与可复用技能都会自动运行。',
 
   'overview.manifest.title': '扩展清单校验',
   'overview.manifest.loading': '正在加载清单信息...',
@@ -365,13 +413,17 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
   'autoloop.desc': '在 Google AI Studio 的每次对话中对任意所选模型自动生效——无需配置 API 密钥。',
   'autoloop.auto.title': '自动执行流程',
   'autoloop.auto.step1Title': '自动同步系统指令',
-  'autoloop.auto.step1Desc': '每当你在 aistudio.google.com 开启新对话时，AI Studio++ 会自动将记忆、当前预设、技能和本地/MCP 工具列表写入系统指令（若你已填写自定义指令则跳过）。',
+  'autoloop.auto.step1Desc':
+    '每当你在 aistudio.google.com 开启新对话时，AI Studio++ 会自动将记忆、当前预设、技能和本地/MCP 工具列表写入系统指令（若你已填写自定义指令则跳过）。',
   'autoloop.auto.step2Title': '免干预只读工具与 MCP',
-  'autoloop.auto.step2Desc': '只读工作区工具与严格只读 MCP 服务器（GitHub、Sentry、Cloudflare 及自定义服务）会自动执行并将结果返回给 AI Studio（最多 8 步）。文件写入、Shell 命令和具备写权限的 MCP 会暂停等待你点击「批准并回传」。',
+  'autoloop.auto.step2Desc':
+    '只读工作区工具与严格只读 MCP 服务器（GitHub、Sentry、Cloudflare 及自定义服务）会自动执行并将结果返回给 AI Studio（最多 8 步）。文件写入、Shell 命令和具备写权限的 MCP 会暂停等待你点击「批准并回传」。',
   'autoloop.auto.step3Title': '自动保存记忆与可复用技能',
-  'autoloop.auto.step3Desc': '在对话过程中，模型会通过 memory_save 自动保存长期偏好与项目事实，并在你要求或形成可重复流程时通过 skill_draft_create 创建斜杠命令技能——直接保存到侧边栏资源库。',
+  'autoloop.auto.step3Desc':
+    '在对话过程中，模型会通过 memory_save 自动保存长期偏好与项目事实，并在你要求或形成可重复流程时通过 skill_draft_create 创建斜杠命令技能——直接保存到侧边栏资源库。',
   'autoloop.runner.title': '实时测试无密钥工具运行器',
-  'autoloop.runner.desc': '立即运行真实的只读本地工作区工具（无需 Gemini API 密钥），并预览返回给 Google AI Studio 的精确 XML 块。',
+  'autoloop.runner.desc':
+    '立即运行真实的只读本地工作区工具（无需 Gemini API 密钥），并预览返回给 Google AI Studio 的精确 XML 块。',
   'autoloop.runner.pathPlaceholder': '工作区内的相对路径（例如 . 或 packages）',
   'autoloop.runner.runBtn': '运行工作区列表',
   'autoloop.runner.initialOutput': '点击「运行工作区列表」以测试无密钥本地工具执行。',
@@ -412,7 +464,8 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
 
   // View 4: MCP Servers
   'mcp.title': '只读与自定义 MCP 服务器',
-  'mcp.desc': '连接 GitHub、Sentry、Cloudflare 或任意自定义 HTTP/stdio MCP 服务器。严格只读模式会拦截所有修改或破坏性工具，并让安全的只读查询自动运行。',
+  'mcp.desc':
+    '连接 GitHub、Sentry、Cloudflare 或任意自定义 HTTP/stdio MCP 服务器。严格只读模式会拦截所有修改或破坏性工具，并让安全的只读查询自动运行。',
   'mcp.registered.title': '已注册服务器',
   'mcp.registered.countInitial': '0 个服务器',
   'mcp.registered.count': '{count} 个服务器',
@@ -420,7 +473,8 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
   'mcp.registered.colMode': '模式与传输',
   'mcp.registered.colStatus': '状态',
   'mcp.registered.colActions': '操作',
-  'mcp.registered.empty': '尚未注册任何 MCP 服务器。可在右侧选择只读预设（GitHub、Sentry、Cloudflare）或添加自定义 MCP 服务器。',
+  'mcp.registered.empty':
+    '尚未注册任何 MCP 服务器。可在右侧选择只读预设（GitHub、Sentry、Cloudflare）或添加自定义 MCP 服务器。',
   'mcp.registered.modeReadonly': '严格只读',
   'mcp.registered.modeApproval': '需审批授权',
   'mcp.registered.authHeaderHint': ' · 认证请求头',
@@ -428,7 +482,8 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
   'mcp.registered.statusConnected': '已连接',
   'mcp.registered.statusDisconnected': '未连接',
   'mcp.registered.statusSummary': '{status} · {toolCount} 个工具',
-  'mcp.registered.statusSummaryBlocked': '{status} · {toolCount} 个工具（已拦截 {blocked} 个写入工具）',
+  'mcp.registered.statusSummaryBlocked':
+    '{status} · {toolCount} 个工具（已拦截 {blocked} 个写入工具）',
   'mcp.registered.refreshBtn': '刷新',
   'mcp.registered.removeBtn': '移除',
 
@@ -446,24 +501,29 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
   'mcp.form.authPlaceholder': 'Bearer ghp_...（或原始令牌）',
   'mcp.form.envLabel': '环境变量（可选，每行一个 KEY=VALUE）',
   'mcp.form.readonlyTitle': '严格只读模式（推荐）',
-  'mcp.form.readonlyDesc': '默认拒绝策略会拦截写入、编辑、创建、删除、合并与部署类工具。允许的只读工具将在 AI Studio 自动循环中自动执行。',
+  'mcp.form.readonlyDesc':
+    '默认拒绝策略会拦截写入、编辑、创建、删除、合并与部署类工具。允许的只读工具将在 AI Studio 自动循环中自动执行。',
   'mcp.form.submitBtn': '注册服务器',
 
   // View 5: Google Drive Sync
   'gdrive.title': 'Google Drive 自动同步',
-  'gdrive.desc': '自动将 AI Studio++ 工作区与只读 MCP 服务器目录备份到私有的 Google Drive 应用文件夹中。密钥与 API 令牌会在本地剥离，绝不会上传。',
+  'gdrive.desc':
+    '自动将 AI Studio++ 工作区与只读 MCP 服务器目录备份到私有的 Google Drive 应用文件夹中。密钥与 API 令牌会在本地剥离，绝不会上传。',
   'gdrive.signedOut.title': '连接 Google Drive',
   'gdrive.signedOut.badge': '私有应用数据文件夹',
-  'gdrive.signedOut.intro': '登录 Google 账号以在私有的 Google Drive 应用文件夹中启用自动云端备份。AI Studio++ 仅访问其专属的隐藏应用数据目录，无法读取、修改或删除你的任何个人 Google Drive 文件。',
+  'gdrive.signedOut.intro':
+    '登录 Google 账号以在私有的 Google Drive 应用文件夹中启用自动云端备份。AI Studio++ 仅访问其专属的隐藏应用数据目录，无法读取、修改或删除你的任何个人 Google Drive 文件。',
   'gdrive.signedOut.signInBtn': '使用 Google 账号登录',
-  'gdrive.signedOut.sidepanelNote': '如需自动同步扩展的记忆、技能、预设与项目，也可以在 Chrome 侧边栏的「设置 → 数据」中启用自动同步。',
+  'gdrive.signedOut.sidepanelNote':
+    '如需自动同步扩展的记忆、技能、预设与项目，也可以在 Chrome 侧边栏的「设置 → 数据」中启用自动同步。',
   'gdrive.signedIn.title': '已连接的 Google Drive 账号',
   'gdrive.signedIn.signOutBtn': '退出登录',
   'gdrive.signedIn.defaultUser': '已登录',
   'gdrive.signedIn.fallbackAccount': 'Google 账号',
   'gdrive.signedIn.connectedBadge': 'Google Drive 已连接',
   'gdrive.signedIn.autoSyncTitle': '工作区变更时自动同步',
-  'gdrive.signedIn.autoSyncDesc': '每当你添加或移除 MCP 服务器时，以及控制台打开期间每隔 15 分钟，自动将已脱敏的 MCP 服务器配置上传至 Google Drive。',
+  'gdrive.signedIn.autoSyncDesc':
+    '每当你添加或移除 MCP 服务器时，以及控制台打开期间每隔 15 分钟，自动将已脱敏的 MCP 服务器配置上传至 Google Drive。',
   'gdrive.signedIn.syncNowBtn': '立即同步到 Drive',
   'gdrive.signedIn.restoreBtn': '从 Drive 恢复',
   'gdrive.signedIn.refreshBtn': '刷新',
@@ -471,7 +531,8 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
   'gdrive.remote.title': '远端备份状态',
   'gdrive.remote.checking': '正在检查 Google Drive 应用文件夹...',
   'gdrive.remote.fetching': '正在获取 Google Drive 应用文件夹实时状态...',
-  'gdrive.remote.empty': '你的 Google Drive 应用文件夹中尚未存在 AI Studio++ 备份。点击「立即同步到 Drive」以创建首个备份。',
+  'gdrive.remote.empty':
+    '你的 Google Drive 应用文件夹中尚未存在 AI Studio++ 备份。点击「立即同步到 Drive」以创建首个备份。',
   'gdrive.remote.fileLabel': '备份文件',
   'gdrive.remote.updatedLabel': '最后更新时间',
   'gdrive.remote.sizeLabel': '文件大小',
@@ -480,7 +541,8 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
   'gdrive.nav.on': '开启',
   'gdrive.nav.auto': '自动',
   'gdrive.err.sessionExpired': 'Google Drive 会话已过期，请重新登录。',
-  'gdrive.err.sessionExpiredNotice': '你的 Google Drive 会话已过期，请重新使用 Google 账号登录以恢复自动同步。',
+  'gdrive.err.sessionExpiredNotice':
+    '你的 Google Drive 会话已过期，请重新使用 Google 账号登录以恢复自动同步。',
   'gdrive.err.sessionExpired401': 'Google Drive 会话已过期 (401)。',
   'gdrive.err.queryFailed': 'Drive 查询失败（HTTP {status}）',
   'gdrive.err.unableToRead': '无法读取 Google Drive 状态：{error}',
@@ -503,14 +565,17 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
   'gdrive.status.restoredCount': '已从 Google Drive 恢复 {count} 个 MCP 服务器配置。',
   'gdrive.status.deleted': '已从 Google Drive 删除备份。',
   'gdrive.confirm.syncTitle': '同步到 Google Drive',
-  'gdrive.confirm.syncOverwrite': '确定使用当前本地 MCP 服务器目录覆盖现有的 Google Drive 备份“{filename}”吗？（认证令牌与密钥会在本地剥离，绝不会上传。）',
-  'gdrive.confirm.syncCreate': '确定在私有的 Google Drive 应用文件夹中创建备份“{filename}”以保存当前本地 MCP 服务器目录吗？（认证令牌与密钥会在本地剥离。）',
+  'gdrive.confirm.syncOverwrite':
+    '确定使用当前本地 MCP 服务器目录覆盖现有的 Google Drive 备份“{filename}”吗？（认证令牌与密钥会在本地剥离，绝不会上传。）',
+  'gdrive.confirm.syncCreate':
+    '确定在私有的 Google Drive 应用文件夹中创建备份“{filename}”以保存当前本地 MCP 服务器目录吗？（认证令牌与密钥会在本地剥离。）',
   'gdrive.confirm.syncBtn': '立即同步',
   'gdrive.confirm.restoreTitle': '从 Google Drive 恢复',
   'gdrive.confirm.restoreBody': '确定从“{filename}”恢复 {count} 个 MCP 服务器配置到本地后端吗？',
   'gdrive.confirm.restoreBtn': '恢复备份',
   'gdrive.confirm.deleteTitle': '删除 Google Drive 备份',
-  'gdrive.confirm.deleteBody': '确定从 Google Drive 应用文件夹中永久删除“{filename}”吗？此操作无法撤销。',
+  'gdrive.confirm.deleteBody':
+    '确定从 Google Drive 应用文件夹中永久删除“{filename}”吗？此操作无法撤销。',
   'gdrive.confirm.deleteBtn': '删除备份',
 
   // View 6: Gemini Playground
@@ -521,7 +586,8 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
   'playground.thinking.low': '思考深度：低',
   'playground.thinking.medium': '思考深度：中',
   'playground.thinking.high': '思考深度：高',
-  'playground.keyNotice': '未设置 GEMINI_API_KEY。aistudio.google.com 上的无密钥模式仍可正常使用——仅当你需要在此处或侧边栏直接对话时，才需在 .env 中添加 GEMINI_API_KEY。',
+  'playground.keyNotice':
+    '未设置 GEMINI_API_KEY。aistudio.google.com 上的无密钥模式仍可正常使用——仅当你需要在此处或侧边栏直接对话时，才需在 .env 中添加 GEMINI_API_KEY。',
   'playground.promptPlaceholder': '让 Gemini 检查工作区文件或回答问题...',
   'playground.toolsToggle': '启用本地工作区与 MCP 工具',
   'playground.clearBtn': '清空',
@@ -563,16 +629,21 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
 
   // MCP Read-Only Presets (packages/local-backend/src/mcp-manager.ts)
   'preset.github-readonly.label': 'GitHub（只读）',
-  'preset.github-readonly.description': '查看仓库、PR、Issue、代码搜索与提交记录。所有写入/合并/推送工具均已拦截。',
+  'preset.github-readonly.description':
+    '查看仓库、PR、Issue、代码搜索与提交记录。所有写入/合并/推送工具均已拦截。',
   'preset.github-readonly.headerPlaceholder': 'Authorization: Bearer ghp_你的只读令牌',
   'preset.sentry-readonly.label': 'Sentry（只读）',
-  'preset.sentry-readonly.description': '查询 Sentry 问题、堆栈跟踪、事件与项目。所有解决/修改类工具均已拦截。',
+  'preset.sentry-readonly.description':
+    '查询 Sentry 问题、堆栈跟踪、事件与项目。所有解决/修改类工具均已拦截。',
   'preset.sentry-readonly.headerPlaceholder': 'Authorization: Bearer sntrys_你的只读令牌',
   'preset.cloudflare-readonly.label': 'Cloudflare（只读）',
-  'preset.cloudflare-readonly.description': '搜索 Cloudflare 文档或以严格只读模式连接 Cloudflare Observability / Workers MCP。',
-  'preset.cloudflare-readonly.headerPlaceholder': 'Authorization: Bearer cf_只读令牌（文档查询可选）',
+  'preset.cloudflare-readonly.description':
+    '搜索 Cloudflare 文档或以严格只读模式连接 Cloudflare Observability / Workers MCP。',
+  'preset.cloudflare-readonly.headerPlaceholder':
+    'Authorization: Bearer cf_只读令牌（文档查询可选）',
   'preset.custom-readonly.label': '自定义 MCP（只读）',
-  'preset.custom-readonly.description': '连接任意自定义 HTTP 或 stdio MCP 服务器，并自动启用默认拒绝的只读过滤。',
+  'preset.custom-readonly.description':
+    '连接任意自定义 HTTP 或 stdio MCP 服务器，并自动启用默认拒绝的只读过滤。',
   'preset.custom-readonly.headerPlaceholder': 'Authorization: Bearer 你的令牌（可选）',
 
   // Local Shell Tools (packages/local-backend/src/shell-service.ts)
@@ -580,11 +651,14 @@ export const CONSOLE_ZH_CN_MESSAGES: Record<ConsoleMessageKey, string> = {
   'tool.local_workspace_list.param.dir': '工作区根目录内的相对路径（默认为 "."）。',
   'tool.local_workspace_read.description': '读取已配置的本地工作区目录中的 UTF-8 文本文件。',
   'tool.local_workspace_read.param.path': '工作区根目录内的相对文件路径。',
-  'tool.local_workspace_write.description': '将 UTF-8 文本内容写入已配置的本地工作区目录中的文件（需要审批）。',
+  'tool.local_workspace_write.description':
+    '将 UTF-8 文本内容写入已配置的本地工作区目录中的文件（需要审批）。',
   'tool.local_workspace_write.param.path': '工作区根目录内的相对文件路径。',
   'tool.local_workspace_write.param.content': '要写入文件的 UTF-8 文本内容。',
-  'tool.local_shell_exec.description': '在已配置的工作区目录内以无 Shell 插值方式运行本地命令（需要审批）。',
-  'tool.local_shell_exec.param.command': '要运行的可执行程序名称（例如：git、node、npm、ls、rg、python3）。',
+  'tool.local_shell_exec.description':
+    '在已配置的工作区目录内以无 Shell 插值方式运行本地命令（需要审批）。',
+  'tool.local_shell_exec.param.command':
+    '要运行的可执行程序名称（例如：git、node、npm、ls、rg、python3）。',
   'tool.local_shell_exec.param.args': '直接传递给可执行程序的命令行参数数组。',
   'tool.local_shell_exec.param.cwd': '工作区根目录内可选的相对工作目录。',
   'tool.local_shell_exec.param.timeoutMs': '可选的执行超时时间（毫秒，默认 30000，最大 120000）。',
