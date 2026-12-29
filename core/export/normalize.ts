@@ -22,7 +22,11 @@ export interface NormalizeHistoryOptions {
   includeRaw: boolean;
 }
 
-export function normalizeDeepSeekSessionSummary(raw: unknown, index: number, includeRaw: boolean): DeepSeekSessionSummary {
+export function normalizeDeepSeekSessionSummary(
+  raw: unknown,
+  index: number,
+  includeRaw: boolean,
+): DeepSeekSessionSummary {
   const value = asRecord(raw);
   const id = firstString(value.id, value.chat_session_id, value.chatSessionId);
   if (!id) {
@@ -55,18 +59,25 @@ export function normalizeDeepSeekHistory(
 
   const failures: ConversationExportFailure[] = [];
   const messages = rawMessages.map((message, index) =>
-    normalizeMessage(summary.id, message, index, options.includeRaw, failures)
+    normalizeMessage(summary.id, message, index, options.includeRaw, failures),
   );
 
   const sessionFromHistory = asRecord(bizData.chat_session);
   return {
     ...summary,
     title: firstString(sessionFromHistory.title) ?? summary.title,
-    pinned: typeof sessionFromHistory.pinned === 'boolean' ? sessionFromHistory.pinned : summary.pinned,
-    titleType: firstString(sessionFromHistory.title_type, sessionFromHistory.titleType) ?? summary.titleType,
-    modelType: firstString(sessionFromHistory.model_type, sessionFromHistory.modelType) ?? summary.modelType,
-    createdAt: coerceIsoTimestamp(sessionFromHistory.created_at, sessionFromHistory.createdAt) ?? summary.createdAt,
-    updatedAt: coerceIsoTimestamp(sessionFromHistory.updated_at, sessionFromHistory.updatedAt) ?? summary.updatedAt,
+    pinned:
+      typeof sessionFromHistory.pinned === 'boolean' ? sessionFromHistory.pinned : summary.pinned,
+    titleType:
+      firstString(sessionFromHistory.title_type, sessionFromHistory.titleType) ?? summary.titleType,
+    modelType:
+      firstString(sessionFromHistory.model_type, sessionFromHistory.modelType) ?? summary.modelType,
+    createdAt:
+      coerceIsoTimestamp(sessionFromHistory.created_at, sessionFromHistory.createdAt) ??
+      summary.createdAt,
+    updatedAt:
+      coerceIsoTimestamp(sessionFromHistory.updated_at, sessionFromHistory.updatedAt) ??
+      summary.updatedAt,
     messages,
     failures,
     ...(options.includeRaw ? { raw: rawHistory } : {}),
@@ -99,7 +110,11 @@ function normalizeMessage(
   }
 
   const contentFragments = extractContentFragments(value);
-  const content = contentFragments.map((fragment) => fragment.text).filter(Boolean).join('\n\n').trim();
+  const content = contentFragments
+    .map((fragment) => fragment.text)
+    .filter(Boolean)
+    .join('\n\n')
+    .trim();
 
   return {
     id,
@@ -150,7 +165,11 @@ function extractContentFragments(value: Record<string, unknown>): ExportedConten
     }
   }
 
-  const reasoning = firstString(value.reasoning_content, value.reasoningContent, value.thinking_content);
+  const reasoning = firstString(
+    value.reasoning_content,
+    value.reasoningContent,
+    value.thinking_content,
+  );
   append(reasoning ? { kind: 'reasoning', text: reasoning } : null);
 
   const toolText = firstString(value.tool_result, value.toolResult);
@@ -195,9 +214,18 @@ function normalizeContentParts(part: unknown): ExportedContentFragment[] {
 function normalizeContentPart(part: unknown): ExportedContentFragment | null {
   if (typeof part === 'string' && part.trim()) return { kind: 'text', text: part };
   const value = asRecord(part);
-  const text = firstString(value.text, value.content, value.value, value.markdown, value.message, value.body);
+  const text = firstString(
+    value.text,
+    value.content,
+    value.value,
+    value.markdown,
+    value.message,
+    value.body,
+  );
   if (!text) return null;
-  const kind = normalizeContentKind(firstString(value.type, value.kind, value.content_type, value.contentType));
+  const kind = normalizeContentKind(
+    firstString(value.type, value.kind, value.content_type, value.contentType),
+  );
   return { kind, text };
 }
 
@@ -211,7 +239,8 @@ function normalizeContentKind(kind: string | null): ExportedContentFragment['kin
     lower === 'tool_calls' ||
     lower === 'function_call' ||
     lower === 'function_result'
-  ) return 'tool';
+  )
+    return 'tool';
   // DeepSeek's current history API names visible user/assistant fragments
   // REQUEST and RESPONSE. Treating those as unknown made the #499
   // input-output projection discard every visible message even though the
@@ -222,16 +251,27 @@ function normalizeContentKind(kind: string | null): ExportedContentFragment['kin
     lower === 'content' ||
     lower === 'request' ||
     lower === 'response'
-  ) return 'text';
+  )
+    return 'text';
   return 'unknown';
 }
 
 function extractAttachmentRefs(value: Record<string, unknown>): ExportedAttachmentRef[] {
   const ids = new Set<string>();
-  for (const id of coerceStringArray(value.ref_file_ids, value.refFileIds, value.file_ids, value.fileIds)) {
+  for (const id of coerceStringArray(
+    value.ref_file_ids,
+    value.refFileIds,
+    value.file_ids,
+    value.fileIds,
+  )) {
     ids.add(id);
   }
-  for (const file of coerceRecordArray(value.files, value.attachments, value.ref_files, value.refFiles)) {
+  for (const file of coerceRecordArray(
+    value.files,
+    value.attachments,
+    value.ref_files,
+    value.refFiles,
+  )) {
     const id = firstString(file.id, file.file_id, file.fileId);
     if (id) ids.add(id);
   }
@@ -323,9 +363,13 @@ function firstString(...values: unknown[]): string | null {
 }
 
 function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
 }
 
 function asRecordOrNull(value: unknown): Record<string, unknown> | null {
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
 }

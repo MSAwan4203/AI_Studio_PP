@@ -80,24 +80,27 @@ describe('tool authorization context', () => {
     });
     const grant = await createGrant([descriptor]);
 
-    await expect(authorizeToolExecution(
-      makeCall(),
-      { kind: 'grant', grantId: grant.id, subject: SUBJECT },
-      [descriptor],
-    )).resolves.toMatchObject({ descriptor });
+    await expect(
+      authorizeToolExecution(makeCall(), { kind: 'grant', grantId: grant.id, subject: SUBJECT }, [
+        descriptor,
+      ]),
+    ).resolves.toMatchObject({ descriptor });
 
-    await expect(authorizeToolExecution(
-      makeCall(),
-      { kind: 'trusted', trigger: 'sidepanel_chat', requestId: 'trusted-1' },
-      [descriptor],
-    )).resolves.toMatchObject({ descriptor });
+    await expect(
+      authorizeToolExecution(
+        makeCall(),
+        { kind: 'trusted', trigger: 'sidepanel_chat', requestId: 'trusted-1' },
+        [descriptor],
+      ),
+    ).resolves.toMatchObject({ descriptor });
   });
 
   it('fails visibly without rewriting malformed or future session state', async () => {
     sessionStorage.deepseek_pp_tool_authorizations = { version: 99, grants: {} };
 
-    await expect(createGrant([makeDescriptor()]))
-      .rejects.toThrow('Stored tool authorization state is invalid.');
+    await expect(createGrant([makeDescriptor()])).rejects.toThrow(
+      'Stored tool authorization state is invalid.',
+    );
     expect(sessionStorage.deepseek_pp_tool_authorizations).toEqual({ version: 99, grants: {} });
   });
 
@@ -116,8 +119,9 @@ describe('tool authorization context', () => {
     };
     sessionStorage.deepseek_pp_tool_authorizations = corrupt;
 
-    await expect(createGrant([makeDescriptor()]))
-      .rejects.toThrow('Stored tool authorization state is invalid.');
+    await expect(createGrant([makeDescriptor()])).rejects.toThrow(
+      'Stored tool authorization state is invalid.',
+    );
     expect(sessionStorage.deepseek_pp_tool_authorizations).toEqual(corrupt);
   });
 
@@ -129,8 +133,9 @@ describe('tool authorization context', () => {
     };
     sessionStorage.deepseek_pp_tool_authorizations = oversized;
 
-    await expect(createGrant([makeDescriptor()]))
-      .rejects.toThrow('Stored tool authorization state is invalid.');
+    await expect(createGrant([makeDescriptor()])).rejects.toThrow(
+      'Stored tool authorization state is invalid.',
+    );
     expect(sessionStorage.deepseek_pp_tool_authorizations).toBe(oversized);
   });
 
@@ -149,8 +154,9 @@ describe('tool authorization context', () => {
     );
     sessionStorage.deepseek_pp_tool_authorizations = original;
 
-    await expect(createGrant([makeDescriptor()]))
-      .rejects.toThrow('Stored tool authorization state is invalid.');
+    await expect(createGrant([makeDescriptor()])).rejects.toThrow(
+      'Stored tool authorization state is invalid.',
+    );
 
     const callOverflow = structuredClone(template) as Record<string, unknown> & {
       calls: Record<string, unknown>;
@@ -166,8 +172,9 @@ describe('tool authorization context', () => {
       grants: { [grant.id]: callOverflow },
     };
 
-    await expect(createGrant([makeDescriptor()]))
-      .rejects.toThrow('Stored tool authorization state is invalid.');
+    await expect(createGrant([makeDescriptor()])).rejects.toThrow(
+      'Stored tool authorization state is invalid.',
+    );
   });
 
   it('rejects stored call-state and grant-binding invariant violations', async () => {
@@ -178,7 +185,9 @@ describe('tool authorization context', () => {
       { kind: 'grant', grantId: grant.id, subject: SUBJECT },
       [descriptor],
     );
-    const valid = structuredClone(sessionStorage.deepseek_pp_tool_authorizations) as StoredAuthorizationTestState;
+    const valid = structuredClone(
+      sessionStorage.deepseek_pp_tool_authorizations,
+    ) as StoredAuthorizationTestState;
     const corruptions: Array<(state: StoredAuthorizationTestState) => void> = [
       (state) => {
         const call = state.grants[grant.id].calls['call-1'];
@@ -208,8 +217,9 @@ describe('tool authorization context', () => {
       const state = structuredClone(valid);
       corrupt(state);
       sessionStorage.deepseek_pp_tool_authorizations = state;
-      await expect(createGrant([descriptor]))
-        .rejects.toThrow('Stored tool authorization state is invalid.');
+      await expect(createGrant([descriptor])).rejects.toThrow(
+        'Stored tool authorization state is invalid.',
+      );
     }
   });
 
@@ -233,23 +243,27 @@ describe('tool authorization context', () => {
     },
     {
       name: 'forged trigger',
-      call: makeCall({ source: { trigger: 'automation', requestId: 'request-1', chatSessionId: 'chat-1' } }),
+      call: makeCall({
+        source: { trigger: 'automation', requestId: 'request-1', chatSessionId: 'chat-1' },
+      }),
       code: 'tool_session_mismatch',
     },
     {
       name: 'forged request identity',
-      call: makeCall({ source: { trigger: 'manual_chat', requestId: 'other', chatSessionId: 'chat-1' } }),
+      call: makeCall({
+        source: { trigger: 'manual_chat', requestId: 'other', chatSessionId: 'chat-1' },
+      }),
       code: 'tool_session_mismatch',
     },
   ])('rejects $name before execution', async ({ call, code }) => {
     const descriptor = makeDescriptor();
     const grant = await createGrant([descriptor]);
 
-    await expect(authorizeToolExecution(
-      call,
-      { kind: 'grant', grantId: grant.id, subject: SUBJECT },
-      [descriptor],
-    )).rejects.toMatchObject({ code });
+    await expect(
+      authorizeToolExecution(call, { kind: 'grant', grantId: grant.id, subject: SUBJECT }, [
+        descriptor,
+      ]),
+    ).rejects.toMatchObject({ code });
   });
 
   it.each([
@@ -287,11 +301,11 @@ describe('tool authorization context', () => {
     const descriptor = makeDescriptor();
     const grant = await createGrant([descriptor]);
 
-    await expect(authorizeToolExecution(
-      makeCall(),
-      { kind: 'grant', grantId: grant.id, subject: SUBJECT },
-      [current],
-    )).rejects.toMatchObject({ code: 'tool_authorization_stale' });
+    await expect(
+      authorizeToolExecution(makeCall(), { kind: 'grant', grantId: grant.id, subject: SUBJECT }, [
+        current,
+      ]),
+    ).rejects.toMatchObject({ code: 'tool_authorization_stale' });
   });
 
   it('does not stale a grant for localized schema description text alone', async () => {
@@ -309,11 +323,11 @@ describe('tool authorization context', () => {
       },
     });
 
-    await expect(authorizeToolExecution(
-      makeCall(),
-      { kind: 'grant', grantId: grant.id, subject: SUBJECT },
-      [localized],
-    )).resolves.toMatchObject({ descriptor: localized });
+    await expect(
+      authorizeToolExecution(makeCall(), { kind: 'grant', grantId: grant.id, subject: SUBJECT }, [
+        localized,
+      ]),
+    ).resolves.toMatchObject({ descriptor: localized });
   });
 
   it('normalizes annotations inside draft-07 dependency and tuple schemas', async () => {
@@ -355,46 +369,57 @@ describe('tool authorization context', () => {
       inputSchema: {
         ...localized.inputSchema,
         dependencies: {
-          ...((localized.inputSchema as unknown as Record<string, unknown>).dependencies as Record<string, unknown>),
+          ...((localized.inputSchema as unknown as Record<string, unknown>).dependencies as Record<
+            string,
+            unknown
+          >),
           enabled: ['other'],
         },
       } as ToolDescriptor['inputSchema'],
     });
 
     await expect(haveEquivalentToolDescriptorSecurity(original, localized)).resolves.toBe(true);
-    await expect(haveEquivalentToolDescriptorSecurity(original, changedDependency)).resolves.toBe(false);
+    await expect(haveEquivalentToolDescriptorSecurity(original, changedDependency)).resolves.toBe(
+      false,
+    );
   });
 
   it('rejects expired and cross-session grants', async () => {
     const descriptor = makeDescriptor();
     const grant = await createGrant([descriptor], 100);
 
-    await expect(authorizeToolExecution(
-      makeCall(),
-      { kind: 'grant', grantId: grant.id, subject: SUBJECT },
-      [descriptor],
-      100 + TOOL_AUTHORIZATION_TTL_MS + 1,
-    )).rejects.toMatchObject({ code: 'tool_authorization_stale' });
+    await expect(
+      authorizeToolExecution(
+        makeCall(),
+        { kind: 'grant', grantId: grant.id, subject: SUBJECT },
+        [descriptor],
+        100 + TOOL_AUTHORIZATION_TTL_MS + 1,
+      ),
+    ).rejects.toMatchObject({ code: 'tool_authorization_stale' });
 
     const liveGrant = await createGrant([descriptor]);
-    await expect(authorizeToolExecution(
-      makeCall(),
-      {
-        kind: 'grant',
-        grantId: liveGrant.id,
-        subject: { ...SUBJECT, documentSessionId: 'document-2' },
-      },
-      [descriptor],
-    )).rejects.toMatchObject({ code: 'tool_session_mismatch' });
-    await expect(authorizeToolExecution(
-      makeCall(),
-      {
-        kind: 'grant',
-        grantId: liveGrant.id,
-        subject: { ...SUBJECT, chatSessionId: 'chat-2' },
-      },
-      [descriptor],
-    )).rejects.toMatchObject({ code: 'tool_session_mismatch' });
+    await expect(
+      authorizeToolExecution(
+        makeCall(),
+        {
+          kind: 'grant',
+          grantId: liveGrant.id,
+          subject: { ...SUBJECT, documentSessionId: 'document-2' },
+        },
+        [descriptor],
+      ),
+    ).rejects.toMatchObject({ code: 'tool_session_mismatch' });
+    await expect(
+      authorizeToolExecution(
+        makeCall(),
+        {
+          kind: 'grant',
+          grantId: liveGrant.id,
+          subject: { ...SUBJECT, chatSessionId: 'chat-2' },
+        },
+        [descriptor],
+      ),
+    ).rejects.toMatchObject({ code: 'tool_session_mismatch' });
   });
 
   it('allows the same document to transition from a new-chat route to its assigned session', async () => {
@@ -408,47 +433,52 @@ describe('tool authorization context', () => {
       descriptors: [descriptor],
     });
 
-    await expect(authorizeToolExecution(
-      makeCall({
-        source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-1' },
-      }),
-      { kind: 'grant', grantId: grant.id, subject: SUBJECT },
-      [descriptor],
-    )).resolves.toMatchObject({
+    await expect(
+      authorizeToolExecution(
+        makeCall({
+          source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-1' },
+        }),
+        { kind: 'grant', grantId: grant.id, subject: SUBJECT },
+        [descriptor],
+      ),
+    ).resolves.toMatchObject({
       descriptor,
       call: { source: { chatSessionId: 'chat-1' } },
     });
 
-    await expect(authorizeToolExecution(
-      makeCall({
-        id: 'call-2',
-        source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: null },
-      }),
-      {
-        kind: 'grant',
-        grantId: grant.id,
-        subject: { ...SUBJECT, chatSessionId: null },
-      },
-      [descriptor],
-    )).rejects.toMatchObject({ code: 'tool_session_mismatch' });
+    await expect(
+      authorizeToolExecution(
+        makeCall({
+          id: 'call-2',
+          source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: null },
+        }),
+        {
+          kind: 'grant',
+          grantId: grant.id,
+          subject: { ...SUBJECT, chatSessionId: null },
+        },
+        [descriptor],
+      ),
+    ).rejects.toMatchObject({ code: 'tool_session_mismatch' });
 
-    await expect(authorizeToolExecution(
-      makeCall({
-        id: 'call-3',
-        source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: null },
-      }),
-      {
-        kind: 'grant',
-        grantId: grant.id,
-        subject: { ...SUBJECT, chatSessionId: 'chat-2' },
-      },
-      [descriptor],
-    )).rejects.toMatchObject({ code: 'tool_session_mismatch' });
+    await expect(
+      authorizeToolExecution(
+        makeCall({
+          id: 'call-3',
+          source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: null },
+        }),
+        {
+          kind: 'grant',
+          grantId: grant.id,
+          subject: { ...SUBJECT, chatSessionId: 'chat-2' },
+        },
+        [descriptor],
+      ),
+    ).rejects.toMatchObject({ code: 'tool_session_mismatch' });
 
-    await expect(closeToolAuthorization(
-      grant.id,
-      { ...SUBJECT, chatSessionId: 'chat-2' },
-    )).resolves.toBeUndefined();
+    await expect(
+      closeToolAuthorization(grant.id, { ...SUBJECT, chatSessionId: 'chat-2' }),
+    ).resolves.toBeUndefined();
   });
 
   it('derives the grant session from the browser-owned receiver rather than a page claim', async () => {
@@ -462,21 +492,25 @@ describe('tool authorization context', () => {
     });
     expect(grant.chatSessionId).toBe('chat-1');
 
-    await expect(authorizeToolExecution(
-      makeCall({
-        source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-forged' },
-      }),
-      { kind: 'grant', grantId: grant.id, subject: SUBJECT },
-      [descriptor],
-    )).rejects.toMatchObject({ code: 'tool_session_mismatch' });
+    await expect(
+      authorizeToolExecution(
+        makeCall({
+          source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-forged' },
+        }),
+        { kind: 'grant', grantId: grant.id, subject: SUBJECT },
+        [descriptor],
+      ),
+    ).rejects.toMatchObject({ code: 'tool_session_mismatch' });
 
-    await expect(authorizeToolExecution(
-      makeCall({
-        source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-1' },
-      }),
-      { kind: 'grant', grantId: grant.id, subject: SUBJECT },
-      [descriptor],
-    )).resolves.toMatchObject({ descriptor });
+    await expect(
+      authorizeToolExecution(
+        makeCall({
+          source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-1' },
+        }),
+        { kind: 'grant', grantId: grant.id, subject: SUBJECT },
+        [descriptor],
+      ),
+    ).resolves.toMatchObject({ descriptor });
   });
 
   it('binds a new-chat grant to the first browser-owned route before execution', async () => {
@@ -491,21 +525,25 @@ describe('tool authorization context', () => {
     });
     expect(grant.chatSessionId).toBeNull();
 
-    await expect(authorizeToolExecution(
-      makeCall({
-        source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-forged' },
-      }),
-      { kind: 'grant', grantId: grant.id, subject: newChatSubject },
-      [descriptor],
-    )).rejects.toMatchObject({ code: 'tool_session_mismatch' });
+    await expect(
+      authorizeToolExecution(
+        makeCall({
+          source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-forged' },
+        }),
+        { kind: 'grant', grantId: grant.id, subject: newChatSubject },
+        [descriptor],
+      ),
+    ).rejects.toMatchObject({ code: 'tool_session_mismatch' });
 
-    await expect(authorizeToolExecution(
-      makeCall({
-        source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-other' },
-      }),
-      { kind: 'grant', grantId: grant.id, subject: { ...SUBJECT, chatSessionId: 'chat-other' } },
-      [descriptor],
-    )).resolves.toMatchObject({ descriptor });
+    await expect(
+      authorizeToolExecution(
+        makeCall({
+          source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-other' },
+        }),
+        { kind: 'grant', grantId: grant.id, subject: { ...SUBJECT, chatSessionId: 'chat-other' } },
+        [descriptor],
+      ),
+    ).resolves.toMatchObject({ descriptor });
   });
 
   it('atomically rejects sequential and concurrent replay', async () => {
@@ -515,8 +553,9 @@ describe('tool authorization context', () => {
     const first = await authorizeToolExecution(makeCall(), context, [descriptor]);
     await completeToolExecutionAuthorization(first.reservation, successResult());
 
-    await expect(authorizeToolExecution(makeCall(), context, [descriptor]))
-      .rejects.toMatchObject({ code: 'tool_call_replayed' });
+    await expect(authorizeToolExecution(makeCall(), context, [descriptor])).rejects.toMatchObject({
+      code: 'tool_call_replayed',
+    });
 
     const secondGrant = await createGrant([descriptor]);
     const secondContext = { kind: 'grant' as const, grantId: secondGrant.id, subject: SUBJECT };
@@ -525,22 +564,27 @@ describe('tool authorization context', () => {
       authorizeToolExecution(makeCall(), secondContext, [descriptor]),
     ]);
     expect(attempts.filter((attempt) => attempt.status === 'fulfilled')).toHaveLength(1);
-    const rejected = attempts.find((attempt) => attempt.status === 'rejected') as PromiseRejectedResult;
+    const rejected = attempts.find(
+      (attempt) => attempt.status === 'rejected',
+    ) as PromiseRejectedResult;
     expect(rejected.reason).toMatchObject({ code: 'tool_call_replayed' });
   });
 
   it('allows only the owning document to close a grant', async () => {
     const grant = await createGrant([makeDescriptor()]);
-    await expect(closeToolAuthorization(grant.id, {
-      ...SUBJECT,
-      documentSessionId: 'document-2',
-    })).rejects.toMatchObject({ code: 'tool_session_mismatch' });
+    await expect(
+      closeToolAuthorization(grant.id, {
+        ...SUBJECT,
+        documentSessionId: 'document-2',
+      }),
+    ).rejects.toMatchObject({ code: 'tool_session_mismatch' });
     await expect(closeToolAuthorization(grant.id, SUBJECT)).resolves.toBeUndefined();
   });
 
   it('allows only the released permission retry before consuming the call', async () => {
-    const descriptor = createWebSearchToolDescriptors('en')
-      .find((item) => item.name === 'web_fetch')!;
+    const descriptor = createWebSearchToolDescriptors('en').find(
+      (item) => item.name === 'web_fetch',
+    )!;
     const grant = await createGrant([descriptor]);
     const context = { kind: 'grant' as const, grantId: grant.id, subject: SUBJECT };
     const call = makeWebFetchCall(descriptor);
@@ -553,13 +597,15 @@ describe('tool authorization context', () => {
 
     const retry = await authorizeToolExecution(call, context, [descriptor]);
     await completeToolExecutionAuthorization(retry.reservation, successResult());
-    await expect(authorizeToolExecution(call, context, [descriptor]))
-      .rejects.toMatchObject({ code: 'tool_call_replayed' });
+    await expect(authorizeToolExecution(call, context, [descriptor])).rejects.toMatchObject({
+      code: 'tool_call_replayed',
+    });
   });
 
   it('binds the one permission retry to the original payload and consumes a second denial', async () => {
-    const descriptor = createWebSearchToolDescriptors('en')
-      .find((item) => item.name === 'web_fetch')!;
+    const descriptor = createWebSearchToolDescriptors('en').find(
+      (item) => item.name === 'web_fetch',
+    )!;
     const grant = await createGrant([descriptor]);
     const context = { kind: 'grant' as const, grantId: grant.id, subject: SUBJECT };
     const first = await authorizeToolExecution(
@@ -574,11 +620,11 @@ describe('tool authorization context', () => {
     };
     await completeToolExecutionAuthorization(first.reservation, denied);
 
-    await expect(authorizeToolExecution(
-      makeWebFetchCall(descriptor, 'https://example.test/two'),
-      context,
-      [descriptor],
-    )).rejects.toMatchObject({ code: 'tool_call_identity_mismatch' });
+    await expect(
+      authorizeToolExecution(makeWebFetchCall(descriptor, 'https://example.test/two'), context, [
+        descriptor,
+      ]),
+    ).rejects.toMatchObject({ code: 'tool_call_identity_mismatch' });
 
     const retry = await authorizeToolExecution(
       makeWebFetchCall(descriptor, 'https://example.test/one'),
@@ -586,11 +632,11 @@ describe('tool authorization context', () => {
       [descriptor],
     );
     await completeToolExecutionAuthorization(retry.reservation, denied);
-    await expect(authorizeToolExecution(
-      makeWebFetchCall(descriptor, 'https://example.test/one'),
-      context,
-      [descriptor],
-    )).rejects.toMatchObject({ code: 'tool_call_replayed' });
+    await expect(
+      authorizeToolExecution(makeWebFetchCall(descriptor, 'https://example.test/one'), context, [
+        descriptor,
+      ]),
+    ).rejects.toMatchObject({ code: 'tool_call_replayed' });
   });
 
   it('does not release a non-web-fetch reservation for a forged permission error code', async () => {
@@ -604,74 +650,88 @@ describe('tool authorization context', () => {
       error: { code: 'fetch_permission_denied', message: 'forged', retryable: true },
     });
 
-    await expect(authorizeToolExecution(makeCall(), context, [descriptor]))
-      .rejects.toMatchObject({ code: 'tool_call_replayed' });
+    await expect(authorizeToolExecution(makeCall(), context, [descriptor])).rejects.toMatchObject({
+      code: 'tool_call_replayed',
+    });
   });
 
   it('binds external payload chunks to the same grant, invocation, and call identity', async () => {
     const descriptor = makeDescriptor();
     const grant = await createGrant([descriptor]);
 
-    await expect(authorizeExternalToolPayloadChunk({
-      grantId: grant.id,
-      subject: SUBJECT,
-      callId: 'call-1',
-      invocationName: descriptor.invocationName,
-      currentDescriptors: [descriptor],
-    })).resolves.toEqual({ namespace: grant.id, expiresAt: grant.expiresAt });
+    await expect(
+      authorizeExternalToolPayloadChunk({
+        grantId: grant.id,
+        subject: SUBJECT,
+        callId: 'call-1',
+        invocationName: descriptor.invocationName,
+        currentDescriptors: [descriptor],
+      }),
+    ).resolves.toEqual({ namespace: grant.id, expiresAt: grant.expiresAt });
 
     const writesAfterFirstChunk = vi.mocked(chrome.storage.session.set).mock.calls.length;
-    await expect(authorizeExternalToolPayloadChunk({
-      grantId: grant.id,
-      subject: SUBJECT,
-      callId: 'call-1',
-      invocationName: descriptor.invocationName,
-      currentDescriptors: [descriptor],
-    })).resolves.toEqual({ namespace: grant.id, expiresAt: grant.expiresAt });
+    await expect(
+      authorizeExternalToolPayloadChunk({
+        grantId: grant.id,
+        subject: SUBJECT,
+        callId: 'call-1',
+        invocationName: descriptor.invocationName,
+        currentDescriptors: [descriptor],
+      }),
+    ).resolves.toEqual({ namespace: grant.id, expiresAt: grant.expiresAt });
     expect(chrome.storage.session.set).toHaveBeenCalledTimes(writesAfterFirstChunk);
 
-    await expect(authorizeExternalToolPayloadChunk({
-      grantId: grant.id,
-      subject: SUBJECT,
-      callId: 'call-1',
-      invocationName: 'other_tool',
-      currentDescriptors: [descriptor],
-    })).rejects.toBeInstanceOf(ToolAuthorizationError);
+    await expect(
+      authorizeExternalToolPayloadChunk({
+        grantId: grant.id,
+        subject: SUBJECT,
+        callId: 'call-1',
+        invocationName: 'other_tool',
+        currentDescriptors: [descriptor],
+      }),
+    ).rejects.toBeInstanceOf(ToolAuthorizationError);
 
-    await expect(authorizeToolExecution(
-      makeCall(),
-      { kind: 'grant', grantId: grant.id, subject: SUBJECT },
-      [descriptor],
-    )).resolves.toMatchObject({ reservation: { grantId: grant.id, callId: 'call-1' } });
+    await expect(
+      authorizeToolExecution(makeCall(), { kind: 'grant', grantId: grant.id, subject: SUBJECT }, [
+        descriptor,
+      ]),
+    ).resolves.toMatchObject({ reservation: { grantId: grant.id, callId: 'call-1' } });
   });
 
   it('rejects a mismatched provider before the runtime provider performs I/O', async () => {
-    const descriptor = createWebSearchToolDescriptors('en')
-      .find((item) => item.name === 'web_fetch')!;
+    const descriptor = createWebSearchToolDescriptors('en').find(
+      (item) => item.name === 'web_fetch',
+    )!;
     const grant = await createGrant([descriptor]);
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
-    const result = await executeRuntimeToolCall({
-      id: 'call-1',
-      descriptorId: descriptor.id,
-      provider: { ...descriptor.provider, id: 'forged-provider' },
-      name: descriptor.name,
-      invocationName: descriptor.invocationName,
-      payload: { url: 'https://example.test/private' },
-      raw: '<web_fetch>{"url":"https://example.test/private"}</web_fetch>',
-      source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-1' },
-    }, {
-      kind: 'grant',
-      grantId: grant.id,
-      subject: SUBJECT,
-    }, 'en');
+    const result = await executeRuntimeToolCall(
+      {
+        id: 'call-1',
+        descriptorId: descriptor.id,
+        provider: { ...descriptor.provider, id: 'forged-provider' },
+        name: descriptor.name,
+        invocationName: descriptor.invocationName,
+        payload: { url: 'https://example.test/private' },
+        raw: '<web_fetch>{"url":"https://example.test/private"}</web_fetch>',
+        source: { trigger: 'manual_chat', requestId: 'request-1', chatSessionId: 'chat-1' },
+      },
+      {
+        kind: 'grant',
+        grantId: grant.id,
+        subject: SUBJECT,
+      },
+      'en',
+    );
 
     expect(result.error?.code).toBe('tool_descriptor_mismatch');
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(chrome.storage.local.set).toHaveBeenCalledWith(expect.objectContaining({
-      deepseek_pp_tool_history: expect.any(Array),
-    }));
+    expect(chrome.storage.local.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deepseek_pp_tool_history: expect.any(Array),
+      }),
+    );
   });
 
   it('preserves parse-error history for a receiver-validated grant', async () => {
@@ -690,41 +750,52 @@ describe('tool authorization context', () => {
     );
 
     expect(result.error?.code).toBe('tool_call_json_invalid');
-    expect(chrome.storage.local.set).toHaveBeenCalledWith(expect.objectContaining({
-      deepseek_pp_tool_history: expect.any(Array),
-    }));
+    expect(chrome.storage.local.set).toHaveBeenCalledWith(
+      expect.objectContaining({
+        deepseek_pp_tool_history: expect.any(Array),
+      }),
+    );
   });
 
   it('fails closed before provider I/O when reservation persistence fails', async () => {
-    const descriptor = createWebSearchToolDescriptors('en')
-      .find((item) => item.name === 'web_fetch')!;
+    const descriptor = createWebSearchToolDescriptors('en').find(
+      (item) => item.name === 'web_fetch',
+    )!;
     const grant = await createGrant([descriptor]);
     vi.mocked(chrome.storage.session.set).mockRejectedValueOnce(new Error('session write failed'));
     const fetchSpy = vi.fn();
     vi.stubGlobal('fetch', fetchSpy);
 
-    await expect(executeRuntimeToolCall(
-      makeWebFetchCall(descriptor),
-      { kind: 'grant', grantId: grant.id, subject: SUBJECT },
-      'en',
-    )).rejects.toThrow('session write failed');
+    await expect(
+      executeRuntimeToolCall(
+        makeWebFetchCall(descriptor),
+        { kind: 'grant', grantId: grant.id, subject: SUBJECT },
+        'en',
+      ),
+    ).rejects.toThrow('session write failed');
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('preserves the provider result when completion persistence fails', async () => {
-    const descriptor = createWebSearchToolDescriptors('en')
-      .find((item) => item.name === 'web_fetch')!;
+    const descriptor = createWebSearchToolDescriptors('en').find(
+      (item) => item.name === 'web_fetch',
+    )!;
     const grant = await createGrant([descriptor]);
     let subsequentWrites = 0;
-    vi.mocked(chrome.storage.session.set).mockImplementation(async (value: Record<string, unknown>) => {
-      subsequentWrites++;
-      if (subsequentWrites === 2) throw new Error('completion write failed');
-      sessionStorage = structuredClone({ ...sessionStorage, ...value });
-    });
-    const fetchSpy = vi.fn(async () => new Response('provider-result', {
-      status: 200,
-      headers: { 'content-type': 'text/plain' },
-    }));
+    vi.mocked(chrome.storage.session.set).mockImplementation(
+      async (value: Record<string, unknown>) => {
+        subsequentWrites++;
+        if (subsequentWrites === 2) throw new Error('completion write failed');
+        sessionStorage = structuredClone({ ...sessionStorage, ...value });
+      },
+    );
+    const fetchSpy = vi.fn(
+      async () =>
+        new Response('provider-result', {
+          status: 200,
+          headers: { 'content-type': 'text/plain' },
+        }),
+    );
     vi.stubGlobal('fetch', fetchSpy);
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
@@ -813,17 +884,23 @@ function makeWebFetchCall(
 
 interface StoredAuthorizationTestState {
   version: 1;
-  grants: Record<string, {
-    chatSessionId: string | null;
-    subject: ToolAuthorizationSubject;
-    descriptors: Array<{ id: string }>;
-    calls: Record<string, {
-      descriptorId: string;
-      state: 'collecting' | 'executing' | 'consumed' | 'retryable';
-      fingerprint?: string;
-      retryUsed: boolean;
-    }>;
-  }>;
+  grants: Record<
+    string,
+    {
+      chatSessionId: string | null;
+      subject: ToolAuthorizationSubject;
+      descriptors: Array<{ id: string }>;
+      calls: Record<
+        string,
+        {
+          descriptorId: string;
+          state: 'collecting' | 'executing' | 'consumed' | 'retryable';
+          fingerprint?: string;
+          retryUsed: boolean;
+        }
+      >;
+    }
+  >;
 }
 
 // 评审 #2：grant 绑定并校验本地 Skill 目录；执行期 cwd 仅从 grant 派生，
@@ -864,7 +941,9 @@ describe('local skill dir 绑定到 grant（评审 #2）', () => {
     });
 
     // 模拟存储往返：从 sessionStorage 重新读取并校验不破坏
-    const stored = sessionStorage[TOOL_AUTHORIZATION_STORAGE_KEY] as { grants: Record<string, unknown> };
+    const stored = sessionStorage[TOOL_AUTHORIZATION_STORAGE_KEY] as {
+      grants: Record<string, unknown>;
+    };
     expect(stored.grants[grant.id]).toHaveProperty('localSkillDir', '/skills/persisted');
 
     const readBack = await getGrantLocalSkillDir(grant.id);

@@ -81,16 +81,10 @@ export function createRuntimeToolRuntime(
   runtimeOptions: RuntimeToolRuntimeOptions = {},
 ): RuntimeToolRuntime {
   return {
-    getToolDescriptors: (locale = DEFAULT_LOCALE) => getRuntimeDescriptors(
-      providerRegistry,
-      locale,
-      false,
-    ),
-    getAuthorizationDescriptors: (locale = DEFAULT_LOCALE) => getRuntimeDescriptors(
-      providerRegistry,
-      locale,
-      true,
-    ),
+    getToolDescriptors: (locale = DEFAULT_LOCALE) =>
+      getRuntimeDescriptors(providerRegistry, locale, false),
+    getAuthorizationDescriptors: (locale = DEFAULT_LOCALE) =>
+      getRuntimeDescriptors(providerRegistry, locale, true),
     refreshToolDescriptors: async (locale = DEFAULT_LOCALE) => {
       await providerRegistry.refresh({ locale });
       return getRuntimeDescriptors(providerRegistry, locale, false);
@@ -127,9 +121,8 @@ async function executeRuntimeToolCall(
   capabilityInvocationResolver?: RuntimeCapabilityInvocationResolver,
 ): Promise<ToolResult> {
   assertRuntimeExecutionActive(options);
-  const identifiedCall = !call.id && options.idempotencyKey
-    ? { ...call, id: options.idempotencyKey }
-    : call;
+  const identifiedCall =
+    !call.id && options.idempotencyKey ? { ...call, id: options.idempotencyKey } : call;
   if (!isToolCallRecord(identifiedCall)) {
     diagnosticLogBuffer.record({
       level: 'warn',
@@ -139,9 +132,14 @@ async function executeRuntimeToolCall(
     });
     return createInvalidToolCallResult(identifiedCall, locale);
   }
-  const context = typeof authorization === 'string'
-    ? createTrustedExecutionContext(identifiedCall, authorization, options.trustedCapabilityScopeId)
-    : authorization;
+  const context =
+    typeof authorization === 'string'
+      ? createTrustedExecutionContext(
+          identifiedCall,
+          authorization,
+          options.trustedCapabilityScopeId,
+        )
+      : authorization;
   diagnosticLogBuffer.record({
     level: 'info',
     source: 'tool-runtime',
@@ -156,22 +154,19 @@ async function executeRuntimeToolCall(
   let currentDescriptors: ToolDescriptor[];
   try {
     currentDescriptors = await getRuntimeDescriptors(providerRegistry, locale, true);
-    authorized = await authorizeToolExecution(
-      identifiedCall,
-      context,
-      currentDescriptors,
-    );
+    authorized = await authorizeToolExecution(identifiedCall, context, currentDescriptors);
     assertRuntimeExecutionActive(options);
   } catch (error) {
     if (!(error instanceof ToolAuthorizationError)) throw error;
-    const result = error.code === 'tool_unsupported'
-      ? createUnsupportedToolResult(identifiedCall, locale)
-      : createToolAuthorizationResult(
-        error,
-        identifiedCall,
-        translate(locale, 'tool.runtime.authorizationRejected'),
-        buildAuthorizationRejectionHint(locale, error),
-      );
+    const result =
+      error.code === 'tool_unsupported'
+        ? createUnsupportedToolResult(identifiedCall, locale)
+        : createToolAuthorizationResult(
+            error,
+            identifiedCall,
+            translate(locale, 'tool.runtime.authorizationRejected'),
+            buildAuthorizationRejectionHint(locale, error),
+          );
     diagnosticLogBuffer.record({
       level: 'warn',
       source: 'tool-runtime',
@@ -206,33 +201,25 @@ async function executeRuntimeToolCall(
       } else {
         resolvedCall = resolution.call;
         executionDescriptor = resolution.descriptor;
-        result = await providerRegistry.execute(
-          resolvedCall,
-          executionDescriptor,
-          {
-            locale,
-            signal: options.signal,
-            timeoutMs: options.timeoutMs,
-            maxResultBytes: options.maxResultBytes,
-            availableDescriptors: currentDescriptors,
-            capabilityScope: createRuntimeCapabilityScope(context, authorized.call),
-          },
-        );
-        providerCompleted = true;
-      }
-    } else {
-      result = await providerRegistry.execute(
-        resolvedCall,
-        executionDescriptor,
-        {
+        result = await providerRegistry.execute(resolvedCall, executionDescriptor, {
           locale,
           signal: options.signal,
           timeoutMs: options.timeoutMs,
           maxResultBytes: options.maxResultBytes,
           availableDescriptors: currentDescriptors,
           capabilityScope: createRuntimeCapabilityScope(context, authorized.call),
-        },
-      );
+        });
+        providerCompleted = true;
+      }
+    } else {
+      result = await providerRegistry.execute(resolvedCall, executionDescriptor, {
+        locale,
+        signal: options.signal,
+        timeoutMs: options.timeoutMs,
+        maxResultBytes: options.maxResultBytes,
+        availableDescriptors: currentDescriptors,
+        capabilityScope: createRuntimeCapabilityScope(context, authorized.call),
+      });
       providerCompleted = true;
     }
     assertRuntimeExecutionActive(options);
@@ -274,10 +261,10 @@ export function createInvalidToolCallResult(
   locale: SupportedLocale = DEFAULT_LOCALE,
 ): ToolResult {
   const message = 'Runtime tool call does not match the released contract.';
-  const name = value && typeof value === 'object'
-    && typeof (value as { name?: unknown }).name === 'string'
-    ? (value as { name: string }).name
-    : undefined;
+  const name =
+    value && typeof value === 'object' && typeof (value as { name?: unknown }).name === 'string'
+      ? (value as { name: string }).name
+      : undefined;
   return {
     ok: false,
     summary: translate(locale, 'tool.runtime.invalidFormat'),
@@ -375,7 +362,11 @@ export async function resolveToolCallPayload(
     };
   }
 
-  const resolved = parseExternalizedToolPayload(body, call.payload.invocationName, grantLocalSkillDir);
+  const resolved = parseExternalizedToolPayload(
+    body,
+    call.payload.invocationName,
+    grantLocalSkillDir,
+  );
   if (resolved.parseError) {
     return {
       ...call,
@@ -470,7 +461,6 @@ function createRuntimeCapabilityScope(
     chatSessionId: context.chatSessionId ?? null,
   };
 }
-
 
 type AuthorizationHintKey =
   | 'tool.runtime.authorizationMissingHint'

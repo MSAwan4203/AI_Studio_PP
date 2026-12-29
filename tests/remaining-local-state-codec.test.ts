@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  decodeActivePresetId,
-  decodePresetCollection,
-} from '../core/preset/codec';
-import {
-  decodeSkillSourceCollection,
-  decodeUserSkillCollection,
-} from '../core/skill/codec';
+import { decodeActivePresetId, decodePresetCollection } from '../core/preset/codec';
+import { decodeSkillSourceCollection, decodeUserSkillCollection } from '../core/skill/codec';
 import { parseValidatedJson } from '../core/sync/schema';
 import {
   LEGACY_CUSTOM_SKILL,
@@ -34,15 +28,23 @@ describe('remaining local-state codecs', () => {
     const skills = [LEGACY_CUSTOM_SKILL, LEGACY_REMOTE_SKILL];
     const sources = [LEGACY_GITHUB_SKILL_SOURCE];
 
-    expect(parseValidatedJson('skills.json', JSON.stringify(skills), decodeUserSkillCollection))
-      .toEqual(decodeUserSkillCollection(skills));
-    expect(parseValidatedJson('skill-sources.json', JSON.stringify(sources), decodeSkillSourceCollection))
-      .toEqual(decodeSkillSourceCollection(sources));
+    expect(
+      parseValidatedJson('skills.json', JSON.stringify(skills), decodeUserSkillCollection),
+    ).toEqual(decodeUserSkillCollection(skills));
+    expect(
+      parseValidatedJson(
+        'skill-sources.json',
+        JSON.stringify(sources),
+        decodeSkillSourceCollection,
+      ),
+    ).toEqual(decodeSkillSourceCollection(sources));
   });
 
   it('preserves released Preset records including empty imported text and additive fields', () => {
-    expect(decodePresetCollection([LEGACY_PRESET, { ...LEGACY_PRESET }]))
-      .toEqual([LEGACY_PRESET, LEGACY_PRESET]);
+    expect(decodePresetCollection([LEGACY_PRESET, { ...LEGACY_PRESET }])).toEqual([
+      LEGACY_PRESET,
+      LEGACY_PRESET,
+    ]);
     expect(decodeActivePresetId('')).toBe('');
   });
 
@@ -53,11 +55,14 @@ describe('remaining local-state codecs', () => {
       expect(() => decodePresetCollection(value)).toThrow();
     }
 
-    expect(() => decodeUserSkillCollection([{ ...LEGACY_CUSTOM_SKILL, schemaVersion: 2 }]))
-      .toThrow('schemaVersion');
-    expect(() => decodeSkillSourceCollection([{ ...LEGACY_GITHUB_SKILL_SOURCE, schemaVersion: 2 }]))
-      .toThrow('schemaVersion');
-    expect(() => decodePresetCollection([{ ...LEGACY_PRESET, schemaVersion: 2 }]))
-      .toThrow('schemaVersion');
+    expect(() => decodeUserSkillCollection([{ ...LEGACY_CUSTOM_SKILL, schemaVersion: 2 }])).toThrow(
+      'schemaVersion',
+    );
+    expect(() =>
+      decodeSkillSourceCollection([{ ...LEGACY_GITHUB_SKILL_SOURCE, schemaVersion: 2 }]),
+    ).toThrow('schemaVersion');
+    expect(() => decodePresetCollection([{ ...LEGACY_PRESET, schemaVersion: 2 }])).toThrow(
+      'schemaVersion',
+    );
   });
 });

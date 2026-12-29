@@ -1,7 +1,4 @@
-import {
-  TRUSTED_DIRECTORY_SCHEMA_VERSION,
-  type TrustedDirectoryMeta,
-} from './types';
+import { TRUSTED_DIRECTORY_SCHEMA_VERSION, type TrustedDirectoryMeta } from './types';
 import type { VersionedValueCodec } from '../persistence/versioned-repository';
 import {
   booleanValue,
