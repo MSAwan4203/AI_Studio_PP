@@ -20,7 +20,7 @@ export const SANDBOX_MESSAGE_TYPES = {
   htmlDone: 'DPP_HTML_DONE',
 } as const;
 
-export type SandboxMessageType = typeof SANDBOX_MESSAGE_TYPES[keyof typeof SANDBOX_MESSAGE_TYPES];
+export type SandboxMessageType = (typeof SANDBOX_MESSAGE_TYPES)[keyof typeof SANDBOX_MESSAGE_TYPES];
 
 export interface SandboxEnvelope {
   type: SandboxMessageType;
@@ -46,7 +46,8 @@ export function readSandboxRequestId(
   value: unknown,
   expectedType: SandboxMessageType,
 ): string | null {
-  if (!isPlainRecord(value) || value.type !== expectedType || !isNonEmptyString(value.requestId)) return null;
+  if (!isPlainRecord(value) || value.type !== expectedType || !isNonEmptyString(value.requestId))
+    return null;
   return value.requestId;
 }
 
@@ -56,7 +57,9 @@ export function isTrustedSandboxMessageEvent(
   actualOrigin: string,
   expectedOrigin: string,
 ): boolean {
-  return Boolean(expectedSource) && actualSource === expectedSource && actualOrigin === expectedOrigin;
+  return (
+    Boolean(expectedSource) && actualSource === expectedSource && actualOrigin === expectedOrigin
+  );
 }
 
 export interface SandboxBoundaryRequest extends SandboxRunRequest {
@@ -117,17 +120,15 @@ const SANDBOX_ENVELOPE_VALIDATORS: Record<
   OFFSCREEN_SANDBOX_RESULT: (envelope) => isSandboxExecutionResult(envelope.result),
   DPP_SANDBOX_RUN: (envelope) => isPlainRecord(envelope.payload),
   DPP_SANDBOX_RESULT: (envelope) => isSandboxExecutionResult(envelope.result),
-  DPP_HTML_LOG: (envelope) => (
+  DPP_HTML_LOG: (envelope) =>
     ['log', 'info', 'warn', 'error'].includes(String(envelope.level)) &&
     Array.isArray(envelope.values) &&
-    envelope.values.every((value) => typeof value === 'string')
-  ),
+    envelope.values.every((value) => typeof value === 'string'),
   DPP_HTML_ERROR: (envelope) => typeof envelope.message === 'string',
-  DPP_HTML_DONE: (envelope) => (
+  DPP_HTML_DONE: (envelope) =>
     typeof envelope.title === 'string' &&
     typeof envelope.text === 'string' &&
-    typeof envelope.html === 'string'
-  ),
+    typeof envelope.html === 'string',
 };
 
 function normalizePyodideBaseUrl(value: unknown, expectedOrigin?: string): string | undefined {
@@ -159,11 +160,14 @@ function isSandboxExecutionResult(value: unknown): value is SandboxExecutionResu
     typeof value.stderr !== 'string' ||
     !isNonNegativeFiniteNumber(value.durationMs) ||
     typeof value.truncated !== 'boolean'
-  ) return false;
-  return optionalString(value.result) &&
+  )
+    return false;
+  return (
+    optionalString(value.result) &&
     optionalString(value.html) &&
     optionalString(value.previewText) &&
-    optionalString(value.error);
+    optionalString(value.error)
+  );
 }
 
 function optionalString(value: unknown): boolean {

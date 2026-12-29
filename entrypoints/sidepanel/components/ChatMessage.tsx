@@ -1,10 +1,4 @@
-import {
-  Component,
-  lazy,
-  Suspense,
-  type ErrorInfo,
-  type ReactNode,
-} from 'react';
+import { Component, lazy, Suspense, type ErrorInfo, type ReactNode } from 'react';
 import type { ChatMessage as ChatMessageType } from '../../../core/types';
 import { useI18n } from '../i18n';
 
@@ -17,7 +11,7 @@ interface ChatMessageProps {
 }
 
 interface RichMessageErrorBoundaryProps {
-  children: ReactNode;
+  children?: ReactNode;
   text: string;
 }
 
@@ -56,12 +50,12 @@ export default function ChatMessage({
   const isUser = message.role === 'user';
 
   return (
-    <div className={`ds-chat-message-row ${isUser ? 'ds-chat-message-row-user' : 'ds-chat-message-row-assistant'}`}>
+    <div
+      className={`ds-chat-message-row ${isUser ? 'ds-chat-message-row-user' : 'ds-chat-message-row-assistant'}`}
+    >
       <div
         className={`ds-chat-message ${
-          isUser
-            ? 'ds-chat-message-user'
-            : 'ds-chat-message-assistant'
+          isUser ? 'ds-chat-message-user' : 'ds-chat-message-assistant'
         }`}
       >
         {isUser ? (
@@ -82,24 +76,23 @@ export default function ChatMessage({
               <div className="prose prose-sm max-w-none [&_pre]:overflow-x-auto [&_pre]:p-3 [&_pre]:rounded-lg [&_pre]:bg-[var(--ds-bg)] [&_code]:text-sm">
                 <RichMessageErrorBoundary text={message.text}>
                   <Suspense fallback={<PlainTextMessageContent text={message.text} />}>
-                    <RichMessageContent
-                      text={message.text}
-                      onRendered={onRichContentRendered}
-                    />
+                    <RichMessageContent text={message.text} onRendered={onRichContentRendered} />
                   </Suspense>
                 </RichMessageErrorBoundary>
               </div>
             )}
           </>
         )}
-        {isStreaming && !isUser && (
-          <span className="ds-chat-caret" />
-        )}
+        {isStreaming && !isUser && <span className="ds-chat-caret" />}
       </div>
     </div>
   );
 }
 
 function PlainTextMessageContent({ text }: { text: string }) {
-  return <span className="whitespace-pre-wrap" data-rich-message-fallback="plain-text">{text}</span>;
+  return (
+    <span className="whitespace-pre-wrap" data-rich-message-fallback="plain-text">
+      {text}
+    </span>
+  );
 }

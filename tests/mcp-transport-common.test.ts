@@ -21,16 +21,17 @@ afterEach(() => {
 describe('MCP transport response limits', () => {
   it('parses SSE events with LF, CRLF, and CR line endings', () => {
     for (const lineEnding of ['\n', '\r\n', '\r']) {
-      expect(drainSseEvents([
-        'event: endpoint',
-        'data: /messages?session_id=line-endings',
-        '',
-        '',
-      ].join(lineEnding))).toEqual({
-        events: [{
-          event: 'endpoint',
-          data: '/messages?session_id=line-endings',
-        }],
+      expect(
+        drainSseEvents(
+          ['event: endpoint', 'data: /messages?session_id=line-endings', '', ''].join(lineEnding),
+        ),
+      ).toEqual({
+        events: [
+          {
+            event: 'endpoint',
+            data: '/messages?session_id=line-endings',
+          },
+        ],
         remainder: '',
       });
     }
@@ -47,38 +48,40 @@ describe('MCP transport response limits', () => {
     const encoder = new TextEncoder();
     let streamController: ReadableStreamDefaultController<Uint8Array> | null = null;
     const requests: Array<{ url: string; method: string; body: unknown }> = [];
-    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const method = init?.method ?? 'GET';
-      if (method === 'GET') {
-        const body = new ReadableStream<Uint8Array>({
-          start(controller) {
-            streamController = controller;
-            controller.enqueue(encoder.encode('event: endpoint\r'));
-            controller.enqueue(encoder.encode('\ndata: /messages?session_id=crlf\r\n\r\n'));
-          },
-        });
-        return new Response(body, {
-          status: 200,
-          headers: { 'content-type': 'text/event-stream' },
-        });
-      }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const method = init?.method ?? 'GET';
+        if (method === 'GET') {
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              streamController = controller;
+              controller.enqueue(encoder.encode('event: endpoint\r'));
+              controller.enqueue(encoder.encode('\ndata: /messages?session_id=crlf\r\n\r\n'));
+            },
+          });
+          return new Response(body, {
+            status: 200,
+            headers: { 'content-type': 'text/event-stream' },
+          });
+        }
 
-      const request = JSON.parse(String(init?.body));
-      requests.push({ url: String(input), method, body: request });
-      const response = {
-        jsonrpc: '2.0',
-        id: request.id,
-        result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
-      };
-      streamController?.enqueue(encoder.encode([
-        'event: message',
-        `data: ${JSON.stringify(response)}`,
-        '',
-        '',
-      ].join('\r\n')));
-      streamController?.close();
-      return new Response(null, { status: 202 });
-    }));
+        const request = JSON.parse(String(init?.body));
+        requests.push({ url: String(input), method, body: request });
+        const response = {
+          jsonrpc: '2.0',
+          id: request.id,
+          result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
+        };
+        streamController?.enqueue(
+          encoder.encode(
+            ['event: message', `data: ${JSON.stringify(response)}`, '', ''].join('\r\n'),
+          ),
+        );
+        streamController?.close();
+        return new Response(null, { status: 202 });
+      }),
+    );
 
     const server = {
       ...createServerConfig(),
@@ -98,11 +101,13 @@ describe('MCP transport response limits', () => {
       id: request.id,
       result: { protocolVersion: MCP_PROTOCOL_VERSION },
     });
-    expect(requests).toEqual([{
-      url: 'http://127.0.0.1:48123/messages?session_id=crlf',
-      method: 'POST',
-      body: request,
-    }]);
+    expect(requests).toEqual([
+      {
+        url: 'http://127.0.0.1:48123/messages?session_id=crlf',
+        method: 'POST',
+        body: request,
+      },
+    ]);
   });
 
   it('fails before parsing oversized JSON-RPC HTTP bodies', async () => {
@@ -112,9 +117,11 @@ describe('MCP transport response limits', () => {
       headers: { 'content-type': 'application/json' },
     });
 
-    await expect(readJsonRpcResponse(response, { jsonrpc: '2.0', id: '1', method: 'test' }, { maxBytes: 8 }))
-      .rejects
-      .toMatchObject({ code: 'mcp_response_too_large' } satisfies Partial<McpTransportError>);
+    await expect(
+      readJsonRpcResponse(response, { jsonrpc: '2.0', id: '1', method: 'test' }, { maxBytes: 8 }),
+    ).rejects.toMatchObject({
+      code: 'mcp_response_too_large',
+    } satisfies Partial<McpTransportError>);
   });
 
   it('rejects empty, malformed, and mismatched JSON-RPC HTTP responses', async () => {
@@ -145,24 +152,31 @@ describe('MCP transport response limits', () => {
       },
       runtime: { getManifest: () => ({ version: '1.10.0' }) },
     });
-    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      const headers = new Headers(init?.headers as HeadersInit);
-      requests.push({ method: body.method, headers });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        const headers = new Headers(init?.headers as HeadersInit);
+        requests.push({ method: body.method, headers });
 
-      const responseHeaders = new Headers({ 'content-type': 'application/json' });
-      if (body.method === 'initialize') responseHeaders.set('Mcp-Session-Id', 'session-254');
-      if (body.method === 'notifications/initialized') {
-        return new Response(null, { status: 202 });
-      }
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0',
-        id: body.id,
-        result: body.method === 'tools/list'
-          ? { tools: [] }
-          : { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
-      }), { status: 200, headers: responseHeaders });
-    }));
+        const responseHeaders = new Headers({ 'content-type': 'application/json' });
+        if (body.method === 'initialize') responseHeaders.set('Mcp-Session-Id', 'session-254');
+        if (body.method === 'notifications/initialized') {
+          return new Response(null, { status: 202 });
+        }
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: body.id,
+            result:
+              body.method === 'tools/list'
+                ? { tools: [] }
+                : { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
+          }),
+          { status: 200, headers: responseHeaders },
+        );
+      }),
+    );
 
     const server = createServerConfig();
     const transport = createMcpStreamableHttpTransport(server);
@@ -189,14 +203,19 @@ describe('MCP transport response limits', () => {
         request: vi.fn(async () => true),
       },
     });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 202 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(null, { status: 202 })),
+    );
 
     const transport = createMcpStreamableHttpTransport(createServerConfig());
 
-    await expect(transport.notify?.({
-      jsonrpc: '2.0',
-      method: 'notifications/initialized',
-    })).resolves.toBeUndefined();
+    await expect(
+      transport.notify?.({
+        jsonrpc: '2.0',
+        method: 'notifications/initialized',
+      }),
+    ).resolves.toBeUndefined();
   });
 
   it('skips valid server notifications and requests before the matching Streamable HTTP SSE response', async () => {
@@ -228,27 +247,34 @@ describe('MCP transport response limits', () => {
       },
       runtime: { getManifest: () => ({ version: '1.10.0' }) },
     });
-    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      const headers = new Headers(init?.headers as HeadersInit);
-      requests.push({ method: body.method, headers });
-      if (body.method === 'initialize') initializeCount += 1;
-      const future = body.method === 'initialize' && initializeCount === 1;
-      const responseHeaders = new Headers({
-        'content-type': 'application/json',
-        'Mcp-Session-Id': future ? 'future-session' : 'current-session',
-      });
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0',
-        id: body.id ?? null,
-        result: body.method === 'initialize'
-          ? {
-              protocolVersion: future ? '2099-12-31' : MCP_PROTOCOL_VERSION,
-              capabilities: { tools: {} },
-            }
-          : { tools: [] },
-      }), { status: 200, headers: responseHeaders });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        const headers = new Headers(init?.headers as HeadersInit);
+        requests.push({ method: body.method, headers });
+        if (body.method === 'initialize') initializeCount += 1;
+        const future = body.method === 'initialize' && initializeCount === 1;
+        const responseHeaders = new Headers({
+          'content-type': 'application/json',
+          'Mcp-Session-Id': future ? 'future-session' : 'current-session',
+        });
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: body.id ?? null,
+            result:
+              body.method === 'initialize'
+                ? {
+                    protocolVersion: future ? '2099-12-31' : MCP_PROTOCOL_VERSION,
+                    capabilities: { tools: {} },
+                  }
+                : { tools: [] },
+          }),
+          { status: 200, headers: responseHeaders },
+        );
+      }),
+    );
 
     const server = createServerConfig();
     const transport = createMcpStreamableHttpTransport(server);
@@ -275,18 +301,24 @@ describe('MCP transport response limits', () => {
         request: vi.fn(async () => true),
       },
     });
-    vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      requests.push(body);
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0',
-        id: body.id ?? null,
-        result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
-      }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      });
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        requests.push(body);
+        return new Response(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: body.id ?? null,
+            result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: { tools: {} } },
+          }),
+          {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          },
+        );
+      }),
+    );
 
     const transport = createMcpTransport({
       ...createServerConfig(),
@@ -298,11 +330,13 @@ describe('MCP transport response limits', () => {
       },
     });
 
-    await transport.request(createMcpRequest('initialize', {
-      protocolVersion: MCP_PROTOCOL_VERSION,
-      capabilities: { tools: {} },
-      clientInfo: { name: 'test', version: '0.0.0' },
-    }));
+    await transport.request(
+      createMcpRequest('initialize', {
+        protocolVersion: MCP_PROTOCOL_VERSION,
+        capabilities: { tools: {} },
+        clientInfo: { name: 'test', version: '0.0.0' },
+      }),
+    );
 
     expect(requests).toHaveLength(1);
     expect(requests[0]).toMatchObject({

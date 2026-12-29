@@ -9,10 +9,7 @@ import {
   mutationsAddMatchingElement,
   mutationsAffectSelector,
 } from '../core/aistudio/mutation-hub';
-import {
-  AiStudioPageAutoLoop,
-  parseAiStudioToolCalls,
-} from '../core/aistudio/page-auto-loop';
+import { AiStudioPageAutoLoop, parseAiStudioToolCalls } from '../core/aistudio/page-auto-loop';
 import { initSkillPopup, stopSkillPopup } from '../core/ui/skill-popup';
 
 async function flushMicrotasks(ticks = 6): Promise<void> {
@@ -120,7 +117,8 @@ describe('AI Studio MutationHub & Performance Consolidation', () => {
     expect(parseToolCalls).toHaveBeenCalledTimes(1);
 
     // Updating the turn text triggers a new parse
-    document.querySelector('ms-chat-turn[data-turn-role="Model"]')!.textContent = 'Updated reply text';
+    document.querySelector('ms-chat-turn[data-turn-role="Model"]')!.textContent =
+      'Updated reply text';
     await loop.runScanNow();
     expect(parseToolCalls).toHaveBeenCalledTimes(2);
 
@@ -175,23 +173,21 @@ describe('AI Studio MutationHub & Performance Consolidation', () => {
   });
 
   it('skill-popup re-attaches via shared MutationHub on SPA textarea replacement without creating its own MutationObserver', async () => {
-    document.body.innerHTML = '<ms-prompt-box><textarea aria-label="Enter a prompt"></textarea></ms-prompt-box>';
+    document.body.innerHTML =
+      '<ms-prompt-box><textarea aria-label="Enter a prompt"></textarea></ms-prompt-box>';
 
     const observeSpy = vi.spyOn(MutationObserver.prototype, 'observe');
     const hub = createAiStudioMutationHub({ document });
     hub.start();
     expect(observeSpy).toHaveBeenCalledTimes(1);
 
-    initSkillPopup(
-      [{ name: 'review', description: 'Review changes' }],
-      {},
-      { mutationHub: hub },
-    );
+    initSkillPopup([{ name: 'review', description: 'Review changes' }], {}, { mutationHub: hub });
     // No second MutationObserver created by skill-popup
     expect(observeSpy).toHaveBeenCalledTimes(1);
 
     // Replace prompt box as happens on SPA navigation
-    document.body.innerHTML = '<ms-prompt-box><textarea aria-label="Enter a prompt"></textarea></ms-prompt-box>';
+    document.body.innerHTML =
+      '<ms-prompt-box><textarea aria-label="Enter a prompt"></textarea></ms-prompt-box>';
     await flushMicrotasks();
 
     const newTextarea = document.querySelector<HTMLTextAreaElement>('ms-prompt-box textarea')!;
@@ -209,7 +205,9 @@ describe('AI Studio MutationHub & Performance Consolidation', () => {
     // Stub WXT defineContentScript global before importing entrypoints/content.ts
     (globalThis as Record<string, unknown>).defineContentScript = (config: unknown) => config;
 
-    const runtimeListeners: Array<(msg: Record<string, unknown>, sender: unknown, sendResponse: (r?: unknown) => void) => void> = [];
+    const runtimeListeners: Array<
+      (msg: Record<string, unknown>, sender: unknown, sendResponse: (r?: unknown) => void) => void
+    > = [];
     const composeCalls: Array<Record<string, unknown>> = [];
 
     const chromeMock = {
@@ -228,33 +226,39 @@ describe('AI Studio MutationHub & Performance Consolidation', () => {
             if (idx >= 0) runtimeListeners.splice(idx, 1);
           }),
         },
-        sendMessage: vi.fn((msg: Record<string, unknown>, callback?: (response: unknown) => void) => {
-          if (msg.type === 'COMPOSE_AISTUDIO_CONTEXT') {
-            composeCalls.push(msg);
-            callback?.({ ok: true, context: '# Memories\n- Prefers concise answers' });
-            return;
-          }
-          if (msg.type === 'GET_MEMORIES' || msg.type === 'GET_SKILLS' || msg.type === 'GET_TOOL_DESCRIPTORS') {
-            callback?.([]);
-            return;
-          }
-          if (msg.type === 'GET_ACTIVE_PRESET') {
-            callback?.(null);
-            return;
-          }
-          if (msg.type === 'GET_LOCAL_BACKEND_STATUS') {
-            callback?.({
-              ok: true,
-              reachable: true,
-              authorized: true,
-              geminiApiKeyConfigured: true,
-              mcpServers: [],
-              toolCount: 0,
-            });
-            return;
-          }
-          callback?.({ ok: true });
-        }),
+        sendMessage: vi.fn(
+          (msg: Record<string, unknown>, callback?: (response: unknown) => void) => {
+            if (msg.type === 'COMPOSE_AISTUDIO_CONTEXT') {
+              composeCalls.push(msg);
+              callback?.({ ok: true, context: '# Memories\n- Prefers concise answers' });
+              return;
+            }
+            if (
+              msg.type === 'GET_MEMORIES' ||
+              msg.type === 'GET_SKILLS' ||
+              msg.type === 'GET_TOOL_DESCRIPTORS'
+            ) {
+              callback?.([]);
+              return;
+            }
+            if (msg.type === 'GET_ACTIVE_PRESET') {
+              callback?.(null);
+              return;
+            }
+            if (msg.type === 'GET_LOCAL_BACKEND_STATUS') {
+              callback?.({
+                ok: true,
+                reachable: true,
+                authorized: true,
+                geminiApiKeyConfigured: true,
+                mcpServers: [],
+                toolCount: 0,
+              });
+              return;
+            }
+            callback?.({ ok: true });
+          },
+        ),
       },
     };
     (globalThis as Record<string, unknown>).chrome = chromeMock;

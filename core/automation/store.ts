@@ -126,7 +126,9 @@ export async function deleteAutomation(id: AutomationId): Promise<void> {
     return {
       nextState: { ...state, automations: nextAutomations, runs: nextRuns },
       result: undefined,
-      changed: nextAutomations.length !== state.automations.length || nextRuns.length !== state.runs.length,
+      changed:
+        nextAutomations.length !== state.automations.length ||
+        nextRuns.length !== state.runs.length,
     };
   });
 }
@@ -137,12 +139,17 @@ export async function claimAutomationRun(
   return mutateState<AutomationRunClaimResult>((state) => {
     const automation = state.automations.find((item) => item.id === input.automationId);
     if (!automation) {
-      return { nextState: state, result: { kind: 'automation_missing', run: null }, changed: false };
+      return {
+        nextState: state,
+        result: { kind: 'automation_missing', run: null },
+        changed: false,
+      };
     }
 
-    const activeRun = state.runs.find((run) =>
-      run.automationId === input.automationId &&
-      (run.status === 'queued' || run.status === 'running')
+    const activeRun = state.runs.find(
+      (run) =>
+        run.automationId === input.automationId &&
+        (run.status === 'queued' || run.status === 'running'),
     );
     if (activeRun) {
       return {
@@ -153,9 +160,8 @@ export async function claimAutomationRun(
     }
 
     if (input.trigger === 'schedule' && input.scheduledFor !== null) {
-      const existingOccurrence = state.runs.find((run) =>
-        run.automationId === input.automationId &&
-        run.scheduledFor === input.scheduledFor
+      const existingOccurrence = state.runs.find(
+        (run) => run.automationId === input.automationId && run.scheduledFor === input.scheduledFor,
       );
       if (existingOccurrence) {
         return {
@@ -197,16 +203,19 @@ export async function finalizeAutomationRun(
   input: FinalizeAutomationRunInput,
 ): Promise<AutomationRun | null> {
   return mutateState((state) => {
-    const runIndex = state.runs.findIndex((run) =>
-      run.id === input.runId &&
-      run.automationId === input.automationId &&
-      run.status === 'running'
+    const runIndex = state.runs.findIndex(
+      (run) =>
+        run.id === input.runId &&
+        run.automationId === input.automationId &&
+        run.status === 'running',
     );
     if (runIndex === -1) {
       return { nextState: state, result: null, changed: false };
     }
 
-    const automationIndex = state.automations.findIndex((automation) => automation.id === input.automationId);
+    const automationIndex = state.automations.findIndex(
+      (automation) => automation.id === input.automationId,
+    );
     if (automationIndex === -1) {
       return { nextState: state, result: null, changed: false };
     }
@@ -247,7 +256,8 @@ export async function updateAutomationRun(
     let updatedRun: AutomationRun | null = null;
     const runs = state.runs.map((run) => {
       if (run.id !== id) return run;
-      if (options?.expectedStatus !== undefined && run.status !== options.expectedStatus) return run;
+      if (options?.expectedStatus !== undefined && run.status !== options.expectedStatus)
+        return run;
       updatedRun = {
         ...run,
         ...patch,
@@ -342,9 +352,10 @@ export async function reconcileStaleRunsDetailed(
       reconciled.push(updated);
       return updated;
     });
-    const automations = options.runtimePatch && reconciled.length > 0
-      ? applyReconciledRuntimePatches(state.automations, reconciled, options.runtimePatch, now)
-      : state.automations;
+    const automations =
+      options.runtimePatch && reconciled.length > 0
+        ? applyReconciledRuntimePatches(state.automations, reconciled, options.runtimePatch, now)
+        : state.automations;
     return {
       nextState: { ...state, automations, runs },
       result: reconciled,
@@ -402,7 +413,7 @@ async function patchAutomation(
 }
 
 async function readStateAlreadyOwned(): Promise<AutomationStorageState> {
-  const data = await chrome.storage.local.get(AUTOMATION_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(AUTOMATION_STORAGE_KEY)) as Record<string, unknown>;
   return decodeAutomationStorageState(data[AUTOMATION_STORAGE_KEY]);
 }
 
@@ -436,8 +447,6 @@ function pruneRunHistory(runs: AutomationRun[]): AutomationRun[] {
   }
 
   return [...grouped.values()].flatMap((group) =>
-    group
-      .sort((a, b) => b.createdAt - a.createdAt)
-      .slice(0, DEFAULT_RUN_HISTORY_LIMIT),
+    group.sort((a, b) => b.createdAt - a.createdAt).slice(0, DEFAULT_RUN_HISTORY_LIMIT),
   );
 }

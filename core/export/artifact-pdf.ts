@@ -4,7 +4,6 @@ import type {
   ConversationExportArtifact,
   ConversationExportFailure,
   ExportedAttachment,
-  ExportedMessage,
   ExportedSession,
 } from './types';
 
@@ -27,7 +26,9 @@ interface PdfLine {
   leading?: number;
 }
 
-export function createConversationExportPdfArtifact(exportData: ConversationExport): ConversationExportArtifact {
+export function createConversationExportPdfArtifact(
+  exportData: ConversationExport,
+): ConversationExportArtifact {
   return {
     format: 'pdf',
     filename: createExportFilename(exportData, 'pdf'),
@@ -38,15 +39,27 @@ export function createConversationExportPdfArtifact(exportData: ConversationExpo
 
 export function renderConversationExportPdf(exportData: ConversationExport): string {
   const pages = paginateLines(buildPdfLines(exportData));
-  return buildPdf(pages.length > 0 ? pages : [{ lines: [{ text: 'DeepSeek Conversation Export', fontSize: TITLE_FONT_SIZE }] }]);
+  return buildPdf(
+    pages.length > 0
+      ? pages
+      : [{ lines: [{ text: 'DeepSeek Conversation Export', fontSize: TITLE_FONT_SIZE }] }],
+  );
 }
 
 function buildPdfLines(exportData: ConversationExport): PdfLine[] {
   const lines: PdfLine[] = [
     { text: 'DeepSeek Conversation Export', fontSize: TITLE_FONT_SIZE, leading: 24 },
     { text: `Export ID ${exportData.exportId}`, fontSize: BODY_FONT_SIZE },
-    { text: `Created ${exportData.createdAt} · Mode ${exportData.request.mode}`, fontSize: BODY_FONT_SIZE, leading: 22 },
-    { text: `Sessions ${exportData.stats.sessionCount} · Messages ${exportData.stats.messageCount} · Attachments ${exportData.stats.attachmentCount}`, fontSize: BODY_FONT_SIZE, leading: 24 },
+    {
+      text: `Created ${exportData.createdAt} · Mode ${exportData.request.mode}`,
+      fontSize: BODY_FONT_SIZE,
+      leading: 22,
+    },
+    {
+      text: `Sessions ${exportData.stats.sessionCount} · Messages ${exportData.stats.messageCount} · Attachments ${exportData.stats.attachmentCount}`,
+      fontSize: BODY_FONT_SIZE,
+      leading: 24,
+    },
   ];
 
   appendFailures(lines, exportData.failures);
@@ -63,7 +76,11 @@ function buildPdfLines(exportData: ConversationExport): PdfLine[] {
   return lines;
 }
 
-function appendSession(lines: PdfLine[], session: ExportedSession, attachments: ExportedAttachment[]) {
+function appendSession(
+  lines: PdfLine[],
+  session: ExportedSession,
+  attachments: ExportedAttachment[],
+) {
   lines.push({ text: session.title, fontSize: 17, leading: 22 });
   appendWrapped(
     lines,
@@ -73,11 +90,19 @@ function appendSession(lines: PdfLine[], session: ExportedSession, attachments: 
   appendFailures(lines, session.failures);
 
   for (const message of session.messages) {
-    lines.push({ text: `${message.role} · ${message.createdAt ?? message.id}`, fontSize: 13, leading: 18 });
+    lines.push({
+      text: `${message.role} · ${message.createdAt ?? message.id}`,
+      fontSize: 13,
+      leading: 18,
+    });
     appendWrapped(lines, message.content || 'No text content', MAX_TEXT_CHARS_PER_LINE);
     for (const ref of message.attachmentRefs) {
       const attachment = attachments.find((item) => item.id === ref.id);
-      appendWrapped(lines, `Attachment: ${attachment?.fileName ?? ref.id}`, MAX_META_CHARS_PER_LINE);
+      appendWrapped(
+        lines,
+        `Attachment: ${attachment?.fileName ?? ref.id}`,
+        MAX_META_CHARS_PER_LINE,
+      );
     }
     lines.push({ text: '', fontSize: BODY_FONT_SIZE, leading: 8 });
   }
@@ -154,18 +179,27 @@ function buildPdf(pages: PdfPage[]): string {
 
   const catalogId = addObject('<< /Type /Catalog /Pages 2 0 R >>');
   const pagesId = addObject('');
-  const fontId = addObject('<< /Type /Font /Subtype /Type0 /BaseFont /STSong-Light /Encoding /UniGB-UCS2-H /DescendantFonts [4 0 R] >>');
-  addObject('<< /Type /Font /Subtype /CIDFontType0 /BaseFont /STSong-Light /CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 2 >> /FontDescriptor 5 0 R >>');
-  addObject('<< /Type /FontDescriptor /FontName /STSong-Light /Flags 6 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>');
+  const fontId = addObject(
+    '<< /Type /Font /Subtype /Type0 /BaseFont /STSong-Light /Encoding /UniGB-UCS2-H /DescendantFonts [4 0 R] >>',
+  );
+  addObject(
+    '<< /Type /Font /Subtype /CIDFontType0 /BaseFont /STSong-Light /CIDSystemInfo << /Registry (Adobe) /Ordering (GB1) /Supplement 2 >> /FontDescriptor 5 0 R >>',
+  );
+  addObject(
+    '<< /Type /FontDescriptor /FontName /STSong-Light /Flags 6 /FontBBox [0 -200 1000 900] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >>',
+  );
 
   const pageIds: number[] = [];
   for (const page of pages) {
     const contentId = addObject(createPageContentStream(page));
-    const pageId = addObject(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>`);
+    const pageId = addObject(
+      `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Resources << /Font << /F1 ${fontId} 0 R >> >> /Contents ${contentId} 0 R >>`,
+    );
     pageIds.push(pageId);
   }
 
-  objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+  objects[pagesId - 1] =
+    `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
 
   const bodyParts = ['%PDF-1.4\n%\x7f\x7f\x7f\x7f\n'];
   const offsets = [0];
@@ -179,7 +213,9 @@ function buildPdf(pages: PdfPage[]): string {
   for (let index = 1; index < offsets.length; index += 1) {
     bodyParts.push(`${String(offsets[index]).padStart(10, '0')} 00000 n \n`);
   }
-  bodyParts.push(`trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`);
+  bodyParts.push(
+    `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`,
+  );
   return bodyParts.join('');
 }
 

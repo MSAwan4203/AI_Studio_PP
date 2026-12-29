@@ -89,11 +89,14 @@ export function createAiStudioMutationHub(
   options: CreateAiStudioMutationHubOptions = {},
 ): AiStudioMutationHub {
   const targetDocument = options.document ?? document;
-  const getHref = options.getHref ?? (() => (typeof window !== 'undefined' ? window.location.href : ''));
+  const getHref =
+    options.getHref ?? (() => (typeof window !== 'undefined' ? window.location.href : ''));
   const createObserver = options.createObserver ?? ((callback) => new MutationObserver(callback));
-  const reportError = options.reportError ?? ((error) => {
-    console.error('[AI Studio++] MutationHub error:', error);
-  });
+  const reportError =
+    options.reportError ??
+    ((error) => {
+      console.error('[AI Studio++] MutationHub error:', error);
+    });
 
   const subscriptions = new Set<MutationSubscription>();
   const urlListeners = new Set<UrlChangeListener>();

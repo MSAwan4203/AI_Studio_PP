@@ -1,8 +1,5 @@
 import type { RuntimeCommandHandler } from '../../core/messaging/runtime-command-registry';
-import {
-  createChatRuntimeHandlers,
-  type ChatRuntimeHandlerDependencies,
-} from './chat-handlers';
+import { createChatRuntimeHandlers, type ChatRuntimeHandlerDependencies } from './chat-handlers';
 import {
   createConversationExportRuntimeHandlers,
   type ConversationExportRuntimeHandlerDependencies,
