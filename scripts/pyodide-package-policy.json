@@ -2,28 +2,28 @@
   "assets": [
     {
       "file": "pyodide.mjs",
-      "bytes": 17880,
-      "sha256": "3abfa8bfc2d1dc9d733f4b0b5c3b35bb469295e455abf13f5c0fac70a1c2e961"
+      "bytes": 17758,
+      "sha256": "1bb8cc14f9405aaa7cd4e00c12edd0a8539de9cc026618d6ee5a9663f367dc70"
     },
     {
       "file": "pyodide.asm.mjs",
-      "bytes": 1249764,
-      "sha256": "7808c4d7a9fee23a02b0c8b7bbd51b1358e8d41bbe89e5c0ee9c0c4db7b9328f"
+      "bytes": 1250259,
+      "sha256": "22514b8be6980e28a02c8b1d6387ce8dfe666fc4edf8d547cff5dce29ff4d972"
     },
     {
       "file": "pyodide.asm.wasm",
-      "bytes": 9610179,
-      "sha256": "4d23bd074cc536a96660c9168e223e3aaf01944096ad829737a9c87fec4b28eb"
+      "bytes": 9597892,
+      "sha256": "e14d49ceca9b4a0e274ea918f3a898de2d3880b6e5573a6cfe1a2267ecc70329"
     },
     {
       "file": "python_stdlib.zip",
-      "bytes": 2552165,
-      "sha256": "1215cd239a270c13a3ecb1a84c84b7b3241baf7ea7f54615f00d79ff69c82787"
+      "bytes": 2545550,
+      "sha256": "2bd3394a145bfbbe5bbc9d9d6ab9136abbb986c6fef6c142b3a2962227aa5c28"
     },
     {
       "file": "pyodide-lock.json",
-      "bytes": 115407,
-      "sha256": "f545248ab161ead36adf7110a358334974e97b08f40c7219e97077d380f7247b"
+      "bytes": 119077,
+      "sha256": "5dc2fc119108bc148c7457dc86e7675b5c87e1cafd420b9c34c1eaef7b36c010"
     }
   ],
   "budgets": {

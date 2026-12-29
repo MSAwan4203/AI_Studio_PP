@@ -306,6 +306,7 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
             <input
               type="checkbox"
               checked={autoSync.enabled}
+              disabled={state.syncBusy}
               onChange={(e) => void handleToggleAutoSync(e.target.checked)}
               className="mt-0.5"
             />
