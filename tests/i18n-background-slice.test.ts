@@ -97,7 +97,12 @@ function extractTranslateKeys(source: string): string[] {
 
 describe('background i18n slice', () => {
   it('keeps every background-reachable locale key inside the slim resource set', () => {
-    expect([...BACKGROUND_LOCALE_SECTIONS].sort()).toEqual(['background', 'content', 'prompt', 'tool']);
+    expect([...BACKGROUND_LOCALE_SECTIONS].sort()).toEqual([
+      'background',
+      'content',
+      'prompt',
+      'tool',
+    ]);
 
     const files = collectSourceFiles();
     expect(files.length).toBeGreaterThan(100);

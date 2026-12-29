@@ -109,8 +109,18 @@ describe('i18n-coverage-audit AST English UI detection', () => {
 
     expect(result.englishOffenders).toEqual([
       { path: 'entrypoints/Sample.tsx', line: 1, context: 'JSXText', text: 'Hardcoded JSX Copy' },
-      { path: 'core/aistudio/sample.ts', line: 2, context: 'DOM:textContent', text: 'Hardcoded AI Studio Copy' },
-      { path: 'packages/local-backend/src/sample.ts', line: 2, context: 'DOM:textContent', text: 'Hardcoded Backend Copy' },
+      {
+        path: 'core/aistudio/sample.ts',
+        line: 2,
+        context: 'DOM:textContent',
+        text: 'Hardcoded AI Studio Copy',
+      },
+      {
+        path: 'packages/local-backend/src/sample.ts',
+        line: 2,
+        context: 'DOM:textContent',
+        text: 'Hardcoded Backend Copy',
+      },
     ]);
     expect(result.failures.length).toBeGreaterThan(0);
   });
@@ -145,7 +155,11 @@ describe('i18n-coverage-audit AST English UI detection', () => {
       astEnglishScanTargets: ['entrypoints'],
     });
 
-    expect(result.failures).toContain('allowlisted line fragment is stale: entrypoints/Clean.tsx :: 已移除的中文');
-    expect(result.failures).toContain('stale English allowlist entry: entrypoints/Clean.tsx :: Removed English Label');
+    expect(result.failures).toContain(
+      'allowlisted line fragment is stale: entrypoints/Clean.tsx :: 已移除的中文',
+    );
+    expect(result.failures).toContain(
+      'stale English allowlist entry: entrypoints/Clean.tsx :: Removed English Label',
+    );
   });
 });

@@ -1,9 +1,6 @@
 import { SUPPORTED_LOCALES } from '../i18n/types';
 import { decodePersistedMemoryRecord } from '../memory/codec';
-import {
-  isToolDescriptorRecord,
-  isToolExecutionRecord,
-} from '../messaging/tool-record-codec';
+import { isToolDescriptorRecord, isToolExecutionRecord } from '../messaging/tool-record-codec';
 import { createCodecPrimitives } from '../persistence/codec-primitives';
 import type {
   Automation,
@@ -58,8 +55,7 @@ export type AutomationStorageState = {
 } & Record<string, unknown>;
 
 export type AutomationStorageContractErrorCode =
-  | 'automation_storage_corrupt'
-  | 'automation_storage_version_unsupported';
+  'automation_storage_corrupt' | 'automation_storage_version_unsupported';
 
 export class AutomationStorageContractError extends Error {
   constructor(
@@ -100,21 +96,31 @@ export function decodeAutomationStorageState(
   } as AutomationStorageState;
 }
 
-export function encodeAutomationStorageState(state: AutomationStorageState): AutomationStorageState {
+export function encodeAutomationStorageState(
+  state: AutomationStorageState,
+): AutomationStorageState {
   return decodeAutomationStorageState(state);
 }
 
 export function decodeAutomationList(raw: unknown, path = 'automations'): Automation[] {
-  const automations = arrayValue(raw, path)
-    .map((value, index) => decodeAutomation(value, `${path}[${index}]`));
-  assertUniqueIds(automations.map((automation) => automation.id), path);
+  const automations = arrayValue(raw, path).map((value, index) =>
+    decodeAutomation(value, `${path}[${index}]`),
+  );
+  assertUniqueIds(
+    automations.map((automation) => automation.id),
+    path,
+  );
   return automations;
 }
 
 export function decodeAutomationRunList(raw: unknown, path = 'automationRuns'): AutomationRun[] {
-  const runs = arrayValue(raw, path)
-    .map((value, index) => decodeAutomationRun(value, `${path}[${index}]`));
-  assertUniqueIds(runs.map((run) => run.id), path);
+  const runs = arrayValue(raw, path).map((value, index) =>
+    decodeAutomationRun(value, `${path}[${index}]`),
+  );
+  assertUniqueIds(
+    runs.map((run) => run.id),
+    path,
+  );
   return runs;
 }
 
@@ -136,16 +142,15 @@ function decodeAutomation(raw: unknown, path: string): Automation {
     schedule: decodeSchedule(value.schedule, `${path}.schedule`),
     promptOptions: decodePromptOptions(value.promptOptions, `${path}.promptOptions`),
     // The initial released reader projected missing session state to nulls.
-    deepseek: value.deepseek === undefined
-      ? createEmptyDeepSeekSession()
-      : decodeDeepSeekSession(value.deepseek, `${path}.deepseek`),
+    deepseek:
+      value.deepseek === undefined
+        ? createEmptyDeepSeekSession()
+        : decodeDeepSeekSession(value.deepseek, `${path}.deepseek`),
     createdAt: finiteNumber(value.createdAt, `${path}.createdAt`),
     updatedAt: finiteNumber(value.updatedAt, `${path}.updatedAt`),
     lastRunAt: nullableFiniteNumber(value.lastRunAt, `${path}.lastRunAt`),
     nextRunAt: nullableFiniteNumber(value.nextRunAt, `${path}.nextRunAt`),
-    lastError: value.lastError === null
-      ? null
-      : decodeError(value.lastError, `${path}.lastError`),
+    lastError: value.lastError === null ? null : decodeError(value.lastError, `${path}.lastError`),
     version: AUTOMATION_STORAGE_VERSION,
   } as Automation;
 }
@@ -165,20 +170,12 @@ function decodeAutomationRun(raw: unknown, path: string): AutomationRun {
     status: enumValue(value.status, AUTOMATION_RUN_STATUSES, `${path}.status`),
     scheduledFor: nullableFiniteNumber(value.scheduledFor, `${path}.scheduledFor`),
     attempt: positiveInteger(value.attempt, `${path}.attempt`),
-    request: value.request === null
-      ? null
-      : decodeRunnerRequest(
-        value.request,
-        `${path}.request`,
-        id,
-        automationId,
-      ),
-    result: value.result === null
-      ? null
-      : decodeRunnerResult(value.result, `${path}.result`),
-    error: value.error === null
-      ? null
-      : decodeError(value.error, `${path}.error`),
+    request:
+      value.request === null
+        ? null
+        : decodeRunnerRequest(value.request, `${path}.request`, id, automationId),
+    result: value.result === null ? null : decodeRunnerResult(value.result, `${path}.result`),
+    error: value.error === null ? null : decodeError(value.error, `${path}.error`),
     createdAt,
     startedAt,
     completedAt: nullableFiniteNumber(value.completedAt, `${path}.completedAt`),
@@ -249,9 +246,10 @@ function decodeRunnerRequest(
     corrupt(`${path}.automationId`, 'Runner request does not match its automation.');
   }
   const requestedAt = finiteNumber(value.requestedAt, `${path}.requestedAt`);
-  const deadlineAt = value.deadlineAt === undefined
-    ? requestedAt + LEGACY_AUTOMATION_RUN_TIMEOUT_MS
-    : positiveNumber(value.deadlineAt, `${path}.deadlineAt`);
+  const deadlineAt =
+    value.deadlineAt === undefined
+      ? requestedAt + LEGACY_AUTOMATION_RUN_TIMEOUT_MS
+      : positiveNumber(value.deadlineAt, `${path}.deadlineAt`);
 
   return {
     ...value,
@@ -275,19 +273,21 @@ function decodeRunnerRequest(
 
 function decodePromptContext(raw: unknown, path: string): AutomationPromptContext {
   const value = recordValue(raw, path);
-  const memories = value.memories === undefined
-    ? undefined
-    : arrayValue(value.memories, `${path}.memories`).map((memory, index) => (
-      decodePersistedMemoryRecord(memory, `${path}.memories[${index}]`)
-    ));
-  const toolDescriptors = value.toolDescriptors === undefined
-    ? undefined
-    : arrayValue(value.toolDescriptors, `${path}.toolDescriptors`).map((descriptor, index) => {
-      if (!isToolDescriptorRecord(descriptor)) {
-        corrupt(`${path}.toolDescriptors[${index}]`, 'Invalid persisted tool descriptor.');
-      }
-      return descriptor;
-    });
+  const memories =
+    value.memories === undefined
+      ? undefined
+      : arrayValue(value.memories, `${path}.memories`).map((memory, index) =>
+          decodePersistedMemoryRecord(memory, `${path}.memories[${index}]`),
+        );
+  const toolDescriptors =
+    value.toolDescriptors === undefined
+      ? undefined
+      : arrayValue(value.toolDescriptors, `${path}.toolDescriptors`).map((descriptor, index) => {
+          if (!isToolDescriptorRecord(descriptor)) {
+            corrupt(`${path}.toolDescriptors[${index}]`, 'Invalid persisted tool descriptor.');
+          }
+          return descriptor;
+        });
 
   return {
     ...value,
@@ -313,14 +313,15 @@ function decodeRunnerSuccess(
   value: Record<string, unknown>,
   path: string,
 ): AutomationRunnerSuccess {
-  const toolExecutions = value.toolExecutions === undefined
-    ? undefined
-    : arrayValue(value.toolExecutions, `${path}.toolExecutions`).map((execution, index) => {
-      if (!isToolExecutionRecord(execution)) {
-        corrupt(`${path}.toolExecutions[${index}]`, 'Invalid persisted tool execution.');
-      }
-      return execution;
-    });
+  const toolExecutions =
+    value.toolExecutions === undefined
+      ? undefined
+      : arrayValue(value.toolExecutions, `${path}.toolExecutions`).map((execution, index) => {
+          if (!isToolExecutionRecord(execution)) {
+            corrupt(`${path}.toolExecutions[${index}]`, 'Invalid persisted tool execution.');
+          }
+          return execution;
+        });
 
   return {
     ...value,
@@ -331,9 +332,8 @@ function decodeRunnerSuccess(
     assistantMessageId: storedMessageId(value.assistantMessageId, `${path}.assistantMessageId`),
     assistantText: stringValue(value.assistantText, `${path}.assistantText`),
     ...(toolExecutions === undefined ? {} : { toolExecutions }),
-    history: value.history === null
-      ? null
-      : decodeHistorySnapshot(value.history, `${path}.history`),
+    history:
+      value.history === null ? null : decodeHistorySnapshot(value.history, `${path}.history`),
     completedAt: finiteNumber(value.completedAt, `${path}.completedAt`),
   } as AutomationRunnerSuccess;
 }
@@ -457,7 +457,7 @@ function nonNegativeInteger(value: unknown, path: string): number {
 
 function storedMessageId(value: unknown, path: string): number | null {
   if (value === null || value === undefined) return null;
-  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xFFFFFFFF) {
+  if (typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 0xffffffff) {
     return value;
   }
   if (typeof value === 'string') {
@@ -465,7 +465,7 @@ function storedMessageId(value: unknown, path: string): number | null {
     if (!trimmed) return null;
     if (/^\d+$/.test(trimmed)) {
       const parsed = Number(trimmed);
-      if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 0xFFFFFFFF) return parsed;
+      if (Number.isInteger(parsed) && parsed >= 0 && parsed <= 0xffffffff) return parsed;
     }
   }
   corrupt(path, 'Expected a released message id or null.');
@@ -477,7 +477,11 @@ function requiredStoredMessageId(value: unknown, path: string): number {
   return result ?? 0;
 }
 
-function enumValue<T extends string>(value: unknown, allowed: ReadonlySet<string>, path: string): T {
+function enumValue<T extends string>(
+  value: unknown,
+  allowed: ReadonlySet<string>,
+  path: string,
+): T {
   if (typeof value !== 'string' || !allowed.has(value)) {
     corrupt(path, `Expected one of: ${[...allowed].join(', ')}.`);
   }

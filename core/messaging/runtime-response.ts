@@ -20,9 +20,7 @@ export function decodeRuntimeResponse<T>(
 
 export function isRuntimeFailure(response: unknown): response is { ok: false; error?: unknown } {
   return Boolean(
-    response &&
-    typeof response === 'object' &&
-    (response as { ok?: unknown }).ok === false,
+    response && typeof response === 'object' && (response as { ok?: unknown }).ok === false,
   );
 }
 

@@ -8,11 +8,7 @@ const localePaths = {
   en: 'public/_locales/en/messages.json',
   zh_CN: 'public/_locales/zh_CN/messages.json',
 };
-const requiredKeys = [
-  'extension_name',
-  'extension_description',
-  'extension_action_title',
-];
+const requiredKeys = ['extension_name', 'extension_description', 'extension_action_title'];
 
 const localeMessages = Object.fromEntries(
   Object.entries(localePaths).map(([locale, path]) => [locale, readJson(path)]),
@@ -83,30 +79,66 @@ assertIncludes(
   'wxt.config.ts must configure side_panel for Chromium manifests',
 );
 
-assertIncludes(background, 'watchLocalePreference(() =>', 'background must watch locale preference changes');
-assertIncludes(background, 'await createContextMenus();', 'background locale changes must recreate context menus');
-assertIncludes(background, 'await broadcastStateUpdate();', 'background locale changes must refresh localized runtime state');
-assertIncludes(background, 'await broadcastToolDescriptorsUpdate();', 'background locale changes must refresh localized tool descriptors');
-assertIncludes(background, 'await chrome.contextMenus.removeAll();', 'context menu recreation must clear stale localized menu titles');
+assertIncludes(
+  background,
+  'watchLocalePreference(() =>',
+  'background must watch locale preference changes',
+);
+assertIncludes(
+  background,
+  'await createContextMenus();',
+  'background locale changes must recreate context menus',
+);
+assertIncludes(
+  background,
+  'await broadcastStateUpdate();',
+  'background locale changes must refresh localized runtime state',
+);
+assertIncludes(
+  background,
+  'await broadcastToolDescriptorsUpdate();',
+  'background locale changes must refresh localized tool descriptors',
+);
+assertIncludes(
+  background,
+  'await chrome.contextMenus.removeAll();',
+  'context menu recreation must clear stale localized menu titles',
+);
 assertIncludes(
   background,
   "title: backgroundT('background.contextMenus.sendToChat')",
   'context menu title must be locale-backed',
 );
 
-assertIncludes(content, 'getResolvedLocaleState', 'content script must resolve initial locale state');
-assertIncludes(content, 'watchLocalePreference(', 'content script must watch locale preference changes');
-assertIncludes(content, 'currentContentLocale', 'content script must track currentContentLocale for live locale refresh');
-assertIncludes(content, "translate(currentContentLocale, 'content.skillPopup.hint')", 'content script must pass localized copy to content UI');
+assertIncludes(
+  content,
+  'getResolvedLocaleState',
+  'content script must resolve initial locale state',
+);
+assertIncludes(
+  content,
+  'watchLocalePreference(',
+  'content script must watch locale preference changes',
+);
+assertIncludes(
+  content,
+  'currentContentLocale',
+  'content script must track currentContentLocale for live locale refresh',
+);
+assertIncludes(
+  content,
+  "translate(currentContentLocale, 'content.skillPopup.hint')",
+  'content script must pass localized copy to content UI',
+);
 
 assertIncludes(
   releaseAssetsCheck,
-  "_locales/en/messages.json",
+  '_locales/en/messages.json',
   'release asset check must require English locale assets in packaged zips',
 );
 assertIncludes(
   releaseAssetsCheck,
-  "_locales/zh_CN/messages.json",
+  '_locales/zh_CN/messages.json',
   'release asset check must require Chinese locale assets in packaged zips',
 );
 

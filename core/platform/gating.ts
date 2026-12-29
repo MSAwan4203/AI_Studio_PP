@@ -2,7 +2,9 @@ import type { McpServerTransportConfig } from '../mcp/types';
 import type { PlatformEnvironment } from './capabilities';
 import { isCapabilitySupported } from './capabilities';
 
-export function isShellNativeHostSupported(environment: PlatformEnvironment | null | undefined): boolean {
+export function isShellNativeHostSupported(
+  environment: PlatformEnvironment | null | undefined,
+): boolean {
   if (!environment) return false;
   return isCapabilitySupported(environment, 'nativeMessaging');
 }
