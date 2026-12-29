@@ -8,6 +8,10 @@
  * cleared when the worker restarts.
  */
 
+import { redactDiagnosticEntry, redactDiagnosticText } from './redact';
+
+export { redactDiagnosticText };
+
 export type DiagnosticLogLevel = 'info' | 'warn' | 'error';
 
 export interface DiagnosticLogEntry {
@@ -49,7 +53,8 @@ export function createDiagnosticLogBuffer(
 
   return {
     record(entry) {
-      const stamped: DiagnosticLogEntry = { ...entry, ts: Date.now() };
+      const redacted = redactDiagnosticEntry(entry);
+      const stamped: DiagnosticLogEntry = { ...redacted, ts: Date.now() };
       entries.push(stamped);
       totalBytes += entrySize(stamped);
       evict();

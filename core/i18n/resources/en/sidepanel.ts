@@ -441,7 +441,7 @@ export const sidepanel = {
     memoryTotal: 'Total memories',
     exportMemories: 'Export memories',
     exportLogs: 'Export diagnostic logs',
-    exportLogsHint: 'Exports recent background tool execution and error diagnostics for troubleshooting shell_exec / MCP / authorization issues.',
+    exportLogsHint: 'Exports recent background tool execution and error diagnostics for troubleshooting shell_exec / MCP / authorization issues. Known secrets are automatically redacted, but please review the exported file before sharing.',
     importMemories: 'Import memories',
     clearAllMemories: 'Clear all memories',
     usage: {

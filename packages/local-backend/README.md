@@ -22,4 +22,18 @@ Self-hosted local Node.js server for the **AI Studio++** browser extension (`ais
    npm run backend
    ```
 
-3. Copy the printed **Pairing Token** (or configure a fixed `AISTUDIO_BACKEND_TOKEN` in `.env`) and paste it into **AI Studio++ Sidepanel -> Settings -> Local Backend**.
+3. Pair the extension in **AI Studio++ Sidepanel -> Settings -> Local Backend**:
+   - By default, the startup banner masks the pairing token so terminal output is safe to share.
+   - To reveal a session-generated pairing token in your terminal, start the backend with:
+
+     ```bash
+     npm run backend -- --print-token
+     ```
+
+   - Or write the pairing token to a `0600` local file (or set `AISTUDIO_BACKEND_TOKEN_FILE`):
+
+     ```bash
+     npm run backend -- --token-file .aistudio-backend-token
+     ```
+
+   - Alternatively, set a fixed `AISTUDIO_BACKEND_TOKEN` in `.env` so you only need to pair once.

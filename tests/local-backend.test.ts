@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import net from 'node:net';
 import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { AddressInfo } from 'node:net';
 import {
   buildHealthPayload,
@@ -14,8 +16,12 @@ import {
 } from '../packages/local-backend/src/api-routes';
 import { isMcpToolReadOnly, LocalMcpManager } from '../packages/local-backend/src/mcp-manager';
 import {
+  formatStartupBanner,
   isMainModuleUrl,
+  maskPairingToken,
+  parseStartupCliOptions,
   startLocalBackendServer,
+  writePairingTokenFile,
   type RunningLocalBackend,
 } from '../packages/local-backend/src/server';
 
@@ -568,6 +574,214 @@ describe('shared local backend api-routes helpers and router', () => {
       expect(unknownMock.getResult().statusCode).toBe(0);
     } finally {
       mcpManager.shutdownAll();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('local backend startup token masking and opt-in retrieval', () => {
+  const generatedToken = '9f8e7d6c5b4a3210fedcba9876543210a1b2c3d4e5f60718';
+  const configuredToken = 'configured-static-backend-token-9876543210';
+
+  function baseConfig(overrides: { authToken: string; authTokenGenerated: boolean }) {
+    return {
+      host: '127.0.0.1' as const,
+      port: 3456,
+      authToken: overrides.authToken,
+      authTokenGenerated: overrides.authTokenGenerated,
+      shellRoot: '/tmp/workspace',
+      geminiApiKeyConfigured: true,
+      mcpServersFile: '/tmp/workspace/.aistudio-mcp-servers.json',
+      allowedExtensionIds: new Set<string>(),
+    };
+  }
+
+  it('masks pairing tokens to a short fingerprint and never reveals the full secret', () => {
+    expect(maskPairingToken(generatedToken)).toBe('9f8e...0718');
+    expect(maskPairingToken(configuredToken)).toBe('conf...3210');
+    expect(maskPairingToken('short123')).toBe('[REDACTED]');
+    expect(maskPairingToken('tenchar123')).toBe('te...23');
+  });
+
+  it('formats default startup banner with masked token and source label for generated and env tokens', () => {
+    const generatedBanner = formatStartupBanner(
+      baseConfig({ authToken: generatedToken, authTokenGenerated: true }),
+    ).join('\n');
+    expect(generatedBanner).toContain('9f8e...0718');
+    expect(generatedBanner).toContain('generated for this session');
+    expect(generatedBanner).toContain('--print-token');
+    expect(generatedBanner).not.toContain(generatedToken);
+
+    const envBanner = formatStartupBanner(
+      baseConfig({ authToken: configuredToken, authTokenGenerated: false }),
+    ).join('\n');
+    expect(envBanner).toContain('conf...3210');
+    expect(envBanner).toContain('from AISTUDIO_BACKEND_TOKEN');
+    expect(envBanner).not.toContain(configuredToken);
+  });
+
+  it('supports explicit opt-in via --print-token and --token-file (0600)', () => {
+    expect(parseStartupCliOptions([], {})).toEqual({ printToken: false, tokenFile: null });
+    expect(parseStartupCliOptions(['--print-token'], {})).toEqual({
+      printToken: true,
+      tokenFile: null,
+    });
+    expect(parseStartupCliOptions(['--token-file', '/tmp/my-token'], {})).toEqual({
+      printToken: false,
+      tokenFile: '/tmp/my-token',
+    });
+    expect(parseStartupCliOptions(['--token-file=/tmp/eq-token'], {})).toEqual({
+      printToken: false,
+      tokenFile: '/tmp/eq-token',
+    });
+    expect(parseStartupCliOptions([], { AISTUDIO_BACKEND_TOKEN_FILE: '/tmp/env-token' })).toEqual({
+      printToken: false,
+      tokenFile: '/tmp/env-token',
+    });
+    expect(() => parseStartupCliOptions(['--token-file'], {})).toThrow('--token-file');
+
+    const revealedBanner = formatStartupBanner(
+      baseConfig({ authToken: generatedToken, authTokenGenerated: true }),
+      { printToken: true },
+    ).join('\n');
+    expect(revealedBanner).toContain(generatedToken);
+    expect(revealedBanner).toContain('--print-token enabled');
+
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-token-file-'));
+    try {
+      const tokenPath = join(tempDir, 'nested', 'pairing.token');
+      const writtenPath = writePairingTokenFile(tokenPath, generatedToken);
+      expect(readFileSync(writtenPath, 'utf8').trim()).toBe(generatedToken);
+      if (process.platform !== 'win32') {
+        expect(statSync(writtenPath).mode & 0o777).toBe(0o600);
+      }
+
+      const fileBanner = formatStartupBanner(
+        baseConfig({ authToken: generatedToken, authTokenGenerated: true }),
+        { printToken: false, tokenFilePath: writtenPath },
+      ).join('\n');
+      expect(fileBanner).not.toContain(generatedToken);
+      expect(fileBanner).toContain(`Token file:     ${writtenPath} (mode 0600)`);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  async function allocateFreePort(): Promise<number> {
+    return new Promise<number>((resolvePort, rejectPort) => {
+      const probe = net.createServer();
+      probe.once('error', rejectPort);
+      probe.listen(0, '127.0.0.1', () => {
+        const { port } = probe.address() as AddressInfo;
+        probe.close((err) => (err ? rejectPort(err) : resolvePort(port)));
+      });
+    });
+  }
+
+  async function spawnBackendAndReadBanner(options: {
+    args?: string[];
+    env?: Record<string, string | undefined>;
+  }): Promise<{ stdout: string; port: number; stop: () => Promise<void> }> {
+    const port = await allocateFreePort();
+    const serverEntry = resolve(process.cwd(), 'packages/local-backend/src/server.ts');
+    const tsxBin = resolve(
+      process.cwd(),
+      process.platform === 'win32' ? 'node_modules/.bin/tsx.cmd' : 'node_modules/.bin/tsx',
+    );
+    const childEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      AISTUDIO_BACKEND_PORT: String(port),
+      ...options.env,
+    };
+    if (options.env && 'AISTUDIO_BACKEND_TOKEN' in options.env && options.env.AISTUDIO_BACKEND_TOKEN === undefined) {
+      delete childEnv.AISTUDIO_BACKEND_TOKEN;
+    }
+
+    const child = spawn(tsxBin, [serverEntry, ...(options.args ?? [])], {
+      cwd: process.cwd(),
+      env: childEnv,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+    const stop = () => new Promise<void>((resolveStop) => {
+      if (child.exitCode !== null || child.killed) {
+        resolveStop();
+        return;
+      }
+      child.once('exit', () => resolveStop());
+      child.kill('SIGTERM');
+    });
+
+    const stdout = await new Promise<string>((resolveOut, rejectOut) => {
+      let out = '';
+      let err = '';
+      const timer = setTimeout(() => {
+        void stop().finally(() => rejectOut(new Error(`Timed out waiting for backend banner.\nstdout: ${out}\nstderr: ${err}`)));
+      }, 15_000);
+
+      child.stdout?.on('data', (chunk: Buffer) => {
+        out += chunk.toString('utf8');
+        if (out.includes('Pairing token:')) {
+          clearTimeout(timer);
+          resolveOut(out);
+        }
+      });
+      child.stderr?.on('data', (chunk: Buffer) => {
+        err += chunk.toString('utf8');
+      });
+      child.once('exit', (code) => {
+        clearTimeout(timer);
+        if (!out.includes('Pairing token:')) {
+          rejectOut(new Error(`Backend exited early (${code}).\nstdout: ${out}\nstderr: ${err}`));
+        }
+      });
+    });
+
+    return { stdout, port, stop };
+  }
+
+  it('prints a masked token by default for AISTUDIO_BACKEND_TOKEN and allows pairing via --token-file for generated tokens', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-spawn-'));
+    try {
+      // 1. Default flags with AISTUDIO_BACKEND_TOKEN: never prints plaintext token.
+      const envRun = await spawnBackendAndReadBanner({
+        env: {
+          AISTUDIO_BACKEND_TOKEN: configuredToken,
+          AISTUDIO_SHELL_ROOT: tempDir,
+        },
+      });
+      try {
+        expect(envRun.stdout).toContain('conf...3210');
+        expect(envRun.stdout).toContain('from AISTUDIO_BACKEND_TOKEN');
+        expect(envRun.stdout).not.toContain(configuredToken);
+      } finally {
+        await envRun.stop();
+      }
+
+      // 2. Generated session token with --token-file: stdout stays masked, file has 0600 token that authenticates /api/status.
+      const tokenFile = join(tempDir, 'session.token');
+      const genRun = await spawnBackendAndReadBanner({
+        args: ['--token-file', tokenFile],
+        env: {
+          AISTUDIO_BACKEND_TOKEN: undefined,
+          AISTUDIO_SHELL_ROOT: tempDir,
+        },
+      });
+      try {
+        const sessionToken = readFileSync(tokenFile, 'utf8').trim();
+        expect(sessionToken).toMatch(/^[0-9a-f]{48}$/);
+        expect(genRun.stdout).toContain(maskPairingToken(sessionToken));
+        expect(genRun.stdout).toContain('generated for this session');
+        expect(genRun.stdout).not.toContain(sessionToken);
+
+        const statusRes = await fetch(`http://127.0.0.1:${genRun.port}/api/status`, {
+          headers: { Authorization: `Bearer ${sessionToken}` },
+        });
+        expect(statusRes.status).toBe(200);
+      } finally {
+        await genRun.stop();
+      }
+    } finally {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });

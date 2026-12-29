@@ -16,7 +16,7 @@ import {
   takeExternalizedToolPayloadText,
 } from './externalized-payload';
 import { isToolCallRecord } from '../messaging/tool-record-codec';
-import { diagnosticLogBuffer } from '../diagnostics/log-buffer';
+import { diagnosticLogBuffer, redactDiagnosticText } from '../diagnostics/log-buffer';
 import {
   authorizeToolExecution,
   completeToolExecutionAuthorization,
@@ -176,7 +176,7 @@ async function executeRuntimeToolCall(
       level: 'warn',
       source: 'tool-runtime',
       message: `tool authorization denied: ${identifiedCall.name}`,
-      details: `${error.code}: ${error.message}`,
+      details: `${error.code}: ${redactDiagnosticText(error.message).slice(0, 200)}`,
     });
     await appendAuthorizedFailureHistory(identifiedCall, result, context);
     return result;
@@ -237,11 +237,15 @@ async function executeRuntimeToolCall(
     }
     assertRuntimeExecutionActive(options);
   } catch (error) {
+    const rawErrorMessage = error instanceof Error ? error.message : String(error);
+    const errorCode = error instanceof Error && 'code' in error && typeof error.code === 'string'
+      ? `${error.code}: `
+      : '';
     diagnosticLogBuffer.record({
       level: 'error',
       source: 'tool-runtime',
       message: `tool execution failed: ${resolvedCall.name}`,
-      details: error instanceof Error ? error.message : String(error),
+      details: `${errorCode}${redactDiagnosticText(rawErrorMessage)}`.slice(0, 240),
     });
     await completeAuthorizationAfterProvider(authorized.reservation);
     throw error;
@@ -264,9 +268,17 @@ async function executeRuntimeToolCall(
 }
 
 function summarizeToolResult(result: ToolResult): string {
-  const parts = [result.summary];
-  if (result.detail) parts.push(result.detail.slice(0, 500));
-  return parts.join(' | ').slice(0, 600);
+  const parts = [redactDiagnosticText(result.summary).slice(0, 160)];
+  if (!result.ok && result.error) {
+    parts.push(`code=${result.error.code}`);
+    if (result.error.message) {
+      parts.push(redactDiagnosticText(result.error.message).slice(0, 160));
+    }
+  }
+  if (result.detail) {
+    parts.push(`detailLength=${result.detail.length}`);
+  }
+  return redactDiagnosticText(parts.join(' | ')).slice(0, 300);
 }
 
 export function createInvalidToolCallResult(

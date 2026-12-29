@@ -441,7 +441,7 @@ export const sidepanel = {
     memoryTotal: '记忆总数',
     exportMemories: '导出记忆',
     exportLogs: '导出诊断日志',
-    exportLogsHint: '导出最近一次会话内后台工具执行与错误诊断信息，用于排查 shell_exec / MCP / 授权问题。',
+    exportLogsHint: '导出最近一次会话内后台工具执行与错误诊断信息，用于排查 shell_exec / MCP / 授权问题。导出内容会自动脱敏常见密钥，但分享前仍请先检查文件内容。',
     importMemories: '导入记忆',
     clearAllMemories: '清除所有记忆',
     usage: {

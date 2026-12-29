@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -126,18 +127,118 @@ export function isMainModuleUrl(importMetaUrl: string, argv1: string | undefined
   return importMetaUrl === pathToFileURL(path.resolve(argv1)).href;
 }
 
+export interface LocalBackendStartupOptions {
+  printToken: boolean;
+  tokenFile: string | null;
+}
+
+export function maskPairingToken(token: string): string {
+  const trimmed = token.trim();
+  if (trimmed.length <= 8) return '[REDACTED]';
+  if (trimmed.length <= 12) {
+    return `${trimmed.slice(0, 2)}...${trimmed.slice(-2)}`;
+  }
+  return `${trimmed.slice(0, 4)}...${trimmed.slice(-4)}`;
+}
+
+export function parseStartupCliOptions(
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv = process.env,
+): LocalBackendStartupOptions {
+  let printToken = false;
+  let tokenFile = (env.AISTUDIO_BACKEND_TOKEN_FILE ?? '').trim() || null;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]!;
+    if (arg === '--print-token') {
+      printToken = true;
+      continue;
+    }
+    if (arg === '--token-file') {
+      const next = argv[i + 1];
+      if (!next || next.startsWith('--')) {
+        throw new Error('--token-file requires a file path argument.');
+      }
+      tokenFile = next.trim();
+      i += 1;
+      continue;
+    }
+    if (arg.startsWith('--token-file=')) {
+      const value = arg.slice('--token-file='.length).trim();
+      if (!value) {
+        throw new Error('--token-file requires a non-empty file path.');
+      }
+      tokenFile = value;
+    }
+  }
+
+  return { printToken, tokenFile };
+}
+
+export function writePairingTokenFile(filePath: string, token: string): string {
+  const resolved = path.resolve(filePath);
+  const parentDir = path.dirname(resolved);
+  fs.mkdirSync(parentDir, { recursive: true });
+  fs.writeFileSync(resolved, `${token}\n`, { encoding: 'utf8', mode: 0o600 });
+  fs.chmodSync(resolved, 0o600);
+  return resolved;
+}
+
+export function formatStartupBanner(
+  config: LocalBackendConfig,
+  options: { printToken?: boolean; tokenFilePath?: string | null } = {},
+): string[] {
+  const sourceLabel = config.authTokenGenerated
+    ? 'generated for this session'
+    : 'from AISTUDIO_BACKEND_TOKEN';
+
+  const tokenLine = options.printToken
+    ? `  Pairing token:  ${config.authToken} (${sourceLabel}; --print-token enabled, do not share)`
+    : `  Pairing token:  ${maskPairingToken(config.authToken)} (${sourceLabel}; pass --print-token or --token-file <path> to reveal)`;
+
+  const lines = [
+    '',
+    'AI Studio++ Local Backend running',
+    `  URL:            http://${config.host}:${config.port}`,
+    `  Workspace root: ${config.shellRoot}`,
+    `  Gemini API key: ${config.geminiApiKeyConfigured ? 'loaded from GEMINI_API_KEY' : 'NOT SET (set GEMINI_API_KEY in .env)'}`,
+    tokenLine,
+  ];
+
+  if (options.tokenFilePath) {
+    lines.push(`  Token file:     ${options.tokenFilePath} (mode 0600)`);
+  }
+
+  lines.push('');
+  return lines;
+}
+
 const isMainModule = isMainModuleUrl(import.meta.url, process.argv[1]);
 if (isMainModule) {
+  let startupOptions: LocalBackendStartupOptions;
+  try {
+    startupOptions = parseStartupCliOptions(process.argv.slice(2));
+  } catch (error) {
+    console.error(
+      '[AI Studio++ Backend] Invalid startup option:',
+      error instanceof Error ? error.message : String(error),
+    );
+    process.exit(1);
+  }
+
   void startLocalBackendServer()
     .then((running) => {
       const { config } = running;
-      console.log('');
-      console.log('AI Studio++ Local Backend running');
-      console.log(`  URL:            http://${config.host}:${config.port}`);
-      console.log(`  Workspace root: ${config.shellRoot}`);
-      console.log(`  Gemini API key: ${config.geminiApiKeyConfigured ? 'loaded from GEMINI_API_KEY' : 'NOT SET (set GEMINI_API_KEY in .env)'}`);
-      console.log(`  Pairing token:  ${config.authToken}${config.authTokenGenerated ? ' (generated for this session)' : ' (from AISTUDIO_BACKEND_TOKEN)'}`);
-      console.log('');
+      const tokenFilePath = startupOptions.tokenFile
+        ? writePairingTokenFile(startupOptions.tokenFile, config.authToken)
+        : null;
+
+      for (const line of formatStartupBanner(config, {
+        printToken: startupOptions.printToken,
+        tokenFilePath,
+      })) {
+        console.log(line);
+      }
 
       const handleShutdown = () => {
         void running.close().finally(() => process.exit(0));
