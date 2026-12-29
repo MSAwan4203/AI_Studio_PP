@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const background = readFileSync('entrypoints/background.ts', 'utf8');
+const lifecycleController = readFileSync('entrypoints/background/lifecycle-controller.ts', 'utf8');
 const settingsState = readFileSync(
   'entrypoints/sidepanel/controllers/useSettingsController.ts',
   'utf8',
@@ -25,16 +26,20 @@ const persistenceMutations = readFileSync(
 
 describe('background sync recovery integration', () => {
   it('establishes the recovery barrier before startup mutation and runtime dispatch', () => {
-    const startup = background.indexOf('void syncLocalRecoveryBarrier.ensureReady()');
-    const archive = background.indexOf('.then(() => archiveStaleMemories()');
-    const runtimeDispatch = background.indexOf('.then(() => handleMessage(envelope, currentContext))');
-    const automationScan = background.indexOf('.then(() => scanDueAutomationsFromWake()');
+    const startup = lifecycleController.indexOf('void syncLocalRecoveryBarrier.ensureReady()');
+    const archive = lifecycleController.indexOf('.then(() => dependencies.archiveStaleMemories()', startup);
+    const runtimeDispatch = lifecycleController.indexOf('.then(() => handleMessage(envelope, currentContext))', startup);
+    const automationScan = lifecycleController.indexOf('.then(() => dependencies.scanDueAutomationsFromWake()', startup);
 
     expect(startup).toBeGreaterThan(-1);
     expect(archive).toBeGreaterThan(startup);
     expect(runtimeDispatch).toBeGreaterThan(startup);
     expect(automationScan).toBeGreaterThan(startup);
+    expect(background).toContain('createBackgroundLifecycleController({');
+    expect(background).toContain('syncLocalRecoveryBarrier,');
+    expect(background).toContain('backgroundLifecycleController.start()');
     expect(background).not.toContain('syncLocalStateReady');
+    expect(lifecycleController).not.toContain('syncLocalStateReady');
     expect(background).toContain('syncLocalRecoveryBarrier.trackApply(operation)');
     expect(background).toContain('createTrackedLocalStateMutationRunner({');
     expect(mutationRunner).toContain(

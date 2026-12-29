@@ -110,13 +110,13 @@ describe('versioned browser repositories', () => {
     expect(readFileSync('entrypoints/background/sync-runtime-service.ts', 'utf8'))
       .toContain('decodeSavedItemsState');
 
-    const background = readFileSync('entrypoints/background.ts', 'utf8');
-    const contextMenuFunction = background.slice(
-      background.indexOf('async function createContextMenus()'),
-      background.indexOf('chrome.contextMenus.onClicked.addListener'),
+    const lifecycleController = readFileSync('entrypoints/background/lifecycle-controller.ts', 'utf8');
+    const contextMenuFunction = lifecycleController.slice(
+      lifecycleController.indexOf('async function createContextMenus(): Promise<void>'),
+      lifecycleController.indexOf('async function openSidePanelAndSendText'),
     );
-    const scenarioReadIndex = contextMenuFunction.indexOf('const scenarios = await getAllScenarios()');
-    const destructiveRebuilds = [...contextMenuFunction.matchAll(/await chrome\.contextMenus\.removeAll\(\)/g)];
+    const scenarioReadIndex = contextMenuFunction.indexOf('const scenarios = await dependencies.getAllScenarios()');
+    const destructiveRebuilds = [...contextMenuFunction.matchAll(/await dependencies\.contextMenus\.removeAll\(\)/g)];
     expect(destructiveRebuilds).toHaveLength(2);
     expect(scenarioReadIndex).toBeGreaterThan(0);
     expect(scenarioReadIndex).toBeLessThan(destructiveRebuilds[1].index!);

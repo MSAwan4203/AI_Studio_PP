@@ -186,8 +186,13 @@ describe('runtime command compatibility contract', () => {
   });
 
   it('freezes all runtime notifications and tab RPC names', () => {
-    const broadcastTypes = matches(backgroundSource, /broadcastToTabs\(\{\s*type:\s*'([^']+)'/g);
-    const runtimeNotificationTypes = matches(backgroundSource, /chrome\.runtime\.sendMessage\(\{\s*type:\s*'([^']+)'/g);
+    const lifecycleSource = readFileSync('entrypoints/background/lifecycle-controller.ts', 'utf8');
+    const combinedBackgroundSource = `${backgroundSource}\n${lifecycleSource}`;
+    const broadcastTypes = matches(combinedBackgroundSource, /broadcastToTabs\(\{\s*type:\s*'([^']+)'/g);
+    const runtimeNotificationTypes = matches(
+      combinedBackgroundSource,
+      /(?:chrome|dependencies)\.runtime\.sendMessage\(\{\s*type:\s*'([^']+)'/g,
+    );
     const notificationTypes = [...broadcastTypes, ...runtimeNotificationTypes];
     const directTabRpcTypes = matches(
       backgroundSource,

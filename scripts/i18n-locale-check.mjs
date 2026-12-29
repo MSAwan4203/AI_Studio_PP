@@ -45,7 +45,7 @@ if (locales.length > 1) {
 }
 
 const wxtConfig = readText('wxt.config.ts');
-const background = readText('entrypoints/background.ts');
+const background = `${readText('entrypoints/background.ts')}\n${readText('entrypoints/background/lifecycle-controller.ts')}`;
 const content = readText('entrypoints/content.ts');
 const releaseAssetsCheck = readText('scripts/release-assets-check.mjs');
 for (const key of requiredKeys) {
@@ -65,9 +65,9 @@ assertIncludes(
 
 assertIncludes(background, 'watchLocalePreference(() =>', 'background must watch locale preference changes');
 assertIncludes(background, 'await createContextMenus();', 'background locale changes must recreate context menus');
-assertIncludes(background, 'await broadcastStateUpdate();', 'background locale changes must refresh localized runtime state');
-assertIncludes(background, 'await broadcastToolDescriptorsUpdate();', 'background locale changes must refresh localized tool descriptors');
-assertIncludes(background, 'await chrome.contextMenus.removeAll();', 'context menu recreation must clear stale localized menu titles');
+assertIncludes(background, 'await dependencies.broadcastStateUpdate();', 'background locale changes must refresh localized runtime state');
+assertIncludes(background, 'await dependencies.broadcastToolDescriptorsUpdate();', 'background locale changes must refresh localized tool descriptors');
+assertIncludes(background, 'chrome.contextMenus.removeAll()', 'context menu recreation must clear stale localized menu titles');
 assertIncludes(
   background,
   "title: backgroundT('background.contextMenus.sendToChat')",

@@ -124,16 +124,18 @@ describe('pending chat text storage truth', () => {
   it('keeps Background and Side Panel on the shared storage path', () => {
     const app = readFileSync('entrypoints/sidepanel/App.tsx', 'utf8');
     const background = readFileSync('entrypoints/background.ts', 'utf8');
-    const start = background.indexOf('async function openSidePanelAndSendText');
-    const end = background.indexOf('async function ensureBuiltInMcpPresets', start);
-    const delivery = background.slice(start, end);
+    const lifecycleController = readFileSync('entrypoints/background/lifecycle-controller.ts', 'utf8');
+    const start = lifecycleController.indexOf('async function openSidePanelAndSendText');
+    const end = lifecycleController.indexOf('function registerContextMenuClickListener', start);
+    const delivery = lifecycleController.slice(start, end);
 
     expect(app).toContain('startPendingTextConsumer');
     expect(app).not.toContain('OPEN_CHAT_WITH_TEXT');
     expect(app).not.toContain("storage.local.remove('pendingChatText')");
-    expect(delivery).toContain('pendingChatTextStore.write(text)');
+    expect(background).toContain('writePendingChatText: (text) => pendingChatTextStore.write(text)');
+    expect(delivery).toContain('dependencies.writePendingChatText(text)');
     expect(delivery).toContain("runtime.sendMessage({ type: 'OPEN_CHAT_WITH_TEXT', text })");
-    expect(delivery.indexOf('pendingChatTextStore.write(text)')).toBeLessThan(
+    expect(delivery.indexOf('dependencies.writePendingChatText(text)')).toBeLessThan(
       delivery.indexOf("runtime.sendMessage({ type: 'OPEN_CHAT_WITH_TEXT', text })"),
     );
     expect(delivery).not.toContain('storage.local.set');

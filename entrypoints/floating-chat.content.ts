@@ -7,16 +7,12 @@
  * content script does not run on unrelated sites.
  */
 import { startChatLauncherPageLifecycle } from './content/adapters/chat-launcher-page-lifecycle';
+import { startFloatingChatIfAllowed } from './content/adapters/floating-chat-host-guard';
 
 export default defineContentScript({
   matches: ['<all_urls>'],
   runAt: 'document_idle',
   async main() {
-    // The AI Studio++ context bar already runs on Google AI Studio.
-    // Skip the global launcher there to avoid double-injection and visual overlap.
-    if (location.hostname === 'aistudio.google.com') {
-      return;
-    }
-    startChatLauncherPageLifecycle();
+    startFloatingChatIfAllowed(location.hostname, startChatLauncherPageLifecycle);
   },
 });

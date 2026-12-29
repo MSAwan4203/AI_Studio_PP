@@ -37,7 +37,10 @@ describe('Side Panel runtime transport contract', () => {
       expect(source, file).toContain('.invalidate()');
     }
 
-    const bootstrap = readFileSync('entrypoints/sidepanel/main.tsx', 'utf8');
+    const main = readFileSync('entrypoints/sidepanel/main.tsx', 'utf8');
+    expect(main).toContain('applyStoredTheme()');
+
+    const bootstrap = readFileSync('entrypoints/sidepanel/theme-bootstrap.ts', 'utf8');
     expect(bootstrap).toContain('decodeThemeUpdatedEvent(message)');
     expect(bootstrap).toContain('createRequestGenerationFence()');
     expect(bootstrap).toContain('requestFence.begin()');

@@ -124,7 +124,7 @@ for (const target of targets) {
   assertFileExists(target.manifestPath.replace('manifest.json', 'pyodide/python_stdlib.zip'), `${target.browser}: Pyodide stdlib asset must be bundled`);
 }
 
-const background = readText('entrypoints/background.ts');
+const background = `${readText('entrypoints/background.ts')}\n${readText('entrypoints/background/lifecycle-controller.ts')}`;
 const nativeTransport = readText('core/mcp/transports/native.ts');
 const browserControlConnection = readText('core/browser-control/cdp.ts');
 const browserControlService = readText('core/browser-control/service.ts');

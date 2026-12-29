@@ -56,7 +56,6 @@ import {
   createSyncConfigStore,
 } from '../core/sync/config';
 import {
-  AUTO_SYNC_ALARM_NAME,
   AutoSyncScheduler,
   getAutoSyncSettings,
   shouldRunAutoSync,
@@ -185,7 +184,6 @@ import {
 import { getWebToolSettings, setWebToolEnabled } from '../core/tool/web-settings';
 import {
   addCustomScenario,
-  applyScenarioTemplate,
   deleteScenario,
   getAllScenarios,
   saveScenario,
@@ -199,7 +197,6 @@ import {
 } from '../core/chat/active-loop';
 import {
   clearDeepSeekApiKey,
-  DEEPSEEK_API_KEY_STORAGE_KEY,
   getDeepSeekApiKey,
   hasDeepSeekApiKey,
   saveDeepSeekApiKey,
@@ -220,8 +217,6 @@ import {
 import { runDeepSeekAutomation } from '../core/automation/runner';
 import { createAutomationRunnerFailure } from '../core/automation/messages';
 import {
-  AUTOMATION_WAKE_ALARM_NAME,
-  AUTOMATION_WAKE_INTERVAL_MINUTES,
   cancelActiveAutomationRun,
   refreshAutomationNextRunAt,
   runAutomation,
@@ -248,17 +243,10 @@ import {
   broadcastRuntimeUpdate,
   deliverRuntimeMessageBestEffort,
 } from '../core/messaging/broadcast';
-import { createBackgroundErrorResponse } from '../core/messaging/background-error';
-import {
-  authorizeRuntimeMessage,
-  createRuntimeBoundaryErrorResponse,
-  createRuntimeMessageContext,
-  decodeRuntimeMessageEnvelope,
-  RuntimeBoundaryError,
-  type RuntimeMessageContext,
-  type RuntimeMessageEnvelope,
+import type {
+  RuntimeMessageContext,
+  RuntimeMessageEnvelope,
 } from '../core/messaging/runtime-boundary';
-import { requiresCurrentToolAuthorizationSubject } from '../core/messaging/tool-runtime-contracts';
 import { createRuntimeCommandRegistry } from '../core/messaging/runtime-command-registry';
 import { createBootstrapRuntimeHandlers } from './background/bootstrap-handlers';
 import { createDiagnosticsRuntimeHandlers } from './background/diagnostics-handlers';
@@ -275,7 +263,12 @@ import {
 import { createDeepSeekRuntimeHandlers } from './background/deepseek-runtime-handlers';
 import { createBackgroundRuntimeHandlers } from './background/background-runtime-handlers';
 import { createLocalBackendRuntimeHandlers } from './background/local-backend-handlers';
-import { refreshRuntimeMessageContextFromBrowserTab } from './background/runtime-message-context';
+import {
+  createBackgroundLifecycleController,
+  type BackgroundActionApi,
+  type SidePanelApi,
+  type SidebarActionApi,
+} from './background/lifecycle-controller';
 import { refreshDeepSeekAuthFromTabs } from './background/deepseek-auth-refresh';
 import { createSyncRuntimeService } from './background/sync-runtime-service';
 import {
@@ -289,10 +282,7 @@ import {
   fetchLocalBackendStatus,
   streamLocalBackendChat,
 } from '../core/local-backend/client';
-import {
-  getLocalBackendConfig,
-  LOCAL_BACKEND_CONFIG_STORAGE_KEY,
-} from '../core/local-backend/config';
+import { getLocalBackendConfig } from '../core/local-backend/config';
 import {
   createTranslator,
   DEFAULT_LOCALE,
@@ -448,7 +438,7 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
     ...createBootstrapRuntimeHandlers({
       getVersion: getExtensionVersion,
       dismissWhatsNew,
-      refreshWhatsNewBadge,
+      refreshWhatsNewBadge: () => backgroundLifecycleController.refreshWhatsNewBadge(),
     }),
     ...createDiagnosticsRuntimeHandlers({
       getVersion: getExtensionVersion,
@@ -636,7 +626,7 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
         saveDeepSeekApiKey,
         clearDeepSeekApiKey,
         resetChatSession: () => chatRuntimeService.resetSession(),
-        refreshContextMenus: createContextMenus,
+        refreshContextMenus: () => backgroundLifecycleController.createContextMenus(),
         getChatAuthStatus,
         broadcastChatAuthStatus,
       },
@@ -706,7 +696,7 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
         saveScenario,
         addCustomScenario,
         deleteScenario,
-        refreshScenarioMenus: createContextMenus,
+        refreshScenarioMenus: () => backgroundLifecycleController.createContextMenus(),
       },
     }),
     ...createLocalBackendRuntimeHandlers({
@@ -737,138 +727,76 @@ async function refreshBackgroundLocale(): Promise<void> {
   currentBackgroundLocale = resolved.locale;
   currentBackgroundTranslator = createTranslator(resolved.locale);
 }
-type SidePanelApi = {
-  setPanelBehavior?: (options: { openPanelOnActionClick: boolean }) => Promise<void>;
-};
-
-type SidebarActionApi = {
-  open: () => Promise<void>;
-};
-
-type FirefoxActionApi = {
-  onClicked?: {
-    addListener: (listener: () => void) => void;
-  };
-};
-
-type ActionApi = {
-  setBadgeText?: (details: { text: string }) => Promise<void> | void;
-  setBadgeBackgroundColor?: (details: { color: string }) => Promise<void> | void;
-};
-
-export default defineBackground(() => {
-  void syncLocalRecoveryBarrier.ensureReady().catch(acknowledgeReportedSyncRecoveryFailure);
-  enableSidePanelActionClick();
-  registerContextMenuClickListener();
-  registerWhatsNewInstallListener();
-  registerAutomationAlarmListener();
-  refreshBackgroundLocale()
-    .then(() => createContextMenus())
-    .catch((error) => reportBackgroundStartupError('locale_init_failed', error));
-  watchLocalePreference(() => {
-    refreshBackgroundLocale()
-      .then(async () => {
-        await createContextMenus();
-        await broadcastStateUpdate();
-        await broadcastToolDescriptorsUpdate();
-      })
-      .catch((error) => reportBackgroundStartupError('locale_refresh_failed', error));
-  });
-
-  syncLocalRecoveryBarrier.ensureReady()
-    .then(() => archiveStaleMemories()
-      .catch((error) => reportBackgroundStartupError('archive_stale_memories_failed', error)))
-    .catch(acknowledgeReportedSyncRecoveryFailure);
-  ensureBuiltInMcpPresets().catch((error) => reportBackgroundStartupError('builtin_mcp_presets_failed', error));
-  refreshWhatsNewBadge().catch((error) => reportBackgroundStartupError('whats_new_badge_failed', error));
-  ensureAutomationWakeAlarm().catch((error) => reportBackgroundStartupError('automation_alarm_create_failed', error));
-  ensureAutoSyncAlarm().catch((error) => reportBackgroundStartupError('auto_sync_alarm_create_failed', error));
-  chatRuntimeService.reconcileInterruptedOnWake()
-    .catch((error) => reportBackgroundStartupError('chat_loop_reconcile_failed', error));
-  syncLocalRecoveryBarrier.ensureReady()
-    .then(() => scanDueAutomationsFromWake()
-      .catch((error) => reportBackgroundStartupError('automation_startup_scan_failed', error)))
-    .catch(acknowledgeReportedSyncRecoveryFailure);
-
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-    let envelope: RuntimeMessageEnvelope | undefined;
-    let context: RuntimeMessageContext;
-    try {
-      envelope = decodeRuntimeMessageEnvelope(message);
-      context = createRuntimeMessageContext(sender, {
-        runtimeId: chrome.runtime.id,
-        extensionOrigin: chrome.runtime.getURL('/'),
-        deepSeekOrigin: new URL(DEEPSEEK_HOME_URL).origin,
-      });
-      authorizeRuntimeMessage(envelope, context);
-    } catch (error) {
-      sendResponse(createRuntimeBoundaryErrorResponse(error, envelope));
-      return false;
-    }
-
-    const contextForDispatch = requiresCurrentToolAuthorizationSubject(envelope.type)
-      ? refreshRuntimeMessageContextFromBrowserTab(context, {
-        tabs: chrome.tabs,
-        deepSeekOrigin: new URL(DEEPSEEK_HOME_URL).origin,
-      })
-      : Promise.resolve(context);
-
-    contextForDispatch
-      .then((currentContext) => syncLocalRecoveryBarrier.ensureReady()
-        .then(() => handleMessage(envelope, currentContext)))
-      .then(sendResponse)
-      .catch((error) => sendResponse(error instanceof RuntimeBoundaryError
-        ? createRuntimeBoundaryErrorResponse(error, envelope)
-        : createBackgroundErrorResponse(
-          envelope,
-          error,
-          backgroundT('content.toolBlock.summaries.backgroundFailed'),
-        )));
-    return true;
-  });
-
-  chrome.storage.onChanged.addListener((changes) => {
-    if (
-      'deepseek_pp_chat_enabled' in changes
-      || DEEPSEEK_API_KEY_STORAGE_KEY in changes
-      || LOCAL_BACKEND_CONFIG_STORAGE_KEY in changes
-    ) {
-      createContextMenus()
-        .catch((error) => reportBackgroundStartupError('context_menu_refresh_failed', error));
-      broadcastChatAuthStatus()
-        .catch((error) => reportBackgroundStartupError('chat_auth_broadcast_failed', error));
-    }
-  });
+const backgroundLifecycleController = createBackgroundLifecycleController({
+  isFirefox: Boolean(import.meta.env.FIREFOX),
+  deepSeekOrigin: new URL(DEEPSEEK_HOME_URL).origin,
+  runtime: {
+    get id() {
+      return chrome.runtime.id;
+    },
+    getURL: (path) => chrome.runtime.getURL(path),
+    onMessage: {
+      addListener: (listener) => chrome.runtime.onMessage.addListener(listener),
+    },
+    onInstalled: {
+      addListener: (listener) => chrome.runtime.onInstalled.addListener(listener),
+    },
+    sendMessage: (message) => chrome.runtime.sendMessage(message),
+  },
+  storage: {
+    onChanged: {
+      addListener: (listener) => chrome.storage.onChanged.addListener(listener),
+    },
+  },
+  alarms: {
+    create: (name, alarmInfo) => chrome.alarms.create(name, alarmInfo),
+    onAlarm: {
+      addListener: (listener) => chrome.alarms.onAlarm.addListener(listener),
+    },
+  },
+  tabs: chrome.tabs,
+  contextMenus: {
+    removeAll: () => chrome.contextMenus.removeAll(),
+    create: (createProperties) => chrome.contextMenus.create(createProperties),
+    onClicked: {
+      addListener: (listener) => chrome.contextMenus.onClicked.addListener(listener),
+    },
+  },
+  getSidePanelApi: () => readOptionalChromeApi(
+    () => (chrome as typeof chrome & { sidePanel?: SidePanelApi }).sidePanel,
+  ),
+  getActionApi: () => readOptionalChromeApi(
+    () => (chrome as typeof chrome & { action?: BackgroundActionApi }).action,
+  ),
+  getSidebarActionApi: () => readOptionalChromeApi(
+    () => (chrome as typeof chrome & { sidebarAction?: SidebarActionApi }).sidebarAction,
+  ),
+  syncLocalRecoveryBarrier,
+  acknowledgeReportedSyncRecoveryFailure,
+  reportBackgroundStartupError,
+  backgroundT,
+  refreshBackgroundLocale,
+  watchLocalePreference,
+  broadcastStateUpdate,
+  broadcastToolDescriptorsUpdate,
+  broadcastChatAuthStatus,
+  archiveStaleMemories,
+  ensureBuiltInMcpPresets,
+  reconcileInterruptedOnWake: () => chatRuntimeService.reconcileInterruptedOnWake(),
+  scanDueAutomationsFromWake,
+  flushAutoSync: (reason) => autoSyncScheduler.flush(reason),
+  getAutoSyncIntervalMinutes: async () => (await getAutoSyncSettings()).intervalMinutes,
+  markWhatsNewPending,
+  hasPendingWhatsNew,
+  getChatEnabled,
+  getAllScenarios,
+  writePendingChatText: (text) => pendingChatTextStore.write(text),
+  handleMessage,
 });
 
-function registerAutomationAlarmListener() {
-  chrome.alarms.onAlarm.addListener((alarm) => {
-    if (alarm.name === AUTO_SYNC_ALARM_NAME) {
-      syncLocalRecoveryBarrier.ensureReady()
-        .then(() => autoSyncScheduler.flush('periodic_alarm'))
-        .catch(acknowledgeReportedSyncRecoveryFailure);
-      return;
-    }
-    if (alarm.name !== AUTOMATION_WAKE_ALARM_NAME) return;
-    syncLocalRecoveryBarrier.ensureReady()
-      .then(() => scanDueAutomationsFromWake()
-        .catch((error) => reportBackgroundStartupError('automation_alarm_scan_failed', error)))
-      .catch(acknowledgeReportedSyncRecoveryFailure);
-  });
-}
-
-async function ensureAutomationWakeAlarm() {
-  await chrome.alarms.create(AUTOMATION_WAKE_ALARM_NAME, {
-    periodInMinutes: AUTOMATION_WAKE_INTERVAL_MINUTES,
-  });
-}
-
-async function ensureAutoSyncAlarm() {
-  const settings = await getAutoSyncSettings();
-  await chrome.alarms.create(AUTO_SYNC_ALARM_NAME, {
-    periodInMinutes: settings.intervalMinutes,
-  });
-}
+export default defineBackground(() => {
+  backgroundLifecycleController.start();
+});
 
 async function runBackgroundAutoSyncUpload(): Promise<void> {
   const settings = await getAutoSyncSettings();
@@ -891,151 +819,6 @@ async function runBackgroundAutoSyncUpload(): Promise<void> {
     });
     throw error;
   }
-}
-
-function enableSidePanelActionClick() {
-  if (import.meta.env.FIREFOX) {
-    registerFirefoxActionClickOpen();
-    return;
-  }
-
-  const sidePanel = readOptionalChromeApi(
-    () => (chrome as typeof chrome & { sidePanel?: SidePanelApi }).sidePanel,
-  );
-  sidePanel?.setPanelBehavior?.({ openPanelOnActionClick: true })
-    .catch((error) => reportBackgroundStartupError('sidepanel_behavior_failed', error));
-}
-
-/**
- * Firefox entry point for the sidebar: there is no chrome.sidePanel, so the
- * manifest declares an `action` (wxt.config.ts) and clicking it opens the
- * sidebar. The click is the user gesture `sidebarAction.open()` requires;
- * calling it directly from the onClicked listener keeps the gesture valid.
- * The action badge path (refreshWhatsNewBadge) already runs on every
- * browser through the shared chrome.action API.
- */
-function registerFirefoxActionClickOpen() {
-  const action = readOptionalChromeApi(
-    () => (chrome as typeof chrome & { action?: FirefoxActionApi }).action,
-  );
-  const sidebarAction = readOptionalChromeApi(
-    () => (chrome as typeof chrome & { sidebarAction?: SidebarActionApi }).sidebarAction,
-  );
-  if (!action?.onClicked?.addListener || !sidebarAction?.open) return;
-  action.onClicked.addListener(() => {
-    sidebarAction.open()
-      .catch((error) => reportBackgroundStartupError('firefox_sidebar_open_failed', error));
-  });
-}
-
-function registerWhatsNewInstallListener() {
-  chrome.runtime.onInstalled.addListener((details) => {
-    if (details.reason !== 'update') return;
-
-    markWhatsNewPending(details.previousVersion ?? null)
-      .then(() => refreshWhatsNewBadge())
-      .catch((error) => reportBackgroundStartupError('whats_new_update_failed', error));
-  });
-}
-
-async function refreshWhatsNewBadge() {
-  const action = readOptionalChromeApi(
-    () => (chrome as typeof chrome & { action?: ActionApi }).action,
-  );
-  if (!action?.setBadgeText) return;
-
-  const showBadge = await hasPendingWhatsNew();
-  await action.setBadgeText({ text: showBadge ? 'NEW' : '' });
-  if (showBadge && action.setBadgeBackgroundColor) {
-    await action.setBadgeBackgroundColor({ color: '#4D6BFE' });
-  }
-}
-
-async function createContextMenus() {
-  const chatEnabled = await getChatEnabled();
-  if (!chatEnabled) {
-    await chrome.contextMenus.removeAll();
-    return;
-  }
-  const menuScope = {};
-  const scenarios = await getAllScenarios();
-  const enabledScenarios = scenarios.filter((s) => s.enabled);
-
-  await chrome.contextMenus.removeAll();
-
-  chrome.contextMenus.create({
-    id: 'send-to-chat',
-    title: backgroundT('background.contextMenus.sendToChat'),
-    contexts: ['selection'],
-    ...menuScope,
-  });
-
-  if (enabledScenarios.length > 0) {
-    chrome.contextMenus.create({
-      id: 'separator-1',
-      type: 'separator',
-      contexts: ['selection'],
-      ...menuScope,
-    });
-
-    for (const scenario of enabledScenarios) {
-      chrome.contextMenus.create({
-        id: `scenario-${scenario.id}`,
-        title: scenario.label,
-        contexts: ['selection'],
-        ...menuScope,
-      });
-    }
-  }
-}
-
-function registerContextMenuClickListener(): void {
-  chrome.contextMenus.onClicked.addListener(async (
-    info: chrome.contextMenus.OnClickData,
-    tab?: chrome.tabs.Tab,
-  ) => {
-    if (!info.selectionText) return;
-    const selectedText = info.selectionText.trim();
-    if (!selectedText) return;
-
-    // Open the sidepanel before async boundaries so the user gesture remains valid.
-    const tabId = tab?.id;
-    if (tabId && chrome.sidePanel?.open) {
-      chrome.sidePanel.open({ tabId })
-        .catch((error) => reportBackgroundStartupError('context_menu_sidepanel_open_failed', error));
-    }
-
-    const chatEnabled = await getChatEnabled();
-    if (!chatEnabled) return;
-
-    if (info.menuItemId === 'send-to-chat') {
-      openSidePanelAndSendText(selectedText)
-        .catch((error) => reportBackgroundStartupError('pending_chat_text_write_failed', error));
-      return;
-    }
-
-    if (typeof info.menuItemId === 'string' && info.menuItemId.startsWith('scenario-')) {
-      const scenarioId = info.menuItemId.slice('scenario-'.length);
-      getAllScenarios()
-        .then((scenarios) => {
-          const scenario = scenarios.find((s) => s.id === scenarioId);
-          if (!scenario) return;
-          const processed = applyScenarioTemplate(scenario.template, selectedText);
-          return openSidePanelAndSendText(processed);
-        })
-        .catch((error) => reportBackgroundStartupError('scenario_context_menu_failed', error));
-      return;
-    }
-  });
-}
-
-async function openSidePanelAndSendText(text: string) {
-  await pendingChatTextStore.write(text);
-  deliverRuntimeMessageBestEffort(
-    chrome.runtime.sendMessage({ type: 'OPEN_CHAT_WITH_TEXT', text }),
-    'pending_chat_text_notification_failed',
-    reportBackgroundStartupError,
-  );
 }
 
 async function ensureBuiltInMcpPresets() {

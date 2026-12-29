@@ -222,9 +222,13 @@ describe('runtime sender and envelope boundary', () => {
 
   it('gates background and offscreen dispatch before their privileged handlers', () => {
     const background = readFileSync('entrypoints/background.ts', 'utf8');
+    const lifecycleController = readFileSync('entrypoints/background/lifecycle-controller.ts', 'utf8');
     const offscreen = readFileSync('entrypoints/sandbox-offscreen/main.ts', 'utf8');
 
-    expectInOrder(background, [
+    expect(background).toContain('createBackgroundLifecycleController({');
+    expect(background).toContain('handleMessage,');
+    expect(background).toContain('backgroundLifecycleController.start()');
+    expectInOrder(lifecycleController, [
       'decodeRuntimeMessageEnvelope(message)',
       'createRuntimeMessageContext(sender',
       'authorizeRuntimeMessage(envelope, context)',
