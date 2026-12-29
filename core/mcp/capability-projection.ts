@@ -1,11 +1,6 @@
 import type { ToolDescriptor } from '../tool/types';
-import {
-  getMcpCapabilityServerSettings,
-} from './capability-settings';
-import type {
-  McpCapabilityProjection,
-  McpCapabilitySettings,
-} from './capability-types';
+import { getMcpCapabilityServerSettings } from './capability-settings';
+import type { McpCapabilityProjection, McpCapabilitySettings } from './capability-types';
 import {
   getMcpCapabilityOperation,
   isMcpCapabilityDescriptor,
@@ -34,13 +29,21 @@ export function projectMcpCapabilityDescriptors(
 ): McpCapabilityProjection {
   const helpers = input.descriptors.filter(isMcpCapabilityDescriptor);
   const eligibleMcp = input.descriptors.filter(isExecutableMcpDescriptor);
-  const serverModes = new Map(eligibleMcp.map((descriptor) => [
-    descriptor.id,
-    getMcpCapabilityServerSettings(input.settings, descriptor.provider.id),
-  ]));
-  const adaptive = eligibleMcp.filter((descriptor) => serverModes.get(descriptor.id)?.mode === 'adaptive');
-  const onDemand = eligibleMcp.filter((descriptor) => serverModes.get(descriptor.id)?.mode === 'on_demand');
-  const direct = eligibleMcp.filter((descriptor) => serverModes.get(descriptor.id)?.mode === 'direct');
+  const serverModes = new Map(
+    eligibleMcp.map((descriptor) => [
+      descriptor.id,
+      getMcpCapabilityServerSettings(input.settings, descriptor.provider.id),
+    ]),
+  );
+  const adaptive = eligibleMcp.filter(
+    (descriptor) => serverModes.get(descriptor.id)?.mode === 'adaptive',
+  );
+  const onDemand = eligibleMcp.filter(
+    (descriptor) => serverModes.get(descriptor.id)?.mode === 'on_demand',
+  );
+  const direct = eligibleMcp.filter(
+    (descriptor) => serverModes.get(descriptor.id)?.mode === 'direct',
+  );
   const pinned = new Set(
     adaptive.flatMap((descriptor) => serverModes.get(descriptor.id)?.pinnedDescriptorIds ?? []),
   );
@@ -67,10 +70,13 @@ export function projectMcpCapabilityDescriptors(
 
   assertCompleteCapabilityHelperSet(helpers);
   const descriptors = [
-    ...input.descriptors.filter((descriptor) => (
-      !isMcpCapabilityDescriptor(descriptor) &&
-      (!isMcpDescriptor(descriptor) || !isExecutableMcpDescriptor(descriptor) || selectedIds.has(descriptor.id))
-    )),
+    ...input.descriptors.filter(
+      (descriptor) =>
+        !isMcpCapabilityDescriptor(descriptor) &&
+        (!isMcpDescriptor(descriptor) ||
+          !isExecutableMcpDescriptor(descriptor) ||
+          selectedIds.has(descriptor.id)),
+    ),
     ...helpers,
   ];
   return {
@@ -92,34 +98,40 @@ export function rankMcpCapabilityDescriptors(
     .map((descriptor, index) => ({
       descriptor,
       index,
-      score: scoreDescriptor(descriptor, normalizedQuery, queryTerms, pinnedDescriptorIds.has(descriptor.id)),
+      score: scoreDescriptor(
+        descriptor,
+        normalizedQuery,
+        queryTerms,
+        pinnedDescriptorIds.has(descriptor.id),
+      ),
     }))
-    .sort((left, right) => (
-      right.score - left.score ||
-      compareLexical(
-        normalizeSearchText(left.descriptor.title),
-        normalizeSearchText(right.descriptor.title),
-      ) ||
-      compareLexical(
-        normalizeSearchText(left.descriptor.name),
-        normalizeSearchText(right.descriptor.name),
-      ) ||
-      left.index - right.index
-    ))
+    .sort(
+      (left, right) =>
+        right.score - left.score ||
+        compareLexical(
+          normalizeSearchText(left.descriptor.title),
+          normalizeSearchText(right.descriptor.title),
+        ) ||
+        compareLexical(
+          normalizeSearchText(left.descriptor.name),
+          normalizeSearchText(right.descriptor.name),
+        ) ||
+        left.index - right.index,
+    )
     .map((entry) => entry.descriptor);
 }
 
 export function estimateMcpCapabilityPromptBytes(descriptor: ToolDescriptor): number {
-  const descriptorText = [
-    descriptor.invocationName,
-    descriptor.title,
-    descriptor.description,
-  ].join('\n');
+  const descriptorText = [descriptor.invocationName, descriptor.title, descriptor.description].join(
+    '\n',
+  );
   const encoder = new TextEncoder();
   const schemaBytes = encoder.encode(JSON.stringify(descriptor.inputSchema)).byteLength;
-  return encoder.encode(descriptorText).byteLength +
+  return (
+    encoder.encode(descriptorText).byteLength +
     schemaBytes * 2 +
-    PROMPT_DESCRIPTOR_FIXED_OVERHEAD_BYTES;
+    PROMPT_DESCRIPTOR_FIXED_OVERHEAD_BYTES
+  );
 }
 
 export function isMcpDescriptor(descriptor: ToolDescriptor): boolean {
@@ -127,7 +139,11 @@ export function isMcpDescriptor(descriptor: ToolDescriptor): boolean {
 }
 
 export function isExecutableMcpDescriptor(descriptor: ToolDescriptor): boolean {
-  return isMcpDescriptor(descriptor) && descriptor.execution.enabled && descriptor.execution.mode !== 'disabled';
+  return (
+    isMcpDescriptor(descriptor) &&
+    descriptor.execution.enabled &&
+    descriptor.execution.mode !== 'disabled'
+  );
 }
 
 function selectAdaptiveDescriptors(
@@ -173,7 +189,9 @@ function scoreDescriptor(
 
 function assertCompleteCapabilityHelperSet(helpers: readonly ToolDescriptor[]): void {
   const operations = new Set(
-    helpers.map(getMcpCapabilityOperation).filter((value): value is McpCapabilityOperation => value !== null),
+    helpers
+      .map(getMcpCapabilityOperation)
+      .filter((value): value is McpCapabilityOperation => value !== null),
   );
   const missing = MCP_CAPABILITY_OPERATIONS.filter((operation) => !operations.has(operation));
   if (missing.length === 0) return;

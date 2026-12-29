@@ -73,7 +73,7 @@ Behavior, data, security, schema, routing, permission, persistence, caching, and
 Run applicable validation in this order:
 
 1. Targeted tests for changed behavior (and `npm test` for full Vitest runs). Vitest defaults to the `jsdom` environment via `vitest.config.ts`; Node-only test suites opt out with a top-of-file `// @vitest-environment node` pragma (for example `tests/local-file-read-auto.test.ts`).
-2. `npm run compile` and applicable static checks.
+2. `npm run lint`, `npm run format:check` (use `npm run format` to auto-format), `npm run compile`, and applicable static checks.
 3. `npm run prompt:freeze` when prompt, tool, Skill, memory, project, or inline-agent behavior may be affected.
    Update prompt goldens only through `npm run prompt:freeze:update`, after the active Issue explicitly authorizes the byte change and the generated diff has been reviewed.
    Keep runtime, bridge, tool-record, and sandbox contract fixtures synchronized with every cross-runtime contract change. Label malformed behavior that is merely accepted today as a `current-gap` with its owning follow-up; never promote it to a legal fixture without an explicit compatibility decision.

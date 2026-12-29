@@ -36,15 +36,17 @@ export default function GeneralSubPage({ state }: { state: SettingsState }) {
             {t('sidepanel.settings.languageCurrent', { language: currentLanguageLabel })}
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('sidepanel.settings.interfaceLanguage')}>
+        <fieldset
+          className="grid grid-cols-3 gap-2 border-0 p-0 m-0"
+          aria-label={t('sidepanel.settings.interfaceLanguage')}
+        >
           {languageOptions.map((option) => {
             const active = localePreference === option.value;
             return (
               <button
                 key={option.value}
                 type="button"
-                role="radio"
-                aria-checked={active}
+                aria-pressed={active}
                 onClick={() => void setLocalePreference(option.value)}
                 className="min-w-0 px-2 py-2.5 text-[11px] leading-tight font-medium rounded-lg border transition-all duration-150"
                 style={{
@@ -57,7 +59,7 @@ export default function GeneralSubPage({ state }: { state: SettingsState }) {
               </button>
             );
           })}
-        </div>
+        </fieldset>
       </SettingsSection>
 
       <SettingsSection
@@ -72,15 +74,17 @@ export default function GeneralSubPage({ state }: { state: SettingsState }) {
             {t('sidepanel.settings.modelModeDescription')}
           </div>
         </div>
-        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={t('sidepanel.settings.modelMode')}>
+        <fieldset
+          className="grid grid-cols-3 gap-2 border-0 p-0 m-0"
+          aria-label={t('sidepanel.settings.modelMode')}
+        >
           {modelOptions.map((option) => {
             const active = state.modelType === option.value;
             return (
               <button
                 key={option.value ?? 'default'}
                 type="button"
-                role="radio"
-                aria-checked={active}
+                aria-pressed={active}
                 onClick={() => void state.handleModelTypeChange(option.value)}
                 className="min-w-0 px-2 py-2.5 text-[11px] leading-tight font-medium rounded-lg border transition-all duration-150"
                 style={{
@@ -93,7 +97,7 @@ export default function GeneralSubPage({ state }: { state: SettingsState }) {
               </button>
             );
           })}
-        </div>
+        </fieldset>
         <div className="pt-3 border-t" style={{ borderColor: 'var(--ds-border)' }}>
           <ToggleRow
             title={t('sidepanel.settings.sidepanelChat')}
@@ -114,7 +118,7 @@ export default function GeneralSubPage({ state }: { state: SettingsState }) {
           min={10}
           max={600}
           step={10}
-          format={(v) => v + "s"}
+          format={(v) => v + 's'}
           onChange={(seconds) => state.handleMcpRequestTimeoutChange(seconds * 1000)}
         />
       </SettingsSection>

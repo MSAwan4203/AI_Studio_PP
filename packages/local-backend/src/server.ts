@@ -1,11 +1,7 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  buildHealthPayload,
-  handleAuthenticatedApiRoute,
-  sendJson,
-} from './api-routes';
+import { buildHealthPayload, handleAuthenticatedApiRoute, sendJson } from './api-routes';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
@@ -47,14 +43,15 @@ export async function startLocalBackendServer(
     });
   });
 
-  const close = () => new Promise<void>((resolve) => {
-    for (const controller of activeStreams.values()) {
-      controller.abort();
-    }
-    activeStreams.clear();
-    mcpManager.shutdownAll();
-    server.close(() => resolve());
-  });
+  const close = () =>
+    new Promise<void>((resolve) => {
+      for (const controller of activeStreams.values()) {
+        controller.abort();
+      }
+      activeStreams.clear();
+      mcpManager.shutdownAll();
+      server.close(() => resolve());
+    });
 
   return { server, config, mcpManager, close };
 }
@@ -74,7 +71,10 @@ async function handleHttpRequest(
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
   } else if (originHeader) {
-    sendJson(res, 403, { ok: false, error: 'Origin is not permitted to access the local backend.' });
+    sendJson(res, 403, {
+      ok: false,
+      error: 'Origin is not permitted to access the local backend.',
+    });
     return;
   }
 
@@ -98,7 +98,8 @@ async function handleHttpRequest(
   if (!verifyBearerToken(req.headers.authorization, config.authToken)) {
     sendJson(res, 401, {
       ok: false,
-      error: 'Unauthorized. Copy the pairing token from the local backend terminal into Settings > Local Backend.',
+      error:
+        'Unauthorized. Copy the pairing token from the local backend terminal into Settings > Local Backend.',
     });
     return;
   }
@@ -135,8 +136,12 @@ if (isMainModule) {
       console.log('AI Studio++ Local Backend running');
       console.log(`  URL:            http://${config.host}:${config.port}`);
       console.log(`  Workspace root: ${config.shellRoot}`);
-      console.log(`  Gemini API key: ${config.geminiApiKeyConfigured ? 'loaded from GEMINI_API_KEY' : 'NOT SET (set GEMINI_API_KEY in .env)'}`);
-      console.log(`  Pairing token:  ${config.authToken}${config.authTokenGenerated ? ' (generated for this session)' : ' (from AISTUDIO_BACKEND_TOKEN)'}`);
+      console.log(
+        `  Gemini API key: ${config.geminiApiKeyConfigured ? 'loaded from GEMINI_API_KEY' : 'NOT SET (set GEMINI_API_KEY in .env)'}`,
+      );
+      console.log(
+        `  Pairing token:  ${config.authToken}${config.authTokenGenerated ? ' (generated for this session)' : ' (from AISTUDIO_BACKEND_TOKEN)'}`,
+      );
       console.log('');
 
       const handleShutdown = () => {

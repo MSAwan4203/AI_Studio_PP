@@ -10,12 +10,12 @@ const skillPage = readFileSync('entrypoints/sidepanel/pages/SkillPage.tsx', 'utf
 describe('remaining local-state receiving boundaries', () => {
   it('keeps Side Panel state behind strict response and domain-codec boundaries', () => {
     expect(presetPage).toContain('decodeRuntimeResponse(');
-    expect(presetPage).toContain("decodePresetCollection(");
-    expect(presetPage).toContain("decodeActivePreset(");
+    expect(presetPage).toContain('decodePresetCollection(');
+    expect(presetPage).toContain('decodeActivePreset(');
     expect(presetPage).not.toContain('setPresets(list ?? [])');
 
-    expect(skillPage).toContain("decodeSkillLibrary(");
-    expect(skillPage).toContain("decodeSkillSourceCollection(");
+    expect(skillPage).toContain('decodeSkillLibrary(');
+    expect(skillPage).toContain('decodeSkillSourceCollection(');
     expect(skillPage).not.toContain('setSkills(list ?? [])');
     expect(skillPage).not.toContain('setSkillSources(sources ?? [])');
     expect(skillPage).not.toContain('key={source.id}');
@@ -25,15 +25,19 @@ describe('remaining local-state receiving boundaries', () => {
   it('decodes a valid active Preset before interpreting its additive ok field as a runtime envelope', () => {
     const preset = { ...LEGACY_PRESET, ok: false, error: 'additive data' };
 
-    expect(decodeRuntimeResponse(
-      preset,
-      (value) => decodeActivePreset(value, 'activePresetResponse'),
-      'missing',
-    )).toEqual(preset);
-    expect(() => decodeRuntimeResponse(
-      { ok: false, error: 'backend failed' },
-      (value) => decodeActivePreset(value, 'activePresetResponse'),
-      'missing',
-    )).toThrow('backend failed');
+    expect(
+      decodeRuntimeResponse(
+        preset,
+        (value) => decodeActivePreset(value, 'activePresetResponse'),
+        'missing',
+      ),
+    ).toEqual(preset);
+    expect(() =>
+      decodeRuntimeResponse(
+        { ok: false, error: 'backend failed' },
+        (value) => decodeActivePreset(value, 'activePresetResponse'),
+        'missing',
+      ),
+    ).toThrow('backend failed');
   });
 });

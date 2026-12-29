@@ -24,7 +24,10 @@ export default function MemoryForm({ initial, onSave, onCancel }: Props) {
       name: name.trim(),
       content: content.trim(),
       description: name.trim(),
-      tags: tags.split(/[,，]/).map((t) => t.trim()).filter(Boolean),
+      tags: tags
+        .split(/[,，]/)
+        .map((t) => t.trim())
+        .filter(Boolean),
       pinned: initial?.pinned ?? false,
     });
   };

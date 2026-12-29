@@ -1,7 +1,4 @@
-import {
-  hasDeclaredManifestPermission,
-  readOptionalChromeApi,
-} from './chrome-api';
+import { hasDeclaredManifestPermission, readOptionalChromeApi } from './chrome-api';
 
 export type PlatformKind = 'browser_extension' | 'unknown';
 
@@ -74,11 +71,11 @@ export function getCurrentPlatformEnvironment(): PlatformEnvironment {
 
   const debuggerSupported = Boolean(
     readOptionalChromeApi(() => chromeApi?.debugger?.attach) &&
-    readOptionalChromeApi(() => chromeApi?.debugger?.sendCommand),
+      readOptionalChromeApi(() => chromeApi?.debugger?.sendCommand),
   );
   const tabsSupported = Boolean(
     readOptionalChromeApi(() => chromeApi?.tabs?.query) &&
-    readOptionalChromeApi(() => chromeApi?.tabs?.get),
+      readOptionalChromeApi(() => chromeApi?.tabs?.get),
   );
   const tabGroupsSupported = Boolean(readOptionalChromeApi(() => chromeApi?.tabGroups?.query));
   return {
@@ -87,15 +84,16 @@ export function getCurrentPlatformEnvironment(): PlatformEnvironment {
     capabilities: createCapabilityMap({
       storage: Boolean(readOptionalChromeApi(() => chromeApi?.storage?.local)),
       runtimeMessaging: Boolean(readOptionalChromeApi(() => runtime?.sendMessage)),
-      downloads: hasDeclaredManifestPermission(runtime, 'downloads')
-        && Boolean(readOptionalChromeApi(() => chromeApi?.downloads?.download)),
+      downloads:
+        hasDeclaredManifestPermission(runtime, 'downloads') &&
+        Boolean(readOptionalChromeApi(() => chromeApi?.downloads?.download)),
       filePicker: typeof document !== 'undefined',
       folderPicker: typeof document !== 'undefined',
       assetUrl: Boolean(readOptionalChromeApi(() => runtime?.getURL)),
       sidePanel: Boolean(readOptionalChromeApi(() => chromeApi?.sidePanel)),
       nativeMessaging: Boolean(
         readOptionalChromeApi(() => runtime?.connectNative) ||
-        readOptionalChromeApi(() => runtime?.sendNativeMessage),
+          readOptionalChromeApi(() => runtime?.sendNativeMessage),
       ),
       contextMenus: Boolean(readOptionalChromeApi(() => chromeApi?.contextMenus)),
       alarms: Boolean(readOptionalChromeApi(() => chromeApi?.alarms)),
@@ -109,7 +107,5 @@ export function getCurrentPlatformEnvironment(): PlatformEnvironment {
 }
 
 function readChromeApi(): typeof chrome | null {
-  return readOptionalChromeApi(
-    () => typeof chrome !== 'undefined' ? chrome : null,
-  ) ?? null;
+  return readOptionalChromeApi(() => (typeof chrome !== 'undefined' ? chrome : null)) ?? null;
 }
