@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import { logBackendDebug, logBackendWarning } from './diagnostics';
 import { resolveConfinedPath, sanitizeChildEnv, validateHttpMcpUrl } from './security';
 import type { LocalToolDefinition, LocalToolExecutionResult } from './shell-service';
 
@@ -226,7 +227,11 @@ export class LocalMcpManager {
             filteredWriteToolCount: 0,
           });
           if (normalized.enabled) {
-            await this.refreshServer(normalized.id).catch(() => undefined);
+            await this.refreshServer(normalized.id).catch((error) => {
+              logBackendWarning('mcp-manager', 'loadFromFile:refreshServer', error, {
+                serverId: normalized.id,
+              });
+            });
           }
         }
       }
@@ -340,7 +345,11 @@ export class LocalMcpManager {
     };
     this.servers.set(config.id, managed);
     if (config.enabled) {
-      await this.refreshServer(config.id).catch(() => undefined);
+      await this.refreshServer(config.id).catch((error) => {
+        logBackendWarning('mcp-manager', 'addServer:refreshServer', error, {
+          serverId: config.id,
+        });
+      });
     }
     await this.persistToFile();
     return this.getServerStatus(config.id)!;
@@ -559,8 +568,11 @@ export class LocalMcpManager {
                 waiter.resolve(msg.result);
               }
             }
-          } catch {
+          } catch (error) {
             // Ignore non-JSON stdout noise from child process.
+            logBackendDebug('mcp-manager', 'stdio:ignoreNonJsonStdout', error, {
+              serverId: entry.config.id,
+            });
           }
         }
         newlineIdx = session.buffer.indexOf('\n');
@@ -661,7 +673,12 @@ export class LocalMcpManager {
         ...(entry.httpSessionId ? { 'Mcp-Session-Id': entry.httpSessionId } : {}),
       },
       body: JSON.stringify({ jsonrpc: '2.0', method, params }),
-    }).catch(() => undefined);
+    }).catch((error) => {
+      logBackendWarning('mcp-manager', 'rpcNotify:sendNotification', error, {
+        serverId: entry.config.id,
+        method,
+      });
+    });
   }
 
   private closeServerSession(entry: ManagedServer): void {
@@ -673,8 +690,11 @@ export class LocalMcpManager {
       entry.stdio.pending.clear();
       try {
         entry.stdio.process.kill('SIGTERM');
-      } catch {
+      } catch (error) {
         // Ignore kill error if process already exited.
+        logBackendDebug('mcp-manager', 'closeServerSession:sigterm', error, {
+          serverId: entry.config.id,
+        });
       }
       entry.stdio = undefined;
     }

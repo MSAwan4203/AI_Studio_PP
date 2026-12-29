@@ -1,3 +1,4 @@
+import { recordCaughtError } from '../../core/diagnostics/error-reporting';
 import {
   addLocalBackendMcpServer,
   executeLocalBackendTool,
@@ -55,11 +56,19 @@ export function createLocalBackendRuntimeHandlers(
       decode: (message) => asPlainRecord(message.payload) as Partial<LocalBackendClientConfig>,
       async handle(patch, context) {
         const saved = await saveLocalBackendConfig(patch);
-        await dependencies.refreshToolDescriptors().catch(() => {});
+        await dependencies.refreshToolDescriptors().catch((error) => {
+          recordCaughtError('local-backend-handlers', 'SAVE_LOCAL_BACKEND_CONFIG:refreshToolDescriptors', error);
+        });
         await Promise.all([
-          dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch(() => {}),
-          dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch(() => {}),
-          dependencies.broadcastChatAuthStatus(context.tabId).catch(() => {}),
+          dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch((error) => {
+            recordCaughtError('local-backend-handlers', 'SAVE_LOCAL_BACKEND_CONFIG:broadcastToolDescriptorsUpdate', error);
+          }),
+          dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch((error) => {
+            recordCaughtError('local-backend-handlers', 'SAVE_LOCAL_BACKEND_CONFIG:broadcastLocalBackendStatusUpdate', error);
+          }),
+          dependencies.broadcastChatAuthStatus(context.tabId).catch((error) => {
+            recordCaughtError('local-backend-handlers', 'SAVE_LOCAL_BACKEND_CONFIG:broadcastChatAuthStatus', error);
+          }),
         ]);
         return saved;
       },
@@ -109,7 +118,9 @@ export function createLocalBackendRuntimeHandlers(
             extResult.ok
             && (payload.name.startsWith('memory_') || payload.name === 'skill_draft_create')
           ) {
-            await dependencies.broadcastStateUpdate?.().catch(() => {});
+            await dependencies.broadcastStateUpdate?.().catch((error) => {
+              recordCaughtError('local-backend-handlers', 'LOCAL_BACKEND_EXECUTE_TOOL:broadcastStateUpdate', error);
+            });
           }
           const mapped: LocalBackendToolResultEvent = {
             callId: crypto.randomUUID(),
@@ -139,10 +150,16 @@ export function createLocalBackendRuntimeHandlers(
         try {
           const config = await getLocalBackendConfig();
           const server = await addLocalBackendMcpServer(config, payload);
-          await dependencies.refreshToolDescriptors().catch(() => {});
+          await dependencies.refreshToolDescriptors().catch((error) => {
+            recordCaughtError('local-backend-handlers', 'LOCAL_BACKEND_MCP_ADD:refreshToolDescriptors', error);
+          });
           await Promise.all([
-            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch(() => {}),
-            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch(() => {}),
+            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch((error) => {
+              recordCaughtError('local-backend-handlers', 'LOCAL_BACKEND_MCP_ADD:broadcastToolDescriptorsUpdate', error);
+            }),
+            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch((error) => {
+              recordCaughtError('local-backend-handlers', 'LOCAL_BACKEND_MCP_ADD:broadcastLocalBackendStatusUpdate', error);
+            }),
           ]);
           return { ok: true as const, server };
         } catch (error) {
@@ -165,10 +182,16 @@ export function createLocalBackendRuntimeHandlers(
         try {
           const config = await getLocalBackendConfig();
           await removeLocalBackendMcpServer(config, payload.id);
-          await dependencies.refreshToolDescriptors().catch(() => {});
+          await dependencies.refreshToolDescriptors().catch((error) => {
+            recordCaughtError('local-backend-handlers', 'LOCAL_BACKEND_MCP_REMOVE:refreshToolDescriptors', error);
+          });
           await Promise.all([
-            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch(() => {}),
-            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch(() => {}),
+            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch((error) => {
+              recordCaughtError('local-backend-handlers', 'LOCAL_BACKEND_MCP_REMOVE:broadcastToolDescriptorsUpdate', error);
+            }),
+            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch((error) => {
+              recordCaughtError('local-backend-handlers', 'LOCAL_BACKEND_MCP_REMOVE:broadcastLocalBackendStatusUpdate', error);
+            }),
           ]);
           return { ok: true as const };
         } catch (error) {
@@ -191,10 +214,16 @@ export function createLocalBackendRuntimeHandlers(
         try {
           const config = await getLocalBackendConfig();
           const server = await refreshLocalBackendMcpServer(config, payload.id);
-          await dependencies.refreshToolDescriptors().catch(() => {});
+          await dependencies.refreshToolDescriptors().catch((error) => {
+            recordCaughtError('local-backend-handlers', 'LOCAL_BACKEND_MCP_REFRESH:refreshToolDescriptors', error);
+          });
           await Promise.all([
-            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch(() => {}),
-            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch(() => {}),
+            dependencies.broadcastToolDescriptorsUpdate(context.tabId).catch((error) => {
+              recordCaughtError('local-backend-handlers', 'LOCAL_BACKEND_MCP_REFRESH:broadcastToolDescriptorsUpdate', error);
+            }),
+            dependencies.broadcastLocalBackendStatusUpdate(context.tabId).catch((error) => {
+              recordCaughtError('local-backend-handlers', 'LOCAL_BACKEND_MCP_REFRESH:broadcastLocalBackendStatusUpdate', error);
+            }),
           ]);
           return { ok: true as const, server };
         } catch (error) {

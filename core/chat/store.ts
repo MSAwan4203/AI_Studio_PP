@@ -1,3 +1,5 @@
+import { recordCaughtError } from '../diagnostics/error-reporting';
+
 const STORAGE_KEY = 'deepseek_pp_chat_enabled';
 
 // Must match STORAGE_HEADERS_KEY in core/deepseek/active-client.ts
@@ -13,6 +15,8 @@ export async function setChatEnabled(enabled: boolean): Promise<void> {
   if (!enabled) {
     try {
       await chrome.storage.local.remove(STORAGE_HEADERS_KEY);
-    } catch {}
+    } catch (error) {
+      recordCaughtError('chat-store', 'setChatEnabled:clearCachedHeaders', error);
+    }
   }
 }

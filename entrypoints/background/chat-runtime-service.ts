@@ -1,4 +1,5 @@
 import type { OfficialApiChatConfig } from '../../core/chat/official-api-config-contract';
+import { ignoreBestEffortError } from '../../core/diagnostics/error-reporting';
 import type { ChatLoopProvider, InterruptedChatLoop } from '../../core/chat/active-loop';
 import type { ModelTurn, SubmitPromptInput } from '../../core/deepseek/automation-client-port';
 import type { DeepSeekUploadedFile } from '../../core/deepseek/contracts';
@@ -744,7 +745,9 @@ export function createChatRuntimeService(
     const turn = activeTurn;
     if (!turn) return;
     turn.controller.abort(new DOMException('Chat turn aborted by user.', 'AbortError'));
-    await turn.settled.catch(() => {});
+    await turn.settled.catch((error) => {
+      ignoreBestEffortError('chat-runtime-service', 'abortActiveTurn:awaitSettled', error);
+    });
     dependencies.broadcastChunk({ text: '', done: true });
   };
 

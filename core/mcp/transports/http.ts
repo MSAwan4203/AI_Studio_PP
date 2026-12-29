@@ -1,3 +1,4 @@
+import { ignoreBestEffortError } from '../../diagnostics/error-reporting';
 import { buildMcpRequestHeaders } from '../store';
 import type {
   McpJsonRpcNotification,
@@ -125,7 +126,9 @@ async function sendHttpNotification(
       );
     }
   } finally {
-    await response.body?.cancel().catch(() => undefined);
+    await response.body?.cancel().catch((error) => {
+      ignoreBestEffortError('mcp-http', 'sendNotification:cancelResponseBody', error);
+    });
   }
 }
 

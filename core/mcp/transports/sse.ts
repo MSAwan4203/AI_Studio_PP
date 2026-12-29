@@ -1,3 +1,4 @@
+import { ignoreBestEffortError } from '../../diagnostics/error-reporting';
 import { buildMcpRequestHeaders } from '../store';
 import type {
   McpJsonRpcNotification,
@@ -68,7 +69,9 @@ async function sendSseMessage<TParams extends Record<string, unknown> | undefine
   await postSseMessage(server, postUrl, message, timeoutMs, signal);
 
   if (!('id' in message)) {
-    reader.cancel().catch(() => undefined);
+    void reader.cancel().catch((error) => {
+      ignoreBestEffortError('mcp-sse', 'sendNotification:cancelReader', error);
+    });
     return { jsonrpc: '2.0', id: null, result: undefined as TResult };
   }
 
@@ -82,7 +85,9 @@ async function sendSseMessage<TParams extends Record<string, unknown> | undefine
       timeoutMs,
     );
   } finally {
-    reader.cancel().catch(() => undefined);
+    void reader.cancel().catch((error) => {
+      ignoreBestEffortError('mcp-sse', 'sendRequest:cancelReader', error);
+    });
   }
 }
 

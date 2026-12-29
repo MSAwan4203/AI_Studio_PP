@@ -1,3 +1,4 @@
+import { ignoreBestEffortError } from '../diagnostics/error-reporting';
 import {
   DEFAULT_OFFICIAL_API_CHAT_CONFIG,
   normalizeOfficialApiChatConfig,
@@ -207,7 +208,9 @@ async function readOfficialApiFailure(response: Response): Promise<string> {
     if (typeof message === 'string' && message.trim()) {
       return message;
     }
-  } catch {}
+  } catch (error) {
+    ignoreBestEffortError('deepseek-official-api', 'readOfficialApiFailure:parseErrorJson', error);
+  }
 
   return text;
 }

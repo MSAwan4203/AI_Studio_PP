@@ -1,3 +1,4 @@
+import { ignoreBestEffortError } from '../diagnostics/error-reporting';
 import { createAbortScope, type AbortScope } from './abort';
 
 export type NetworkPolicyErrorCode =
@@ -110,8 +111,9 @@ export async function cancelResponseBody(response: Response, reason?: unknown): 
   if (!response.body) return;
   try {
     await response.body.cancel(reason);
-  } catch {
+  } catch (error) {
     // The body may already be locked or settled; cancellation is best effort cleanup only.
+    ignoreBestEffortError('network-policy', 'cancelResponseBody', error);
   }
 }
 
@@ -170,7 +172,11 @@ function wrapResponseBody(
     settled = true;
     cleanup();
     terminalPromise = reader.cancel(error)
-      .catch(() => undefined)
+      .catch((cancelError) => {
+        ignoreBestEffortError('network-policy', 'wrapResponseBody:cancelReader', cancelError, {
+          details: policy.operation,
+        });
+      })
       .then(() => {
         controllerRef?.error(error);
       });

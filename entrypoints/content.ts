@@ -7,6 +7,7 @@ import {
   insertTextIntoAiStudioElement,
   readAiStudioSessionId,
 } from '../core/aistudio/dom-adapter';
+import { ignoreBestEffortError, recordCaughtError } from '../core/diagnostics/error-reporting';
 import { AiStudioContextBar } from '../core/aistudio/context-bar';
 import { AiStudioPageAutoLoop, parseAiStudioToolCalls } from '../core/aistudio/page-auto-loop';
 import type { LocalBackendStatusResponse } from '../core/local-backend/client';
@@ -72,8 +73,8 @@ async function loadPageAutomationPrefs(): Promise<PageAutomationPrefs> {
         autoLoopEnabled: obj.autoLoopEnabled !== false,
       };
     }
-  } catch {
-    // Fall back to defaults when storage is unavailable.
+  } catch (error) {
+    recordCaughtError('aistudio-content', 'loadPageAutomationPrefs', error);
   }
   return { ...DEFAULT_PAGE_AUTOMATION_PREFS };
 }
@@ -84,8 +85,8 @@ async function savePageAutomationPrefs(patch: Partial<PageAutomationPrefs>): Pro
     await chrome.storage.local.set({
       [PAGE_AUTOMATION_STORAGE_KEY]: { ...current, ...patch },
     });
-  } catch {
-    // Non-fatal persistence error.
+  } catch (error) {
+    recordCaughtError('aistudio-content', 'savePageAutomationPrefs', error);
   }
 }
 
@@ -245,8 +246,8 @@ async function runAutoInjectIfReady(): Promise<void> {
       contextSynced = true;
       activeBar?.update({ contextSynced: true });
     }
-  } catch {
-    // Retry on next DOM mutation if AI Studio is still hydrating.
+  } catch (error) {
+    ignoreBestEffortError('aistudio-content', 'runAutoInjectIfReady', error);
   }
 }
 
@@ -254,7 +255,9 @@ function startThemeSync(): void {
   const syncTheme = () => {
     const theme = detectAiStudioTheme(document);
     activeBar?.update({ theme });
-    void sendRuntime({ type: 'SET_DEEPSEEK_THEME', payload: theme }).catch(() => undefined);
+    void sendRuntime({ type: 'SET_DEEPSEEK_THEME', payload: theme }).catch((error) => {
+      recordCaughtError('aistudio-content', 'startThemeSync:SET_DEEPSEEK_THEME', error);
+    });
   };
   syncTheme();
 

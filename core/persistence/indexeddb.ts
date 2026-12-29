@@ -40,6 +40,7 @@
  * one) run in their own implicit auto-commit transaction, matching the
  * previous dexie call style.
  */
+import { ignoreBestEffortError } from '../diagnostics/error-reporting';
 import { parseDexieSchema, type ParsedDexieSchema } from './indexeddb-schema';
 
 export interface IndexedDbIndexSpec {
@@ -225,10 +226,13 @@ export class IndexedDb {
     } catch (error) {
       try {
         idbTx.abort();
-      } catch {
+      } catch (abortError) {
         // Already finished; the original error is what matters.
+        ignoreBestEffortError('indexeddb', 'transaction:abortAfterError', abortError);
       }
-      completion.catch(() => undefined);
+      void completion.catch((completionError) => {
+        ignoreBestEffortError('indexeddb', 'transaction:awaitAbortedCompletion', completionError);
+      });
       throw error;
     }
   }
@@ -250,7 +254,9 @@ export class IndexedDb {
     try {
       result = operation(tx.objectStore(tableName));
     } catch (error) {
-      completion.catch(() => undefined);
+      void completion.catch((completionError) => {
+        ignoreBestEffortError('indexeddb', 'implicit:awaitSyncErrorCompletion', completionError);
+      });
       throw error;
     }
     try {
@@ -258,7 +264,9 @@ export class IndexedDb {
       await completion;
       return value;
     } catch (error) {
-      await completion.catch(() => undefined);
+      await completion.catch((completionError) => {
+        ignoreBestEffortError('indexeddb', 'implicit:awaitAsyncErrorCompletion', completionError);
+      });
       throw error;
     }
   }
@@ -314,8 +322,9 @@ export class IndexedDb {
         } catch (error) {
           try {
             upgradeTx.abort();
-          } catch {
+          } catch (abortError) {
             // Abort is authoritative; the open request rejects below.
+            ignoreBestEffortError('indexeddb', 'upgrade:abortFailedTransaction', abortError);
           }
           reject(error);
         }
@@ -449,8 +458,9 @@ function modifyAllRows(
         // preserves the original database.
         try {
           tx.abort();
-        } catch {
+        } catch (abortError) {
           // Already finished.
+          ignoreBestEffortError('indexeddb', 'modify:abortFailedTransaction', abortError);
         }
         reject(error);
       }

@@ -1,3 +1,4 @@
+import { recordCaughtError } from '../diagnostics/error-reporting';
 import { getBrowserControlSettings, saveBrowserControlSettings } from './settings';
 import { BrowserConnection, BrowserControlError } from './cdp';
 import { formatAccessibilitySnapshot } from './snapshot';
@@ -322,7 +323,9 @@ export class BrowserControlService {
   private async selectTab(payload: Record<string, unknown>): Promise<BrowserActionResult> {
     const tabId = requireInteger(payload, 'tabId');
     const target = await this.setTarget(tabId);
-    await this.requireChromeApi().tabs.update(tabId, { active: true }).catch(() => undefined);
+    await this.requireChromeApi().tabs.update(tabId, { active: true }).catch((error) => {
+      recordCaughtError('browser-control', 'selectTab:activateTab', error, { details: `tabId=${tabId}` });
+    });
     return {
       ok: true,
       summary: `Selected tab ${tabId}`,
@@ -615,7 +618,11 @@ export class BrowserControlService {
         // The stored target tab is gone (closed or invalidated): clear the
         // stale binding instead of failing every subsequent call (M22).
         if (!isMissingTargetError(error)) throw error;
-        await saveBrowserControlSettings({ targetTabId: null }).catch(() => undefined);
+        await saveBrowserControlSettings({ targetTabId: null }).catch((error) => {
+          recordCaughtError('browser-control', 'ensureTargetTabId:clearStaleTarget', error, {
+            details: `tabId=${settings.targetTabId}`,
+          });
+        });
       }
     }
 

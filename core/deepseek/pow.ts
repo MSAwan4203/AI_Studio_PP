@@ -1,3 +1,5 @@
+import { ignoreBestEffortError } from '../diagnostics/error-reporting';
+
 export interface PowChallenge {
   algorithm: string;
   challenge: string;
@@ -185,8 +187,9 @@ async function waitForDeepSeekPowWasm(
         load.controller.abort(signal.reason);
         try {
           await load.promise;
-        } catch {
+        } catch (error) {
           // The caller receives its own cancellation reason after the shared load has stopped.
+          ignoreBestEffortError('deepseek-pow', 'loadPowWasm:abortSharedLoad', error);
         }
       }
       reject(getPowAbortReason(signal));

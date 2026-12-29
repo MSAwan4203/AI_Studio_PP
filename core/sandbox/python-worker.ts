@@ -1,4 +1,5 @@
 import { loadPyodide } from 'pyodide';
+import { ignoreBestEffortError } from '../diagnostics/error-reporting';
 
 type PythonWorkerRequest = {
   code?: unknown;
@@ -79,8 +80,9 @@ function formatPythonValue(value: unknown): string {
     if (value && typeof value === 'object' && 'toJs' in value && typeof value.toJs === 'function') {
       return JSON.stringify(value.toJs());
     }
-  } catch {
+  } catch (error) {
     // Fall through to String(value).
+    ignoreBestEffortError('python-worker', 'formatPythonValue:toJs', error);
   }
   try { return String(value); } catch { return Object.prototype.toString.call(value); }
 }

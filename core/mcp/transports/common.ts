@@ -1,3 +1,4 @@
+import { ignoreBestEffortError } from '../../diagnostics/error-reporting';
 import type { McpJsonRpcError, McpJsonRpcRequest, McpJsonRpcResponse, McpServerConfig } from '../types';
 import { createAbortScope } from '../../network/abort';
 
@@ -246,7 +247,9 @@ export async function readChunkWithDeadline(
 ): Promise<ReadableStreamReadResult<Uint8Array>> {
   const remaining = deadline - Date.now();
   if (remaining <= 0) {
-    await reader.cancel().catch(() => undefined);
+    await reader.cancel().catch((error) => {
+      ignoreBestEffortError('mcp-transport', 'readChunkWithDeadline:cancelExpiredReader', error);
+    });
     throw new McpTransportError(
       'mcp_transport_timeout',
       'MCP response timed out while reading the body.',
@@ -255,7 +258,9 @@ export async function readChunkWithDeadline(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      void reader.cancel().catch(() => undefined);
+      void reader.cancel().catch((error) => {
+        ignoreBestEffortError('mcp-transport', 'readChunkWithDeadline:cancelTimedOutReader', error);
+      });
       reject(new McpTransportError(
         'mcp_transport_timeout',
         'MCP response timed out while reading the body.',
@@ -277,7 +282,9 @@ export function assertWithinByteLimit(
 ): number {
   const total = currentBytes + nextBytes;
   if (maxBytes && total > maxBytes) {
-    reader?.cancel().catch(() => undefined);
+    void reader?.cancel().catch((error) => {
+      ignoreBestEffortError('mcp-transport', 'assertWithinByteLimit:cancelOversizedReader', error);
+    });
     throw new McpTransportError(
       'mcp_response_too_large',
       `MCP response exceeded ${maxBytes} bytes before parsing completed.`,

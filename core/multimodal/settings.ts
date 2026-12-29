@@ -1,3 +1,4 @@
+import { ignoreBestEffortError } from '../diagnostics/error-reporting';
 import {
   DEFAULT_MULTIMODAL_SETTINGS,
   type MultimodalSettings,
@@ -106,6 +107,8 @@ function validateHttpBaseUrl(value: string, label: string): void {
   try {
     const url = new URL(value);
     if (url.protocol === 'http:' || url.protocol === 'https:') return;
-  } catch {}
+  } catch (error) {
+    ignoreBestEffortError('multimodal-settings', 'validateHttpBaseUrl:parseUrl', error, { details: label });
+  }
   throw new Error(`${label} must be a valid http(s) URL`);
 }

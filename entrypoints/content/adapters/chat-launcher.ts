@@ -1,3 +1,4 @@
+import { ignoreBestEffortError } from '../../../core/diagnostics/error-reporting';
 import { getFloatingChatEnabled } from '../../../core/floating-chat/store';
 import { resolveFloatingChatRuntimeState } from '../../../core/floating-chat/runtime-state';
 import { isExtensionContextInvalidatedError } from '../../../core/platform/chrome-api';
@@ -78,7 +79,11 @@ export function startChatLauncher(): ChatLauncherController {
     startRight = window.innerWidth - rect.right;
     startBottom = window.innerHeight - rect.bottom;
     // Capture so we keep getting move/up even if the pointer leaves the button.
-    try { button.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    try {
+      button.setPointerCapture(e.pointerId);
+    } catch (error) {
+      ignoreBestEffortError('chat-launcher', 'onPointerDown:setPointerCapture', error);
+    }
   };
 
   const onPointerMove = (e: PointerEvent) => {
@@ -103,7 +108,11 @@ export function startChatLauncher(): ChatLauncherController {
   const onPointerUp = (e: PointerEvent) => {
     if (!pressing) return;
     pressing = false;
-    try { button.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+    try {
+      button.releasePointerCapture(e.pointerId);
+    } catch (error) {
+      ignoreBestEffortError('chat-launcher', 'onPointerUp:releasePointerCapture', error);
+    }
     button.style.cursor = 'pointer';
     if (!movedPastThreshold) {
       // It was a click, not a drag — toggle the chat window.
@@ -228,7 +237,11 @@ function startDrag(e: PointerEvent, panel: HTMLElement, ownerId: string): void {
   if (e.button !== 0) return;
   if (isInteractiveDragTarget(e.target)) return;
   e.preventDefault();
-  try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* ignore */ }
+  try {
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  } catch (error) {
+    ignoreBestEffortError('chat-launcher', 'startDrag:setPointerCapture', error);
+  }
   const rect = panel.getBoundingClientRect();
   dragState = {
     ownerId,
