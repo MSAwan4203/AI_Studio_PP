@@ -1,11 +1,10 @@
-import { installFetchHook } from '../../../core/interceptor/fetch-hook';
 import type {
   ContentCapabilityController,
   ContentLifecycleStopReason,
 } from '../lifecycle';
 
 export function createMainWorldInterceptorController(
-  install: () => () => void = installFetchHook,
+  install: () => () => void = () => () => {},
 ): ContentCapabilityController {
   let uninstall: (() => void) | null = null;
 

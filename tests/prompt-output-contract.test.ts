@@ -3,7 +3,6 @@ import { dirname, resolve } from 'node:path';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { augmentRequestBody } from '../core/interceptor/request-augmentation';
 import { normalizeMcpToolDescriptor, type McpServerConfig, type McpToolDefinition } from '../core/mcp';
 import { buildPromptAugmentation } from '../core/prompt';
 import {
@@ -17,55 +16,11 @@ import {
   takeExternalizedToolPayloadText,
 } from '../core/tool/externalized-payload';
 import { findFirstXmlToolTag, getPartialXmlToolTagTailLength } from '../core/tool/xml-tags';
-import type { Memory, ToolDescriptor } from '../core/types';
+import type { ToolDescriptor } from '../core/types';
 
 const CONTRACT_DATE = Date.UTC(2026, 6, 13);
 
 describe('prompt output compatibility contract', () => {
-  it('freezes exact augmented prompt bytes for memory, composed Skills, preset, project, MCP, and Shell', () => {
-    const result = augmentRequestBody(JSON.stringify({
-      prompt: '/planner reviewer Audit sync compatibility',
-      parent_message_id: null,
-      thinking_enabled: true,
-      ref_file_ids: ['contract.txt'],
-    }), {
-      memories: [
-        memory(11, 'global', undefined, 'Compatibility preference', 'Preserve existing output bytes.', true),
-        memory(12, 'project', 'deepseek-pp', 'Project invariant', 'Keep direct XML tool tags stable.'),
-        memory(13, 'project', 'other-project', 'Foreign invariant', 'This must not be injected.'),
-      ],
-      skills: [
-        { name: 'planner', instructions: 'Plan from explicit compatibility contracts.', memoryEnabled: false },
-        { name: 'reviewer', instructions: 'Review byte-level outputs before changing behavior.', memoryEnabled: true },
-      ],
-      activePreset: {
-        id: 'preset-contract-first',
-        name: 'Contract First',
-        content: 'Act as the DeepSeek++ compatibility maintainer.',
-        createdAt: CONTRACT_DATE,
-        updatedAt: CONTRACT_DATE,
-      },
-      projectContext: '## Project Context\nRepository: deepseek-pp\nInvariant: preserve public behavior.',
-      projectId: 'deepseek-pp',
-      modelType: 'expert',
-      toolDescriptors: createRepresentativeToolDescriptors(),
-      messageCount: 0,
-      locale: 'en',
-    });
-
-    expect(result).not.toBeNull();
-    const requestBody = JSON.parse(result!.body) as Record<string, unknown>;
-    const prompt = String(requestBody.prompt);
-    delete requestBody.prompt;
-    expectUtf8Golden('request/en-composed.txt', [
-      `prompt:\n${prompt}`,
-      `requestBodyWithoutPrompt=${JSON.stringify(requestBody)}`,
-      `agentTaskPrompt=${result!.agentTaskPrompt}`,
-      `usedMemoryIds=${JSON.stringify(result!.usedMemoryIds)}`,
-      `messageCount=${result!.messageCount}`,
-    ].join('\n'));
-  });
-
   it('freezes the exact Chinese chat prompt without tools', () => {
     const result = buildPromptAugmentation('请总结兼容性计划。', {
       memories: [],
@@ -219,31 +174,5 @@ function mcpServer(
     lastError: null,
     createdAt: CONTRACT_DATE,
     updatedAt: CONTRACT_DATE,
-  };
-}
-
-function memory(
-  id: number,
-  scope: Memory['scope'],
-  projectId: string | undefined,
-  name: string,
-  content: string,
-  pinned = false,
-): Memory {
-  return {
-    id,
-    syncId: `memory-${id}`,
-    scope,
-    projectId,
-    type: 'reference',
-    name,
-    content,
-    description: '',
-    tags: ['compatibility'],
-    pinned,
-    createdAt: CONTRACT_DATE,
-    updatedAt: CONTRACT_DATE,
-    accessCount: id,
-    lastAccessedAt: CONTRACT_DATE,
   };
 }

@@ -1,10 +1,18 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import http from 'node:http';
+import http, { type IncomingMessage, type ServerResponse } from 'node:http';
+import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AddressInfo } from 'node:net';
-import { isMcpToolReadOnly } from '../packages/local-backend/src/mcp-manager';
+import {
+  buildHealthPayload,
+  handleAuthenticatedApiRoute,
+  MAX_BODY_BYTES,
+  readJsonBody,
+  sendJson,
+} from '../packages/local-backend/src/api-routes';
+import { isMcpToolReadOnly, LocalMcpManager } from '../packages/local-backend/src/mcp-manager';
 import {
   isMainModuleUrl,
   startLocalBackendServer,
@@ -419,6 +427,148 @@ describe('AI Studio++ Local Node Backend', () => {
       expect(delAfterRestore.status).toBe(200);
     } finally {
       await new Promise<void>((resolve) => mockMcp.close(() => resolve()));
+    }
+  });
+});
+
+describe('shared local backend api-routes helpers and router', () => {
+  function createMockResponse() {
+    let statusCode = 0;
+    let headers: Record<string, string | number> = {};
+    let body = '';
+    const res = {
+      writeHead(code: number, hdrs: Record<string, string | number>) {
+        statusCode = code;
+        headers = hdrs;
+        return this;
+      },
+      end(chunk?: string) {
+        if (chunk) body += chunk;
+        return this;
+      },
+    } as unknown as ServerResponse;
+
+    return {
+      res,
+      getResult: () => ({
+        statusCode,
+        headers,
+        body,
+        json: body ? (JSON.parse(body) as Record<string, unknown>) : null,
+      }),
+    };
+  }
+
+  function createMockRequest(method: string, bodyChunks: Array<string | Buffer> = []): IncomingMessage {
+    const stream = Readable.from(bodyChunks) as unknown as IncomingMessage;
+    stream.method = method;
+    return stream;
+  }
+
+  it('sendJson sets default JSON headers and merges optional extra headers such as Cache-Control', () => {
+    const defaultMock = createMockResponse();
+    sendJson(defaultMock.res, 200, { ok: true, value: 42 });
+    const defaultResult = defaultMock.getResult();
+    expect(defaultResult.statusCode).toBe(200);
+    expect(defaultResult.headers['Content-Type']).toBe('application/json; charset=utf-8');
+    expect(defaultResult.headers['Content-Length']).toBe(Buffer.byteLength(defaultResult.body));
+    expect(defaultResult.headers['Cache-Control']).toBeUndefined();
+    expect(defaultResult.json).toEqual({ ok: true, value: 42 });
+
+    const previewMock = createMockResponse();
+    sendJson(previewMock.res, 201, { ok: true }, { 'Cache-Control': 'no-store' });
+    const previewResult = previewMock.getResult();
+    expect(previewResult.statusCode).toBe(201);
+    expect(previewResult.headers['Cache-Control']).toBe('no-store');
+    expect(previewResult.json).toEqual({ ok: true });
+  });
+
+  it('readJsonBody parses JSON objects, handles empty bodies, rejects non-objects, and enforces the 2MB limit', async () => {
+    expect(await readJsonBody(createMockRequest('POST', ['{"hello":"world"}']))).toEqual({ hello: 'world' });
+    expect(await readJsonBody(createMockRequest('POST', ['   ']))).toEqual({});
+
+    await expect(readJsonBody(createMockRequest('POST', ['[1, 2, 3]']))).rejects.toThrow(
+      'Request body must be a JSON object.',
+    );
+
+    const oversized = Buffer.alloc(MAX_BODY_BYTES + 1, 'a');
+    await expect(readJsonBody(createMockRequest('POST', [oversized]))).rejects.toThrow(
+      'Request payload exceeds maximum allowed size (2MB).',
+    );
+  });
+
+  it('buildHealthPayload hides geminiApiKeyConfigured when unauthorized and includes it when authorized', () => {
+    const unauth = buildHealthPayload(false);
+    expect(unauth.ok).toBe(true);
+    expect(unauth.service).toBe('aistudio-plus-local-backend');
+    expect(unauth.version).toBe('1.0.0');
+    expect(unauth.authorized).toBe(false);
+    expect(unauth.geminiApiKeyConfigured).toBeUndefined();
+
+    const auth = buildHealthPayload(true);
+    expect(auth.authorized).toBe(true);
+    expect(typeof auth.geminiApiKeyConfigured).toBe('boolean');
+  });
+
+  it('handleAuthenticatedApiRoute dispatches shared routes with custom headers, aborts tracked streams, and returns false for unknown paths', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-api-routes-test-'));
+    const mcpManager = new LocalMcpManager(tempDir);
+    const activeStreams = new Map<string, AbortController>();
+    const config = {
+      host: '127.0.0.1' as const,
+      port: 4321,
+      authToken: 'token',
+      authTokenGenerated: false,
+      shellRoot: tempDir,
+      mcpServersFile: join(tempDir, 'mcp-servers.json'),
+      allowedExtensionIds: new Set<string>(),
+      geminiApiKeyConfigured: false,
+    };
+
+    try {
+      // GET /api/status forwards jsonHeaders
+      const statusMock = createMockResponse();
+      const statusHandled = await handleAuthenticatedApiRoute(
+        createMockRequest('GET'),
+        statusMock.res,
+        '/api/status',
+        { config, mcpManager, activeStreams, jsonHeaders: { 'Cache-Control': 'no-store' } },
+      );
+      expect(statusHandled).toBe(true);
+      const statusResult = statusMock.getResult();
+      expect(statusResult.statusCode).toBe(200);
+      expect(statusResult.headers['Cache-Control']).toBe('no-store');
+      expect(statusResult.json?.ok).toBe(true);
+      expect(statusResult.json?.defaultModel).toBe('gemini-helium');
+
+      // POST /api/chat/abort aborts and removes controller from caller-owned activeStreams
+      const controller = new AbortController();
+      activeStreams.set('req-abort-test', controller);
+      const abortMock = createMockResponse();
+      const abortHandled = await handleAuthenticatedApiRoute(
+        createMockRequest('POST', [JSON.stringify({ requestId: 'req-abort-test' })]),
+        abortMock.res,
+        '/api/chat/abort',
+        { config, mcpManager, activeStreams },
+      );
+      expect(abortHandled).toBe(true);
+      expect(controller.signal.aborted).toBe(true);
+      expect(activeStreams.has('req-abort-test')).toBe(false);
+      expect(abortMock.getResult().headers['Cache-Control']).toBeUndefined();
+
+      // Unknown route returns false without writing a response
+      const unknownMock = createMockResponse();
+      const unknownHandled = await handleAuthenticatedApiRoute(
+        createMockRequest('GET'),
+        unknownMock.res,
+        '/api/nonexistent',
+        { config, mcpManager, activeStreams },
+      );
+      expect(unknownHandled).toBe(false);
+      expect(unknownMock.getResult().statusCode).toBe(0);
+    } finally {
+      mcpManager.shutdownAll();
+      rmSync(tempDir, { recursive: true, force: true });
     }
   });
 });

@@ -5,6 +5,13 @@ import {
   type SavedItemsState,
 } from './types';
 import type { VersionedValueCodec } from '../persistence/versioned-repository';
+import {
+  arrayValue,
+  finiteNumber,
+  recordValue,
+  requiredString,
+  stringArray,
+} from '../persistence/codec-primitives';
 
 const SAVED_ITEM_KINDS = new Set<SavedItemKind>(['snippet', 'bookmark']);
 
@@ -59,37 +66,4 @@ export function decodeSavedItem(value: unknown, path = 'savedItem'): SavedItem {
     createdAt: finiteNumber(object.createdAt, `${path}.createdAt`),
     updatedAt: finiteNumber(object.updatedAt, `${path}.updatedAt`),
   } as SavedItem;
-}
-
-function recordValue(value: unknown, path: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${path} must be an object`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function arrayValue(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) throw new Error(`${path} must be an array`);
-  return value;
-}
-
-function requiredString(value: unknown, path: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${path} must be a non-empty string`);
-  }
-  return value;
-}
-
-function finiteNumber(value: unknown, path: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(`${path} must be a finite number`);
-  }
-  return value;
-}
-
-function stringArray(value: unknown, path: string): string[] {
-  return arrayValue(value, path).map((item, index) => {
-    if (typeof item !== 'string') throw new Error(`${path}[${index}] must be a string`);
-    return item;
-  });
 }

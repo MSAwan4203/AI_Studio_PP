@@ -3,6 +3,12 @@ import type {
   BrowserControlState,
   BrowserControlTarget,
 } from './types';
+import {
+  arrayValue,
+  booleanValue,
+  recordValue,
+  stringValue,
+} from '../persistence/codec-primitives';
 
 export function decodeBrowserControlSettings(
   value: unknown,
@@ -70,23 +76,6 @@ export function decodeBrowserControlTarget(
   } as BrowserControlTarget;
 }
 
-function recordValue(value: unknown, path: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${path} must be an object`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function arrayValue(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) throw new Error(`${path} must be an array`);
-  return value;
-}
-
-function booleanValue(value: unknown, path: string): boolean {
-  if (typeof value !== 'boolean') throw new Error(`${path} must be a boolean`);
-  return value;
-}
-
 function integerValue(value: unknown, path: string): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value)) {
     throw new Error(`${path} must be a safe integer`);
@@ -96,11 +85,6 @@ function integerValue(value: unknown, path: string): number {
 
 function nullableInteger(value: unknown, path: string): number | null {
   return value === null ? null : integerValue(value, path);
-}
-
-function stringValue(value: unknown, path: string): string {
-  if (typeof value !== 'string') throw new Error(`${path} must be a string`);
-  return value;
 }
 
 function nullableString(value: unknown, path: string): string | null {
