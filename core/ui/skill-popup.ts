@@ -239,27 +239,27 @@ function injectStyles() {
   --dpp-skill-popup-shadow: var(--dpp-ui-panel-shadow, -14px 0 40px oklch(0.25 0.04 264 / 0.14));
 }
 body.dpp-theme-dark {
-  --dpp-skill-popup-bg: var(--dpp-ui-surface);
-  --dpp-skill-popup-surface: var(--dpp-ui-surface-muted);
-  --dpp-skill-popup-border: var(--dpp-ui-border);
-  --dpp-skill-popup-divider: var(--dpp-ui-border-muted);
-  --dpp-skill-popup-trigger-bg: var(--dpp-ui-accent-soft);
-  --dpp-skill-popup-trigger: var(--dpp-ui-accent);
-  --dpp-skill-popup-desc: var(--dpp-ui-text-subtle);
-  --dpp-skill-popup-hint: var(--dpp-ui-border-hover);
-  --dpp-skill-popup-shadow: var(--dpp-ui-panel-shadow);
+  --dpp-skill-popup-bg: var(--dpp-ui-surface, oklch(0.22 0.014 264));
+  --dpp-skill-popup-surface: var(--dpp-ui-surface-muted, oklch(0.25 0.014 264));
+  --dpp-skill-popup-border: var(--dpp-ui-border, oklch(0.32 0.014 264));
+  --dpp-skill-popup-divider: var(--dpp-ui-border-muted, oklch(0.28 0.014 264));
+  --dpp-skill-popup-trigger-bg: var(--dpp-ui-accent-soft, oklch(0.30 0.06 264 / 0.55));
+  --dpp-skill-popup-trigger: var(--dpp-ui-accent, oklch(0.75 0.14 264));
+  --dpp-skill-popup-desc: var(--dpp-ui-text-subtle, oklch(0.60 0.015 264));
+  --dpp-skill-popup-hint: var(--dpp-ui-border-hover, oklch(0.56 0.015 264));
+  --dpp-skill-popup-shadow: var(--dpp-ui-panel-shadow, -14px 0 40px oklch(0.02 0.01 264 / 0.5));
 }
 @media (prefers-color-scheme: dark) {
   body:not(.dpp-theme-light) {
-    --dpp-skill-popup-bg: var(--dpp-ui-surface);
-    --dpp-skill-popup-surface: var(--dpp-ui-surface-muted);
-    --dpp-skill-popup-border: var(--dpp-ui-border);
-    --dpp-skill-popup-divider: var(--dpp-ui-border-muted);
-    --dpp-skill-popup-trigger-bg: var(--dpp-ui-accent-soft);
-    --dpp-skill-popup-trigger: var(--dpp-ui-accent);
-    --dpp-skill-popup-desc: var(--dpp-ui-text-subtle);
-    --dpp-skill-popup-hint: var(--dpp-ui-border-hover);
-    --dpp-skill-popup-shadow: var(--dpp-ui-panel-shadow);
+    --dpp-skill-popup-bg: var(--dpp-ui-surface, oklch(0.22 0.014 264));
+    --dpp-skill-popup-surface: var(--dpp-ui-surface-muted, oklch(0.25 0.014 264));
+    --dpp-skill-popup-border: var(--dpp-ui-border, oklch(0.32 0.014 264));
+    --dpp-skill-popup-divider: var(--dpp-ui-border-muted, oklch(0.28 0.014 264));
+    --dpp-skill-popup-trigger-bg: var(--dpp-ui-accent-soft, oklch(0.30 0.06 264 / 0.55));
+    --dpp-skill-popup-trigger: var(--dpp-ui-accent, oklch(0.75 0.14 264));
+    --dpp-skill-popup-desc: var(--dpp-ui-text-subtle, oklch(0.60 0.015 264));
+    --dpp-skill-popup-hint: var(--dpp-ui-border-hover, oklch(0.56 0.015 264));
+    --dpp-skill-popup-shadow: var(--dpp-ui-panel-shadow, -14px 0 40px oklch(0.02 0.01 264 / 0.5));
   }
 }
 .dpp-skill-popup {

@@ -18,6 +18,11 @@ import type {
   ToolDescriptor,
   ToolResult,
 } from '../core/types';
+import {
+  clearDocumentThemeClasses,
+  injectInjectedThemeStyles,
+  syncDocumentThemeClass,
+} from '../core/ui/injected-theme';
 import { initSkillPopup, stopSkillPopup } from '../core/ui/skill-popup';
 
 const PAGE_AUTOMATION_STORAGE_KEY = 'aistudio_pp_page_automation';
@@ -35,6 +40,7 @@ const DEFAULT_PAGE_AUTOMATION_PREFS: PageAutomationPrefs = {
 let activeBar: AiStudioContextBar | null = null;
 let activeAutoLoop: AiStudioPageAutoLoop | null = null;
 let themeObserver: MutationObserver | null = null;
+let lastSyncedTheme: 'dark' | 'light' | null = null;
 let autoInjectObserver: MutationObserver | null = null;
 let autoInjectTimer: ReturnType<typeof setTimeout> | null = null;
 let lastHref = '';
@@ -90,6 +96,7 @@ async function savePageAutomationPrefs(patch: Partial<PageAutomationPrefs>): Pro
 }
 
 async function startAiStudioContent(): Promise<void> {
+  injectInjectedThemeStyles();
   const prefs = await loadPageAutomationPrefs();
   autoInjectEnabled = prefs.autoInjectEnabled;
   contextSynced = false;
@@ -196,6 +203,8 @@ function stopAiStudioContent(): void {
   activeBar = null;
   themeObserver?.disconnect();
   themeObserver = null;
+  lastSyncedTheme = null;
+  clearDocumentThemeClasses();
   if (runtimeListener) {
     chrome.runtime.onMessage.removeListener(runtimeListener);
     runtimeListener = null;
@@ -251,8 +260,14 @@ async function runAutoInjectIfReady(): Promise<void> {
 }
 
 function startThemeSync(): void {
+  lastSyncedTheme = null;
   const syncTheme = () => {
     const theme = detectAiStudioTheme(document);
+    if (theme === lastSyncedTheme) {
+      return;
+    }
+    lastSyncedTheme = theme;
+    syncDocumentThemeClass(theme);
     activeBar?.update({ theme });
     void sendRuntime({ type: 'SET_DEEPSEEK_THEME', payload: theme }).catch(() => undefined);
   };

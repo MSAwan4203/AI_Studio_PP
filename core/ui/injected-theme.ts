@@ -103,3 +103,23 @@ body.dpp-theme-dark {
 `;
   document.head.appendChild(style);
 }
+
+export function syncDocumentThemeClass(
+  theme: 'dark' | 'light',
+  body: HTMLElement | null = document.body,
+): boolean {
+  if (!body) return false;
+  const wantDark = theme === 'dark';
+  const hasDark = body.classList.contains('dpp-theme-dark');
+  const hasLight = body.classList.contains('dpp-theme-light');
+  if (hasDark === wantDark && hasLight === !wantDark) {
+    return false;
+  }
+  body.classList.toggle('dpp-theme-dark', wantDark);
+  body.classList.toggle('dpp-theme-light', !wantDark);
+  return true;
+}
+
+export function clearDocumentThemeClasses(body: HTMLElement | null = document.body): void {
+  body?.classList.remove('dpp-theme-dark', 'dpp-theme-light');
+}

@@ -257,8 +257,10 @@ export function submitAiStudioPrompt(root: ParentNode = document): boolean {
 }
 
 export function detectAiStudioTheme(doc: Document = document): 'dark' | 'light' {
-  const bodyClasses = doc.body?.className ?? '';
-  const htmlClasses = doc.documentElement?.className ?? '';
+  const stripDppThemeClasses = (classes: string) =>
+    classes.replace(/\bdpp-theme-(?:dark|light)\b/gi, '');
+  const bodyClasses = stripDppThemeClasses(doc.body?.className ?? '');
+  const htmlClasses = stripDppThemeClasses(doc.documentElement?.className ?? '');
   if (/\bdark(?:-theme|-mode)?\b/i.test(`${bodyClasses} ${htmlClasses}`)) {
     return 'dark';
   }
