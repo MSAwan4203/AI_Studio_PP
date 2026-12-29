@@ -193,7 +193,7 @@ export const RUNTIME_COMMAND_CONTRACTS = {
   LOCAL_BACKEND_MCP_ADD: typedCommand('payload-decoded', 'value-or-domain-error', 'background-error', 'live-only'),
   LOCAL_BACKEND_MCP_REMOVE: typedCommand('payload-decoded', 'status-or-domain-error', 'background-error', 'live-only'),
   LOCAL_BACKEND_MCP_REFRESH: typedCommand('payload-decoded', 'value-or-domain-error', 'background-error', 'live-only'),
-  COMPOSE_AISTUDIO_CONTEXT: typedCommand('none', 'value-or-domain-error', 'background-error', 'live-only'),
+  COMPOSE_AISTUDIO_CONTEXT: typedCommand('payload-decoded', 'value-or-domain-error', 'background-error', 'live-only', 'optional'),
   CHAT_APPROVE_TOOLS: typedCommand('payload-decoded', 'status-or-domain-error', 'background-error', 'live-only'),
   CHAT_ABORT_TURN: typedCommand('none', 'ack', 'background-error', 'live-only'),
   TOOL_CALL_EXECUTED: command('client-only', 'payload-cast', 'unrouted', 'none', 'declared-only'),

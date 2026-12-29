@@ -76,6 +76,13 @@ export function findAiStudioPromptInput(root: ParentNode = document): AiStudioIn
   return null;
 }
 
+export function readAiStudioPromptText(root: ParentNode = document): string {
+  const input = findAiStudioPromptInput(root);
+  if (!input) return '';
+  const raw = input instanceof HTMLTextAreaElement ? input.value : (input.textContent ?? '');
+  return raw.replace(/^\[System Context\][\s\S]*?\[\/System Context\]\s*/, '').trim();
+}
+
 export function findAiStudioSystemInstructionInput(
   root: ParentNode = document,
 ): HTMLTextAreaElement | null {

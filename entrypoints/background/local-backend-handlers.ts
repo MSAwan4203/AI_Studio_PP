@@ -13,6 +13,7 @@ import {
 } from '../../core/local-backend/config';
 import type {
   ChatApproveToolsPayload,
+  ComposeAiStudioContextPayload,
   LocalBackendExecuteToolPayload,
 } from '../../core/messaging/local-backend-runtime-contracts';
 import {
@@ -23,7 +24,7 @@ import {
 import type { ToolCall, ToolResult } from '../../core/tool/types';
 
 export interface LocalBackendRuntimeHandlerDependencies {
-  composeAiStudioContext(): Promise<string>;
+  composeAiStudioContext(prompt?: string): Promise<string>;
   executeExtensionToolCall(call: ToolCall): Promise<ToolResult>;
   refreshToolDescriptors(): Promise<unknown>;
   broadcastStateUpdate?(excludeTabId?: number): Promise<void>;
@@ -206,16 +207,24 @@ export function createLocalBackendRuntimeHandlers(
       },
     }),
 
-    definePayloadlessRuntimeCommandHandler('COMPOSE_AISTUDIO_CONTEXT', async () => {
-      try {
-        const context = await dependencies.composeAiStudioContext();
-        return { ok: true as const, context };
-      } catch (error) {
-        return {
-          ok: false as const,
-          error: error instanceof Error ? error.message : String(error),
-        };
-      }
+    defineRuntimeCommandHandler({
+      type: 'COMPOSE_AISTUDIO_CONTEXT',
+      decode: (message): ComposeAiStudioContextPayload => {
+        const payload = asPlainRecord(message.payload);
+        const prompt = typeof payload.prompt === 'string' ? payload.prompt : undefined;
+        return prompt !== undefined ? { prompt } : {};
+      },
+      async handle(payload) {
+        try {
+          const context = await dependencies.composeAiStudioContext(payload.prompt);
+          return { ok: true as const, context };
+        } catch (error) {
+          return {
+            ok: false as const,
+            error: error instanceof Error ? error.message : String(error),
+          };
+        }
+      },
     }),
 
     defineRuntimeCommandHandler({

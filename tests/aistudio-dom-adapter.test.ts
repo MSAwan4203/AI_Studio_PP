@@ -10,6 +10,7 @@ import {
   insertTextIntoAiStudioElement,
   isAiStudioGenerating,
   isAiStudioUrl,
+  readAiStudioPromptText,
   readAiStudioSessionId,
   submitAiStudioPrompt,
 } from '../core/aistudio/dom-adapter';
@@ -243,6 +244,25 @@ describe('Google AI Studio DOM Adapter', () => {
     expect(result.ok).toBe(true);
     expect(saved).toHaveLength(1);
     expect(saved[0]!.name).toBe('pr-security-review');
+  });
+
+  it('reads draft prompt text from textarea or contenteditable and strips prepended System Context blocks', () => {
+    document.body.innerHTML = `
+      <ms-prompt-box>
+        <textarea aria-label="Enter a prompt"></textarea>
+      </ms-prompt-box>
+    `;
+    const textarea = findAiStudioPromptInput(document) as HTMLTextAreaElement;
+    expect(readAiStudioPromptText(document)).toBe('');
+
+    textarea.value = '  Help me debug wrangler deploy  ';
+    expect(readAiStudioPromptText(document)).toBe('Help me debug wrangler deploy');
+
+    textarea.value = '[System Context]\n# User Memories\n- #1 [user] Name: Fact\n[/System Context]\n\nCheck sentry logs';
+    expect(readAiStudioPromptText(document)).toBe('Check sentry logs');
+
+    document.body.innerHTML = '<div contenteditable="true" role="textbox">Draft in contenteditable</div>';
+    expect(readAiStudioPromptText(document)).toBe('Draft in contenteditable');
   });
 });
 

@@ -23,6 +23,10 @@ export interface ChatApproveToolsPayload {
   deniedCallIds?: string[];
 }
 
+export interface ComposeAiStudioContextPayload {
+  prompt?: string;
+}
+
 export interface LocalBackendRuntimeCommandContracts {
   GET_LOCAL_BACKEND_CONFIG: {
     request: { type: 'GET_LOCAL_BACKEND_CONFIG' };
@@ -53,7 +57,7 @@ export interface LocalBackendRuntimeCommandContracts {
     response: { ok: true; server: LocalBackendMcpServerStatus } | DomainFailure;
   };
   COMPOSE_AISTUDIO_CONTEXT: {
-    request: { type: 'COMPOSE_AISTUDIO_CONTEXT' };
+    request: { type: 'COMPOSE_AISTUDIO_CONTEXT'; payload?: ComposeAiStudioContextPayload };
     response: { ok: true; context: string } | DomainFailure;
   };
   CHAT_APPROVE_TOOLS: {

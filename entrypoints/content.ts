@@ -5,6 +5,7 @@ import {
   findAiStudioPromptInput,
   injectSystemContextIntoAiStudio,
   insertTextIntoAiStudioElement,
+  readAiStudioPromptText,
   readAiStudioSessionId,
 } from '../core/aistudio/dom-adapter';
 import { AiStudioContextBar } from '../core/aistudio/context-bar';
@@ -233,8 +234,10 @@ function scheduleAutoInject(delayMs: number): void {
 async function runAutoInjectIfReady(): Promise<void> {
   if (!autoInjectEnabled) return;
   try {
+    const draftPrompt = readAiStudioPromptText(document);
     const composed = await sendRuntime<{ ok: boolean; context?: string; error?: string }>({
       type: 'COMPOSE_AISTUDIO_CONTEXT',
+      ...(draftPrompt ? { payload: { prompt: draftPrompt } } : {}),
     });
     if (!composed?.ok || !composed.context?.trim()) return;
     const result = injectSystemContextIntoAiStudio(composed.context, document, {
@@ -383,8 +386,10 @@ function syncSkillPopup(): void {
 
 async function handleInjectSystemContext(): Promise<{ ok: boolean; message: string }> {
   try {
+    const draftPrompt = readAiStudioPromptText(document);
     const composed = await sendRuntime<{ ok: boolean; context?: string; error?: string }>({
       type: 'COMPOSE_AISTUDIO_CONTEXT',
+      ...(draftPrompt ? { payload: { prompt: draftPrompt } } : {}),
     });
     if (!composed?.ok || !composed.context?.trim()) {
       return {

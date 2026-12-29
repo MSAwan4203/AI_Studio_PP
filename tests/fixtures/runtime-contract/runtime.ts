@@ -4,10 +4,10 @@ export const RUNTIME_TOPOLOGY = {
   shared: 98,
   liveOnly: 43,
   declaredOnly: 2,
-  readsPayload: 92,
-  ignoresPayload: 49,
+  readsPayload: 93,
+  ignoresPayload: 48,
   directPayloadCasts: 0,
-  decodedPayloads: 92,
+  decodedPayloads: 93,
   delegatedPayloads: 0,
 } as const;
 
