@@ -28,10 +28,7 @@ export interface MultimodalRuntimeHandlerDependencies {
   saveSettings(patch: MultimodalSettingsPatch): Promise<MultimodalSettingsStatus>;
   clearSettings(): Promise<MultimodalSettingsStatus>;
   getMcpServers(): Promise<McpServerConfig[]>;
-  executeToolCall(
-    call: ToolCall,
-    options: RuntimeToolCallOptions,
-  ): Promise<ToolResult>;
+  executeToolCall(call: ToolCall, options: RuntimeToolCallOptions): Promise<ToolResult>;
   broadcastToolCallHistoryUpdate(excludeTabId?: number): Promise<void>;
 }
 
@@ -51,13 +48,16 @@ export function createMultimodalRuntimeHandlers(
       ok: true as const,
       ...(await dependencies.clearSettings()),
     })),
-    defineDeepSeekPayloadRuntimeCommandHandler('ANALYZE_MULTIMODAL_MEDIA', async (decoded, context) => {
-      const response = decoded.ok
-        ? await analyzeMultimodalMedia(decoded.request, dependencies)
-        : { ok: false as const, analyses: [], error: decoded.error };
-      await dependencies.broadcastToolCallHistoryUpdate(context.tabId);
-      return response;
-    }),
+    defineDeepSeekPayloadRuntimeCommandHandler(
+      'ANALYZE_MULTIMODAL_MEDIA',
+      async (decoded, context) => {
+        const response = decoded.ok
+          ? await analyzeMultimodalMedia(decoded.request, dependencies)
+          : { ok: false as const, analyses: [], error: decoded.error };
+        await dependencies.broadcastToolCallHistoryUpdate(context.tabId);
+        return response;
+      },
+    ),
   ]);
 }
 
@@ -72,16 +72,21 @@ async function analyzeMultimodalMedia(
 
     if (images.length > 0) {
       const result = await dependencies.executeToolCall(
-        createMultimodalMcpToolCall(server, 'analyze_images', {
-          prompt: request.prompt,
-          images: images.map((item, index) => ({
-            type: 'input_image',
-            image_url: item.dataUrl!,
-            detail: 'auto',
-            label: item.name || `image-${index + 1}`,
-          })),
-          output_schema: 'general',
-        }, request),
+        createMultimodalMcpToolCall(
+          server,
+          'analyze_images',
+          {
+            prompt: request.prompt,
+            images: images.map((item, index) => ({
+              type: 'input_image',
+              image_url: item.dataUrl!,
+              detail: 'auto',
+              label: item.name || `image-${index + 1}`,
+            })),
+            output_schema: 'general',
+          },
+          request,
+        ),
         { timeoutMs: MULTIMODAL_MCP_REQUEST_TIMEOUT_MS },
       );
       const analysis = createMultimodalAnalysisItem(
@@ -102,17 +107,22 @@ async function analyzeMultimodalMedia(
 
     for (const video of request.media.filter((item) => item.kind === 'video')) {
       const result = await dependencies.executeToolCall(
-        createMultimodalMcpToolCall(server, 'analyze_video', {
-          prompt: request.prompt,
-          video: {
-            inlineData: {
-              data: video.base64Data!,
+        createMultimodalMcpToolCall(
+          server,
+          'analyze_video',
+          {
+            prompt: request.prompt,
+            video: {
+              inlineData: {
+                data: video.base64Data!,
+                mimeType: video.mimeType,
+              },
               mimeType: video.mimeType,
             },
-            mimeType: video.mimeType,
+            output_schema: 'summary',
           },
-          output_schema: 'summary',
-        }, request),
+          request,
+        ),
         { timeoutMs: MULTIMODAL_MCP_REQUEST_TIMEOUT_MS },
       );
       const analysis = createMultimodalAnalysisItem(video.id, 'video', [video], result);
@@ -147,7 +157,9 @@ async function getMultimodalMcpServerForAnalysis(
     throw new Error('Multimodal MCP server is disabled. Enable it on the MCP page first.');
   }
   if (!server.execution.enabled || server.execution.mode === 'disabled') {
-    throw new Error('Multimodal MCP execution is disabled. Enable execution on the MCP page first.');
+    throw new Error(
+      'Multimodal MCP execution is disabled. Enable execution on the MCP page first.',
+    );
   }
   if (!isMultimodalAnalysisToolAllowed(server.allowlist)) {
     throw new Error(

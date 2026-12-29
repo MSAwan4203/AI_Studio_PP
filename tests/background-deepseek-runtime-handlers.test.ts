@@ -24,9 +24,7 @@ import {
   createDeepSeekAuthRuntimeHandlers,
   type DeepSeekAuthRuntimeHandlerDependencies,
 } from '../entrypoints/background/deepseek-auth-handlers';
-import {
-  createDeepSeekRuntimeHandlers,
-} from '../entrypoints/background/deepseek-runtime-handlers';
+import { createDeepSeekRuntimeHandlers } from '../entrypoints/background/deepseek-runtime-handlers';
 import {
   createMultimodalRuntimeHandlers,
   type MultimodalRuntimeHandlerDependencies,
@@ -89,8 +87,9 @@ describe('R4.3 DeepSeek runtime ownership', () => {
     expect(types).toHaveLength(16);
     expect(new Set(types).size).toBe(16);
     expect([...types].sort()).toEqual([...R43_COMMANDS].sort());
-    expect(Object.keys(DEEPSEEK_RUNTIME_PAYLOAD_DECODERS).sort())
-      .toEqual([...R43_PAYLOAD_COMMANDS].sort());
+    expect(Object.keys(DEEPSEEK_RUNTIME_PAYLOAD_DECODERS).sort()).toEqual(
+      [...R43_PAYLOAD_COMMANDS].sort(),
+    );
     for (const type of types) expect(getRuntimeCommandOwner(type)).toBe('typed-handler');
 
     const background = readFileSync('entrypoints/background.ts', 'utf8');
@@ -101,10 +100,12 @@ describe('R4.3 DeepSeek runtime ownership', () => {
     const dependencies = createMultimodalDependencies();
     const handlers = createMultimodalRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'ANALYZE_MULTIMODAL_MEDIA',
-      payload: { prompt: 'inspect', media: [] },
-    })).resolves.toEqual({
+    await expect(
+      dispatch(handlers, {
+        type: 'ANALYZE_MULTIMODAL_MEDIA',
+        payload: { prompt: 'inspect', media: [] },
+      }),
+    ).resolves.toEqual({
       ok: false,
       analyses: [],
       error: 'No multimodal media was provided.',
@@ -118,10 +119,12 @@ describe('R4.3 DeepSeek runtime ownership', () => {
     const dependencies = createMultimodalDependencies();
     const handlers = createMultimodalRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'SAVE_MULTIMODAL_SETTINGS',
-      payload: { openaiApiKey: 7 },
-    })).rejects.toThrow('SAVE_MULTIMODAL_SETTINGS.payload.openaiApiKey must be a string');
+    await expect(
+      dispatch(handlers, {
+        type: 'SAVE_MULTIMODAL_SETTINGS',
+        payload: { openaiApiKey: 7 },
+      }),
+    ).rejects.toThrow('SAVE_MULTIMODAL_SETTINGS.payload.openaiApiKey must be a string');
     expect(dependencies.saveSettings).not.toHaveBeenCalled();
 
     await dispatch(handlers, { type: 'SAVE_MULTIMODAL_SETTINGS', payload: {} });
@@ -158,14 +161,16 @@ describe('R4.3 DeepSeek runtime ownership', () => {
     expect(request.file.type).toBe('image/png');
 
     vi.mocked(chatDependencies.loadClientHeaders).mockClear();
-    await expect(dispatch(handlers, {
-      type: 'UPLOAD_DEEPSEEK_IMAGE',
-      payload: {
-        dataUrl: 'data:image/png;base64,AQID',
-        mimeType: 'image/png',
-        sizeBytes: 2,
-      },
-    })).rejects.toThrow('Image upload payload size changed during transfer');
+    await expect(
+      dispatch(handlers, {
+        type: 'UPLOAD_DEEPSEEK_IMAGE',
+        payload: {
+          dataUrl: 'data:image/png;base64,AQID',
+          mimeType: 'image/png',
+          sizeBytes: 2,
+        },
+      }),
+    ).rejects.toThrow('Image upload payload size changed during transfer');
     expect(chatDependencies.loadClientHeaders).not.toHaveBeenCalled();
     expect(chatDependencies.uploadFile).toHaveBeenCalledTimes(1);
   });
@@ -184,10 +189,12 @@ describe('R4.3 DeepSeek runtime ownership', () => {
       conversationExport: createExportDependencies(),
     });
 
-    await expect(dispatch(handlers, {
-      type: 'UPLOAD_DEEPSEEK_IMAGE',
-      payload: { dataUrl: 'not-a-data-url', mimeType: 7, sizeBytes: -1 },
-    })).resolves.toEqual({ ok: false, error: 'chat_disabled' });
+    await expect(
+      dispatch(handlers, {
+        type: 'UPLOAD_DEEPSEEK_IMAGE',
+        payload: { dataUrl: 'not-a-data-url', mimeType: 7, sizeBytes: -1 },
+      }),
+    ).resolves.toEqual({ ok: false, error: 'chat_disabled' });
     expect(chatDependencies.loadClientHeaders).not.toHaveBeenCalled();
     expect(chatDependencies.uploadFile).not.toHaveBeenCalled();
   });
@@ -211,10 +218,12 @@ describe('DeepSeek auth handlers', () => {
       events.push('broadcast');
     });
 
-    await expect(dispatch(createDeepSeekAuthRuntimeHandlers(dependencies), {
-      type: 'SAVE_DEEPSEEK_API_KEY',
-      payload: { apiKey: ' key ' },
-    })).rejects.toThrow('menus unavailable');
+    await expect(
+      dispatch(createDeepSeekAuthRuntimeHandlers(dependencies), {
+        type: 'SAVE_DEEPSEEK_API_KEY',
+        payload: { apiKey: ' key ' },
+      }),
+    ).rejects.toThrow('menus unavailable');
     expect(events).toEqual(['save', 'reset', 'menus']);
     expect(dependencies.saveDeepSeekApiKey).toHaveBeenCalledWith(' key ');
   });
@@ -228,13 +237,18 @@ describe('interactive chat coordinator', () => {
     const service = createChatRuntimeService(dependencies);
 
     vi.mocked(dependencies.getChatEnabled).mockResolvedValueOnce(false).mockResolvedValue(true);
-    await expect(service.submitPrompt({ text: '', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: false, error: 'chat_disabled' });
-    await expect(service.submitPrompt({ text: '', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: false, error: 'empty_prompt' });
+    await expect(service.submitPrompt({ text: '', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: false,
+      error: 'chat_disabled',
+    });
+    await expect(service.submitPrompt({ text: '', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: false,
+      error: 'empty_prompt',
+    });
 
-    await expect(service.submitPrompt({ text: 'hello', refFileIds: ['file-1'] }, 17))
-      .resolves.toEqual({ ok: true });
+    await expect(
+      service.submitPrompt({ text: 'hello', refFileIds: ['file-1'] }, 17),
+    ).resolves.toEqual({ ok: true });
     expect(dependencies.submitWebPrompt).toHaveBeenCalledOnce();
     expect(dependencies.markChatLoopFinished).not.toHaveBeenCalled();
     const sessionSignal = vi.mocked(dependencies.createChatSession).mock.calls[0]![1];
@@ -242,8 +256,10 @@ describe('interactive chat coordinator', () => {
     const completionSignal = vi.mocked(dependencies.submitWebPrompt).mock.calls[0]![2];
     expect(powSignal).toBe(sessionSignal);
     expect(completionSignal).toBe(sessionSignal);
-    expect(vi.mocked(dependencies.submitWebPrompt).mock.calls[0]![0])
-      .toMatchObject({ modelType: 'vision', refFileIds: ['file-1'] });
+    expect(vi.mocked(dependencies.submitWebPrompt).mock.calls[0]![0]).toMatchObject({
+      modelType: 'vision',
+      refFileIds: ['file-1'],
+    });
 
     completion.resolve(modelTurn('done', 101));
     await waitForCall(dependencies.markChatLoopFinished);
@@ -251,42 +267,55 @@ describe('interactive chat coordinator', () => {
 
   it('forwards web-backend reasoning deltas as reasoning-phase chunks', async () => {
     const dependencies = createChatDependencies();
-    let captured: {
-      onTextChunk?(text: string, fullText: string): void;
-      onReasoningChunk?(reasoning: string, fullReasoning: string): void;
-    } | undefined;
-    vi.mocked(dependencies.submitWebPrompt).mockImplementationOnce(
-      (_input, callbacks) => {
-        captured = callbacks;
-        callbacks.onReasoningChunk?.('我', '我');
-        callbacks.onReasoningChunk?.('先分析', '我先分析');
-        callbacks.onTextChunk?.('答案', '答案');
-        return Promise.resolve(modelTurn('答案', 101));
-      },
-    );
+    let captured:
+      | {
+          onTextChunk?(text: string, fullText: string): void;
+          onReasoningChunk?(reasoning: string, fullReasoning: string): void;
+        }
+      | undefined;
+    vi.mocked(dependencies.submitWebPrompt).mockImplementationOnce((_input, callbacks) => {
+      captured = callbacks;
+      callbacks.onReasoningChunk?.('我', '我');
+      callbacks.onReasoningChunk?.('先分析', '我先分析');
+      callbacks.onTextChunk?.('答案', '答案');
+      return Promise.resolve(modelTurn('答案', 101));
+    });
     const service = createChatRuntimeService(dependencies);
 
-    await expect(service.submitPrompt({ text: 'hello', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: true });
+    await expect(service.submitPrompt({ text: 'hello', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: true,
+    });
 
     expect(captured?.onReasoningChunk).toBeDefined();
-    expect(dependencies.broadcastChunk).toHaveBeenNthCalledWith(1, {
-      text: '',
-      reasoningText: '我',
-      done: false,
-      phase: 'reasoning',
-    }, 17);
-    expect(dependencies.broadcastChunk).toHaveBeenNthCalledWith(2, {
-      text: '',
-      reasoningText: '先分析',
-      done: false,
-      phase: 'reasoning',
-    }, 17);
-    expect(dependencies.broadcastChunk).toHaveBeenNthCalledWith(3, {
-      text: '答案',
-      done: false,
-      phase: 'answer',
-    }, 17);
+    expect(dependencies.broadcastChunk).toHaveBeenNthCalledWith(
+      1,
+      {
+        text: '',
+        reasoningText: '我',
+        done: false,
+        phase: 'reasoning',
+      },
+      17,
+    );
+    expect(dependencies.broadcastChunk).toHaveBeenNthCalledWith(
+      2,
+      {
+        text: '',
+        reasoningText: '先分析',
+        done: false,
+        phase: 'reasoning',
+      },
+      17,
+    );
+    expect(dependencies.broadcastChunk).toHaveBeenNthCalledWith(
+      3,
+      {
+        text: '答案',
+        done: false,
+        phase: 'answer',
+      },
+      17,
+    );
     await waitForCall(dependencies.markChatLoopFinished);
   });
 
@@ -306,21 +335,27 @@ describe('interactive chat coordinator', () => {
       .mockResolvedValueOnce(modelTurn('new answer', 202));
     const service = createChatRuntimeService(dependencies);
 
-    await expect(service.submitPrompt({ text: 'old', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: true });
+    await expect(service.submitPrompt({ text: 'old', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: true,
+    });
     await waitForCall(dependencies.submitWebPrompt);
-    await expect(service.submitPrompt({ text: 'overlap', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: false, error: 'chat_already_running' });
+    await expect(service.submitPrompt({ text: 'overlap', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: false,
+      error: 'chat_already_running',
+    });
 
     await service.resetSession();
     firstCallbacks?.onTextChunk?.('late', 'late');
     expect(dependencies.broadcastChunk).not.toHaveBeenCalled();
 
-    await expect(service.submitPrompt({ text: 'new', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: true });
+    await expect(service.submitPrompt({ text: 'new', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: true,
+    });
     await waitForCalls(dependencies.submitWebPrompt, 2);
-    expect(vi.mocked(dependencies.submitWebPrompt).mock.calls[1]![0])
-      .toMatchObject({ chatSessionId: 'new-session', parentMessageId: null });
+    expect(vi.mocked(dependencies.submitWebPrompt).mock.calls[1]![0]).toMatchObject({
+      chatSessionId: 'new-session',
+      parentMessageId: null,
+    });
     await waitForCalls(dependencies.markChatLoopFinished, 2);
   });
 
@@ -335,14 +370,17 @@ describe('interactive chat coordinator', () => {
     const stale = service.submitPrompt({ text: 'stale', refFileIds: [] }, 17);
     await waitForCall(dependencies.getChatEnabled);
     await service.resetSession();
-    await expect(service.submitPrompt({ text: 'fresh', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: true });
+    await expect(service.submitPrompt({ text: 'fresh', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: true,
+    });
     gate.resolve(true);
 
     await expect(stale).resolves.toEqual({ ok: false, error: 'chat_already_running' });
     await waitForCall(dependencies.submitWebPrompt);
     expect(dependencies.buildPrompt).toHaveBeenCalledOnce();
-    expect(dependencies.buildPrompt).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'fresh' }));
+    expect(dependencies.buildPrompt).toHaveBeenCalledWith(
+      expect.objectContaining({ prompt: 'fresh' }),
+    );
   });
 
   it('blocks chat admission until wake reconciliation finishes', async () => {
@@ -377,28 +415,35 @@ describe('interactive chat coordinator', () => {
       .mockResolvedValueOnce(null);
     const service = createChatRuntimeService(dependencies);
 
-    await expect(service.reconcileInterruptedOnWake())
-      .rejects.toThrow('session storage unavailable');
-    await expect(service.submitPrompt({ text: 'retry', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: true });
+    await expect(service.reconcileInterruptedOnWake()).rejects.toThrow(
+      'session storage unavailable',
+    );
+    await expect(service.submitPrompt({ text: 'retry', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: true,
+    });
     expect(dependencies.reconcileInterruptedChatLoop).toHaveBeenCalledTimes(2);
     await waitForCall(dependencies.submitWebPrompt);
   });
 
   it('reports a provider AbortError when the turn signal remains active', async () => {
     const dependencies = createChatDependencies();
-    vi.mocked(dependencies.submitWebPrompt)
-      .mockRejectedValue(new DOMException('provider stream aborted', 'AbortError'));
+    vi.mocked(dependencies.submitWebPrompt).mockRejectedValue(
+      new DOMException('provider stream aborted', 'AbortError'),
+    );
     const service = createChatRuntimeService(dependencies);
 
-    await expect(service.submitPrompt({ text: 'hello', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: true });
+    await expect(service.submitPrompt({ text: 'hello', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: true,
+    });
     await waitForCall(dependencies.broadcastChunk);
-    expect(dependencies.broadcastChunk).toHaveBeenCalledWith({
-      text: '',
-      done: true,
-      error: 'AbortError: provider stream aborted',
-    }, 17);
+    expect(dependencies.broadcastChunk).toHaveBeenCalledWith(
+      {
+        text: '',
+        done: true,
+        error: 'AbortError: provider stream aborted',
+      },
+      17,
+    );
   });
 
   it('publishes terminal completion only after marker cleanup releases admission', async () => {
@@ -407,8 +452,9 @@ describe('interactive chat coordinator', () => {
     vi.mocked(dependencies.markChatLoopFinished).mockReturnValueOnce(markerFinished.promise);
     const service = createChatRuntimeService(dependencies);
 
-    await expect(service.submitPrompt({ text: 'first', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: true });
+    await expect(service.submitPrompt({ text: 'first', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: true,
+    });
     await waitForCall(dependencies.markChatLoopFinished);
     expect(dependencies.broadcastChunk).not.toHaveBeenCalledWith(
       expect.objectContaining({ done: true }),
@@ -417,23 +463,30 @@ describe('interactive chat coordinator', () => {
 
     markerFinished.resolve();
     await waitForCall(dependencies.broadcastChunk);
-    await expect(service.submitPrompt({ text: 'second', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: true });
+    await expect(service.submitPrompt({ text: 'second', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: true,
+    });
   });
 
   it('turns marker-start failure into a terminal chunk instead of swallowing it', async () => {
     const dependencies = createChatDependencies();
-    vi.mocked(dependencies.markChatLoopStarted).mockRejectedValue(new Error('session storage failed'));
+    vi.mocked(dependencies.markChatLoopStarted).mockRejectedValue(
+      new Error('session storage failed'),
+    );
     const service = createChatRuntimeService(dependencies);
 
-    await expect(service.submitPrompt({ text: 'hello', refFileIds: [] }, 17))
-      .resolves.toEqual({ ok: true });
+    await expect(service.submitPrompt({ text: 'hello', refFileIds: [] }, 17)).resolves.toEqual({
+      ok: true,
+    });
     await waitForCall(dependencies.broadcastChunk);
-    expect(dependencies.broadcastChunk).toHaveBeenCalledWith({
-      text: '',
-      done: true,
-      error: 'session storage failed',
-    }, 17);
+    expect(dependencies.broadcastChunk).toHaveBeenCalledWith(
+      {
+        text: '',
+        done: true,
+        error: 'session storage failed',
+      },
+      17,
+    );
     expect(dependencies.submitWebPrompt).not.toHaveBeenCalled();
   });
 
@@ -443,10 +496,9 @@ describe('interactive chat coordinator', () => {
       augmented: 'use tool',
       enabledDescriptors: [toolDescriptor()],
     });
-    vi.mocked(dependencies.submitWebPrompt).mockResolvedValue(modelTurn(
-      '<sample_tool>{"value":"once"}</sample_tool>',
-      101,
-    ));
+    vi.mocked(dependencies.submitWebPrompt).mockResolvedValue(
+      modelTurn('<sample_tool>{"value":"once"}</sample_tool>', 101),
+    );
     vi.mocked(dependencies.executeToolCall).mockResolvedValue(ambiguousToolResult());
     const service = createChatRuntimeService(dependencies);
 
@@ -456,11 +508,14 @@ describe('interactive chat coordinator', () => {
 
     expect(dependencies.executeToolCall).toHaveBeenCalledOnce();
     expect(dependencies.submitWebPrompt).toHaveBeenCalledOnce();
-    expect(dependencies.broadcastChunk).toHaveBeenCalledWith({
-      text: '',
-      done: true,
-      error: 'response lost after dispatch',
-    }, 17);
+    expect(dependencies.broadcastChunk).toHaveBeenCalledWith(
+      {
+        text: '',
+        done: true,
+        error: 'response lost after dispatch',
+      },
+      17,
+    );
   });
 
   it('aborts upload PoW/network work and waits for settlement on session reset', async () => {
@@ -473,12 +528,15 @@ describe('interactive chat coordinator', () => {
       });
     });
     const service = createChatRuntimeService(dependencies);
-    const upload = service.uploadImage(stageDeepSeekImageUpload({
-      dataUrl: 'data:image/png;base64,AQID',
-      name: 'image.png',
-      mimeType: 'image/png',
-      sizeBytes: 3,
-    }), 17);
+    const upload = service.uploadImage(
+      stageDeepSeekImageUpload({
+        dataUrl: 'data:image/png;base64,AQID',
+        name: 'image.png',
+        mimeType: 'image/png',
+        sizeBytes: 3,
+      }),
+      17,
+    );
     await waitForCall(dependencies.uploadFile);
 
     await service.resetSession();
@@ -491,12 +549,15 @@ describe('interactive chat coordinator', () => {
     const dependencies = createChatDependencies();
     vi.mocked(dependencies.getChatEnabled).mockReturnValue(gate.promise);
     const service = createChatRuntimeService(dependencies);
-    const upload = service.uploadImage(stageDeepSeekImageUpload({
-      dataUrl: 'data:image/png;base64,AQID',
-      name: 'image.png',
-      mimeType: 'image/png',
-      sizeBytes: 3,
-    }), 17);
+    const upload = service.uploadImage(
+      stageDeepSeekImageUpload({
+        dataUrl: 'data:image/png;base64,AQID',
+        name: 'image.png',
+        mimeType: 'image/png',
+        sizeBytes: 3,
+      }),
+      17,
+    );
     await waitForCall(dependencies.getChatEnabled);
 
     const reset = service.resetSession();
@@ -521,10 +582,12 @@ describe('conversation export coordinator', () => {
     });
     await waitForCall(dependencies.runExport);
 
-    await expect(dispatch(handlers, {
-      type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
-      payload: { exportId: 'same', request: {} },
-    })).resolves.toEqual({ ok: false, exportId: 'same', error: 'export_already_running' });
+    await expect(
+      dispatch(handlers, {
+        type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
+        payload: { exportId: 'same', request: {} },
+      }),
+    ).resolves.toEqual({ ok: false, exportId: 'same', error: 'export_already_running' });
     expect(dependencies.loadClientHeaders).toHaveBeenCalledOnce();
 
     exportRun.resolve(exportData('same'));
@@ -543,8 +606,13 @@ describe('conversation export coordinator', () => {
     expect(result).toEqual({ ok: false, exportId: 'empty-history', error: 'Empty history' });
     expect(dependencies.buildArtifacts).not.toHaveBeenCalled();
     expect(dependencies.emptyHistoryMessage).toHaveBeenCalledOnce();
-    expect(vi.mocked(dependencies.broadcastProgress).mock.calls
-      .some(([progress]) => progress.phase === 'failed' && progress.message === 'Empty history')).toBe(true);
+    expect(
+      vi
+        .mocked(dependencies.broadcastProgress)
+        .mock.calls.some(
+          ([progress]) => progress.phase === 'failed' && progress.message === 'Empty history',
+        ),
+    ).toBe(true);
   });
 
   it('completes explicit-session exports when messages are present', async () => {
@@ -557,10 +625,12 @@ describe('conversation export coordinator', () => {
     });
     const handlers = createConversationExportRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
-      payload: { exportId: 'non-empty-history', request: { sessionIds: ['session-1'] } },
-    })).resolves.toMatchObject({ ok: true, exportId: 'non-empty-history' });
+    await expect(
+      dispatch(handlers, {
+        type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
+        payload: { exportId: 'non-empty-history', request: { sessionIds: ['session-1'] } },
+      }),
+    ).resolves.toMatchObject({ ok: true, exportId: 'non-empty-history' });
     expect(dependencies.buildArtifacts).toHaveBeenCalledOnce();
   });
 
@@ -568,10 +638,12 @@ describe('conversation export coordinator', () => {
     const dependencies = createExportDependencies();
     const handlers = createConversationExportRuntimeHandlers(dependencies);
 
-    await expect(dispatch(handlers, {
-      type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
-      payload: { exportId: 'bulk-empty', request: {} },
-    })).resolves.toMatchObject({ ok: true, exportId: 'bulk-empty' });
+    await expect(
+      dispatch(handlers, {
+        type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
+        payload: { exportId: 'bulk-empty', request: {} },
+      }),
+    ).resolves.toMatchObject({ ok: true, exportId: 'bulk-empty' });
     expect(dependencies.buildArtifacts).toHaveBeenCalledOnce();
     expect(dependencies.emptyHistoryMessage).not.toHaveBeenCalled();
   });
@@ -579,7 +651,13 @@ describe('conversation export coordinator', () => {
   it('binds cancellation to the sender owner and publishes cancelled exactly once', async () => {
     const dependencies = createExportDependencies();
     let runSignal: AbortSignal | undefined;
-    let onProgress: ((progress: Parameters<ConversationExportRuntimeHandlerDependencies['broadcastProgress']>[0]) => Promise<void>) | undefined;
+    let onProgress:
+      | ((
+          progress: Parameters<
+            ConversationExportRuntimeHandlerDependencies['broadcastProgress']
+          >[0],
+        ) => Promise<void>)
+      | undefined;
     vi.mocked(dependencies.runExport).mockImplementation((input) => {
       runSignal = input.signal;
       onProgress = input.onProgress as typeof onProgress;
@@ -594,36 +672,51 @@ describe('conversation export coordinator', () => {
     });
     await waitForCall(dependencies.runExport);
 
-    await expect(dispatch(handlers, {
-      type: 'CANCEL_DEEPSEEK_EXPORT',
-      payload: { exportId: 'export-1' },
-    }, { ...extensionContext, documentSessionId: 'other-document' }))
-      .resolves.toEqual({ ok: false, error: 'export_not_running' });
+    await expect(
+      dispatch(
+        handlers,
+        {
+          type: 'CANCEL_DEEPSEEK_EXPORT',
+          payload: { exportId: 'export-1' },
+        },
+        { ...extensionContext, documentSessionId: 'other-document' },
+      ),
+    ).resolves.toEqual({ ok: false, error: 'export_not_running' });
     expect(runSignal?.aborted).toBe(false);
 
-    await expect(dispatch(handlers, {
-      type: 'CANCEL_DEEPSEEK_EXPORT',
-      payload: { exportId: 'export-1' },
-    })).resolves.toEqual({ ok: true });
+    await expect(
+      dispatch(handlers, {
+        type: 'CANCEL_DEEPSEEK_EXPORT',
+        payload: { exportId: 'export-1' },
+      }),
+    ).resolves.toEqual({ ok: true });
     expect(runSignal?.aborted).toBe(true);
     await expect(running).resolves.toEqual({
       ok: false,
       exportId: 'export-1',
       error: 'Export cancelled',
     });
-    expect(vi.mocked(dependencies.broadcastProgress).mock.calls
-      .filter(([progress]) => progress.phase === 'cancelled')).toHaveLength(1);
+    expect(
+      vi
+        .mocked(dependencies.broadcastProgress)
+        .mock.calls.filter(([progress]) => progress.phase === 'cancelled'),
+    ).toHaveLength(1);
 
-    await expect(onProgress?.({
-      exportId: 'export-1',
-      phase: 'completed',
-      status: 'completed',
-      current: 1,
-      total: 1,
-      message: 'late completed',
-    })).rejects.toMatchObject({ name: 'AbortError' });
-    expect(vi.mocked(dependencies.broadcastProgress).mock.calls
-      .some(([progress]) => progress.phase === 'completed')).toBe(false);
+    await expect(
+      onProgress?.({
+        exportId: 'export-1',
+        phase: 'completed',
+        status: 'completed',
+        current: 1,
+        total: 1,
+        message: 'late completed',
+      }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+    expect(
+      vi
+        .mocked(dependencies.broadcastProgress)
+        .mock.calls.some(([progress]) => progress.phase === 'completed'),
+    ).toBe(false);
   });
 
   it('keeps an active export reserved until its aborted operation settles', async () => {
@@ -641,18 +734,22 @@ describe('conversation export coordinator', () => {
       payload: { exportId: 'held' },
     });
 
-    await expect(dispatch(handlers, {
-      type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
-      payload: { exportId: 'held', request: {} },
-    })).resolves.toEqual({ ok: false, exportId: 'held', error: 'export_already_running' });
+    await expect(
+      dispatch(handlers, {
+        type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
+        payload: { exportId: 'held', request: {} },
+      }),
+    ).resolves.toEqual({ ok: false, exportId: 'held', error: 'export_already_running' });
 
     settle.reject(new DOMException('cancelled', 'AbortError'));
     await running;
     vi.mocked(dependencies.runExport).mockResolvedValueOnce(exportData('held'));
-    await expect(dispatch(handlers, {
-      type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
-      payload: { exportId: 'held', request: {} },
-    })).resolves.toMatchObject({ ok: true, exportId: 'held' });
+    await expect(
+      dispatch(handlers, {
+        type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
+        payload: { exportId: 'held', request: {} },
+      }),
+    ).resolves.toMatchObject({ ok: true, exportId: 'held' });
   });
 
   it('serializes cancellation behind in-flight progress and emits no later progress', async () => {
@@ -677,24 +774,30 @@ describe('conversation export coordinator', () => {
       type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
       payload: { exportId: 'ordered', request: {} },
     });
-    await vi.waitFor(() => expect(dependencies.broadcastProgress).toHaveBeenCalledWith(
-      expect.objectContaining({ phase: 'completed' }),
-      17,
-    ));
+    await vi.waitFor(() =>
+      expect(dependencies.broadcastProgress).toHaveBeenCalledWith(
+        expect.objectContaining({ phase: 'completed' }),
+        17,
+      ),
+    );
 
     const cancelling = dispatch(handlers, {
       type: 'CANCEL_DEEPSEEK_EXPORT',
       payload: { exportId: 'ordered' },
     });
     await Promise.resolve();
-    expect(vi.mocked(dependencies.broadcastProgress).mock.calls
-      .some(([progress]) => progress.phase === 'cancelled')).toBe(false);
+    expect(
+      vi
+        .mocked(dependencies.broadcastProgress)
+        .mock.calls.some(([progress]) => progress.phase === 'cancelled'),
+    ).toBe(false);
 
     completedBroadcast.resolve();
     await expect(cancelling).resolves.toEqual({ ok: true });
     await expect(running).resolves.toMatchObject({ ok: false, exportId: 'ordered' });
-    expect(vi.mocked(dependencies.broadcastProgress).mock.calls
-      .map(([progress]) => progress.phase)).toEqual(['completed', 'cancelled']);
+    expect(
+      vi.mocked(dependencies.broadcastProgress).mock.calls.map(([progress]) => progress.phase),
+    ).toEqual(['completed', 'cancelled']);
   });
 
   it('claims failure before broadcasting so cancellation cannot create a second terminal', async () => {
@@ -709,23 +812,28 @@ describe('conversation export coordinator', () => {
       type: 'EXPORT_DEEPSEEK_CONVERSATIONS',
       payload: { exportId: 'failed', request: {} },
     });
-    await vi.waitFor(() => expect(dependencies.broadcastProgress).toHaveBeenCalledWith(
-      expect.objectContaining({ phase: 'failed' }),
-      17,
-    ));
+    await vi.waitFor(() =>
+      expect(dependencies.broadcastProgress).toHaveBeenCalledWith(
+        expect.objectContaining({ phase: 'failed' }),
+        17,
+      ),
+    );
 
-    await expect(dispatch(handlers, {
-      type: 'CANCEL_DEEPSEEK_EXPORT',
-      payload: { exportId: 'failed' },
-    })).resolves.toEqual({ ok: false, error: 'export_not_running' });
+    await expect(
+      dispatch(handlers, {
+        type: 'CANCEL_DEEPSEEK_EXPORT',
+        payload: { exportId: 'failed' },
+      }),
+    ).resolves.toEqual({ ok: false, error: 'export_not_running' });
     failedBroadcast.resolve();
     await expect(running).resolves.toEqual({
       ok: false,
       exportId: 'failed',
       error: 'export failed',
     });
-    expect(vi.mocked(dependencies.broadcastProgress).mock.calls
-      .map(([progress]) => progress.phase)).toEqual(['failed']);
+    expect(
+      vi.mocked(dependencies.broadcastProgress).mock.calls.map(([progress]) => progress.phase),
+    ).toEqual(['failed']);
   });
 });
 
@@ -809,12 +917,14 @@ function createExportDependencies(): ConversationExportRuntimeHandlerDependencie
       fetchFiles: vi.fn(async () => []),
     })),
     runExport: vi.fn(async (input) => exportData(input.exportId)),
-    buildArtifacts: vi.fn(async () => [{
-      format: 'html' as const,
-      filename: 'export.html',
-      mimeType: 'text/html',
-      content: '<html></html>',
-    }]),
+    buildArtifacts: vi.fn(async () => [
+      {
+        format: 'html' as const,
+        filename: 'export.html',
+        mimeType: 'text/html',
+        content: '<html></html>',
+      },
+    ]),
     broadcastProgress: vi.fn(async () => undefined),
     missingAuthMessage: vi.fn(() => 'Missing DeepSeek auth'),
     generatingMessage: vi.fn(() => 'Generating'),

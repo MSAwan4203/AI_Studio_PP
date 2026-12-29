@@ -23,7 +23,10 @@ export function createSandboxOffscreenLifecycle(
   port: SandboxOffscreenDocumentPort,
   options: SandboxOffscreenLifecycleOptions = {},
 ): SandboxOffscreenLifecycle {
-  const idleTimeoutMs = Math.max(1, Math.floor(options.idleTimeoutMs ?? DEFAULT_SANDBOX_OFFSCREEN_IDLE_TIMEOUT_MS));
+  const idleTimeoutMs = Math.max(
+    1,
+    Math.floor(options.idleTimeoutMs ?? DEFAULT_SANDBOX_OFFSCREEN_IDLE_TIMEOUT_MS),
+  );
 
   let activeRuns = 0;
   let needsTeardown = false;

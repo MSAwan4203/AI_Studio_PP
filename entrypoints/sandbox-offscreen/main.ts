@@ -45,10 +45,13 @@ export function createSandboxOffscreenHost(
 
   let activeFrame: HTMLIFrameElement | null = null;
   let framePromise: Promise<HTMLIFrameElement> | null = null;
-  const pendingRuns = new Map<string, {
-    resolve: (result: SandboxExecutionResult) => void;
-    timeout: ReturnType<typeof setTimeout>;
-  }>();
+  const pendingRuns = new Map<
+    string,
+    {
+      resolve: (result: SandboxExecutionResult) => void;
+      timeout: ReturnType<typeof setTimeout>;
+    }
+  >();
 
   const resetSandboxFrame = (targetFrame?: HTMLIFrameElement | null): void => {
     if (targetFrame) {
@@ -62,8 +65,8 @@ export function createSandboxOffscreenHost(
       return;
     }
 
-    const existing = activeFrame
-      ?? doc.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
+    const existing =
+      activeFrame ?? doc.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
     existing?.remove();
     activeFrame = null;
     framePromise = null;
@@ -112,11 +115,13 @@ export function createSandboxOffscreenHost(
       }
 
       runSandboxInFrame(envelope.payload)
-        .then((result) => safePostMessage({
-          type: SANDBOX_MESSAGE_TYPES.offscreenResult,
-          requestId: envelope.requestId,
-          result,
-        }))
+        .then((result) =>
+          safePostMessage({
+            type: SANDBOX_MESSAGE_TYPES.offscreenResult,
+            requestId: envelope.requestId,
+            result,
+          }),
+        )
         .catch((error) => {
           safePostMessage({
             type: SANDBOX_MESSAGE_TYPES.offscreenResult,
@@ -128,14 +133,19 @@ export function createSandboxOffscreenHost(
   };
 
   const handleMessage = (event: MessageEvent): void => {
-    const frame = activeFrame
-      ?? doc.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
-    if (!frame || !frame.isConnected || !isTrustedSandboxMessageEvent(
-      event.source,
-      frame.contentWindow,
-      event.origin,
-      SANDBOX_OPAQUE_EVENT_ORIGIN,
-    )) return;
+    const frame =
+      activeFrame ?? doc.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
+    if (
+      !frame ||
+      !frame.isConnected ||
+      !isTrustedSandboxMessageEvent(
+        event.source,
+        frame.contentWindow,
+        event.origin,
+        SANDBOX_OPAQUE_EVENT_ORIGIN,
+      )
+    )
+      return;
 
     const envelope = parseSandboxEnvelope(event.data, SANDBOX_MESSAGE_TYPES.frameResult);
     if (!envelope) {
@@ -179,14 +189,17 @@ export function createSandboxOffscreenHost(
 
       pendingRuns.set(requestId, { resolve, timeout });
       try {
-        contentWindow.postMessage({
-          type: SANDBOX_MESSAGE_TYPES.frameRun,
-          requestId,
-          payload: {
-            ...request,
-            pyodideBaseUrl,
+        contentWindow.postMessage(
+          {
+            type: SANDBOX_MESSAGE_TYPES.frameRun,
+            requestId,
+            payload: {
+              ...request,
+              pyodideBaseUrl,
+            },
           },
-        }, SANDBOX_FRAME_TARGET_ORIGIN);
+          SANDBOX_FRAME_TARGET_ORIGIN,
+        );
       } catch (error) {
         pendingRuns.delete(requestId);
         clearTimeout(timeout);
@@ -253,17 +266,21 @@ export function createSandboxOffscreenHost(
 
       const timeout = setTimeout(failLoad, frameReadyTimeoutMs);
 
-      frame.addEventListener('load', () => {
-        if (settled) return;
-        if (!frame.isConnected || !frame.contentWindow) {
-          failLoad();
-          return;
-        }
-        settled = true;
-        clearTimeout(timeout);
-        activeFrame = frame;
-        resolve(frame);
-      }, { once: true });
+      frame.addEventListener(
+        'load',
+        () => {
+          if (settled) return;
+          if (!frame.isConnected || !frame.contentWindow) {
+            failLoad();
+            return;
+          }
+          settled = true;
+          clearTimeout(timeout);
+          activeFrame = frame;
+          resolve(frame);
+        },
+        { once: true },
+      );
 
       frame.addEventListener('error', failLoad, { once: true });
 
@@ -307,7 +324,11 @@ function validateRequest(payload: unknown): SandboxRunRequest {
   });
 }
 
-function createFailure(message: string, code = 'sandbox_offscreen_error', durationMs = 0): SandboxExecutionResult {
+function createFailure(
+  message: string,
+  code = 'sandbox_offscreen_error',
+  durationMs = 0,
+): SandboxExecutionResult {
   return {
     ok: false,
     stdout: '',

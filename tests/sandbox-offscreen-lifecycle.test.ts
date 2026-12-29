@@ -386,7 +386,9 @@ describe('sandbox-offscreen host port disconnect and iframe recycling', () => {
       },
     });
 
-    const frame = document.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
+    const frame = document.querySelector<HTMLIFrameElement>(
+      'iframe[data-dpp-sandbox-frame="true"]',
+    );
     expect(frame).not.toBeNull();
     const { fakeWindow, posted } = attachFakeContentWindow(frame!);
     frame!.dispatchEvent(new Event('load'));
@@ -399,22 +401,24 @@ describe('sandbox-offscreen host port disconnect and iframe recycling', () => {
     mockPort.emitDisconnect();
 
     // Frame finishes and posts its result back to the offscreen host.
-    window.dispatchEvent(new MessageEvent('message', {
-      source: fakeWindow,
-      origin: 'null',
-      data: {
-        type: SANDBOX_MESSAGE_TYPES.frameResult,
-        requestId: frameRequestId,
-        result: {
-          ok: true,
-          stdout: '',
-          stderr: '',
-          result: '2',
-          durationMs: 5,
-          truncated: false,
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: fakeWindow,
+        origin: 'null',
+        data: {
+          type: SANDBOX_MESSAGE_TYPES.frameResult,
+          requestId: frameRequestId,
+          result: {
+            ok: true,
+            stdout: '',
+            stderr: '',
+            result: '2',
+            durationMs: 5,
+            truncated: false,
+          },
         },
-      },
-    }));
+      }),
+    );
     await flushMicrotasks();
 
     expect(mockPort.postMessage).not.toHaveBeenCalled();
@@ -430,7 +434,9 @@ describe('sandbox-offscreen host port disconnect and iframe recycling', () => {
       timeoutMs: 1_000,
     });
 
-    const firstFrame = document.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
+    const firstFrame = document.querySelector<HTMLIFrameElement>(
+      'iframe[data-dpp-sandbox-frame="true"]',
+    );
     expect(firstFrame).not.toBeNull();
     attachFakeContentWindow(firstFrame!);
     firstFrame!.dispatchEvent(new Event('load'));
@@ -450,7 +456,9 @@ describe('sandbox-offscreen host port disconnect and iframe recycling', () => {
       code: 'return 42;',
       timeoutMs: 1_000,
     });
-    const secondFrame = document.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
+    const secondFrame = document.querySelector<HTMLIFrameElement>(
+      'iframe[data-dpp-sandbox-frame="true"]',
+    );
     expect(secondFrame).not.toBeNull();
     expect(secondFrame).not.toBe(firstFrame);
     const { fakeWindow, posted } = attachFakeContentWindow(secondFrame!);
@@ -458,22 +466,24 @@ describe('sandbox-offscreen host port disconnect and iframe recycling', () => {
     await flushMicrotasks();
 
     const frameRequestId = (posted[0].message as { requestId: string }).requestId;
-    window.dispatchEvent(new MessageEvent('message', {
-      source: fakeWindow,
-      origin: 'null',
-      data: {
-        type: SANDBOX_MESSAGE_TYPES.frameResult,
-        requestId: frameRequestId,
-        result: {
-          ok: true,
-          stdout: '',
-          stderr: '',
-          result: '42',
-          durationMs: 3,
-          truncated: false,
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        source: fakeWindow,
+        origin: 'null',
+        data: {
+          type: SANDBOX_MESSAGE_TYPES.frameResult,
+          requestId: frameRequestId,
+          result: {
+            ok: true,
+            stdout: '',
+            stderr: '',
+            result: '42',
+            durationMs: 3,
+            truncated: false,
+          },
         },
-      },
-    }));
+      }),
+    );
 
     const result2 = await run2;
     expect(result2.ok).toBe(true);
@@ -486,7 +496,9 @@ describe('sandbox-offscreen host port disconnect and iframe recycling', () => {
 
     // First attempt fails with error event -> removes iframe and resets framePromise.
     const failedLoad = host.ensureSandboxFrame();
-    const brokenFrame = document.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
+    const brokenFrame = document.querySelector<HTMLIFrameElement>(
+      'iframe[data-dpp-sandbox-frame="true"]',
+    );
     expect(brokenFrame).not.toBeNull();
     brokenFrame!.dispatchEvent(new Event('error'));
     await expect(failedLoad).rejects.toThrow('Sandbox frame failed to load.');
@@ -494,7 +506,9 @@ describe('sandbox-offscreen host port disconnect and iframe recycling', () => {
 
     // Second attempt loads successfully.
     const loadedPromise = host.ensureSandboxFrame();
-    const healthyFrame = document.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
+    const healthyFrame = document.querySelector<HTMLIFrameElement>(
+      'iframe[data-dpp-sandbox-frame="true"]',
+    );
     expect(healthyFrame).not.toBeNull();
     attachFakeContentWindow(healthyFrame!);
     healthyFrame!.dispatchEvent(new Event('load'));
@@ -506,7 +520,9 @@ describe('sandbox-offscreen host port disconnect and iframe recycling', () => {
 
     const replacementPromise = host.ensureSandboxFrame();
     await flushMicrotasks();
-    const replacementFrame = document.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
+    const replacementFrame = document.querySelector<HTMLIFrameElement>(
+      'iframe[data-dpp-sandbox-frame="true"]',
+    );
     expect(replacementFrame).not.toBeNull();
     expect(replacementFrame).not.toBe(healthyFrame);
     attachFakeContentWindow(replacementFrame!);

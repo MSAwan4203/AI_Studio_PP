@@ -45,7 +45,8 @@ describe('ProjectsPage', () => {
     const sendMessage = vi.fn(async (message: { type: string; payload?: unknown }) => {
       if (message.type === 'GET_PROJECT_CONTEXT_STATE') return state;
       if (message.type === 'GET_MEMORIES') return [];
-      if (message.type === 'GET_CURRENT_DEEPSEEK_CONVERSATION') return { ok: true, conversation: CURRENT_CONVERSATION };
+      if (message.type === 'GET_CURRENT_DEEPSEEK_CONVERSATION')
+        return { ok: true, conversation: CURRENT_CONVERSATION };
       if (message.type === 'CREATE_PROJECT_CONTEXT') {
         state = {
           ...state,
@@ -72,7 +73,8 @@ describe('ProjectsPage', () => {
     const sendMessage = vi.fn(async (message: { type: string }) => {
       if (message.type === 'GET_PROJECT_CONTEXT_STATE') return EMPTY_PROJECT_STATE;
       if (message.type === 'GET_MEMORIES') return [];
-      if (message.type === 'GET_CURRENT_DEEPSEEK_CONVERSATION') return { ok: false, error: 'no_active_deepseek_conversation' };
+      if (message.type === 'GET_CURRENT_DEEPSEEK_CONVERSATION')
+        return { ok: false, error: 'no_active_deepseek_conversation' };
       if (message.type === 'CREATE_PROJECT_CONTEXT') return null;
       return { ok: true };
     });
@@ -103,8 +105,9 @@ describe('ProjectsPage', () => {
 
     await renderProjectsPage(sendMessage);
 
-    expect(container.textContent)
-      .toContain('项目操作失败：projectContextResponse.projects[0].name must be a non-empty string');
+    expect(container.textContent).toContain(
+      '项目操作失败：projectContextResponse.projects[0].name must be a non-empty string',
+    );
   });
 
   it('surfaces an initial corrupt Memory snapshot without committing Project or empty state', async () => {
@@ -175,16 +178,19 @@ describe('ProjectsPage', () => {
     const sendMessage = vi.fn(async (message: { type: string; payload?: unknown }) => {
       if (message.type === 'GET_PROJECT_CONTEXT_STATE') return state;
       if (message.type === 'GET_MEMORIES') return [];
-      if (message.type === 'GET_CURRENT_DEEPSEEK_CONVERSATION') return { ok: true, conversation: CURRENT_CONVERSATION };
+      if (message.type === 'GET_CURRENT_DEEPSEEK_CONVERSATION')
+        return { ok: true, conversation: CURRENT_CONVERSATION };
       if (message.type === 'ADD_CONVERSATION_TO_PROJECT') {
         state = {
           ...state,
-          conversations: [{
-            ...CURRENT_CONVERSATION,
-            projectId: project.id,
-            addedAt: 1,
-            lastSeenAt: 2,
-          }],
+          conversations: [
+            {
+              ...CURRENT_CONVERSATION,
+              projectId: project.id,
+              addedAt: 1,
+              lastSeenAt: 2,
+            },
+          ],
         };
         return { ok: true, conversation: state.conversations[0] };
       }
@@ -213,7 +219,8 @@ describe('ProjectsPage', () => {
     const sendMessage = vi.fn(async (message: { type: string }) => {
       if (message.type === 'GET_PROJECT_CONTEXT_STATE') return state;
       if (message.type === 'GET_MEMORIES') return [];
-      if (message.type === 'GET_CURRENT_DEEPSEEK_CONVERSATION') return { ok: true, conversation: CURRENT_CONVERSATION };
+      if (message.type === 'GET_CURRENT_DEEPSEEK_CONVERSATION')
+        return { ok: true, conversation: CURRENT_CONVERSATION };
       if (message.type === 'UPDATE_PROJECT_CONTEXT') return { ok: false, error: 'update failed' };
       return { ok: true };
     });
@@ -243,7 +250,9 @@ describe('ProjectsPage', () => {
 
     await renderProjectsPage(sendMessage);
     await act(async () => {
-      runtimeListeners.forEach((listener) => listener({ type: 'PROJECT_CONTEXT_UPDATED' }));
+      runtimeListeners.forEach((listener) => {
+        listener({ type: 'PROJECT_CONTEXT_UPDATED' });
+      });
     });
     await settle();
     expect(container.textContent).toContain('Newest project');
@@ -314,8 +323,9 @@ async function enterInput(placeholder: string, value: string) {
 }
 
 async function clickButton(label: string) {
-  const button = Array.from(container.querySelectorAll('button'))
-    .find((candidate) => candidate.textContent === label);
+  const button = Array.from(container.querySelectorAll('button')).find(
+    (candidate) => candidate.textContent === label,
+  );
   expect(button).toBeTruthy();
   await act(async () => {
     button?.dispatchEvent(new MouseEvent('click', { bubbles: true }));

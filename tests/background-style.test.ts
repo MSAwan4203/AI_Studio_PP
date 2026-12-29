@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  buildBackgroundStyleSheet,
-  computeBackgroundTokens,
-} from '../core/background/styles';
+import { buildBackgroundStyleSheet, computeBackgroundTokens } from '../core/background/styles';
 import { DEFAULT_BACKGROUND_OPACITY } from '../core/background/config';
 
 describe('background surface + stylesheet (issue #565)', () => {
@@ -18,7 +15,8 @@ describe('background surface + stylesheet (issue #565)', () => {
   });
 
   it('keeps surfaces readable (alpha between 0.8 and 0.9) across the opacity range', () => {
-    const alphaOf = (rgba: string) => Number(rgba.match(/rgba\([^,]+,\s*[^,]+,\s*[^,]+,\s*([0-9.]+)\)/)?.[1]);
+    const alphaOf = (rgba: string) =>
+      Number(rgba.match(/rgba\([^,]+,\s*[^,]+,\s*[^,]+,\s*([0-9.]+)\)/)?.[1]);
     for (const opacity of [0.05, 0.3, 0.5, 0.75, 1]) {
       const { surfaceLight, surfaceDark } = computeBackgroundTokens(opacity);
       const light = alphaOf(surfaceLight);
@@ -40,11 +38,19 @@ describe('background surface + stylesheet (issue #565)', () => {
   it('only keeps the app root shells transparent and gives tagged surfaces a theme surface', () => {
     const css = buildBackgroundStyleSheet();
     // Root shells transparent so the fixed backdrop can paint below them.
-    expect(css).toMatch(/body\.dpp-bg-active,\s*body\.dpp-bg-active #root,\s*body\.dpp-bg-active #__next\s*\{[^}]*background: transparent !important/);
+    expect(css).toMatch(
+      /body\.dpp-bg-active,\s*body\.dpp-bg-active #root,\s*body\.dpp-bg-active #__next\s*\{[^}]*background: transparent !important/,
+    );
     // Tagged surfaces reuse the theme-linked translucent surface, never full transparency.
-    expect(css).toMatch(/\[data-dpp-transparent\]\s*\{[^}]*background: var\(--dpp-surface-light\) !important/);
-    expect(css).toMatch(/body\.dpp-theme-dark \[data-dpp-transparent\]\s*\{[^}]*background: var\(--dpp-surface-dark\) !important/);
-    expect(css).toMatch(/body:not\(\.dpp-theme-light\) \[data-dpp-transparent\]\s*\{[^}]*background: var\(--dpp-surface-dark\) !important/);
+    expect(css).toMatch(
+      /\[data-dpp-transparent\]\s*\{[^}]*background: var\(--dpp-surface-light\) !important/,
+    );
+    expect(css).toMatch(
+      /body\.dpp-theme-dark \[data-dpp-transparent\]\s*\{[^}]*background: var\(--dpp-surface-dark\) !important/,
+    );
+    expect(css).toMatch(
+      /body:not\(\.dpp-theme-light\) \[data-dpp-transparent\]\s*\{[^}]*background: var\(--dpp-surface-dark\) !important/,
+    );
   });
 
   it('keeps the overlay and surfaces theme-aware (dark class + prefers-color-scheme)', () => {

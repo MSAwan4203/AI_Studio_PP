@@ -53,11 +53,10 @@ export async function runToolContinuationLoop<TTurn>(
     const stepExecutions: ToolExecutionRecord[] = [];
     for (let callIndex = 0; callIndex < calls.length; callIndex++) {
       assertContinuationActive(input);
-      const execution = await input.executeToolCall(
-        calls[callIndex],
-        parentMessageId,
-        { depth, callIndex },
-      );
+      const execution = await input.executeToolCall(calls[callIndex], parentMessageId, {
+        depth,
+        callIndex,
+      });
       assertContinuationActive(input);
       stepExecutions.push(execution);
       executions.push(execution);
@@ -99,9 +98,10 @@ export function createToolExecutionRecord(
       descriptorId: result.descriptorId,
       summary: result.summary,
       detail: clampText(result.detail, limits.detailMaxLength),
-      output: result.output === undefined
-        ? undefined
-        : clampText(JSON.stringify(result.output), limits.outputMaxLength),
+      output:
+        result.output === undefined
+          ? undefined
+          : clampText(JSON.stringify(result.output), limits.outputMaxLength),
       truncated: result.truncated,
       error: result.error,
     },

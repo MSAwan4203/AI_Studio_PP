@@ -1,9 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createBackgroundErrorResponse } from '../core/messaging/background-error';
-import {
-  ToolProviderRegistry,
-  type RuntimeToolProvider,
-} from '../core/tool/provider-registry';
+import { ToolProviderRegistry, type RuntimeToolProvider } from '../core/tool/provider-registry';
 import { createRuntimeToolRuntime } from '../core/tool/runtime';
 import { executeRuntimeToolCall } from './helpers/production-tool-runtime';
 import type {
@@ -58,8 +55,9 @@ describe('runtime tool history persistence', () => {
       },
     });
 
-    await expect(executeRuntimeToolCall(unsupportedToolCall(), 'manual_chat', 'en'))
-      .rejects.toThrow('storage schema mismatch');
+    await expect(
+      executeRuntimeToolCall(unsupportedToolCall(), 'manual_chat', 'en'),
+    ).rejects.toThrow('storage schema mismatch');
   });
 
   it('marks a post-provider history write failure as terminal and ambiguous', async () => {
@@ -84,11 +82,9 @@ describe('runtime tool history persistence', () => {
       retryable: false,
       externalOutcome: 'ambiguous',
     });
-    expect(createBackgroundErrorResponse(
-      { type: 'EXECUTE_TOOL_CALL' },
-      error,
-      'Tool execution failed',
-    )).toMatchObject({
+    expect(
+      createBackgroundErrorResponse({ type: 'EXECUTE_TOOL_CALL' }, error, 'Tool execution failed'),
+    ).toMatchObject({
       ok: false,
       error: {
         code: 'tool_post_effect_persistence_failed',
@@ -152,10 +148,12 @@ function createProviderRuntime(): {
     inputSchema: { type: 'object' },
     execution: { mode: 'auto', enabled: true, risk: 'low' },
   };
-  const execute = vi.fn(async (): Promise<ToolResult> => ({
-    ok: true,
-    summary: 'provider completed',
-  }));
+  const execute = vi.fn(
+    async (): Promise<ToolResult> => ({
+      ok: true,
+      summary: 'provider completed',
+    }),
+  );
   const runtimeProvider: RuntimeToolProvider = {
     registration: { kind: 'local', id: provider.id },
     listTools: async () => [descriptor],
