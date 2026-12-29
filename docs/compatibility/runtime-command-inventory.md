@@ -149,7 +149,7 @@ CANCEL_DEEPSEEK_EXPORT
 AUTH_STATUS_CHANGED
 ```
 
-### R4.4 / #363 — Sync, automation, usage, scenario, and lifecycle closure (18)
+### R4.4 / #363 — Sync, automation, usage, scenario, and lifecycle closure (19)
 
 ```text
 RECORD_USAGE_TURN
@@ -161,6 +161,7 @@ WEBDAV_TEST
 SYNC_AUTHORIZE
 WEBDAV_UPLOAD_LOCAL
 WEBDAV_DOWNLOAD_REMOTE
+DELETE_REMOTE_BACKUP
 GET_AUTOMATIONS
 GET_AUTOMATION_RUNS
 CREATE_AUTOMATION
@@ -189,7 +190,7 @@ CHAT_ABORT_TURN
 
 `TOOL_CALL_EXECUTED` and `MEMORIES_UPDATED` remain declared-only compatibility records. They are not counted in the 141 live command owners and R3.1 must classify them explicitly rather than invent handlers.
 
-## Live Background Router — 141
+## Live Background Router — 142
 
 ```text
 GET_MEMORIES
@@ -305,6 +306,7 @@ WEBDAV_TEST
 SYNC_AUTHORIZE
 WEBDAV_UPLOAD_LOCAL
 WEBDAV_DOWNLOAD_REMOTE
+DELETE_REMOTE_BACKUP
 CHAT_SUBMIT_PROMPT
 UPLOAD_DEEPSEEK_IMAGE
 CHAT_NEW_SESSION
@@ -335,7 +337,7 @@ CHAT_APPROVE_TOOLS
 CHAT_ABORT_TURN
 ```
 
-## Declared `MessageAction` Union — 100
+## Declared `MessageAction` Union — 101
 
 ```text
 GET_MEMORIES
@@ -427,6 +429,7 @@ MEMORIES_UPDATED
 WEBDAV_TEST
 WEBDAV_UPLOAD_LOCAL
 WEBDAV_DOWNLOAD_REMOTE
+DELETE_REMOTE_BACKUP
 SYNC_AUTHORIZE
 GET_SYNC_CONFIG
 SAVE_SYNC_CONFIG

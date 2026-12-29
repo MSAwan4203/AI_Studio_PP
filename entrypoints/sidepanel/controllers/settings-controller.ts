@@ -85,7 +85,8 @@ export type SyncRuntimeCommandType =
   | 'WEBDAV_TEST'
   | 'SYNC_AUTHORIZE'
   | 'WEBDAV_UPLOAD_LOCAL'
-  | 'WEBDAV_DOWNLOAD_REMOTE';
+  | 'WEBDAV_DOWNLOAD_REMOTE'
+  | 'DELETE_REMOTE_BACKUP';
 
 export interface SettingsSyncRuntimeController {
   execute(type: SyncRuntimeCommandType, target: SyncCommandTarget): Promise<unknown>;
@@ -110,6 +111,12 @@ export function createSettingsSyncRuntimeController(
         );
       }
       if (type === 'WEBDAV_UPLOAD_LOCAL') {
+        return runtimeClient.request(
+          { type, payload: target },
+          { acceptFailure: true, decode: (value) => value },
+        );
+      }
+      if (type === 'DELETE_REMOTE_BACKUP') {
         return runtimeClient.request(
           { type, payload: target },
           { acceptFailure: true, decode: (value) => value },

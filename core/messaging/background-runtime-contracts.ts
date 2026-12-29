@@ -91,6 +91,10 @@ export interface BackgroundRuntimeCommandContracts {
     request: DeclaredRuntimeRequest<'WEBDAV_DOWNLOAD_REMOTE'>;
     response: SyncOperationSuccess | SyncRuntimeErrorResponse;
   };
+  DELETE_REMOTE_BACKUP: {
+    request: DeclaredRuntimeRequest<'DELETE_REMOTE_BACKUP'>;
+    response: ({ ok: true; deletedCount: number; revision: number }) | SyncRuntimeErrorResponse;
+  };
   GET_AUTOMATIONS: {
     request: { type: 'GET_AUTOMATIONS' };
     response: Automation[];

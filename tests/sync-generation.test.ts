@@ -1,11 +1,16 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   SYNC_CURRENT_POINTER_KEY,
+  SYNC_FILE_KEYS,
   SYNC_GENERATION_FILE_KEYS,
   getSyncGenerationFileKey,
   getSyncGenerationManifestKey,
+  isOwnedSyncRemoteKey,
 } from '../core/sync/contracts';
 import {
+  DEFAULT_RETAINED_PRIOR_GENERATIONS,
+  deleteAllRemoteSyncBackups,
+  pruneOldSyncGenerations,
   readCurrentSyncGeneration,
   uploadSyncGeneration,
   type SyncGenerationSourceFile,
@@ -130,6 +135,8 @@ describe('sync generation publication', () => {
       async test() {},
       async ensureStore() {},
       async get() { return null; },
+      async list() { return []; },
+      async delete() {},
       async put() {
         activeWrites += 1;
         maximumActiveWrites = Math.max(maximumActiveWrites, activeWrites);
@@ -151,6 +158,8 @@ describe('sync generation publication', () => {
       async test() {},
       async ensureStore() {},
       async get() { return null; },
+      async list() { return []; },
+      async delete() {},
       put(key) {
         putCalls.push(key);
         if (putCalls.length === 1) throw new Error('Injected synchronous failure');
@@ -294,12 +303,126 @@ describe('sync generation reader', () => {
   });
 });
 
+describe('sync remote key ownership, deletion, and bounded pruning', () => {
+  it('classifies only extension-owned sync keys as deletable', () => {
+    expect(isOwnedSyncRemoteKey(SYNC_CURRENT_POINTER_KEY)).toBe(true);
+    for (const key of Object.values(SYNC_FILE_KEYS)) {
+      expect(isOwnedSyncRemoteKey(key)).toBe(true);
+    }
+    expect(isOwnedSyncRemoteKey(getSyncGenerationManifestKey('gen-1'))).toBe(true);
+    for (const key of SYNC_GENERATION_FILE_KEYS) {
+      expect(isOwnedSyncRemoteKey(getSyncGenerationFileKey('gen-1', key))).toBe(true);
+    }
+
+    expect(isOwnedSyncRemoteKey('notes.txt')).toBe(false);
+    expect(isOwnedSyncRemoteKey('backup.zip')).toBe(false);
+    expect(isOwnedSyncRemoteKey('sync-generation-')).toBe(false);
+    expect(isOwnedSyncRemoteKey('sync-generation-gen1--unknown.json')).toBe(false);
+    expect(isOwnedSyncRemoteKey('sync-generation-bad/id.manifest.json')).toBe(false);
+    expect(isOwnedSyncRemoteKey('../memories.json')).toBe(false);
+  });
+
+  it('deletes sync-current.json first, then all generations and legacy files, leaving unrelated files intact', async () => {
+    const backend = new MemoryStorageBackend();
+    await upload(backend, sourceFiles('g1'), 'gen-1');
+    await upload(backend, sourceFiles('g2'), 'gen-2');
+    for (const legacyKey of Object.values(SYNC_FILE_KEYS)) {
+      backend.store.set(legacyKey, `legacy:${legacyKey}`);
+    }
+    backend.store.set('notes.txt', 'keep me');
+    backend.store.set('photo.jpg', 'binary');
+    backend.resetTrace();
+
+    const result = await deleteAllRemoteSyncBackups(backend);
+
+    expect(backend.deleteCalls[0]).toBe(SYNC_CURRENT_POINTER_KEY);
+    expect(result.deletedCount).toBe(backend.deleteCalls.length);
+    expect(result.deletedKeys).toEqual(backend.deleteCalls);
+    expect(backend.store.has(SYNC_CURRENT_POINTER_KEY)).toBe(false);
+    expect(Array.from(backend.store.keys()).sort()).toEqual(['notes.txt', 'photo.jpg']);
+  });
+
+  it('stops immediately if deleting sync-current.json fails and reports partial failures visibly', async () => {
+    const pointerFail = await publishedBackend();
+    pointerFail.failDeletes.add(SYNC_CURRENT_POINTER_KEY);
+
+    await expect(deleteAllRemoteSyncBackups(pointerFail)).rejects.toThrow(`Injected delete failure: ${SYNC_CURRENT_POINTER_KEY}`);
+    expect(pointerFail.deleteCalls).toEqual([SYNC_CURRENT_POINTER_KEY]);
+
+    const partialFail = await publishedBackend();
+    const targetFileKey = getSyncGenerationFileKey(GENERATION_ID, 'skills.json');
+    partialFail.failDeletes.add(targetFileKey);
+
+    await expect(deleteAllRemoteSyncBackups(partialFail)).rejects.toThrow('Failed to delete 1 remote backup file(s)');
+    expect(partialFail.deleteCalls[0]).toBe(SYNC_CURRENT_POINTER_KEY);
+    expect(partialFail.store.has(SYNC_CURRENT_POINTER_KEY)).toBe(false);
+    expect(partialFail.store.has(targetFileKey)).toBe(true);
+  });
+
+  it('prunes generations beyond the active + 2 newest prior window after upload publishes the pointer', async () => {
+    const backend = new MemoryStorageBackend();
+    const ids = ['gen-1', 'gen-2', 'gen-3', 'gen-4', 'gen-5'];
+    for (let i = 0; i < ids.length; i += 1) {
+      await uploadSyncGeneration(backend, sourceFiles(ids[i]), {
+        now: () => CREATED_AT + i * 1_000,
+        createGenerationId: () => ids[i],
+      });
+    }
+
+    expect(DEFAULT_RETAINED_PRIOR_GENERATIONS).toBe(2);
+    // gen-5 (active), gen-4, gen-3 should be retained; gen-1 and gen-2 should be pruned.
+    for (const kept of ['gen-3', 'gen-4', 'gen-5']) {
+      expect(backend.store.has(getSyncGenerationManifestKey(kept))).toBe(true);
+    }
+    for (const pruned of ['gen-1', 'gen-2']) {
+      expect(backend.store.has(getSyncGenerationManifestKey(pruned))).toBe(false);
+      for (const fileKey of SYNC_GENERATION_FILE_KEYS) {
+        expect(backend.store.has(getSyncGenerationFileKey(pruned, fileKey))).toBe(false);
+      }
+    }
+    expect(Object.fromEntries(await readCurrentSyncGeneration(backend) ?? []))
+      .toEqual(sourceFileRecord(sourceFiles('gen-5')));
+  });
+
+  it('never prunes the active generation and treats pruning failures as non-fatal warnings', async () => {
+    const backend = new MemoryStorageBackend();
+    for (let i = 1; i <= 4; i += 1) {
+      await uploadSyncGeneration(backend, sourceFiles(`g${i}`), {
+        now: () => CREATED_AT + i * 1_000,
+        createGenerationId: () => `gen-${i}`,
+      });
+    }
+
+    // Explicitly verify active generation is protected even with retainPriorGenerations = 0.
+    const pruneResult = await pruneOldSyncGenerations(backend, 'gen-4', { retainPriorGenerations: 0 });
+    expect(pruneResult.prunedGenerationIds).not.toContain('gen-4');
+    expect(backend.store.has(getSyncGenerationManifestKey('gen-4'))).toBe(true);
+
+    // Inject a list failure during upload pruning: upload must still succeed and emit warning.
+    const onPruneWarning = vi.fn();
+    backend.failList = true;
+    const manifest = await uploadSyncGeneration(backend, sourceFiles('g5'), {
+      now: () => CREATED_AT + 5_000,
+      createGenerationId: () => 'gen-5',
+      onPruneWarning,
+    });
+
+    expect(manifest.generationId).toBe('gen-5');
+    expect(onPruneWarning).toHaveBeenCalledTimes(1);
+    expect(Object.fromEntries(await readCurrentSyncGeneration(backend) ?? []))
+      .toEqual(sourceFileRecord(sourceFiles('g5')));
+  });
+});
+
 class MemoryStorageBackend implements StorageBackend {
   readonly store = new Map<string, string>();
   readonly events: string[] = [];
   readonly putCalls: string[] = [];
   readonly getCalls: string[] = [];
+  readonly deleteCalls: string[] = [];
   readonly failGets = new Set<string>();
+  readonly failDeletes = new Set<string>();
+  failList = false;
   failBeforePutAt: number | null = null;
   commitThenFailAt: number | null = null;
 
@@ -322,13 +445,27 @@ class MemoryStorageBackend implements StorageBackend {
     if (index === this.commitThenFailAt) throw new Error(`Injected lost response: ${key}`);
   }
 
+  async list(): Promise<string[]> {
+    if (this.failList) throw new Error('Injected list failure');
+    return Array.from(this.store.keys());
+  }
+
+  async delete(key: string): Promise<void> {
+    this.deleteCalls.push(key);
+    if (this.failDeletes.has(key)) throw new Error(`Injected delete failure: ${key}`);
+    this.store.delete(key);
+  }
+
   resetTrace(): void {
     this.events.length = 0;
     this.putCalls.length = 0;
     this.getCalls.length = 0;
+    this.deleteCalls.length = 0;
     this.failBeforePutAt = null;
     this.commitThenFailAt = null;
     this.failGets.clear();
+    this.failDeletes.clear();
+    this.failList = false;
   }
 }
 

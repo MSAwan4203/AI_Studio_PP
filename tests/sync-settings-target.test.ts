@@ -1,6 +1,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AUTO_SYNC_SETTINGS_STORAGE_KEY } from '../core/sync/auto-sync';
 import { useSettingsController } from '../entrypoints/sidepanel/controllers/useSettingsController';
 import SettingsPage from '../entrypoints/sidepanel/pages/SettingsPage';
 
@@ -240,6 +241,108 @@ describe('Settings sync confirmed target', () => {
         expectedRevision: 3,
       },
     });
+  });
+
+  it('sends DELETE_REMOTE_BACKUP with an immutable target and displays deleted count', async () => {
+    sendMessage.mockImplementation(async (message: { type: string; payload?: unknown }) => {
+      if (message.type === 'DELETE_REMOTE_BACKUP') {
+        return { ok: true, deletedCount: 4, deletedKeys: ['sync-current.json'], revision: 2 };
+      }
+      return defaultRuntimeResponse(message);
+    });
+    await renderDataSettings();
+    await click(buttonByExactText('删除云端备份'));
+    expect(container.querySelector('[role="dialog"]')).toBeTruthy();
+    await confirmDialogAction('删除云端备份');
+    await flushPromises();
+
+    const deleteCalls = sendMessage.mock.calls.filter(([message]) => (
+      (message as { type?: string }).type === 'DELETE_REMOTE_BACKUP'
+    ));
+    expect(deleteCalls).toEqual([[
+      {
+        type: 'DELETE_REMOTE_BACKUP',
+        payload: {
+          config: INITIAL_CONFIG,
+          expectedRevision: 1,
+        },
+      },
+    ]]);
+    expect(sendMessage.mock.calls.some(([message]) => (
+      (message as { type?: string }).type === 'SAVE_SYNC_CONFIG'
+    ))).toBe(false);
+    expect(container.textContent).toContain('4');
+  });
+
+  it('rejects remote backup deletion if the form changes after confirmation opens', async () => {
+    await renderDataSettings();
+    await click(buttonByExactText('删除云端备份'));
+    const remotePath = Array.from(container.querySelectorAll<HTMLInputElement>('input'))
+      .find((input) => input.value === 'Target-A');
+    expect(remotePath).toBeTruthy();
+
+    await act(async () => {
+      setInputValue(remotePath!, 'Target-B');
+      remotePath!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await confirmDialogAction('删除云端备份');
+    await flushPromises();
+
+    expect(sendMessage.mock.calls.some(([message]) => (
+      (message as { type?: string }).type === 'DELETE_REMOTE_BACKUP'
+    ))).toBe(false);
+    expect(container.textContent).toContain('同步设置已变化，请确认当前目标后重试');
+  });
+
+  it('warns and pauses auto-sync before deleting remote backups, and disables sync controls while pending', async () => {
+    const pending = deferred<unknown>();
+    const storageLocalGet = vi.mocked(chrome.storage.local.get);
+    const storageLocalSet = vi.mocked(chrome.storage.local.set);
+    storageLocalGet.mockImplementation(async () => ({
+      [AUTO_SYNC_SETTINGS_STORAGE_KEY]: {
+        enabled: true,
+        intervalMinutes: 15,
+        lastAutoSyncAt: null,
+        lastAutoSyncError: null,
+      },
+    }));
+    sendMessage.mockImplementation(async (message: { type: string; payload?: unknown }) => {
+      if (message.type === 'DELETE_REMOTE_BACKUP') {
+        return pending.promise;
+      }
+      return defaultRuntimeResponse(message);
+    });
+
+    await renderDataSettings();
+    await click(buttonByExactText('删除云端备份'));
+    const dialog = container.querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('自动同步');
+    await confirmDialogAction('删除云端备份');
+    await flushPromises();
+
+    expect(storageLocalSet).toHaveBeenCalledWith(expect.objectContaining({
+      [AUTO_SYNC_SETTINGS_STORAGE_KEY]: expect.objectContaining({ enabled: false }),
+    }));
+
+    const syncInputs = Array.from(container.querySelectorAll<HTMLInputElement>('input'));
+    expect(syncInputs.every((input) => input.disabled)).toBe(true);
+    expect(buttonByExactText('上传本地').disabled).toBe(true);
+    expect(buttonByExactText('下载云端').disabled).toBe(true);
+
+    await act(async () => {
+      pending.resolve({
+        ok: false,
+        error: 'Partial delete error',
+        code: 'sync_operation_failed_after_config_commit',
+        revision: 2,
+        lastSyncAt: null,
+      });
+      await pending.promise;
+    });
+    await flushPromises();
+
+    expect(container.textContent).toContain('Partial delete error');
+    expect(syncInputs.every((input) => !input.disabled)).toBe(true);
   });
 });
 

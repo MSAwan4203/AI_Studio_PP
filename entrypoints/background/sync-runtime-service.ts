@@ -28,8 +28,10 @@ import {
   type SyncFileKey,
 } from '../../core/sync/contracts';
 import {
+  deleteAllRemoteSyncBackups,
   readCurrentSyncGeneration,
   uploadSyncGeneration,
+  type DeleteRemoteBackupResult,
 } from '../../core/sync/generation';
 import { authorizeGDrive } from '../../core/sync/gdrive-client';
 import { mergeLocalSkillImportsIntoSyncSnapshot } from '../../core/sync/local-skill-merge';
@@ -58,6 +60,7 @@ export interface SyncRuntimeService {
   authorize(config: VersionedOAuthSyncConfig): Promise<string>;
   upload(config: SyncConfig): Promise<SyncCounts>;
   download(config: SyncConfig): Promise<SyncDownloadResult>;
+  deleteRemoteBackup(config: SyncConfig): Promise<DeleteRemoteBackupResult>;
 }
 
 export function createSyncRuntimeService(
@@ -96,7 +99,12 @@ export function createSyncRuntimeService(
     };
   };
 
-  return Object.freeze({ test, authorize, upload, download });
+  const deleteRemoteBackup = async (config: SyncConfig): Promise<DeleteRemoteBackupResult> => {
+    const backend = createStorageBackend(config, dependencies.translate);
+    return deleteAllRemoteSyncBackups(backend);
+  };
+
+  return Object.freeze({ test, authorize, upload, download, deleteRemoteBackup });
 }
 
 async function getLocalSyncDataSnapshot(): Promise<SyncDataSnapshot> {

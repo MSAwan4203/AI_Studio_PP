@@ -208,6 +208,35 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
     });
   };
 
+  const onDeleteRemoteBackups = async () => {
+    const target = state.captureSyncTarget();
+    const autoSyncWarning = autoSync.enabled
+      ? ` ${t('sidepanel.settings.deleteRemoteBackupsAutoSyncWarning')}`
+      : '';
+    const ok = await confirm({
+      title: t('sidepanel.settings.deleteRemoteBackups'),
+      message: `${t('sidepanel.settings.deleteRemoteBackupsConfirm')}${autoSyncWarning}`,
+      confirmLabel: t('sidepanel.settings.deleteRemoteBackups'),
+      cancelLabel: t('common.cancel'),
+    });
+    if (!ok) return;
+    if (autoSync.enabled) {
+      await handleToggleAutoSync(false);
+    }
+    state.handleDeleteRemoteBackup(target, {
+      permissionDenied: t('sidepanel.settings.webDavPermissionDenied'),
+      operationFailed: t('sidepanel.settings.operationFailed'),
+      configChanged: t('sidepanel.settings.syncConfigChanged'),
+      failed: t('sidepanel.settings.deleteRemoteBackupsFailed'),
+      committedWarning: t('sidepanel.settings.syncRemoteCommittedWarning'),
+      success: (deletedCount) => (
+        deletedCount > 0
+          ? t('sidepanel.settings.deleteRemoteBackupsSuccess', { count: deletedCount })
+          : t('sidepanel.settings.deleteRemoteBackupsEmpty')
+      ),
+    });
+  };
+
   const onClearAll = async () => {
     const ok = await confirm({
       title: t('sidepanel.settings.clearAllMemories'),
@@ -371,6 +400,20 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
             </svg>
           )}
           {t('sidepanel.settings.downloadRemote')}
+        </button>
+        <button
+          onClick={onDeleteRemoteBackups}
+          disabled={!isSyncReady(state.syncConfig) || state.syncBusy}
+          className="ds-btn-danger col-span-2 py-2.5 text-xs font-medium rounded-lg transition-all duration-150 flex items-center justify-center gap-1.5 disabled:opacity-40"
+        >
+          {state.syncStatus === 'deleting' ? (
+            <span className="inline-block w-3 h-3 border-2 border-current border-t-transparent rounded-full animate-spin" />
+          ) : (
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+          )}
+          {t('sidepanel.settings.deleteRemoteBackups')}
         </button>
       </div>
 

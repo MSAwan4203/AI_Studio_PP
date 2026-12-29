@@ -319,6 +319,10 @@ function createSyncCoordinator(
       projectContextChanged: false,
       savedItemsChanged: false,
     })),
+    deleteRemoteBackup: overrides.deleteRemoteBackup ?? (async () => ({
+      deletedCount: 0,
+      deletedKeys: [],
+    })),
     now: overrides.now,
   });
 }

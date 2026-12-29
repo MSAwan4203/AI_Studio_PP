@@ -119,8 +119,8 @@ const DEFAULT_BACKGROUND_CONFIG: BackgroundConfig = {
 
 export type ApiKeyStatus = 'idle' | 'saving' | 'clearing' | 'success' | 'error';
 export type MultimodalStatus = 'idle' | 'saving' | 'clearing' | 'success' | 'error';
-export type SyncStatus = 'idle' | 'testing' | 'uploading' | 'downloading' | 'success' | 'warning' | 'error';
-type ActiveSyncStatus = Extract<SyncStatus, 'testing' | 'uploading' | 'downloading'>;
+export type SyncStatus = 'idle' | 'testing' | 'uploading' | 'downloading' | 'deleting' | 'success' | 'warning' | 'error';
+type ActiveSyncStatus = Extract<SyncStatus, 'testing' | 'uploading' | 'downloading' | 'deleting'>;
 
 class CommittedRemoteSyncWarning extends Error {
   constructor(message: string) {
@@ -928,6 +928,32 @@ export function useSettingsController() {
     [runSyncAction],
   );
 
+  const handleDeleteRemoteBackup = useCallback(
+    (target: CapturedSyncTarget, labels: {
+      permissionDenied: string;
+      operationFailed: string;
+      configChanged: string;
+      failed: string;
+      committedWarning: string;
+      success: (deletedCount: number) => string;
+    }) => {
+      void runSyncAction(
+        target,
+        'deleting',
+        'DELETE_REMOTE_BACKUP',
+        { ...labels, resultFailed: labels.failed },
+        () => target.command.config,
+        (result) => {
+          const deletedCount = typeof result.deletedCount === 'number' && Number.isSafeInteger(result.deletedCount)
+            ? result.deletedCount
+            : 0;
+          setSyncMessage(labels.success(deletedCount));
+        },
+      );
+    },
+    [runSyncAction],
+  );
+
   // --- data ---
   const handleExport = useCallback(async () => {
     const memories = await libraryController.getMemories();
@@ -1078,6 +1104,7 @@ export function useSettingsController() {
     handleTestSync,
     handleUploadSync,
     handleDownloadSync,
+    handleDeleteRemoteBackup,
     handleAuthorizeSync,
     // data
     handleExport,

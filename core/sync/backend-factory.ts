@@ -6,7 +6,14 @@ import {
   type SyncErrorTranslator,
 } from './oauth-client';
 import type { StorageBackend } from './storage-backend';
-import { webdavGet, webdavMkcol, webdavPut, webdavTest } from './webdav-client';
+import {
+  webdavDelete,
+  webdavGet,
+  webdavList,
+  webdavMkcol,
+  webdavPut,
+  webdavTest,
+} from './webdav-client';
 
 export function createStorageBackend(
   config: SyncConfig,
@@ -39,5 +46,13 @@ class WebdavBackend implements StorageBackend {
 
   async put(key: string, content: string): Promise<void> {
     await webdavPut(this.config, key, content);
+  }
+
+  async list(): Promise<string[]> {
+    return webdavList(this.config);
+  }
+
+  async delete(key: string): Promise<void> {
+    await webdavDelete(this.config, key);
   }
 }

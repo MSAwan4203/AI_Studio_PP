@@ -321,6 +321,92 @@ describe('sync operation coordinator', () => {
     });
     expect(storage.value).toMatchObject({ remotePath: 'A', lastSyncAt: 99, revision: 2 });
   });
+
+  it('deletes remote backups using an immutable target while preserving OAuth refreshToken', async () => {
+    const storage = new MemoryStorage(versioned({ ...gdrive('cid-1'), refreshToken: 'keep-token' }, 1));
+    const seen: SyncConfig[] = [];
+    const coordinator = createCoordinator(storage, {
+      deleteRemoteBackup: async (config) => {
+        seen.push(structuredClone(config));
+        return { deletedCount: 3, deletedKeys: ['sync-current.json', 'a', 'b'] };
+      },
+    });
+
+    const payload = {
+      config: { ...gdrive('cid-1'), refreshToken: 'keep-token' },
+      expectedRevision: 1,
+    };
+    const pending = coordinator.deleteRemoteBackup(payload);
+    payload.config.clientId = 'mutated-client';
+
+    await expect(pending).resolves.toEqual({
+      ok: true,
+      deletedCount: 3,
+      revision: 2,
+    });
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ provider: 'gdrive', clientId: 'cid-1', refreshToken: 'keep-token' });
+    expect(storage.value).toMatchObject({ provider: 'gdrive', clientId: 'cid-1', refreshToken: 'keep-token', revision: 2 });
+  });
+
+  it('serializes deleteRemoteBackup with upload and rejects stale revisions', async () => {
+    const storage = new MemoryStorage();
+    const deleteStarted = deferred<void>();
+    const releaseDelete = deferred<void>();
+    const order: string[] = [];
+    const coordinator = createCoordinator(storage, {
+      deleteRemoteBackup: async () => {
+        order.push('delete:start');
+        deleteStarted.resolve();
+        await releaseDelete.promise;
+        order.push('delete:end');
+        return { deletedCount: 2, deletedKeys: ['sync-current.json', 'memories.json'] };
+      },
+      upload: async () => {
+        order.push('upload');
+        return COUNTS;
+      },
+    });
+
+    const del = coordinator.deleteRemoteBackup(createSyncCommandTarget(webdav('A'), null));
+    await deleteStarted.promise;
+    const staleUpload = coordinator.upload(createSyncCommandTarget(webdav('B'), null));
+    releaseDelete.resolve();
+
+    await expect(del).resolves.toMatchObject({ ok: true, deletedCount: 2, revision: 1 });
+    await expect(staleUpload).rejects.toMatchObject({ code: 'sync_config_conflict' });
+    expect(order).toEqual(['delete:start', 'delete:end']);
+  });
+
+  it('reports committed config revision when remote backup deletion fails without poisoning the queue', async () => {
+    const storage = new MemoryStorage();
+    let calls = 0;
+    const coordinator = createCoordinator(storage, {
+      deleteRemoteBackup: async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('Partial deletion failed');
+        return { deletedCount: 1, deletedKeys: ['sync-current.json'] };
+      },
+    });
+
+    const firstError = await coordinator
+      .deleteRemoteBackup(createSyncCommandTarget(webdav('A'), null))
+      .catch((error) => error);
+    expect(createSyncCommandErrorResponse(firstError)).toEqual({
+      ok: false,
+      error: 'Partial deletion failed',
+      code: 'sync_operation_failed_after_config_commit',
+      revision: 1,
+      lastSyncAt: null,
+    });
+
+    await expect(coordinator.deleteRemoteBackup(createSyncCommandTarget(webdav('A'), 1)))
+      .resolves.toEqual({
+        ok: true,
+        deletedCount: 1,
+        revision: 2,
+      });
+  });
 });
 
 function createCoordinator(
@@ -335,6 +421,10 @@ function createCoordinator(
       counts: COUNTS,
       projectContextChanged: false,
       savedItemsChanged: false,
+    })),
+    deleteRemoteBackup: overrides.deleteRemoteBackup ?? (async () => ({
+      deletedCount: 0,
+      deletedKeys: [],
     })),
     authorizationNotRequiredMessage: overrides.authorizationNotRequiredMessage,
     now: overrides.now,

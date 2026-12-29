@@ -1,5 +1,6 @@
 import type { SyncCommandTarget, SyncCounts } from '../types';
 import { createSerialOperationQueue } from '../persistence/serial-operation-queue';
+import type { DeleteRemoteBackupResult } from './generation';
 import {
   SyncConfigCommitIndeterminateError,
   SyncConfigConflictError,
@@ -20,6 +21,7 @@ export interface SyncOperationEffects {
   authorize(config: VersionedOAuthSyncConfig): Promise<string>;
   upload(config: VersionedSyncConfig): Promise<SyncCounts>;
   download(config: VersionedSyncConfig): Promise<SyncDownloadResult>;
+  deleteRemoteBackup(config: VersionedSyncConfig): Promise<DeleteRemoteBackupResult>;
   authorizationNotRequiredMessage?: () => string;
   now?: () => number;
 }
@@ -34,6 +36,9 @@ export interface SyncOperationCoordinator {
     target: SyncCommandTarget,
     notifyCommitted?: (result: SyncDownloadResult) => Promise<void>,
   ): Promise<{ ok: true; lastSyncAt: number; counts: SyncCounts; revision: number }>;
+  deleteRemoteBackup(
+    target: SyncCommandTarget,
+  ): Promise<{ ok: true; deletedCount: number; revision: number }>;
 }
 
 export interface SyncCommandErrorResponse {
@@ -178,6 +183,13 @@ export function createSyncOperationCoordinator(
           );
         }
         return { ok: true as const, lastSyncAt, counts: result.counts, revision: updated.revision };
+      }));
+    },
+    deleteRemoteBackup(target: SyncCommandTarget) {
+      const confirmedTarget = snapshotSyncCommandTarget(target);
+      return operations.run(() => runAfterConfigCommit(confirmedTarget, async (config, revision) => {
+        const result = await effects.deleteRemoteBackup(config);
+        return { ok: true as const, deletedCount: result.deletedCount, revision };
       }));
     },
   });

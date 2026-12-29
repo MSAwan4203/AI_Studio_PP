@@ -31,6 +31,7 @@ interface DecodedBackgroundRuntimePayloads {
   SYNC_AUTHORIZE: SyncCommandTarget;
   WEBDAV_UPLOAD_LOCAL: SyncCommandTarget;
   WEBDAV_DOWNLOAD_REMOTE: SyncCommandTarget;
+  DELETE_REMOTE_BACKUP: SyncCommandTarget;
   GET_AUTOMATION_RUNS: AutomationRunsRequest;
   CREATE_AUTOMATION: AutomationCreateInput;
   UPDATE_AUTOMATION: AutomationUpdateRequest;
@@ -63,6 +64,7 @@ export const BACKGROUND_RUNTIME_PAYLOAD_DECODERS: BackgroundRuntimePayloadDecode
   SYNC_AUTHORIZE: decodeSyncCommandTarget,
   WEBDAV_UPLOAD_LOCAL: decodeSyncCommandTarget,
   WEBDAV_DOWNLOAD_REMOTE: decodeSyncCommandTarget,
+  DELETE_REMOTE_BACKUP: decodeSyncCommandTarget,
   GET_AUTOMATION_RUNS: decodeAutomationRunsRequest,
   CREATE_AUTOMATION: decodeAutomationCreateInput,
   UPDATE_AUTOMATION: decodeAutomationUpdateRequest,

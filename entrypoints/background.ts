@@ -429,6 +429,7 @@ const syncOperationCoordinator = createSyncOperationCoordinator(syncConfigStore,
   authorize: syncRuntimeService.authorize,
   upload: syncRuntimeService.upload,
   download: syncRuntimeService.download,
+  deleteRemoteBackup: syncRuntimeService.deleteRemoteBackup,
   authorizationNotRequiredMessage: () => backgroundT('background.sync.authorizationNotRequired'),
 });
 const autoSyncScheduler = new AutoSyncScheduler({

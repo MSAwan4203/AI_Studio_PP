@@ -6,7 +6,9 @@ import {
   SYNC_GENERATION_SCHEMA_VERSION,
   getSyncGenerationFileKey,
   getSyncGenerationManifestKey,
+  isOwnedSyncRemoteKey,
   isSyncFileKey,
+  parseSyncGenerationKey,
   type SyncFileKey,
 } from './contracts';
 import {
@@ -19,6 +21,8 @@ import {
 import type { StorageBackend } from './storage-backend';
 
 const GENERATION_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,127}$/i;
+
+export const DEFAULT_RETAINED_PRIOR_GENERATIONS = 2;
 
 export interface SyncGenerationSourceFile {
   key: SyncFileKey;
@@ -49,9 +53,35 @@ export interface SyncGenerationPointer {
   manifestChecksum: SyncChecksum;
 }
 
+export interface SyncGenerationPruneFailure {
+  key: string;
+  reason: unknown;
+}
+
+export interface SyncGenerationPruneResult {
+  prunedGenerationIds: string[];
+  deletedKeys: string[];
+  failedKeys: SyncGenerationPruneFailure[];
+}
+
+export interface SyncGenerationPruneWarning {
+  message: string;
+  failedKeys: string[];
+  cause: unknown;
+}
+
+export interface DeleteRemoteBackupResult {
+  deletedCount: number;
+  deletedKeys: string[];
+}
+
 export interface SyncGenerationUploadOptions {
   now?: () => number;
   createGenerationId?: (createdAt: number) => string;
+  /** Number of newest prior generations to retain alongside the active generation. Defaults to 2. */
+  retainPriorGenerations?: number;
+  /** Non-fatal warning callback invoked if post-upload pruning fails partially or completely. */
+  onPruneWarning?: (warning: SyncGenerationPruneWarning) => void;
 }
 
 export async function uploadSyncGeneration(
@@ -112,7 +142,200 @@ export async function uploadSyncGeneration(
 
   await backend.put(getSyncGenerationManifestKey(generationId), manifestContent);
   await publishPointer(backend, pointerContent);
+
+  const retainPriorGenerations = normalizeRetainPriorGenerations(options.retainPriorGenerations);
+  try {
+    const pruneResult = await pruneOldSyncGenerations(backend, generationId, {
+      retainPriorGenerations,
+    });
+    if (pruneResult.failedKeys.length > 0) {
+      const failedKeys = pruneResult.failedKeys.map((entry) => entry.key);
+      const detail = pruneResult.failedKeys
+        .map(({ key, reason }) => `${key}: ${errorMessage(reason)}`)
+        .join('; ');
+      const message = `Failed to prune some old sync generation files: ${detail}`;
+      const cause = new AggregateError(
+        pruneResult.failedKeys.map((entry) => entry.reason),
+        message,
+      );
+      reportPruneWarning(options.onPruneWarning, { message, failedKeys, cause });
+    }
+  } catch (cause) {
+    const message = `Failed to prune old sync generations: ${errorMessage(cause)}`;
+    reportPruneWarning(options.onPruneWarning, { message, failedKeys: [], cause });
+  }
+
   return manifest;
+}
+
+export async function pruneOldSyncGenerations(
+  backend: StorageBackend,
+  activeGenerationId: string,
+  options: { retainPriorGenerations?: number } = {},
+): Promise<SyncGenerationPruneResult> {
+  validateGenerationId(activeGenerationId);
+  const retainPriorGenerations = normalizeRetainPriorGenerations(options.retainPriorGenerations);
+  const remoteKeys = await backend.list();
+
+  const keysByGeneration = new Map<string, string[]>();
+  for (const key of remoteKeys) {
+    const parsed = parseSyncGenerationKey(key);
+    if (!parsed || parsed.generationId === activeGenerationId) continue;
+    const bucket = keysByGeneration.get(parsed.generationId);
+    if (bucket) {
+      if (!bucket.includes(key)) bucket.push(key);
+    } else {
+      keysByGeneration.set(parsed.generationId, [key]);
+    }
+  }
+
+  const priorGenerationIds = Array.from(keysByGeneration.keys());
+  if (priorGenerationIds.length <= retainPriorGenerations) {
+    return { prunedGenerationIds: [], deletedKeys: [], failedKeys: [] };
+  }
+
+  const ranked = await rankPriorGenerationsNewestFirst(backend, priorGenerationIds, keysByGeneration);
+  const toPrune = ranked.slice(retainPriorGenerations);
+
+  const prunedGenerationIds: string[] = [];
+  const deletedKeys: string[] = [];
+  const failedKeys: SyncGenerationPruneFailure[] = [];
+
+  for (const generationId of toPrune) {
+    const keys = orderGenerationKeysForDeletion(generationId, keysByGeneration.get(generationId) ?? []);
+    let generationHadFailure = false;
+    for (const key of keys) {
+      try {
+        await backend.delete(key);
+        deletedKeys.push(key);
+      } catch (reason) {
+        generationHadFailure = true;
+        failedKeys.push({ key, reason });
+      }
+    }
+    if (!generationHadFailure) {
+      prunedGenerationIds.push(generationId);
+    }
+  }
+
+  return { prunedGenerationIds, deletedKeys, failedKeys };
+}
+
+export async function deleteAllRemoteSyncBackups(
+  backend: StorageBackend,
+): Promise<DeleteRemoteBackupResult> {
+  const remoteKeys = await backend.list();
+  const ownedKeys = Array.from(new Set(remoteKeys.filter(isOwnedSyncRemoteKey)));
+  if (ownedKeys.length === 0) {
+    return { deletedCount: 0, deletedKeys: [] };
+  }
+
+  const hasPointer = ownedKeys.includes(SYNC_CURRENT_POINTER_KEY);
+  const remainingKeys = ownedKeys.filter((key) => key !== SYNC_CURRENT_POINTER_KEY);
+  const deletedKeys: string[] = [];
+
+  // Delete sync-current.json first so readers never observe a half-deleted generation.
+  if (hasPointer) {
+    await backend.delete(SYNC_CURRENT_POINTER_KEY);
+    deletedKeys.push(SYNC_CURRENT_POINTER_KEY);
+  }
+
+  const failures: Array<{ key: string; reason: unknown }> = [];
+  for (const key of remainingKeys) {
+    try {
+      await backend.delete(key);
+      deletedKeys.push(key);
+    } catch (reason) {
+      failures.push({ key, reason });
+    }
+  }
+
+  if (failures.length > 0) {
+    const detail = failures
+      .map(({ key, reason }) => `${key}: ${errorMessage(reason)}`)
+      .join('; ');
+    throw new AggregateError(
+      failures.map(({ reason }) => reason),
+      `Failed to delete ${failures.length} remote backup file(s): ${detail}`,
+    );
+  }
+
+  return { deletedCount: deletedKeys.length, deletedKeys };
+}
+
+async function rankPriorGenerationsNewestFirst(
+  backend: StorageBackend,
+  generationIds: readonly string[],
+  keysByGeneration: ReadonlyMap<string, readonly string[]>,
+): Promise<string[]> {
+  const scored: Array<{ generationId: string; timestamp: number }> = [];
+  for (const generationId of generationIds) {
+    const keys = keysByGeneration.get(generationId) ?? [];
+    const manifestKey = getSyncGenerationManifestKey(generationId);
+    let timestamp = 0;
+    if (keys.includes(manifestKey)) {
+      timestamp = await readGenerationTimestamp(backend, generationId, manifestKey);
+    }
+    scored.push({ generationId, timestamp });
+  }
+  scored.sort((left, right) => {
+    if (right.timestamp !== left.timestamp) return right.timestamp - left.timestamp;
+    return left.generationId < right.generationId ? 1 : left.generationId > right.generationId ? -1 : 0;
+  });
+  return scored.map((entry) => entry.generationId);
+}
+
+async function readGenerationTimestamp(
+  backend: StorageBackend,
+  generationId: string,
+  manifestKey: string,
+): Promise<number> {
+  try {
+    const content = await backend.get(manifestKey);
+    if (content !== null) {
+      const parsed = JSON.parse(content) as { createdAt?: unknown };
+      if (Number.isSafeInteger(parsed?.createdAt) && (parsed.createdAt as number) >= 0) {
+        return parsed.createdAt as number;
+      }
+    }
+  } catch {
+    // Fall back to ID prefix timestamp if manifest is unreadable.
+  }
+  return parseTimestampPrefixFromGenerationId(generationId);
+}
+
+function parseTimestampPrefixFromGenerationId(generationId: string): number {
+  const dashIndex = generationId.indexOf('-');
+  if (dashIndex <= 0) return 0;
+  const prefix = generationId.slice(0, dashIndex);
+  if (!/^[0-9a-z]+$/i.test(prefix)) return 0;
+  const parsed = Number.parseInt(prefix, 36);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
+}
+
+function orderGenerationKeysForDeletion(generationId: string, keys: readonly string[]): string[] {
+  const manifestKey = getSyncGenerationManifestKey(generationId);
+  const rest = keys.filter((key) => key !== manifestKey);
+  return keys.includes(manifestKey) ? [manifestKey, ...rest] : rest;
+}
+
+function normalizeRetainPriorGenerations(value: number | undefined): number {
+  if (value === undefined) return DEFAULT_RETAINED_PRIOR_GENERATIONS;
+  if (!Number.isSafeInteger(value) || value < 0) {
+    throw new Error('retainPriorGenerations must be a non-negative safe integer');
+  }
+  return value;
+}
+
+function reportPruneWarning(
+  callback: ((warning: SyncGenerationPruneWarning) => void) | undefined,
+  warning: SyncGenerationPruneWarning,
+): void {
+  if (callback) {
+    callback(warning);
+    return;
+  }
+  console.warn(`[AI Studio++] ${warning.message}`, warning.cause);
 }
 
 export async function readCurrentSyncGeneration(

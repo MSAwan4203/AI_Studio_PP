@@ -656,6 +656,7 @@ export type MessageAction =
   | { type: 'WEBDAV_TEST'; payload: SyncCommandTarget }
   | { type: 'WEBDAV_UPLOAD_LOCAL'; payload: SyncCommandTarget }
   | { type: 'WEBDAV_DOWNLOAD_REMOTE'; payload: SyncCommandTarget }
+  | { type: 'DELETE_REMOTE_BACKUP'; payload: SyncCommandTarget }
   | { type: 'SYNC_AUTHORIZE'; payload: SyncCommandTarget }
   | { type: 'GET_SYNC_CONFIG' }
   | { type: 'SAVE_SYNC_CONFIG'; payload: SyncCommandTarget }

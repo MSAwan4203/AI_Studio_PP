@@ -133,5 +133,54 @@ export function createOneDriveBackend(
       );
       if (!res.ok) throw new Error(t('background.sync.onedriveUploadFailed', { key, status: res.status }));
     },
+
+    async list(): Promise<string[]> {
+      const names = new Set<string>();
+      let nextUrl: string | undefined = `${API_BASE}/children?$select=name,file,folder`;
+      let isFirstPage = true;
+
+      while (nextUrl) {
+        const res = await authedFetch(
+          cacheKey(config),
+          requireRefreshToken(config, t),
+          TOKEN_URL,
+          refreshParams(config),
+          nextUrl,
+          { method: 'GET' },
+          t,
+        );
+        if (isFirstPage && res.status === 404) return [];
+        isFirstPage = false;
+        if (!res.ok) throw new Error(t('background.sync.onedriveListFailed', { status: res.status }));
+        const data = await res.json() as {
+          value?: Array<{ name?: string; folder?: unknown }>;
+          '@odata.nextLink'?: string;
+        };
+        for (const item of data.value ?? []) {
+          if (!item.folder && typeof item.name === 'string' && item.name.length > 0) {
+            names.add(item.name);
+          }
+        }
+        nextUrl = typeof data['@odata.nextLink'] === 'string' && data['@odata.nextLink'].length > 0
+          ? data['@odata.nextLink']
+          : undefined;
+      }
+
+      return Array.from(names);
+    },
+
+    async delete(key: string): Promise<void> {
+      const res = await authedFetch(
+        cacheKey(config),
+        requireRefreshToken(config, t),
+        TOKEN_URL,
+        refreshParams(config),
+        `${API_BASE}:/${encodeURIComponent(key)}:`,
+        { method: 'DELETE' },
+        t,
+      );
+      if (res.status === 404) return;
+      if (!res.ok) throw new Error(t('background.sync.onedriveDeleteFailed', { key, status: res.status }));
+    },
   };
 }

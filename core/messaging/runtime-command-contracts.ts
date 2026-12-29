@@ -169,6 +169,7 @@ export const RUNTIME_COMMAND_CONTRACTS = {
   SYNC_AUTHORIZE: typedCommand('payload-decoded', 'status-or-domain-error'),
   WEBDAV_UPLOAD_LOCAL: typedCommand('payload-decoded', 'status-or-domain-error'),
   WEBDAV_DOWNLOAD_REMOTE: typedCommand('payload-decoded', 'status-or-domain-error'),
+  DELETE_REMOTE_BACKUP: typedCommand('payload-decoded', 'status-or-domain-error'),
   CHAT_SUBMIT_PROMPT: typedCommand('payload-decoded', 'status-or-domain-error', 'background-error', 'live-only'),
   UPLOAD_DEEPSEEK_IMAGE: typedCommand('payload-decoded', 'status-or-domain-error', 'background-error', 'live-only'),
   CHAT_NEW_SESSION: typedCommand('none', 'ack', 'background-error', 'live-only'),

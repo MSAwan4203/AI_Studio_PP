@@ -82,31 +82,48 @@ function escapeDriveQueryLiteral(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 
+async function findAllMatchingFiles(
+  config: GDriveSyncConfig,
+  name: string,
+  t: SyncErrorTranslator,
+): Promise<DriveFileMeta[]> {
+  const matches: DriveFileMeta[] = [];
+  let pageToken: string | undefined;
+
+  do {
+    const params = new URLSearchParams({
+      spaces: 'appDataFolder',
+      fields: 'nextPageToken,files(id,name,createdTime,modifiedTime)',
+      q: `name = '${escapeDriveQueryLiteral(name)}' and trashed = false`,
+      pageSize: '1000',
+    });
+    if (pageToken) params.set('pageToken', pageToken);
+    const res = await authedFetch(
+      cacheKey(config),
+      requireRefreshToken(config, t),
+      TOKEN_URL,
+      refreshParams(config),
+      `${API_BASE}/files?${params.toString()}`,
+      { method: 'GET' },
+      t,
+    );
+    if (!res.ok) throw new Error(t('background.sync.gdriveQueryFailed', { name, status: res.status }));
+    const data = await res.json() as { files?: DriveFileMeta[]; nextPageToken?: string };
+    for (const file of data.files ?? []) {
+      if (file.name === name) matches.push(file);
+    }
+    pageToken = data.nextPageToken || undefined;
+  } while (pageToken);
+
+  return matches.sort(compareDriveFilesNewestFirst);
+}
+
 async function findFileId(
   config: GDriveSyncConfig,
   name: string,
   t: SyncErrorTranslator,
 ): Promise<string | null> {
-  const params = new URLSearchParams({
-    spaces: 'appDataFolder',
-    fields: 'files(id,name,createdTime,modifiedTime)',
-    q: `name = '${escapeDriveQueryLiteral(name)}' and trashed = false`,
-    pageSize: '1000',
-  });
-  const res = await authedFetch(
-    cacheKey(config),
-    requireRefreshToken(config, t),
-    TOKEN_URL,
-    refreshParams(config),
-    `${API_BASE}/files?${params.toString()}`,
-    { method: 'GET' },
-    t,
-  );
-  if (!res.ok) throw new Error(t('background.sync.gdriveQueryFailed', { name, status: res.status }));
-  const data = await res.json() as { files?: DriveFileMeta[] };
-  const matches = (data.files ?? [])
-    .filter((file) => file.name === name)
-    .sort(compareDriveFilesNewestFirst);
+  const matches = await findAllMatchingFiles(config, name, t);
   return matches[0]?.id ?? null;
 }
 
@@ -234,6 +251,57 @@ export function createGDriveBackend(
         await updateFile(config, fileId, key, content, t);
       } else {
         await createFile(config, key, content, t);
+      }
+    },
+
+    async list(): Promise<string[]> {
+      const names = new Set<string>();
+      let pageToken: string | undefined;
+
+      do {
+        const params = new URLSearchParams({
+          spaces: 'appDataFolder',
+          fields: 'nextPageToken,files(id,name)',
+          q: 'trashed = false',
+          pageSize: '1000',
+        });
+        if (pageToken) params.set('pageToken', pageToken);
+        const res = await authedFetch(
+          cacheKey(config),
+          requireRefreshToken(config, t),
+          TOKEN_URL,
+          refreshParams(config),
+          `${API_BASE}/files?${params.toString()}`,
+          { method: 'GET' },
+          t,
+        );
+        if (!res.ok) throw new Error(t('background.sync.gdriveListFailed', { status: res.status }));
+        const data = await res.json() as { files?: Array<{ name?: string }>; nextPageToken?: string };
+        for (const file of data.files ?? []) {
+          if (typeof file.name === 'string' && file.name.length > 0) {
+            names.add(file.name);
+          }
+        }
+        pageToken = data.nextPageToken || undefined;
+      } while (pageToken);
+
+      return Array.from(names);
+    },
+
+    async delete(key: string): Promise<void> {
+      const matches = await findAllMatchingFiles(config, key, t);
+      for (const file of matches) {
+        const res = await authedFetch(
+          cacheKey(config),
+          requireRefreshToken(config, t),
+          TOKEN_URL,
+          refreshParams(config),
+          `${API_BASE}/files/${encodeURIComponent(file.id)}`,
+          { method: 'DELETE' },
+          t,
+        );
+        if (res.status === 404) continue;
+        if (!res.ok) throw new Error(t('background.sync.gdriveDeleteFailed', { key, status: res.status }));
       }
     },
   };

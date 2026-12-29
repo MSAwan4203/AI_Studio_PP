@@ -44,6 +44,9 @@ export function createSyncRuntimeHandlers(
         (result) => dependencies.notifyDownloadedState(result, context),
       )),
     ),
+    defineBackgroundPayloadRuntimeCommandHandler('DELETE_REMOTE_BACKUP', (target) => (
+      runSyncCommand(() => dependencies.coordinator.deleteRemoteBackup(target))
+    )),
   ]);
 }
 

@@ -68,3 +68,85 @@ export async function webdavPut(config: WebdavSyncConfig, file: string, content:
   });
   if (!res.ok) throw new Error(`上传 ${file} 失败 (HTTP ${res.status})`);
 }
+
+export async function webdavList(config: WebdavSyncConfig): Promise<string[]> {
+  const url = buildUrl(config) + '/';
+  const res = await fetch(url, {
+    method: 'PROPFIND',
+    headers: headers(config, { Depth: '1' }),
+  });
+  if (res.status === 404) return [];
+  if (res.status !== 207 && !res.ok) {
+    throw new Error(`列出远程目录失败 (HTTP ${res.status})`);
+  }
+  const xml = await res.text();
+  return parseWebdavPropfindFiles(xml, url);
+}
+
+export async function webdavDelete(config: WebdavSyncConfig, file: string): Promise<void> {
+  const url = buildUrl(config, file);
+  const res = await fetch(url, {
+    method: 'DELETE',
+    headers: headers(config),
+  });
+  if (res.status === 404) return;
+  if (!res.ok) throw new Error(`删除 ${file} 失败 (HTTP ${res.status})`);
+}
+
+function parseWebdavPropfindFiles(xml: string, directoryUrl: string): string[] {
+  const dirPathname = normalizePathname(new URL(directoryUrl).pathname);
+  const files = new Set<string>();
+  const responsePattern = /<(?:[a-z0-9_-]+:)?response\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?response>/gi;
+  let match: RegExpExecArray | null;
+
+  while ((match = responsePattern.exec(xml)) !== null) {
+    const block = match[1];
+    if (/<(?:[a-z0-9_-]+:)?resourcetype\b[^>]*>[\s\S]*?<(?:[a-z0-9_-]+:)?collection\b/i.test(block)) {
+      continue;
+    }
+    const hrefMatch = /<(?:[a-z0-9_-]+:)?href\b[^>]*>([\s\S]*?)<\/(?:[a-z0-9_-]+:)?href>/i.exec(block);
+    if (!hrefMatch) continue;
+    const rawHref = unescapeXmlEntities(hrefMatch[1].trim());
+    if (!rawHref) continue;
+
+    let entryPathname: string;
+    try {
+      entryPathname = normalizePathname(new URL(rawHref, directoryUrl).pathname);
+    } catch {
+      continue;
+    }
+
+    if (entryPathname === dirPathname) continue;
+    const prefix = dirPathname === '/' ? '/' : `${dirPathname}/`;
+    if (!entryPathname.startsWith(prefix)) continue;
+
+    const relative = entryPathname.slice(prefix.length);
+    if (!relative || relative.includes('/')) continue;
+    files.add(relative);
+  }
+
+  return Array.from(files);
+}
+
+function normalizePathname(pathname: string): string {
+  const decoded = safeDecodeURIComponent(pathname);
+  const trimmed = decoded.replace(/\/+$/, '');
+  return trimmed === '' ? '/' : trimmed;
+}
+
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+function unescapeXmlEntities(value: string): string {
+  return value
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}

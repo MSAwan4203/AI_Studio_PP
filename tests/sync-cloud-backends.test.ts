@@ -282,6 +282,136 @@ describe('Google Drive backend', () => {
     await backend.put('memories.json', '{"a":2}');
     expect(fetchImpl.mock.calls.some(([, init]) => init?.method === 'PATCH')).toBe(true);
   });
+
+  it('list paginates through nextPageToken and deduplicates names', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/oauth2.googleapis.com/token')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (url.includes('pageToken=page-2')) {
+        return jsonResponse({
+          files: [
+            { id: 'f3', name: 'skills.json' },
+            { id: 'f4', name: 'sync-current.json' },
+          ],
+        });
+      }
+      return jsonResponse({
+        files: [
+          { id: 'f1', name: 'sync-current.json' },
+          { id: 'f2', name: 'memories.json' },
+        ],
+        nextPageToken: 'page-2',
+      });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createGDriveBackend(config);
+    expect(await backend.list()).toEqual(['sync-current.json', 'memories.json', 'skills.json']);
+  });
+
+  it('delete removes all duplicate file IDs across pages and treats 404 as no-op', async () => {
+    const deletedIds: string[] = [];
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/oauth2.googleapis.com/token')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (url.includes('/drive/v3/files?') && init?.method === 'GET') {
+        if (url.includes('pageToken=p2')) {
+          return jsonResponse({ files: [{ id: 'dup-2', name: 'sync-current.json' }] });
+        }
+        return jsonResponse({
+          files: [{ id: 'dup-1', name: 'sync-current.json' }],
+          nextPageToken: 'p2',
+        });
+      }
+      if (init?.method === 'DELETE') {
+        const id = url.split('/').pop()!;
+        deletedIds.push(id);
+        return new Response(null, { status: id === 'dup-2' ? 404 : 204 });
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createGDriveBackend(config);
+    await expect(backend.delete('sync-current.json')).resolves.toBeUndefined();
+    expect(deletedIds).toEqual(['dup-1', 'dup-2']);
+  });
+});
+
+describe('WebDAV backend list and delete', () => {
+  const config: WebdavSyncConfig = {
+    provider: 'webdav',
+    url: 'https://dav.example.test/dav',
+    username: 'u',
+    password: 'p',
+    remotePath: 'AI-Studio-Sync',
+    lastSyncAt: null,
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('list parses PROPFIND Depth: 1 XML, excludes collections/self/nested paths, and handles 404', async () => {
+    const xml = `<?xml version="1.0" encoding="utf-8"?>
+      <D:multistatus xmlns:D="DAV:">
+        <D:response>
+          <D:href>/dav/AI-Studio-Sync/</D:href>
+          <D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat>
+        </D:response>
+        <D:response>
+          <D:href>/dav/AI-Studio-Sync/sync-current.json</D:href>
+          <D:propstat><D:prop><D:resourcetype/></D:prop></D:propstat>
+        </D:response>
+        <D:response>
+          <D:href>/dav/AI-Studio-Sync/subdir/</D:href>
+          <D:propstat><D:prop><D:resourcetype><D:collection/></D:resourcetype></D:prop></D:propstat>
+        </D:response>
+        <D:response>
+          <D:href>/dav/AI-Studio-Sync/subdir/nested.json</D:href>
+          <D:propstat><D:prop><D:resourcetype/></D:prop></D:propstat>
+        </D:response>
+        <D:response>
+          <D:href>/dav/AI-Studio-Sync/my%20notes.txt</D:href>
+          <D:propstat><D:prop><D:resourcetype/></D:prop></D:propstat>
+        </D:response>
+      </D:multistatus>`;
+
+    let missing = false;
+    const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
+      expect(init?.method).toBe('PROPFIND');
+      expect((init?.headers as Record<string, string>)?.Depth).toBe('1');
+      if (missing) return new Response('not found', { status: 404 });
+      return new Response(xml, { status: 207, headers: { 'Content-Type': 'application/xml' } });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createStorageBackend(config);
+    expect(await backend.list()).toEqual(['sync-current.json', 'my notes.txt']);
+
+    missing = true;
+    expect(await backend.list()).toEqual([]);
+  });
+
+  it('delete sends DELETE and treats 404 as a successful no-op', async () => {
+    const methods: string[] = [];
+    let status = 204;
+    const fetchImpl = vi.fn<typeof fetch>(async (_input, init) => {
+      methods.push(init?.method ?? '');
+      return new Response(null, { status });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createStorageBackend(config);
+    await expect(backend.delete('sync-current.json')).resolves.toBeUndefined();
+    status = 404;
+    await expect(backend.delete('sync-current.json')).resolves.toBeUndefined();
+    expect(methods).toEqual(['DELETE', 'DELETE']);
+  });
 });
 
 describe('OneDrive backend', () => {
@@ -333,5 +463,59 @@ describe('OneDrive backend', () => {
     ) ?? [];
     expect(calledUrl).toBeDefined();
     expect((init as RequestInit | undefined)?.method).toBe('PUT');
+  });
+
+  it('list follows @odata.nextLink, skips folders, and returns [] on 404', async () => {
+    let missing = false;
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('login.microsoftonline.com')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (missing) return new Response('not found', { status: 404 });
+      if (url.includes('skiptoken=2')) {
+        return jsonResponse({
+          value: [
+            { name: 'memories.json', file: {} },
+            { name: 'nested-dir', folder: {} },
+          ],
+        });
+      }
+      return jsonResponse({
+        value: [{ name: 'sync-current.json', file: {} }],
+        '@odata.nextLink': 'https://graph.microsoft.com/v1.0/me/drive/special/approot/children?skiptoken=2',
+      });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createOneDriveBackend(config);
+    expect(await backend.list()).toEqual(['sync-current.json', 'memories.json']);
+
+    missing = true;
+    expect(await backend.list()).toEqual([]);
+  });
+
+  it('delete issues DELETE on approot item and treats 404 as a no-op', async () => {
+    let status = 204;
+    const deletedUrls: string[] = [];
+    const fetchImpl = vi.fn<typeof fetch>(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('login.microsoftonline.com')) {
+        return jsonResponse({ access_token: 'atok', expires_in: 3600 });
+      }
+      if (init?.method === 'DELETE') {
+        deletedUrls.push(url);
+        return new Response(null, { status });
+      }
+      return new Response('unexpected', { status: 500 });
+    });
+    vi.stubGlobal('fetch', fetchImpl);
+
+    const backend = createOneDriveBackend(config);
+    await expect(backend.delete('sync-current.json')).resolves.toBeUndefined();
+    status = 404;
+    await expect(backend.delete('sync-current.json')).resolves.toBeUndefined();
+    expect(deletedUrls).toHaveLength(2);
+    expect(deletedUrls[0]).toContain('/me/drive/special/approot:/sync-current.json:');
   });
 });
