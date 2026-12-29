@@ -14,6 +14,11 @@ import {
 } from '../packages/local-backend/src/api-routes';
 import { isMcpToolReadOnly, LocalMcpManager } from '../packages/local-backend/src/mcp-manager';
 import {
+  resolvePreviewPort,
+  startPreviewServer,
+  type RunningPreviewServer,
+} from '../packages/local-backend/src/preview-server';
+import {
   isMainModuleUrl,
   startLocalBackendServer,
   type RunningLocalBackend,
@@ -570,6 +575,75 @@ describe('shared local backend api-routes helpers and router', () => {
       mcpManager.shutdownAll();
       rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('AI Studio++ Preview Server', () => {
+  let workspaceDir: string;
+  let running: RunningPreviewServer;
+  let baseUrl: string;
+  const token = 'preview-test-pairing-token-67890';
+
+  beforeAll(async () => {
+    workspaceDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-preview-test-'));
+    running = await startPreviewServer({
+      cwd: workspaceDir,
+      host: '127.0.0.1',
+      port: 0,
+      authToken: token,
+      authTokenGenerated: false,
+      shellRoot: workspaceDir,
+      mcpServersFile: join(workspaceDir, 'mcp-servers.json'),
+      allowedExtensionIds: new Set<string>(),
+    });
+    baseUrl = `http://127.0.0.1:${running.config.port}`;
+  });
+
+  afterAll(async () => {
+    await running.close();
+    rmSync(workspaceDir, { recursive: true, force: true });
+  });
+
+  it('defaults preview port to baseConfig.port (3456) and honors PORT overrides', () => {
+    expect(resolvePreviewPort(undefined, 3456)).toBe(3456);
+    expect(resolvePreviewPort('', 3456)).toBe(3456);
+    expect(resolvePreviewPort(undefined, 4123)).toBe(4123);
+    expect(resolvePreviewPort('3001', 3456)).toBe(3001);
+    expect(resolvePreviewPort('3001', 4123)).toBe(3001);
+    expect(resolvePreviewPort('not-a-port', 3456)).toBe(3456);
+    expect(resolvePreviewPort('0', 3456)).toBe(3456);
+    expect(resolvePreviewPort('70000', 3456)).toBe(3456);
+  });
+
+  it('serves GET /favicon.ico with HTTP 204 without requiring authentication', async () => {
+    const res = await fetch(`${baseUrl}/favicon.ico`);
+    expect(res.status).toBe(204);
+  });
+
+  it('serves dashboard HTML on GET / with active port and keeps /api/* protected', async () => {
+    const indexRes = await fetch(`${baseUrl}/`);
+    expect(indexRes.status).toBe(200);
+    const html = await indexRes.text();
+    expect(html).toContain(`<span id="sidebar-port" class="mono">${running.config.port}</span>`);
+
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    expect(healthRes.status).toBe(200);
+    const health = await healthRes.json() as Record<string, unknown>;
+    expect(health.ok).toBe(true);
+    expect(health.authorized).toBe(false);
+
+    const unauthStatus = await fetch(`${baseUrl}/api/status`);
+    expect(unauthStatus.status).toBe(401);
+
+    const unauthManifest = await fetch(`${baseUrl}/api/manifest`);
+    expect(unauthManifest.status).toBe(401);
+
+    const authStatus = await fetch(`${baseUrl}/api/status`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(authStatus.status).toBe(200);
+    const statusData = await authStatus.json() as Record<string, unknown>;
+    expect(statusData.ok).toBe(true);
   });
 });
 

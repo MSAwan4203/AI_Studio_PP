@@ -19,6 +19,7 @@ const requiredFiles = [
   'core/shell/index.ts',
   'core/shell/contracts.ts',
   'core/shell/policy.ts',
+  'entrypoints/content.ts',
   'entrypoints/sidepanel/pages/AutomationPage.tsx',
   'entrypoints/background/automation-runtime-handlers.ts',
   'scripts/shell-mcp-host.mjs',
@@ -67,6 +68,11 @@ assertContains('entrypoints/background/automation-runtime-handlers.ts', "'CREATE
 assertContains('entrypoints/background/automation-runtime-handlers.ts', "'RUN_AUTOMATION_NOW'");
 assertNotContains('entrypoints/background.ts', "case 'CREATE_AUTOMATION'");
 assertNotContains('entrypoints/background.ts', "case 'RUN_AUTOMATION_NOW'");
+assertContains('entrypoints/content.ts', 'AI_STUDIO_TAB_URL_PATTERN');
+assertContains('entrypoints/content.ts', 'AiStudioContextBar');
+assertContains('entrypoints/content.ts', 'AiStudioPageAutoLoop');
+assertContains('entrypoints/content.ts', 'parseAiStudioToolCalls');
+assertContains('entrypoints/content.ts', 'initSkillPopup');
 assertContains('core/deepseek/active-client.ts', 'BYPASS_HOOK_HEADER');
 assertContains('core/automation/runner.ts', 'deepSeekClient: DeepSeekAutomationClient');
 assertNotContains('core/automation/runner.ts', 'DEFAULT_DEEPSEEK_AUTOMATION_CLIENT');

@@ -7,9 +7,10 @@ import {
   handleAuthenticatedApiRoute,
   sendJson,
 } from './api-routes';
-import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
+import { DEFAULT_LOCAL_BACKEND_PORT, loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
+import { isMainModuleUrl } from './server';
 
 const PREVIEW_JSON_HEADERS: Record<string, string> = {
   'Cache-Control': 'no-store',
@@ -106,7 +107,10 @@ function readFirebaseAppletConfig(cwd: string): Record<string, string> | null {
   }
 }
 
-function renderDashboardHtml(previewSessionToken: string): string {
+function renderDashboardHtml(
+  previewSessionToken: string,
+  port: number = DEFAULT_LOCAL_BACKEND_PORT,
+): string {
   const escapedToken = JSON.stringify(previewSessionToken);
   return `<!doctype html>
 <html lang="en">
@@ -961,7 +965,7 @@ function renderDashboardHtml(previewSessionToken: string): string {
       <div class="sidebar-footer">
         <div class="sidebar-footer-line">
           <span>Backend Port</span>
-          <span id="sidebar-port" class="mono">3000</span>
+          <span id="sidebar-port" class="mono">${port}</span>
         </div>
         <div class="sidebar-footer-line">
           <span>Target Site</span>
@@ -2559,16 +2563,31 @@ npm run build:chrome</pre>
 </html>`;
 }
 
-export async function startPreviewServer(): Promise<void> {
-  const cwd = process.cwd();
+export interface RunningPreviewServer {
+  server: http.Server;
+  host: string;
+  config: LocalBackendConfig;
+  previewSessionToken: string;
+  close: () => Promise<void>;
+}
+
+export function resolvePreviewPort(envPort: string | undefined, basePort: number): number {
+  const rawPort = Number.parseInt(envPort ?? '', 10);
+  return Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535 ? rawPort : basePort;
+}
+
+export async function startPreviewServer(
+  overrides?: Partial<LocalBackendConfig> & { cwd?: string; host?: string },
+): Promise<RunningPreviewServer> {
+  const cwd = overrides?.cwd ?? process.cwd();
   const baseConfig = loadLocalBackendConfig(cwd);
-  const rawPort = Number.parseInt(process.env.PORT ?? '', 10);
-  const port = Number.isInteger(rawPort) && rawPort > 0 && rawPort <= 65535 ? rawPort : 3000;
-  const host = (process.env.HOST ?? '').trim() || '0.0.0.0';
+  const requestedPort = overrides?.port ?? resolvePreviewPort(process.env.PORT, baseConfig.port);
+  const host = overrides?.host ?? ((process.env.HOST ?? '').trim() || '0.0.0.0');
 
   const config: LocalBackendConfig = {
     ...baseConfig,
-    port,
+    ...overrides,
+    port: requestedPort,
   };
   const previewSessionToken = crypto.randomBytes(24).toString('hex');
   const mcpManager = new LocalMcpManager(config.shellRoot);
@@ -2595,24 +2614,34 @@ export async function startPreviewServer(): Promise<void> {
 
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(port, host, () => {
+    server.listen(requestedPort, host, () => {
       server.off('error', reject);
       resolve();
     });
   });
 
-  console.log(`AI Studio++ dev server listening on http://${host}:${port}`);
+  const boundAddress = server.address();
+  if (boundAddress && typeof boundAddress === 'object') {
+    config.port = boundAddress.port;
+  }
 
-  const handleShutdown = () => {
-    for (const controller of activeStreams.values()) {
-      controller.abort();
-    }
-    activeStreams.clear();
-    mcpManager.shutdownAll();
-    server.close(() => process.exit(0));
+  return {
+    server,
+    host,
+    config,
+    previewSessionToken,
+    close: () => new Promise<void>((resolve, reject) => {
+      for (const controller of activeStreams.values()) {
+        controller.abort();
+      }
+      activeStreams.clear();
+      mcpManager.shutdownAll();
+      server.close((err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    }),
   };
-  process.once('SIGINT', handleShutdown);
-  process.once('SIGTERM', handleShutdown);
 }
 
 async function handleRequest(
@@ -2649,13 +2678,21 @@ async function handleRequest(
   const pathname = parsedUrl.pathname;
 
   if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-    const html = renderDashboardHtml(previewSessionToken);
+    const html = renderDashboardHtml(previewSessionToken, config.port);
     res.writeHead(200, {
       'Content-Type': 'text/html; charset=utf-8',
       'Content-Length': Buffer.byteLength(html),
       'Cache-Control': 'no-store',
     });
     res.end(html);
+    return;
+  }
+
+  if ((req.method === 'GET' || req.method === 'HEAD') && pathname === '/favicon.ico') {
+    res.writeHead(204, {
+      'Cache-Control': 'public, max-age=86400',
+    });
+    res.end();
     return;
   }
 
@@ -2710,7 +2747,19 @@ async function handleRequest(
   sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` }, PREVIEW_JSON_HEADERS);
 }
 
-void startPreviewServer().catch((error) => {
-  console.error('[AI Studio++ Dev Server] Failed to start:', error);
-  process.exit(1);
-});
+if (isMainModuleUrl(import.meta.url, process.argv[1])) {
+  void startPreviewServer()
+    .then((running) => {
+      console.log(`AI Studio++ dev server listening on http://${running.host}:${running.config.port}`);
+
+      const handleShutdown = () => {
+        void running.close().finally(() => process.exit(0));
+      };
+      process.once('SIGINT', handleShutdown);
+      process.once('SIGTERM', handleShutdown);
+    })
+    .catch((error) => {
+      console.error('[AI Studio++ Dev Server] Failed to start:', error);
+      process.exit(1);
+    });
+}
