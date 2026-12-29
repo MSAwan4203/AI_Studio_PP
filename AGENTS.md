@@ -18,7 +18,7 @@ Chrome, Edge, and Firefox on desktop are the only supported product targets. And
 - `docs/archives/deepseek-pp-reliability-compatibility-refactor/analysis/module-inventory.md` and `docs/archives/deepseek-pp-reliability-compatibility-refactor/analysis/risk-assessment.md` — final architecture evidence and risk basis for that run.
 - `docs/compatibility/README.md` and its linked registries — stable prompt, runtime, persistence, browser, integration, and historical-data contracts established by the completed refactor.
 - `docs/archives/deepseek-pp-reliability-compatibility-refactor/plan/task-breakdown.md` and `docs/archives/deepseek-pp-reliability-compatibility-refactor/plan/dependency-graph.md` — archived task ownership, dependencies, and execution lanes.
-- `package.json`, `wxt.config.ts`, and GitHub workflows — executable build, test, manifest, and release contracts.
+- `package.json`, `vitest.config.ts`, `wxt.config.ts`, and GitHub workflows — executable build, test, manifest, and release contracts.
 - `docs/releases/<version>.md` — exact public release/update notes for that version.
 
 When prose and executable behavior disagree, verify the code and tests, then update the stale document in the same task. Do not create a second source of truth to bridge the mismatch.
@@ -72,7 +72,7 @@ Behavior, data, security, schema, routing, permission, persistence, caching, and
 
 Run applicable validation in this order:
 
-1. Targeted tests for changed behavior.
+1. Targeted tests for changed behavior (and `npm test` for full Vitest runs). Vitest defaults to the `jsdom` environment via `vitest.config.ts`; Node-only test suites opt out with a top-of-file `// @vitest-environment node` pragma (for example `tests/local-file-read-auto.test.ts`).
 2. `npm run compile` and applicable static checks.
 3. `npm run prompt:freeze` when prompt, tool, Skill, memory, project, or inline-agent behavior may be affected.
    Update prompt goldens only through `npm run prompt:freeze:update`, after the active Issue explicitly authorizes the byte change and the generated diff has been reviewed.
