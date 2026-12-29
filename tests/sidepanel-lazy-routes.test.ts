@@ -47,6 +47,7 @@ describe('sidepanel lazy route boundaries', () => {
       'AppearanceSubPage',
       'UsageSubPage',
       'DataSubPage',
+      'ProjectFilesSubPage',
       'AboutSubPage',
     ]) {
       expect(source).toContain(`lazy(() => import('../components/settings/${page}'))`);

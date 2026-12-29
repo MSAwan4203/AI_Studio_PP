@@ -1,6 +1,4 @@
-import { transform } from 'sucrase';
 import type { SandboxExecutionResult, SandboxLanguage } from './types';
-import PythonWorker from './python-worker?worker&inline';
 
 const WORKER_OUTPUT_LIMIT = 12_000;
 
@@ -11,7 +9,7 @@ export function canRunWorkerSandbox(language: SandboxLanguage): boolean {
     typeof URL !== 'undefined';
 }
 
-export function runWorkerSandbox(input: {
+export async function runWorkerSandbox(input: {
   language: SandboxLanguage;
   code: string;
   userInput?: string;
@@ -19,16 +17,20 @@ export function runWorkerSandbox(input: {
   pyodideBaseUrl?: string;
 }): Promise<SandboxExecutionResult> {
   if (!canRunWorkerSandbox(input.language)) {
-    return Promise.resolve({
+    return {
       ok: false,
       stdout: '',
       stderr: '',
       durationMs: 0,
       truncated: false,
       error: `${input.language} sandbox is not available in this context`,
-    });
+    };
   }
   if (input.language === 'python') return runPythonWorkerSandbox(input);
+
+  const executableCode = input.language === 'typescript'
+    ? await transpileTypeScript(input.code)
+    : input.code;
 
   return new Promise((resolve) => {
     const startedAt = Date.now();
@@ -72,14 +74,14 @@ export function runWorkerSandbox(input: {
     };
 
     worker.postMessage({
-      code: input.language === 'typescript' ? transpileTypeScript(input.code) : input.code,
+      code: executableCode,
       input: input.userInput ?? '',
       outputLimit: WORKER_OUTPUT_LIMIT,
     });
   });
 }
 
-function runPythonWorkerSandbox(input: {
+async function runPythonWorkerSandbox(input: {
   language: SandboxLanguage;
   code: string;
   userInput?: string;
@@ -87,15 +89,17 @@ function runPythonWorkerSandbox(input: {
   pyodideBaseUrl?: string;
 }): Promise<SandboxExecutionResult> {
   if (!input.pyodideBaseUrl) {
-    return Promise.resolve({
+    return {
       ok: false,
       stdout: '',
       stderr: 'Pyodide runtime assets are unavailable.',
       durationMs: 0,
       truncated: false,
       error: 'sandbox_pyodide_assets_unavailable',
-    });
+    };
   }
+
+  const { default: PythonWorker } = await import('./python-worker?worker&inline');
 
   return new Promise((resolve) => {
     const startedAt = Date.now();
@@ -181,7 +185,8 @@ function limitText(text: string, limit: number): { text: string; truncated: bool
   return { text: `${text.slice(0, limit)}\n...[truncated]`, truncated: true };
 }
 
-function transpileTypeScript(code: string): string {
+async function transpileTypeScript(code: string): Promise<string> {
+  const { transform } = await import('sucrase');
   return transform(code, {
     transforms: ['typescript'],
     disableESTransforms: true,

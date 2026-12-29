@@ -180,6 +180,36 @@ export function createTranslatorIn(resources: LocaleResourceSet, localeInput: un
   };
 }
 
+export function createSingleLocaleTranslator(
+  locale: SupportedLocale,
+  resource: LocaleResourceTree,
+  fallback = false,
+): {
+  locale: SupportedLocale;
+  fallback: boolean;
+  t: (key: string, params?: MessageParams) => string;
+  ta: (key: string) => readonly string[];
+} {
+  return {
+    locale,
+    fallback,
+    t: (key, params) => {
+      const value = readResourcePath(resource, key);
+      if (typeof value !== 'string') {
+        throw new Error(`Locale key "${key}" is not a string message`);
+      }
+      return formatMessage(value, params);
+    },
+    ta: (key) => {
+      const value = readResourcePath(resource, key);
+      if (!Array.isArray(value) || !value.every((item) => typeof item === 'string')) {
+        throw new Error(`Locale key "${key}" is not a string array message`);
+      }
+      return value;
+    },
+  };
+}
+
 export function resolveMessageIn(
   resources: LocaleResourceSet,
   localeInput: unknown,
