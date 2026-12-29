@@ -6,6 +6,16 @@ import {
   type ProjectConversation,
 } from './types';
 import type { VersionedValueCodec } from '../persistence/versioned-repository';
+import {
+  arrayValue,
+  assertUniqueIds,
+  finiteNumber,
+  optionalString,
+  recordValue,
+  requiredString,
+  stringArray,
+  stringValue,
+} from '../persistence/codec-primitives';
 
 const PROJECT_CONTEXT_LEGACY_SCHEMA_VERSION = 1;
 const PROJECT_SOURCE_KINDS = new Set(['manual', 'local_folder', 'github', 'web_page']);
@@ -227,52 +237,4 @@ function decodeProjectContextV1File(value: unknown, path: string) {
     sourceKind,
     createdAt: finiteNumber(object.createdAt, `${path}.createdAt`),
   };
-}
-
-function recordValue(value: unknown, path: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${path} must be an object`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function arrayValue(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) throw new Error(`${path} must be an array`);
-  return value;
-}
-
-function requiredString(value: unknown, path: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${path} must be a non-empty string`);
-  }
-  return value;
-}
-
-function stringValue(value: unknown, path: string): string {
-  if (typeof value !== 'string') throw new Error(`${path} must be a string`);
-  return value;
-}
-
-function optionalString(value: unknown, path: string): string {
-  if (value === undefined) return '';
-  return stringValue(value, path);
-}
-
-function finiteNumber(value: unknown, path: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(`${path} must be a finite number`);
-  }
-  return value;
-}
-
-function stringArray(value: unknown, path: string): string[] {
-  return arrayValue(value, path).map((item, index) => stringValue(item, `${path}[${index}]`));
-}
-
-function assertUniqueIds(ids: readonly string[], path: string, label: string): void {
-  const seen = new Set<string>();
-  for (const id of ids) {
-    if (seen.has(id)) throw new Error(`${path} contains duplicate ${label}: ${id}`);
-    seen.add(id);
-  }
 }
