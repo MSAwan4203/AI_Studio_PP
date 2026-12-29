@@ -32,9 +32,10 @@ export function decodeRecordDiagnosticLogsPayload(value: unknown): RecordDiagnos
     if (typeof record.context !== 'string' || !VALID_CONTEXTS.has(record.context)) continue;
 
     entries.push({
-      ts: typeof record.ts === 'number' && Number.isFinite(record.ts) && record.ts > 0
-        ? Math.floor(record.ts)
-        : undefined,
+      ts:
+        typeof record.ts === 'number' && Number.isFinite(record.ts) && record.ts > 0
+          ? Math.floor(record.ts)
+          : undefined,
       level: record.level as DiagnosticLogLevel,
       context: record.context as DiagnosticLogContext,
       source: record.source,

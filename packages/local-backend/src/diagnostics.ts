@@ -39,8 +39,7 @@ export function createLocalBackendDiagnosticBuffer(
   let entries: LocalBackendDiagnosticEntry[] = [];
   let totalBytes = 0;
 
-  const entrySize = (entry: LocalBackendDiagnosticEntry): number =>
-    JSON.stringify(entry).length;
+  const entrySize = (entry: LocalBackendDiagnosticEntry): number => JSON.stringify(entry).length;
 
   const evict = (): void => {
     while (entries.length > 0 && (entries.length > maxEntries || totalBytes > maxBytes)) {

@@ -111,39 +111,46 @@ describe('cross-context diagnostic logging pipeline', () => {
     const recordHandler = handlers.find((h) => h.type === 'RECORD_DIAGNOSTIC_LOGS')!;
     const exportHandler = handlers.find((h) => h.type === 'EXPORT_DIAGNOSTIC_LOGS')!;
 
-    await expect(recordHandler.handle({
-      type: 'RECORD_DIAGNOSTIC_LOGS',
-      payload: {
-        entries: [
-          {
-            level: 'warn',
-            context: 'content',
-            source: 'aistudio-content',
-            message: 'Prompt input delayed',
+    await expect(
+      recordHandler.handle(
+        {
+          type: 'RECORD_DIAGNOSTIC_LOGS',
+          payload: {
+            entries: [
+              {
+                level: 'warn',
+                context: 'content',
+                source: 'aistudio-content',
+                message: 'Prompt input delayed',
+              },
+              {
+                level: 'error',
+                context: 'sandbox',
+                source: 'sandbox-runner',
+                message: 'Execution timed out',
+              },
+            ],
           },
-          {
-            level: 'error',
-            context: 'sandbox',
-            source: 'sandbox-runner',
-            message: 'Execution timed out',
-          },
-        ],
-      },
-    }, EXTENSION_CONTEXT)).resolves.toEqual({ ok: true });
+        },
+        EXTENSION_CONTEXT,
+      ),
+    ).resolves.toEqual({ ok: true });
 
-    const exported = await exportHandler.handle(
+    const exported = (await exportHandler.handle(
       { type: 'EXPORT_DIAGNOSTIC_LOGS' },
       EXTENSION_CONTEXT,
-    ) as Record<string, unknown>;
+    )) as Record<string, unknown>;
 
     expect(exported.extensionVersion).toBe('1.14.0');
     expect(typeof exported.exportedAt).toBe('string');
-    expect(exported.environment).toEqual(expect.objectContaining({
-      platform: expect.objectContaining({
-        kind: expect.any(String),
-        capabilities: expect.any(Object),
+    expect(exported.environment).toEqual(
+      expect.objectContaining({
+        platform: expect.objectContaining({
+          kind: expect.any(String),
+          capabilities: expect.any(Object),
+        }),
       }),
-    }));
+    );
     const entries = exported.entries as Array<{ context?: string; message: string }>;
     expect(entries.map((entry) => entry.message)).toEqual([
       'Pre-restart sync failure',
@@ -151,19 +158,23 @@ describe('cross-context diagnostic logging pipeline', () => {
       'Execution timed out',
     ]);
     expect(entries.map((entry) => entry.context)).toEqual(['background', 'content', 'sandbox']);
-    expect(exported.localBackend).toEqual(expect.objectContaining({
-      ok: false,
-      reachable: false,
-      authorized: false,
-      entries: [],
-      error: 'ECONNREFUSED',
-    }));
+    expect(exported.localBackend).toEqual(
+      expect.objectContaining({
+        ok: false,
+        reachable: false,
+        authorized: false,
+        entries: [],
+        error: 'ECONNREFUSED',
+      }),
+    );
   });
 
   it('fetchLocalBackendDiagnostics handles 401 unauthorized, offline errors, and strict timeouts without throwing', async () => {
     const originalFetch = globalThis.fetch;
     try {
-      globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ ok: false }), { status: 401 })) as unknown as typeof fetch;
+      globalThis.fetch = vi.fn(
+        async () => new Response(JSON.stringify({ ok: false }), { status: 401 }),
+      ) as unknown as typeof fetch;
       const unauth = await fetchLocalBackendDiagnostics({
         baseUrl: 'http://127.0.0.1:3456',
         pairingToken: 'wrong',
@@ -171,12 +182,14 @@ describe('cross-context diagnostic logging pipeline', () => {
         thinkingLevel: 'medium',
         enableLocalTools: true,
       });
-      expect(unauth).toEqual(expect.objectContaining({
-        ok: false,
-        reachable: true,
-        authorized: false,
-        entries: [],
-      }));
+      expect(unauth).toEqual(
+        expect.objectContaining({
+          ok: false,
+          reachable: true,
+          authorized: false,
+          entries: [],
+        }),
+      );
 
       globalThis.fetch = vi.fn(async () => {
         throw new TypeError('fetch failed');
@@ -188,27 +201,35 @@ describe('cross-context diagnostic logging pipeline', () => {
         thinkingLevel: 'medium',
         enableLocalTools: true,
       });
-      expect(offline).toEqual(expect.objectContaining({
-        ok: false,
-        reachable: false,
-        authorized: false,
-        entries: [],
-      }));
+      expect(offline).toEqual(
+        expect.objectContaining({
+          ok: false,
+          reachable: false,
+          authorized: false,
+          entries: [],
+        }),
+      );
 
-      globalThis.fetch = vi.fn((_url: unknown, init?: RequestInit) => new Promise((_resolve, reject) => {
-        init?.signal?.addEventListener('abort', () => {
-          const err = new Error('The operation was aborted.');
-          err.name = 'AbortError';
-          reject(err);
-        });
-      })) as unknown as typeof fetch;
-      const timedOut = await fetchLocalBackendDiagnostics({
-        baseUrl: 'http://127.0.0.1:3456',
-        pairingToken: 'tok',
-        model: 'gemini-helium',
-        thinkingLevel: 'medium',
-        enableLocalTools: true,
-      }, { timeoutMs: 25 });
+      globalThis.fetch = vi.fn(
+        (_url: unknown, init?: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              const err = new Error('The operation was aborted.');
+              err.name = 'AbortError';
+              reject(err);
+            });
+          }),
+      ) as unknown as typeof fetch;
+      const timedOut = await fetchLocalBackendDiagnostics(
+        {
+          baseUrl: 'http://127.0.0.1:3456',
+          pairingToken: 'tok',
+          model: 'gemini-helium',
+          thinkingLevel: 'medium',
+          enableLocalTools: true,
+        },
+        { timeoutMs: 25 },
+      );
       expect(timedOut.ok).toBe(false);
       expect(timedOut.reachable).toBe(false);
       expect(timedOut.error).toContain('timed out');

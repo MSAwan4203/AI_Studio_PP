@@ -1,11 +1,7 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import {
-  buildHealthPayload,
-  handleAuthenticatedApiRoute,
-  sendJson,
-} from './api-routes';
+import { buildHealthPayload, handleAuthenticatedApiRoute, sendJson } from './api-routes';
 import { loadLocalBackendConfig, type LocalBackendConfig } from './config';
 import {
   createLocalBackendDiagnosticBuffer,
@@ -36,22 +32,24 @@ export async function startLocalBackendServer(
   const activeStreams = new Map<string, AbortController>();
 
   const server = http.createServer((req, res) => {
-    void handleHttpRequest(req, res, config, mcpManager, activeStreams, diagnostics).catch((error) => {
-      diagnostics.record({
-        level: 'error',
-        source: 'http-server',
-        message: `Unhandled request error: ${req.method ?? 'UNKNOWN'} ${req.url ?? '/'}`,
-        details: formatDiagnosticError(error),
-      });
-      if (!res.headersSent) {
-        sendJson(res, 500, {
-          ok: false,
-          error: error instanceof Error ? error.message : 'Internal server error.',
+    void handleHttpRequest(req, res, config, mcpManager, activeStreams, diagnostics).catch(
+      (error) => {
+        diagnostics.record({
+          level: 'error',
+          source: 'http-server',
+          message: `Unhandled request error: ${req.method ?? 'UNKNOWN'} ${req.url ?? '/'}`,
+          details: formatDiagnosticError(error),
         });
-      } else if (!res.writableEnded) {
-        res.end();
-      }
-    });
+        if (!res.headersSent) {
+          sendJson(res, 500, {
+            ok: false,
+            error: error instanceof Error ? error.message : 'Internal server error.',
+          });
+        } else if (!res.writableEnded) {
+          res.end();
+        }
+      },
+    );
   });
 
   await new Promise<void>((resolve, reject) => {
@@ -99,7 +97,10 @@ async function handleHttpRequest(
       message: 'Rejected disallowed CORS origin',
       details: `${req.method ?? 'UNKNOWN'} ${req.url ?? '/'}`,
     });
-    sendJson(res, 403, { ok: false, error: 'Origin is not permitted to access the local backend.' });
+    sendJson(res, 403, {
+      ok: false,
+      error: 'Origin is not permitted to access the local backend.',
+    });
     return;
   }
 
@@ -128,7 +129,8 @@ async function handleHttpRequest(
     });
     sendJson(res, 401, {
       ok: false,
-      error: 'Unauthorized. Copy the pairing token from the local backend terminal into Settings > Local Backend.',
+      error:
+        'Unauthorized. Copy the pairing token from the local backend terminal into Settings > Local Backend.',
     });
     return;
   }
@@ -166,8 +168,12 @@ if (isMainModule) {
       console.log('AI Studio++ Local Backend running');
       console.log(`  URL:            http://${config.host}:${config.port}`);
       console.log(`  Workspace root: ${config.shellRoot}`);
-      console.log(`  Gemini API key: ${config.geminiApiKeyConfigured ? 'loaded from GEMINI_API_KEY' : 'NOT SET (set GEMINI_API_KEY in .env)'}`);
-      console.log(`  Pairing token:  ${config.authToken}${config.authTokenGenerated ? ' (generated for this session)' : ' (from AISTUDIO_BACKEND_TOKEN)'}`);
+      console.log(
+        `  Gemini API key: ${config.geminiApiKeyConfigured ? 'loaded from GEMINI_API_KEY' : 'NOT SET (set GEMINI_API_KEY in .env)'}`,
+      );
+      console.log(
+        `  Pairing token:  ${config.authToken}${config.authTokenGenerated ? ' (generated for this session)' : ' (from AISTUDIO_BACKEND_TOKEN)'}`,
+      );
       console.log('');
 
       const handleShutdown = () => {

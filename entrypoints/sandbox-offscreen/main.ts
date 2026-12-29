@@ -32,10 +32,13 @@ const sandboxLogger = createDiagnosticClientLogger({
 offscreenLogger.installGlobalErrorListeners();
 
 let framePromise: Promise<HTMLIFrameElement> | null = null;
-const pendingRuns = new Map<string, {
-  resolve: (result: SandboxExecutionResult) => void;
-  timeout: ReturnType<typeof setTimeout>;
-}>();
+const pendingRuns = new Map<
+  string,
+  {
+    resolve: (result: SandboxExecutionResult) => void;
+    timeout: ReturnType<typeof setTimeout>;
+  }
+>();
 
 chrome.runtime.onConnect.addListener((port) => {
   if (port.name !== SANDBOX_OFFSCREEN_PORT) return;
@@ -67,7 +70,10 @@ chrome.runtime.onConnect.addListener((port) => {
     runSandboxInFrame(envelope.payload)
       .then((result) => {
         if (!result.ok) {
-          sandboxLogger.warn('Sandbox execution failed', `${result.error ?? 'error'}: ${result.stderr}`);
+          sandboxLogger.warn(
+            'Sandbox execution failed',
+            `${result.error ?? 'error'}: ${result.stderr}`,
+          );
         }
         port.postMessage({
           type: SANDBOX_MESSAGE_TYPES.offscreenResult,
@@ -88,12 +94,16 @@ chrome.runtime.onConnect.addListener((port) => {
 
 window.addEventListener('message', (event) => {
   const frame = document.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
-  if (!frame || !isTrustedSandboxMessageEvent(
-    event.source,
-    frame.contentWindow,
-    event.origin,
-    SANDBOX_OPAQUE_EVENT_ORIGIN,
-  )) return;
+  if (
+    !frame ||
+    !isTrustedSandboxMessageEvent(
+      event.source,
+      frame.contentWindow,
+      event.origin,
+      SANDBOX_OPAQUE_EVENT_ORIGIN,
+    )
+  )
+    return;
 
   const envelope = parseSandboxEnvelope(event.data, SANDBOX_MESSAGE_TYPES.frameResult);
   if (!envelope) {
@@ -130,14 +140,17 @@ async function runSandboxInFrame(payload: unknown): Promise<SandboxExecutionResu
     }, timeoutMs);
 
     pendingRuns.set(requestId, { resolve, timeout });
-    contentWindow.postMessage({
-      type: SANDBOX_MESSAGE_TYPES.frameRun,
-      requestId,
-      payload: {
-        ...request,
-        pyodideBaseUrl: PYODIDE_BASE_URL,
+    contentWindow.postMessage(
+      {
+        type: SANDBOX_MESSAGE_TYPES.frameRun,
+        requestId,
+        payload: {
+          ...request,
+          pyodideBaseUrl: PYODIDE_BASE_URL,
+        },
       },
-    }, SANDBOX_FRAME_TARGET_ORIGIN);
+      SANDBOX_FRAME_TARGET_ORIGIN,
+    );
   });
 }
 
@@ -145,7 +158,9 @@ function ensureSandboxFrame(): Promise<HTMLIFrameElement> {
   if (framePromise) return framePromise;
 
   framePromise = new Promise((resolve, reject) => {
-    const existing = document.querySelector<HTMLIFrameElement>('iframe[data-dpp-sandbox-frame="true"]');
+    const existing = document.querySelector<HTMLIFrameElement>(
+      'iframe[data-dpp-sandbox-frame="true"]',
+    );
     if (existing?.contentWindow) {
       resolve(existing);
       return;
@@ -163,10 +178,14 @@ function ensureSandboxFrame(): Promise<HTMLIFrameElement> {
       framePromise = null;
     }, FRAME_READY_TIMEOUT_MS);
 
-    frame.addEventListener('load', () => {
-      clearTimeout(timeout);
-      resolve(frame);
-    }, { once: true });
+    frame.addEventListener(
+      'load',
+      () => {
+        clearTimeout(timeout);
+        resolve(frame);
+      },
+      { once: true },
+    );
 
     document.body.appendChild(frame);
   });
@@ -181,7 +200,11 @@ function validateRequest(payload: unknown): SandboxRunRequest {
   });
 }
 
-function createFailure(message: string, code = 'sandbox_offscreen_error', durationMs = 0): SandboxExecutionResult {
+function createFailure(
+  message: string,
+  code = 'sandbox_offscreen_error',
+  durationMs = 0,
+): SandboxExecutionResult {
   return {
     ok: false,
     stdout: '',

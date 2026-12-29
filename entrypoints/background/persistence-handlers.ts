@@ -15,10 +15,7 @@ import {
   createProjectRuntimeHandlers,
   type ProjectRuntimeHandlerDependencies,
 } from './project-handlers';
-import {
-  createSkillRuntimeHandlers,
-  type SkillRuntimeHandlerDependencies,
-} from './skill-handlers';
+import { createSkillRuntimeHandlers, type SkillRuntimeHandlerDependencies } from './skill-handlers';
 
 export interface PersistenceRuntimeHandlerDependencies {
   memory: MemoryRuntimeHandlerDependencies;

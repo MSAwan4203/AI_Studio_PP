@@ -4,14 +4,17 @@ let loggerPromise: Promise<DiagnosticClientLogger> | null = null;
 
 function loadLogger(): Promise<DiagnosticClientLogger> {
   if (!loggerPromise) {
-    loggerPromise = import('../../core/diagnostics/client-logger').then(({ createDiagnosticClientLogger }) => {
-      const isFloatingChatSurface = typeof window !== 'undefined'
-        && new URLSearchParams(window.location.search).get('surface') === 'floating-chat';
-      return createDiagnosticClientLogger({
-        context: isFloatingChatSurface ? 'floating-chat' : 'sidepanel',
-        defaultSource: isFloatingChatSurface ? 'floating-chat' : 'sidepanel',
-      });
-    });
+    loggerPromise = import('../../core/diagnostics/client-logger').then(
+      ({ createDiagnosticClientLogger }) => {
+        const isFloatingChatSurface =
+          typeof window !== 'undefined' &&
+          new URLSearchParams(window.location.search).get('surface') === 'floating-chat';
+        return createDiagnosticClientLogger({
+          context: isFloatingChatSurface ? 'floating-chat' : 'sidepanel',
+          defaultSource: isFloatingChatSurface ? 'floating-chat' : 'sidepanel',
+        });
+      },
+    );
   }
   return loggerPromise;
 }

@@ -138,11 +138,12 @@ export function createDiagnosticClientLogger(
       enqueue('warn', source, message, details);
     },
     error(message, errorOrDetails, source = options.defaultSource) {
-      const details = errorOrDetails === undefined
-        ? undefined
-        : typeof errorOrDetails === 'string'
-          ? errorOrDetails
-          : formatDiagnosticError(errorOrDetails);
+      const details =
+        errorOrDetails === undefined
+          ? undefined
+          : typeof errorOrDetails === 'string'
+            ? errorOrDetails
+            : formatDiagnosticError(errorOrDetails);
       enqueue('error', source, message, details);
     },
     flush,
@@ -162,7 +163,12 @@ export function createDiagnosticClientLogger(
       };
       const onRejection = (event: Event) => {
         const rejEvent = event as PromiseRejectionEvent;
-        enqueue('error', options.defaultSource, 'Unhandled promise rejection', formatDiagnosticError(rejEvent.reason));
+        enqueue(
+          'error',
+          options.defaultSource,
+          'Unhandled promise rejection',
+          formatDiagnosticError(rejEvent.reason),
+        );
       };
       const onPageHide = () => {
         void flush();

@@ -17,11 +17,10 @@ const output = resolve(distDir, `aistudio-plus-plus-${version}-sources.zip`);
 
 execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: root, stdio: 'ignore' });
 
-const status = execFileSync(
-  'git',
-  ['status', '--porcelain', '--', '.', ':(exclude,top)dist'],
-  { cwd: root, encoding: 'utf8' },
-).trim();
+const status = execFileSync('git', ['status', '--porcelain', '--', '.', ':(exclude,top)dist'], {
+  cwd: root,
+  encoding: 'utf8',
+}).trim();
 if (status && process.env.CI === 'true') {
   throw new Error('Source package requires a clean git tree in CI');
 }

@@ -27,7 +27,8 @@ export function createChatRuntimeHandlers(
             context: 'background',
             source: 'chat',
             message: 'CHAT_SUBMIT_PROMPT returned failure',
-            details: 'error' in result && typeof result.error === 'string' ? result.error : undefined,
+            details:
+              'error' in result && typeof result.error === 'string' ? result.error : undefined,
           });
         }
         return result;
@@ -42,30 +43,34 @@ export function createChatRuntimeHandlers(
         throw error;
       }
     }),
-    defineDeepSeekPayloadRuntimeCommandHandler('UPLOAD_DEEPSEEK_IMAGE', async (payload, context) => {
-      try {
-        const result = await dependencies.service.uploadImage(payload, context.tabId);
-        if (result && typeof result === 'object' && 'ok' in result && result.ok === false) {
+    defineDeepSeekPayloadRuntimeCommandHandler(
+      'UPLOAD_DEEPSEEK_IMAGE',
+      async (payload, context) => {
+        try {
+          const result = await dependencies.service.uploadImage(payload, context.tabId);
+          if (result && typeof result === 'object' && 'ok' in result && result.ok === false) {
+            diagnosticLogBuffer.record({
+              level: 'warn',
+              context: 'background',
+              source: 'chat',
+              message: 'UPLOAD_DEEPSEEK_IMAGE returned failure',
+              details:
+                'error' in result && typeof result.error === 'string' ? result.error : undefined,
+            });
+          }
+          return result;
+        } catch (error) {
           diagnosticLogBuffer.record({
-            level: 'warn',
+            level: 'error',
             context: 'background',
             source: 'chat',
-            message: 'UPLOAD_DEEPSEEK_IMAGE returned failure',
-            details: 'error' in result && typeof result.error === 'string' ? result.error : undefined,
+            message: 'UPLOAD_DEEPSEEK_IMAGE threw',
+            details: formatDiagnosticError(error),
           });
+          throw error;
         }
-        return result;
-      } catch (error) {
-        diagnosticLogBuffer.record({
-          level: 'error',
-          context: 'background',
-          source: 'chat',
-          message: 'UPLOAD_DEEPSEEK_IMAGE threw',
-          details: formatDiagnosticError(error),
-        });
-        throw error;
-      }
-    }),
+      },
+    ),
     definePayloadlessRuntimeCommandHandler('CHAT_NEW_SESSION', async () => {
       await dependencies.service.resetSession();
       diagnosticLogBuffer.record({
@@ -76,11 +81,11 @@ export function createChatRuntimeHandlers(
       });
       return { ok: true as const };
     }),
-    definePayloadlessRuntimeCommandHandler('GET_OFFICIAL_API_CHAT_CONFIG', () => (
-      dependencies.getOfficialApiChatConfig()
-    )),
-    defineDeepSeekPayloadRuntimeCommandHandler('SAVE_OFFICIAL_API_CHAT_CONFIG', (config) => (
-      dependencies.saveOfficialApiChatConfig(config)
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_OFFICIAL_API_CHAT_CONFIG', () =>
+      dependencies.getOfficialApiChatConfig(),
+    ),
+    defineDeepSeekPayloadRuntimeCommandHandler('SAVE_OFFICIAL_API_CHAT_CONFIG', (config) =>
+      dependencies.saveOfficialApiChatConfig(config),
+    ),
   ]);
 }

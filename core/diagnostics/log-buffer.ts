@@ -27,7 +27,7 @@ export const DIAGNOSTIC_LOG_CONTEXTS = [
   'sandbox',
 ] as const;
 
-export type DiagnosticLogContext = typeof DIAGNOSTIC_LOG_CONTEXTS[number];
+export type DiagnosticLogContext = (typeof DIAGNOSTIC_LOG_CONTEXTS)[number];
 
 export interface DiagnosticLogEntry {
   ts: number;
@@ -83,10 +83,10 @@ const VALID_CONTEXTS = new Set<string>(DIAGNOSTIC_LOG_CONTEXTS);
 
 function isStorageArea(value: unknown): value is DiagnosticLogStorageArea {
   return Boolean(
-    value
-    && typeof value === 'object'
-    && typeof (value as DiagnosticLogStorageArea).get === 'function'
-    && typeof (value as DiagnosticLogStorageArea).set === 'function',
+    value &&
+      typeof value === 'object' &&
+      typeof (value as DiagnosticLogStorageArea).get === 'function' &&
+      typeof (value as DiagnosticLogStorageArea).set === 'function',
   );
 }
 
@@ -107,9 +107,10 @@ function resolveDefaultStorageAreas(): {
 
 function normalizeEntry(input: DiagnosticLogRecordInput): DiagnosticLogEntry {
   const level: DiagnosticLogLevel = VALID_LEVELS.has(input.level) ? input.level : 'info';
-  const ts = typeof input.ts === 'number' && Number.isFinite(input.ts) && input.ts > 0
-    ? Math.floor(input.ts)
-    : Date.now();
+  const ts =
+    typeof input.ts === 'number' && Number.isFinite(input.ts) && input.ts > 0
+      ? Math.floor(input.ts)
+      : Date.now();
   const entry: DiagnosticLogEntry = {
     ts,
     level,
@@ -133,20 +134,24 @@ function parsePersistedEntries(raw: unknown): DiagnosticLogEntry[] {
     if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
     const obj = item as Record<string, unknown>;
     if (typeof obj.source !== 'string' || typeof obj.message !== 'string') continue;
-    const level = typeof obj.level === 'string' && VALID_LEVELS.has(obj.level)
-      ? (obj.level as DiagnosticLogLevel)
-      : 'info';
-    const context = typeof obj.context === 'string' && VALID_CONTEXTS.has(obj.context)
-      ? (obj.context as DiagnosticLogContext)
-      : undefined;
-    parsed.push(normalizeEntry({
-      ts: typeof obj.ts === 'number' ? obj.ts : undefined,
-      level,
-      source: obj.source,
-      message: obj.message,
-      details: typeof obj.details === 'string' ? obj.details : undefined,
-      context,
-    }));
+    const level =
+      typeof obj.level === 'string' && VALID_LEVELS.has(obj.level)
+        ? (obj.level as DiagnosticLogLevel)
+        : 'info';
+    const context =
+      typeof obj.context === 'string' && VALID_CONTEXTS.has(obj.context)
+        ? (obj.context as DiagnosticLogContext)
+        : undefined;
+    parsed.push(
+      normalizeEntry({
+        ts: typeof obj.ts === 'number' ? obj.ts : undefined,
+        level,
+        source: obj.source,
+        message: obj.message,
+        details: typeof obj.details === 'string' ? obj.details : undefined,
+        context,
+      }),
+    );
   }
   return parsed;
 }
@@ -180,13 +185,10 @@ export function createDiagnosticLogBuffer(
     return resolveDefaultStorageAreas();
   };
 
-  const entrySize = (entry: DiagnosticLogEntry): number =>
-    JSON.stringify(entry).length;
+  const entrySize = (entry: DiagnosticLogEntry): number => JSON.stringify(entry).length;
 
   const evict = (): void => {
-    while (entries.length > 0 && (
-      entries.length > maxEntries || totalBytes > maxBytes
-    )) {
+    while (entries.length > 0 && (entries.length > maxEntries || totalBytes > maxBytes)) {
       const removed = entries.shift();
       if (removed) totalBytes -= entrySize(removed);
     }

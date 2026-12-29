@@ -42,8 +42,9 @@ export function createBundledSkillAssetStore(
 
   const getCatalog = (): Promise<BundledSkillAssetCatalog> => {
     if (catalogPromise) return catalogPromise;
-    const promise = readText(BUNDLED_SKILL_CATALOG_PATH)
-      .then((raw) => decodeBundledSkillAssetCatalog(JSON.parse(raw)));
+    const promise = readText(BUNDLED_SKILL_CATALOG_PATH).then((raw) =>
+      decodeBundledSkillAssetCatalog(JSON.parse(raw)),
+    );
     catalogPromise = promise;
     void promise.catch(() => {
       if (catalogPromise === promise) {
@@ -83,9 +84,9 @@ function decodeBundledSkillAssetCatalog(value: unknown): BundledSkillAssetCatalo
   );
   const groupNames = Object.keys(value.groups);
   if (
-    groupNames.length !== 2
-    || !groupNames.includes('officecli')
-    || !groupNames.includes('spec-driven-develop')
+    groupNames.length !== 2 ||
+    !groupNames.includes('officecli') ||
+    !groupNames.includes('spec-driven-develop')
   ) {
     throw new Error('Bundled Skill asset catalog contains unsupported groups');
   }
@@ -117,12 +118,12 @@ function decodeAssetPaths(value: unknown, group: BundledSkillGroup): string[] {
 
 function assertSafeAssetPath(path: string): void {
   if (
-    path.length === 0
-    || path.startsWith('/')
-    || path.endsWith('/')
-    || path.includes('\\')
-    || !/^[A-Za-z0-9._/-]+$/.test(path)
-    || path.split('/').some((segment) => segment === '' || segment === '.' || segment === '..')
+    path.length === 0 ||
+    path.startsWith('/') ||
+    path.endsWith('/') ||
+    path.includes('\\') ||
+    !/^[A-Za-z0-9._/-]+$/.test(path) ||
+    path.split('/').some((segment) => segment === '' || segment === '.' || segment === '..')
   ) {
     throw new Error(`Invalid bundled Skill asset path: ${path}`);
   }

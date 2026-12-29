@@ -1,7 +1,4 @@
-import {
-  diagnosticLogBuffer,
-  type DiagnosticLogBuffer,
-} from '../../core/diagnostics/log-buffer';
+import { diagnosticLogBuffer, type DiagnosticLogBuffer } from '../../core/diagnostics/log-buffer';
 import { formatDiagnosticError, redactDiagnosticText } from '../../core/diagnostics/redact';
 import type { LocalBackendDiagnosticsResponse } from '../../core/local-backend/client';
 import type { DiagnosticExportEnvironment } from '../../core/messaging/background-runtime-contracts';

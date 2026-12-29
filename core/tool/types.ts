@@ -6,7 +6,7 @@ export type ToolPayload = Record<string, unknown>;
 
 export const TOOL_PROVIDER_KINDS = ['local', 'mcp'] as const;
 
-export type ToolProviderKind = typeof TOOL_PROVIDER_KINDS[number];
+export type ToolProviderKind = (typeof TOOL_PROVIDER_KINDS)[number];
 
 export type ToolProviderId = string;
 
@@ -24,17 +24,17 @@ export const TOOL_EXECUTION_TRIGGERS = [
   'sidepanel_chat',
 ] as const;
 
-export type ToolExecutionTrigger = typeof TOOL_EXECUTION_TRIGGERS[number];
+export type ToolExecutionTrigger = (typeof TOOL_EXECUTION_TRIGGERS)[number];
 
 // 'manual' was removed: enabled tools are auto-executable by the model on
 // trusted surfaces; 'disabled' is the only opt-out.
 export const TOOL_EXECUTION_MODES = ['auto', 'disabled'] as const;
 
-export type ToolExecutionMode = typeof TOOL_EXECUTION_MODES[number];
+export type ToolExecutionMode = (typeof TOOL_EXECUTION_MODES)[number];
 
 export const TOOL_RISK_LEVELS = ['low', 'medium', 'high'] as const;
 
-export type ToolRiskLevel = typeof TOOL_RISK_LEVELS[number];
+export type ToolRiskLevel = (typeof TOOL_RISK_LEVELS)[number];
 
 export const TOOL_TRANSPORT_KINDS = [
   'in_process',
@@ -45,7 +45,7 @@ export const TOOL_TRANSPORT_KINDS = [
   'native_messaging',
 ] as const;
 
-export type ToolTransportKind = typeof TOOL_TRANSPORT_KINDS[number];
+export type ToolTransportKind = (typeof TOOL_TRANSPORT_KINDS)[number];
 
 export interface ToolProviderIdentity {
   kind: ToolProviderKind;
@@ -163,9 +163,7 @@ export interface ToolCallHistoryRecord {
 }
 
 export type ToolAuthorizationSurface =
-  | 'deepseek_content'
-  | 'extension_context'
-  | 'background_workflow';
+  'deepseek_content' | 'extension_context' | 'background_workflow';
 
 /**
  * Receiver-owned identity for the runtime that is allowed to execute a tool.
@@ -235,5 +233,4 @@ export interface TrustedToolExecutionContext {
 }
 
 export type RuntimeToolAuthorizationContext =
-  | ToolGrantExecutionContext
-  | TrustedToolExecutionContext;
+  ToolGrantExecutionContext | TrustedToolExecutionContext;

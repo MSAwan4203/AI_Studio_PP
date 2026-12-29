@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { extractToolCalls, stripToolCalls, replaceToolCallsWithSummary } from '../core/interceptor/tool-parser';
+import {
+  extractToolCalls,
+  stripToolCalls,
+  replaceToolCallsWithSummary,
+} from '../core/interceptor/tool-parser';
 import { createArtifactToolDescriptors } from '../core/artifact';
 
 describe('H1 ReDoS regression', () => {
@@ -36,7 +40,10 @@ describe('H1 ReDoS regression', () => {
     expect(performance.now() - t0).toBeLessThan(2000);
   });
   it('parses a well-formed call inside 120K text fast', () => {
-    const input = 'x'.repeat(60_000) + '<artifact_create>{"filename":"a","content":"b"}</artifact_create>' + 'y'.repeat(60_000);
+    const input =
+      'x'.repeat(60_000) +
+      '<artifact_create>{"filename":"a","content":"b"}</artifact_create>' +
+      'y'.repeat(60_000);
     const t0 = performance.now();
     const calls = extractToolCalls(input, { descriptors });
     expect(calls).toHaveLength(1);

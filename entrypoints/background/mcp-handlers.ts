@@ -4,9 +4,7 @@ import {
   definePayloadlessRuntimeCommandHandler,
   type RuntimeCommandHandler,
 } from '../../core/messaging/runtime-command-registry';
-import type {
-  McpServerPermissionResponse,
-} from '../../core/messaging/tool-runtime-contracts';
+import type { McpServerPermissionResponse } from '../../core/messaging/tool-runtime-contracts';
 import type {
   McpServerConfig,
   McpServerCreateInput,
@@ -50,25 +48,31 @@ export function createMcpRuntimeHandlers(
   };
 
   return Object.freeze([
-    definePayloadlessRuntimeCommandHandler('GET_MCP_SERVERS', () => (
-      dependencies.getAllMcpServers()
-    )),
-    definePayloadlessRuntimeCommandHandler('GET_MCP_CAPABILITY_SETTINGS', () => (
-      dependencies.getMcpCapabilitySettings()
-    )),
-    defineToolPayloadRuntimeCommandHandler('UPDATE_MCP_CAPABILITY_SETTINGS', async (payload, context) => {
-      const settings = await dependencies.updateMcpCapabilitySettings(payload);
-      await notifyMcpAndTools(context.tabId);
-      return settings;
-    }),
-    defineToolPayloadRuntimeCommandHandler('SET_MCP_CAPABILITY_SERVER_EXPOSURE', async (payload, context) => {
-      const settings = await dependencies.setMcpCapabilityServerExposure(payload);
-      await notifyMcpAndTools(context.tabId);
-      return settings;
-    }),
-    defineToolPayloadRuntimeCommandHandler('GET_MCP_SERVER', (payload) => (
-      dependencies.getMcpServerById(payload.id)
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_MCP_SERVERS', () =>
+      dependencies.getAllMcpServers(),
+    ),
+    definePayloadlessRuntimeCommandHandler('GET_MCP_CAPABILITY_SETTINGS', () =>
+      dependencies.getMcpCapabilitySettings(),
+    ),
+    defineToolPayloadRuntimeCommandHandler(
+      'UPDATE_MCP_CAPABILITY_SETTINGS',
+      async (payload, context) => {
+        const settings = await dependencies.updateMcpCapabilitySettings(payload);
+        await notifyMcpAndTools(context.tabId);
+        return settings;
+      },
+    ),
+    defineToolPayloadRuntimeCommandHandler(
+      'SET_MCP_CAPABILITY_SERVER_EXPOSURE',
+      async (payload, context) => {
+        const settings = await dependencies.setMcpCapabilityServerExposure(payload);
+        await notifyMcpAndTools(context.tabId);
+        return settings;
+      },
+    ),
+    defineToolPayloadRuntimeCommandHandler('GET_MCP_SERVER', (payload) =>
+      dependencies.getMcpServerById(payload.id),
+    ),
     defineToolPayloadRuntimeCommandHandler('CREATE_MCP_SERVER', async (payload, context) => {
       const server = await dependencies.createMcpServer(payload);
       await notifyMcpAndTools(context.tabId);
@@ -84,9 +88,9 @@ export function createMcpRuntimeHandlers(
       await notifyMcpAndTools(context.tabId);
       return { ok: true as const };
     }),
-    defineToolPayloadRuntimeCommandHandler('GET_MCP_TOOL_CACHE', (payload) => (
-      dependencies.getMcpToolCache(payload.serverId)
-    )),
+    defineToolPayloadRuntimeCommandHandler('GET_MCP_TOOL_CACHE', (payload) =>
+      dependencies.getMcpToolCache(payload.serverId),
+    ),
     defineToolPayloadRuntimeCommandHandler('REFRESH_MCP_SERVER_TOOLS', async (payload, context) => {
       try {
         const cache = await dependencies.refreshMcpServerDiscovery(payload.serverId);
@@ -136,35 +140,38 @@ export function createMcpRuntimeHandlers(
         return permissionFailure(error);
       }
     }),
-    defineToolPayloadRuntimeCommandHandler('TEST_MCP_SERVER_CONNECTION', async (payload, context) => {
-      try {
-        const cache = await dependencies.refreshMcpServerDiscovery(payload.serverId);
-        if (cache.health.status !== 'ready') {
+    defineToolPayloadRuntimeCommandHandler(
+      'TEST_MCP_SERVER_CONNECTION',
+      async (payload, context) => {
+        try {
+          const cache = await dependencies.refreshMcpServerDiscovery(payload.serverId);
+          if (cache.health.status !== 'ready') {
+            diagnosticLogBuffer.record({
+              level: 'warn',
+              context: 'background',
+              source: 'mcp',
+              message: `MCP connection test failed: ${payload.serverId}`,
+              details: cache.health.error ?? cache.health.status,
+            });
+          }
+          await notifyMcpAndTools(context.tabId);
+          return {
+            ok: cache.health.status === 'ready',
+            cache,
+            health: cache.health,
+          };
+        } catch (error) {
           diagnosticLogBuffer.record({
-            level: 'warn',
+            level: 'error',
             context: 'background',
             source: 'mcp',
-            message: `MCP connection test failed: ${payload.serverId}`,
-            details: cache.health.error ?? cache.health.status,
+            message: `MCP connection test threw: ${payload.serverId}`,
+            details: formatDiagnosticError(error),
           });
+          throw error;
         }
-        await notifyMcpAndTools(context.tabId);
-        return {
-          ok: cache.health.status === 'ready',
-          cache,
-          health: cache.health,
-        };
-      } catch (error) {
-        diagnosticLogBuffer.record({
-          level: 'error',
-          context: 'background',
-          source: 'mcp',
-          message: `MCP connection test threw: ${payload.serverId}`,
-          details: formatDiagnosticError(error),
-        });
-        throw error;
-      }
-    }),
+      },
+    ),
   ]);
 }
 
