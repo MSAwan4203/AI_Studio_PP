@@ -1,4 +1,4 @@
-import { createTranslator, DEFAULT_LOCALE, type SupportedLocale } from '../i18n';
+import { createTranslator, DEFAULT_LOCALE, type SupportedLocale } from '../i18n/aistudio';
 import type { ToolCall, ToolDescriptor, ToolResult } from '../types';
 import { extractToolCalls } from '../interceptor/tool-parser';
 import {

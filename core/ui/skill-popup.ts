@@ -1,5 +1,5 @@
 import { findAiStudioPromptInput } from '../aistudio/dom-adapter';
-import { translate } from '../i18n';
+import { translate } from '../i18n/aistudio';
 
 export interface SkillPopupItem {
   name: string;

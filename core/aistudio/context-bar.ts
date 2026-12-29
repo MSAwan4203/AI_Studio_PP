@@ -1,4 +1,4 @@
-import { createTranslator, DEFAULT_LOCALE, type SupportedLocale } from '../i18n';
+import { createTranslator, DEFAULT_LOCALE, type SupportedLocale } from '../i18n/aistudio';
 import type { Skill, SystemPromptPreset, ToolCall, ToolDescriptor, ToolResult } from '../types';
 import type { LocalBackendStatusResponse } from '../local-backend/client';
 import type { AutoLoopState } from './page-auto-loop';

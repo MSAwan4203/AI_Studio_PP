@@ -9,7 +9,7 @@ import {
 } from '../core/aistudio/dom-adapter';
 import { AiStudioContextBar } from '../core/aistudio/context-bar';
 import { AiStudioPageAutoLoop, parseAiStudioToolCalls } from '../core/aistudio/page-auto-loop';
-import { createTranslator, DEFAULT_LOCALE, type SupportedLocale } from '../core/i18n';
+import { createTranslator, DEFAULT_LOCALE, type SupportedLocale } from '../core/i18n/aistudio';
 import { getResolvedLocaleState, watchLocalePreference } from '../core/i18n/store';
 import type { LocalBackendStatusResponse } from '../core/local-backend/client';
 import type {
