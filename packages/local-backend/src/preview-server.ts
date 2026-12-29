@@ -1313,7 +1313,7 @@ npm run build:chrome</pre>
                 </div>
 
                 <label class="check-card" for="gdrive-autosync-toggle">
-                  <input id="gdrive-autosync-toggle" type="checkbox" checked />
+                  <input id="gdrive-autosync-toggle" type="checkbox" />
                   <div>
                     <div style="font-size:12px;font-weight:600;color:var(--text);">Auto-Sync on Workspace Changes</div>
                     <div class="muted">Automatically uploads secret-redacted MCP server configurations to Google Drive whenever you add or remove servers and every 15 minutes while open.</div>
@@ -2203,7 +2203,26 @@ npm run build:chrome</pre>
 
     function isGdriveAutoSyncEnabled() {
       const toggle = document.getElementById('gdrive-autosync-toggle');
-      return toggle ? toggle.checked : true;
+      return toggle ? toggle.checked : false;
+    }
+
+    function syncGdrivePeriodicTimer() {
+      if (gdrivePeriodicTimer) {
+        clearInterval(gdrivePeriodicTimer);
+        gdrivePeriodicTimer = null;
+      }
+      if (!cachedDriveAccessToken || !isGdriveAutoSyncEnabled()) {
+        if (gdriveAutoSyncTimer) {
+          clearTimeout(gdriveAutoSyncTimer);
+          gdriveAutoSyncTimer = null;
+        }
+        return;
+      }
+      gdrivePeriodicTimer = setInterval(() => {
+        if (cachedDriveAccessToken && isGdriveAutoSyncEnabled()) {
+          void uploadWorkspaceSnapshotToDrive(true).catch(() => undefined);
+        }
+      }, 15 * 60 * 1000);
     }
 
     function setGdriveAuthNotice(msg) {
@@ -2429,12 +2448,7 @@ npm run build:chrome</pre>
         gdriveUser = result.user;
         updateGdriveUiState();
         await refreshGdriveBackupMeta();
-        if (gdrivePeriodicTimer) clearInterval(gdrivePeriodicTimer);
-        gdrivePeriodicTimer = setInterval(() => {
-          if (cachedDriveAccessToken && isGdriveAutoSyncEnabled()) {
-            void uploadWorkspaceSnapshotToDrive(true).catch(() => undefined);
-          }
-        }, 15 * 60 * 1000);
+        syncGdrivePeriodicTimer();
         showToast('Connected to Google Drive');
       } catch (err) {
         setGdriveAuthNotice('Sign-in was cancelled or blocked. Allow pop-ups and try again. (' + (err && err.message ? err.message : String(err)) + ')');
@@ -2463,6 +2477,7 @@ npm run build:chrome</pre>
       try {
         localStorage.setItem(GDRIVE_AUTOSYNC_PREF_KEY, e.target.checked ? '1' : '0');
       } catch {}
+      syncGdrivePeriodicTimer();
       updateGdriveUiState();
       showToast(e.target.checked ? 'Google Drive Auto-Sync enabled' : 'Google Drive Auto-Sync paused');
     });
@@ -2545,9 +2560,7 @@ npm run build:chrome</pre>
 
     try {
       const savedPref = localStorage.getItem(GDRIVE_AUTOSYNC_PREF_KEY);
-      if (savedPref === '0') {
-        document.getElementById('gdrive-autosync-toggle').checked = false;
-      }
+      document.getElementById('gdrive-autosync-toggle').checked = savedPref === '1';
     } catch {}
 
     syncMcpTransportFields();

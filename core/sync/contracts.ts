@@ -19,11 +19,18 @@ export const OPTIONAL_SYNC_FILE_KEYS = [
   SYNC_FILE_KEYS.savedItems,
 ] as const;
 
-export type SyncFileKey = typeof SYNC_FILE_KEYS[keyof typeof SYNC_FILE_KEYS];
+export type SyncDatasetKey = keyof typeof SYNC_FILE_KEYS;
+export type SyncFileKey = typeof SYNC_FILE_KEYS[SyncDatasetKey];
+export type SyncSelectedDatasets = Record<SyncDatasetKey, boolean>;
+
+export const SYNC_DATASET_KEYS: readonly SyncDatasetKey[] = Object.freeze(
+  Object.keys(SYNC_FILE_KEYS) as SyncDatasetKey[],
+);
 
 export const SYNC_GENERATION_FILE_KEYS: readonly SyncFileKey[] = Object.freeze(Object.values(SYNC_FILE_KEYS));
 
 export const SYNC_GENERATION_SCHEMA_VERSION = 1 as const;
+export const SYNC_GENERATION_SELECTIVE_SCHEMA_VERSION = 2 as const;
 export const SYNC_GENERATION_KIND = 'deepseek-pp.sync-generation' as const;
 export const SYNC_GENERATION_POINTER_KIND = 'deepseek-pp.sync-generation-pointer' as const;
 export const SYNC_CURRENT_POINTER_KEY = 'sync-current.json' as const;

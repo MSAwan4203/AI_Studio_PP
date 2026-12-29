@@ -112,6 +112,27 @@ describe('browser sync local-state staging', () => {
       'activePresetId must use the released string schema',
     );
   });
+
+  it('stages only datasets listed in includedDatasets and leaves excluded local stores untouched', () => {
+    const before = createPreimage([{ ...memory('keep-me'), id: 5 }]);
+    before.storage.activePreset = { present: true, value: 'local-active-preset' };
+
+    const subsetSnapshot: SyncDataSnapshot = {
+      ...createSnapshot([memory('keep-me')]),
+      includedDatasets: ['memories'],
+    };
+    const plan = stageSyncLocalApply(subsetSnapshot, before);
+    expect(plan.applySteps).toEqual(['memories']);
+    expect(plan.snapshot.memories).toHaveLength(1);
+
+    const presetsOnlySnapshot: SyncDataSnapshot = {
+      ...createSnapshot([]),
+      presets: [],
+      includedDatasets: ['presets'],
+    };
+    const presetPlan = stageSyncLocalApply(presetsOnlySnapshot, before);
+    expect(presetPlan.applySteps).toEqual(['presets', 'activePreset']);
+  });
 });
 
 function createSnapshot(memories: Memory[]): SyncDataSnapshot {

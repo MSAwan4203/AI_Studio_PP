@@ -8,11 +8,17 @@ import {
   AUTO_SYNC_SETTINGS_STORAGE_KEY,
   DEFAULT_AUTO_SYNC_SETTINGS,
   getAutoSyncSettings,
+  getSelectedDatasetKeys,
+  hasAnySelectedDataset,
   isSyncConfigAuthorizedForAutoSync,
   normalizeAutoSyncSettings,
   updateAutoSyncSettings,
   type AutoSyncSettings,
 } from '../../../../core/sync/auto-sync';
+import {
+  SYNC_DATASET_KEYS,
+  type SyncDatasetKey,
+} from '../../../../core/sync/contracts';
 
 /** A config has enough fields to attempt a sync (per-provider required set). */
 function isSyncReady(config: SyncConfig): boolean {
@@ -131,8 +137,64 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
     };
   }, []);
 
+  const providerLabel = state.syncConfig.provider === 'gdrive'
+    ? t('sidepanel.settings.providerGdrive')
+    : state.syncConfig.provider === 'onedrive'
+      ? t('sidepanel.settings.providerOnedrive')
+      : t('sidepanel.settings.providerWebdav');
+
+  const datasetLabel = (key: SyncDatasetKey): string => {
+    switch (key) {
+      case 'memories': return t('sidepanel.settings.syncDatasetMemories');
+      case 'skills': return t('sidepanel.settings.syncDatasetSkills');
+      case 'skillSources': return t('sidepanel.settings.syncDatasetSkillSources');
+      case 'presets': return t('sidepanel.settings.syncDatasetPresets');
+      case 'projectContext': return t('sidepanel.settings.syncDatasetProjectContext');
+      case 'savedItems': return t('sidepanel.settings.syncDatasetSavedItems');
+    }
+  };
+
+  const selectedDatasetKeys = getSelectedDatasetKeys(autoSync.selectedDatasets);
+  const selectedDatasetSummary = selectedDatasetKeys.map(datasetLabel).join(', ');
+  const canEnableAutoSync = hasAnySelectedDataset(autoSync.selectedDatasets);
+
   const handleToggleAutoSync = async (enabled: boolean) => {
+    if (enabled) {
+      if (!canEnableAutoSync) {
+        banner.show('error', t('sidepanel.settings.autoSyncSelectAtLeastOne'));
+        return;
+      }
+      const confirmed = await confirm({
+        title: t('sidepanel.settings.autoSyncConfirmTitle'),
+        message: t('sidepanel.settings.autoSyncConfirmMessage', {
+          datasets: selectedDatasetSummary,
+          provider: providerLabel,
+          minutes: autoSync.intervalMinutes,
+        }),
+        confirmLabel: t('sidepanel.settings.autoSyncConfirmAction'),
+        cancelLabel: t('common.cancel'),
+      });
+      if (!confirmed) return;
+    }
     const updated = await updateAutoSyncSettings({ enabled, lastAutoSyncError: null });
+    setAutoSync(updated);
+  };
+
+  const handleToggleDataset = async (key: SyncDatasetKey, checked: boolean) => {
+    const nextSelected = {
+      ...autoSync.selectedDatasets,
+      [key]: checked,
+    };
+    if (key === 'skills' && !checked) {
+      nextSelected.skillSources = false;
+    }
+    if (key === 'skillSources' && checked) {
+      nextSelected.skills = true;
+    }
+    const updated = await updateAutoSyncSettings({
+      selectedDatasets: nextSelected,
+      lastAutoSyncError: null,
+    });
     setAutoSync(updated);
   };
 
@@ -284,7 +346,7 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
         )}
 
         <div
-          className="rounded-lg p-2.5 space-y-1.5"
+          className="rounded-lg p-2.5 space-y-2.5"
           style={{
             background: 'var(--ds-bg-tertiary)',
             border: '1px solid var(--ds-border)',
@@ -293,32 +355,83 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
           <label className="flex items-start justify-between gap-2 cursor-pointer">
             <div className="space-y-0.5">
               <div className="text-[11px] font-semibold" style={{ color: 'var(--ds-text-primary)' }}>
-                Auto-Sync to {state.syncConfig.provider === 'gdrive' ? 'Google Drive' : state.syncConfig.provider === 'onedrive' ? 'OneDrive' : 'WebDAV'}
+                {t('sidepanel.settings.autoSyncTitle', { provider: providerLabel })}
               </div>
               <div className="text-[10px] leading-snug" style={{ color: 'var(--ds-text-tertiary)' }}>
                 {autoSync.enabled && autoSyncReady
-                  ? `Active — automatically backs up memories, skills, presets & projects when they change and every ${autoSync.intervalMinutes} min.`
+                  ? t('sidepanel.settings.autoSyncStatusActive', {
+                    datasets: selectedDatasetSummary,
+                    provider: providerLabel,
+                    minutes: autoSync.intervalMinutes,
+                  })
                   : autoSync.enabled
-                    ? 'Enabled — authorize Google Drive above to start automatic background backups.'
-                    : 'Paused — use Upload / Download buttons below to sync manually.'}
+                    ? t('sidepanel.settings.autoSyncStatusPendingAuth', {
+                      datasets: selectedDatasetSummary,
+                      provider: providerLabel,
+                    })
+                    : t('sidepanel.settings.autoSyncStatusPaused')}
               </div>
             </div>
             <input
               type="checkbox"
+              data-testid="auto-sync-toggle"
               checked={autoSync.enabled}
               disabled={state.syncBusy}
+              aria-disabled={!autoSync.enabled && !canEnableAutoSync}
               onChange={(e) => void handleToggleAutoSync(e.target.checked)}
               className="mt-0.5"
             />
           </label>
+
+          <div
+            className="pt-2 space-y-1.5"
+            style={{ borderTop: '1px solid var(--ds-border)' }}
+          >
+            <div className="text-[10px] font-medium" style={{ color: 'var(--ds-text-secondary)' }}>
+              {t('sidepanel.settings.autoSyncDatasetsHeading')}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {SYNC_DATASET_KEYS.map((datasetKey) => {
+                const isSkillSourcesBlocked = datasetKey === 'skillSources' && !autoSync.selectedDatasets.skills;
+                return (
+                  <label
+                    key={datasetKey}
+                    className={`flex items-center gap-1.5 text-[11px] cursor-pointer ${isSkillSourcesBlocked ? 'opacity-60' : ''}`}
+                    style={{ color: 'var(--ds-text-primary)' }}
+                  >
+                    <input
+                      type="checkbox"
+                      data-testid={`sync-dataset-${datasetKey}`}
+                      checked={autoSync.selectedDatasets[datasetKey]}
+                      disabled={state.syncBusy}
+                      aria-disabled={isSkillSourcesBlocked}
+                      onChange={(e) => void handleToggleDataset(datasetKey, e.target.checked)}
+                    />
+                    <span>{datasetLabel(datasetKey)}</span>
+                  </label>
+                );
+              })}
+            </div>
+            {!autoSync.selectedDatasets.skills && (
+              <div className="text-[10px] leading-snug" style={{ color: 'var(--ds-text-tertiary)' }}>
+                {t('sidepanel.settings.autoSyncSkillSourcesDependency')}
+              </div>
+            )}
+            {!canEnableAutoSync && (
+              <div className="text-[10px] leading-snug" style={{ color: 'var(--ds-text-tertiary)' }}>
+                {t('sidepanel.settings.autoSyncSelectAtLeastOne')}
+              </div>
+            )}
+          </div>
+
           {autoSync.lastAutoSyncAt && (
             <div className="text-[10px]" style={{ color: 'var(--ds-text-tertiary)' }}>
-              Last auto-sync: {formatTime(autoSync.lastAutoSyncAt)}
+              {t('sidepanel.settings.autoSyncLastRun', { time: formatTime(autoSync.lastAutoSyncAt) })}
             </div>
           )}
           {autoSync.lastAutoSyncError && (
             <div className="text-[10px]" style={{ color: 'var(--ds-danger)' }}>
-              Last auto-sync error: {autoSync.lastAutoSyncError}
+              {t('sidepanel.settings.autoSyncLastError', { error: autoSync.lastAutoSyncError })}
             </div>
           )}
         </div>

@@ -57,8 +57,10 @@ import {
 } from '../core/sync/config';
 import {
   AUTO_SYNC_ALARM_NAME,
+  AUTO_SYNC_SETTINGS_STORAGE_KEY,
   AutoSyncScheduler,
   getAutoSyncSettings,
+  hasAnySelectedDataset,
   shouldRunAutoSync,
   updateAutoSyncSettings,
 } from '../core/sync/auto-sync';
@@ -423,6 +425,10 @@ const syncRuntimeService = createSyncRuntimeService({
   beginLocalApply(stage) {
     return syncLocalRecoveryBarrier.trackApply(stageAndApplySyncSnapshotLocally(stage));
   },
+  async getSelectedDatasets() {
+    const settings = await getAutoSyncSettings();
+    return settings.selectedDatasets;
+  },
 });
 const syncOperationCoordinator = createSyncOperationCoordinator(syncConfigStore, {
   test: syncRuntimeService.test,
@@ -715,7 +721,9 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
       refreshToolDescriptors: () => refreshRuntimeToolDescriptors(currentBackgroundLocale),
       broadcastStateUpdate: async (excludeTabId) => {
         await broadcastStateUpdate(excludeTabId);
-        autoSyncScheduler.schedule('tool_state_change');
+        void scheduleAutoSyncIfEnabled('tool_state_change').catch((error) => (
+          reportBackgroundStartupError('auto_sync_schedule_failed', error)
+        ));
       },
       broadcastToolDescriptorsUpdate,
       broadcastLocalBackendStatusUpdate,
@@ -827,7 +835,7 @@ export default defineBackground(() => {
     return true;
   });
 
-  chrome.storage.onChanged.addListener((changes) => {
+  chrome.storage.onChanged.addListener((changes, areaName) => {
     if (
       'deepseek_pp_chat_enabled' in changes
       || DEEPSEEK_API_KEY_STORAGE_KEY in changes
@@ -838,14 +846,25 @@ export default defineBackground(() => {
       broadcastChatAuthStatus()
         .catch((error) => reportBackgroundStartupError('chat_auth_broadcast_failed', error));
     }
+    if (areaName === 'local' && AUTO_SYNC_SETTINGS_STORAGE_KEY in changes) {
+      ensureAutoSyncAlarm()
+        .catch((error) => reportBackgroundStartupError('auto_sync_alarm_refresh_failed', error));
+    }
   });
 });
 
 function registerAutomationAlarmListener() {
   chrome.alarms.onAlarm.addListener((alarm) => {
     if (alarm.name === AUTO_SYNC_ALARM_NAME) {
-      syncLocalRecoveryBarrier.ensureReady()
-        .then(() => autoSyncScheduler.flush('periodic_alarm'))
+      void getAutoSyncSettings()
+        .then(async (settings) => {
+          if (!settings.enabled || !hasAnySelectedDataset(settings.selectedDatasets)) {
+            await chrome.alarms.clear(AUTO_SYNC_ALARM_NAME);
+            return;
+          }
+          await syncLocalRecoveryBarrier.ensureReady();
+          await autoSyncScheduler.flush('periodic_alarm');
+        })
         .catch(acknowledgeReportedSyncRecoveryFailure);
       return;
     }
@@ -865,9 +884,26 @@ async function ensureAutomationWakeAlarm() {
 
 async function ensureAutoSyncAlarm() {
   const settings = await getAutoSyncSettings();
+  if (!settings.enabled || !hasAnySelectedDataset(settings.selectedDatasets)) {
+    autoSyncScheduler.cancelPending();
+    await chrome.alarms.clear(AUTO_SYNC_ALARM_NAME);
+    return;
+  }
   await chrome.alarms.create(AUTO_SYNC_ALARM_NAME, {
     periodInMinutes: settings.intervalMinutes,
   });
+}
+
+async function scheduleAutoSyncIfEnabled(reason: string): Promise<void> {
+  const settings = await getAutoSyncSettings();
+  if (!settings.enabled || !hasAnySelectedDataset(settings.selectedDatasets)) {
+    return;
+  }
+  const stored = await syncConfigStore.read();
+  if (!stored || !shouldRunAutoSync(stored.config, settings)) {
+    return;
+  }
+  autoSyncScheduler.schedule(reason);
 }
 
 async function runBackgroundAutoSyncUpload(): Promise<void> {
@@ -1153,7 +1189,9 @@ async function notifyCommittedStateUpdate(excludeTabId?: number): Promise<void> 
   } catch (error) {
     reportBackgroundStartupError('committed_state_broadcast_failed', error);
   }
-  autoSyncScheduler.schedule('committed_state_update');
+  void scheduleAutoSyncIfEnabled('committed_state_update').catch((error) => (
+    reportBackgroundStartupError('auto_sync_schedule_failed', error)
+  ));
 }
 
 async function broadcastBackgroundUpdate(config: BackgroundConfig | null) {

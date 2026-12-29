@@ -43,7 +43,7 @@ AI Studio++ uses handled data only to provide its disclosed features:
 - Analyze user-selected images or videos through the local Multimodal Native Host and the user's configured OpenAI/Gemini-compatible endpoints when the user attaches media for multimodal analysis.
 - Run automation tasks created by the user.
 - Export the user's Google AI Studio conversation history, individual messages, saved items, or generated artifacts into local files when the user starts an export or download.
-- Sync memories, custom skills, and presets to a user-configured WebDAV server, Google Drive app data area, or OneDrive app folder when sync is enabled.
+- Sync user-selected datasets — memories, custom skills, skill import sources (`skillSources`), prompt presets, project context (`projectContext`), and saved items (`savedItems`) — to a user-configured WebDAV server, Google Drive app data area, or OneDrive app folder. Background auto-sync is off by default (opt-in) and only uploads datasets the user explicitly selects.
 - Connect to user-configured MCP endpoints or Native Messaging hosts when the user tests or executes those tools, including reading supporting files from a local Skill folder selected by the user when that Skill requires them.
 - Control a selected browser tab through Chrome's debugger API when the user enables Browser Control and the AI calls an enabled `browser_*` tool.
 
@@ -113,7 +113,7 @@ Users can manage extension data from the AI Studio++ side panel. Users can:
 - Create, pause, run, edit, and delete automation tasks.
 - Configure or remove the Gemini API Key used for official API side-panel chat.
 - Turn the normal-page AI Studio++ Chat floating launcher on or off from Appearance settings.
-- Configure or remove WebDAV, Google Drive, or OneDrive sync settings.
+- Configure or remove WebDAV, Google Drive, or OneDrive sync settings, choose which of the six syncable datasets (memories, custom skills, skill import sources, prompt presets, project context, and saved items) to include or exclude, and explicitly opt in to or disable background auto-sync.
 - Clear or change visual settings such as background and pet preferences.
 - Remove the extension or clear browser extension data through Chrome.
 
@@ -195,7 +195,7 @@ AI Studio++ 只会将数据用于已经披露的功能：
 - 用户附加媒体进行多模态分析时，通过本机多模态 Native Host 和用户配置的 OpenAI/Gemini 兼容端点分析用户选择的图片或视频。
 - 运行用户创建的自动化任务。
 - 在用户主动开始导出或下载时，将 Google AI Studio 对话历史、单条消息、保存项或生成产物导出为本地文件。
-- 在用户启用同步时，将记忆、自定义技能和预设同步到用户配置的 WebDAV 服务器、Google Drive 应用数据空间或 OneDrive 应用文件夹。
+- 在用户主动开启同步并选择同步范围后，将用户选中的数据类别——记忆、自定义技能、技能导入来源（`skillSources`）、提示词预设、项目上下文（`projectContext`）和保存项（`savedItems`）——同步到用户配置的 WebDAV 服务器、Google Drive 应用数据空间或 OneDrive 应用文件夹。后台自动同步默认关闭（需用户明确开启），且仅上传用户勾选的数据类别。
 - 在用户测试或执行工具时，连接用户配置的 MCP 端点或 Native Messaging host；当本地 Skill 需要支持文件时，仅从用户选择的 Skill 目录按需读取这些文件。
 - 用户启用浏览器控制且 AI 调用已启用的 `browser_*` 工具时，通过 Chrome debugger API 控制用户选中的浏览器标签页。
 
@@ -265,7 +265,7 @@ AI Studio++ 请求以下 Chrome 权限：
 - 创建、暂停、运行、编辑和删除自动化任务。
 - 配置或移除用于官方 API 侧边栏对话的 Gemini API Key。
 - 在外观设置中启用或停用普通网页 AI Studio++ Chat 悬浮入口。
-- 配置或移除 WebDAV、Google Drive 或 OneDrive 同步设置。
+- 配置或移除 WebDAV、Google Drive 或 OneDrive 同步设置，在六项可同步数据类别（记忆、自定义技能、技能导入来源、提示词预设、项目上下文、保存项）中逐项选择包含或排除，并手动开启或关闭后台自动同步。
 - 清除或修改背景、宠物等视觉设置。
 - 通过 Chrome 卸载扩展或清除浏览器扩展数据。
 

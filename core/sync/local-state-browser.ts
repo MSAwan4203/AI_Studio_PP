@@ -26,6 +26,7 @@ import {
 } from '../skill/registry';
 import type { Memory } from '../types';
 import { decodePersistedMemoryRecord } from '../memory/codec';
+import type { SyncDatasetKey } from './contracts';
 import type { SyncDataSnapshot } from './snapshot';
 import type {
   OpaqueStoragePreimage,
@@ -77,16 +78,31 @@ export function stageSyncLocalApply(
   snapshot: SyncDataSnapshot,
   before: SyncUndoPreimageV1,
 ): SyncLocalApplyPlan {
-  const memories = assignStableMemoryIds(snapshot.memories, before.memoryRecords);
-  const applySteps: SyncApplyStep[] = ['memories', 'skills', 'skillSources', 'presets'];
-  const activePresetId = before.storage.activePreset.present
-    ? decodeActivePresetId(before.storage.activePreset.value, 'activePresetId')
+  const includedSet = snapshot.includedDatasets
+    ? new Set<SyncDatasetKey>(snapshot.includedDatasets)
     : null;
-  const clearActivePreset = activePresetId !== null
-    && !snapshot.presets.some((preset) => preset.id === activePresetId);
-  if (clearActivePreset) applySteps.push('activePreset');
-  if (snapshot.projectContext) applySteps.push('projectContext');
-  if (snapshot.savedItems) applySteps.push('savedItems');
+  const isIncluded = (key: SyncDatasetKey): boolean => (
+    includedSet ? includedSet.has(key) : true
+  );
+
+  const memories = isIncluded('memories')
+    ? assignStableMemoryIds(snapshot.memories, before.memoryRecords)
+    : [];
+  const applySteps: SyncApplyStep[] = [];
+  if (isIncluded('memories')) applySteps.push('memories');
+  if (isIncluded('skills')) applySteps.push('skills');
+  if (isIncluded('skillSources')) applySteps.push('skillSources');
+  if (isIncluded('presets')) {
+    applySteps.push('presets');
+    const activePresetId = before.storage.activePreset.present
+      ? decodeActivePresetId(before.storage.activePreset.value, 'activePresetId')
+      : null;
+    const clearActivePreset = activePresetId !== null
+      && !snapshot.presets.some((preset) => preset.id === activePresetId);
+    if (clearActivePreset) applySteps.push('activePreset');
+  }
+  if (isIncluded('projectContext') && snapshot.projectContext) applySteps.push('projectContext');
+  if (isIncluded('savedItems') && snapshot.savedItems) applySteps.push('savedItems');
 
   return {
     snapshot: { ...snapshot, memories },

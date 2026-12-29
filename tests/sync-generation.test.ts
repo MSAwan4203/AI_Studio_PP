@@ -292,6 +292,48 @@ describe('sync generation reader', () => {
     wrongHash.store.set(hashKey, original.slice(0, -1) + 'x');
     await expect(readCurrentSyncGeneration(wrongHash)).rejects.toThrow('checksum does not match');
   });
+
+  it('uploads and reads selective dataset subsets with schema v2 manifests and SHA-256 verification', async () => {
+    const backend = new MemoryStorageBackend();
+    const snapshot: SyncDataSnapshot = {
+      memories: [],
+      skills: [],
+      skillSources: [],
+      presets: [],
+      projectContext: null,
+      savedItems: null,
+    };
+    const subsetFiles = serializeSyncDataSnapshot(snapshot, ['memories', 'presets']);
+    expect(subsetFiles).toEqual([
+      { key: 'memories.json', content: '[]' },
+      { key: 'presets.json', content: '[]' },
+    ]);
+
+    const manifest = await upload(backend, subsetFiles, 'generation-selective-1');
+    expect(manifest.schemaVersion).toBe(2);
+    expect(manifest.files.map((file) => file.key)).toEqual(['memories.json', 'presets.json']);
+
+    const downloaded = await readCurrentSyncGeneration(backend);
+    expect(Object.fromEntries(downloaded ?? [])).toEqual({
+      'memories.json': '[]',
+      'presets.json': '[]',
+    });
+
+    // Tampering with a subset file still fails SHA-256 verification
+    const memKey = getSyncGenerationFileKey('generation-selective-1', 'memories.json');
+    backend.store.set(memKey, '{}');
+    await expect(readCurrentSyncGeneration(backend)).rejects.toThrow('checksum does not match');
+  });
+
+  it('rejects empty or out-of-order selective generations', async () => {
+    const backend = new MemoryStorageBackend();
+    await expect(upload(backend, [], 'generation-empty'))
+      .rejects.toThrow('must contain at least 1 file');
+    await expect(upload(backend, [
+      { key: 'presets.json', content: '[]' },
+      { key: 'memories.json', content: '[]' },
+    ], 'generation-unordered')).rejects.toThrow('file order is invalid');
+  });
 });
 
 class MemoryStorageBackend implements StorageBackend {

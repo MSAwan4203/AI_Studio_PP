@@ -4,6 +4,7 @@ import {
   SYNC_GENERATION_KIND,
   SYNC_GENERATION_POINTER_KIND,
   SYNC_GENERATION_SCHEMA_VERSION,
+  SYNC_GENERATION_SELECTIVE_SCHEMA_VERSION,
   getSyncGenerationFileKey,
   getSyncGenerationManifestKey,
   isSyncFileKey,
@@ -33,9 +34,13 @@ export interface SyncGenerationFileRecord {
   checksum: SyncChecksum;
 }
 
+export type SyncGenerationManifestSchemaVersion =
+  | typeof SYNC_GENERATION_SCHEMA_VERSION
+  | typeof SYNC_GENERATION_SELECTIVE_SCHEMA_VERSION;
+
 export interface SyncGenerationManifest {
   kind: typeof SYNC_GENERATION_KIND;
-  schemaVersion: typeof SYNC_GENERATION_SCHEMA_VERSION;
+  schemaVersion: SyncGenerationManifestSchemaVersion;
   generationId: string;
   createdAt: number;
   files: SyncGenerationFileRecord[];
@@ -59,16 +64,20 @@ export async function uploadSyncGeneration(
   sourceFiles: readonly SyncGenerationSourceFile[],
   options: SyncGenerationUploadOptions = {},
 ): Promise<SyncGenerationManifest> {
-  validateSourceFiles(sourceFiles);
+  validateSourceFiles(sourceFiles, { requireAll: false });
   const createdAt = options.now?.() ?? Date.now();
   validateTimestamp(createdAt, 'generation createdAt');
   const generationId = options.createGenerationId?.(createdAt) ?? createGenerationId(createdAt);
   validateGenerationId(generationId);
 
   const files = await Promise.all(sourceFiles.map(createFileRecord));
+  const schemaVersion: SyncGenerationManifestSchemaVersion =
+    files.length === SYNC_GENERATION_FILE_KEYS.length
+      ? SYNC_GENERATION_SCHEMA_VERSION
+      : SYNC_GENERATION_SELECTIVE_SCHEMA_VERSION;
   const manifest: SyncGenerationManifest = {
     kind: SYNC_GENERATION_KIND,
-    schemaVersion: SYNC_GENERATION_SCHEMA_VERSION,
+    schemaVersion,
     generationId,
     createdAt,
     files,
@@ -191,22 +200,42 @@ function createGenerationId(createdAt: number): string {
   return `${createdAt.toString(36)}-${suffix}`;
 }
 
-function validateSourceFiles(sourceFiles: readonly SyncGenerationSourceFile[]): void {
-  if (sourceFiles.length !== SYNC_GENERATION_FILE_KEYS.length) {
-    throw new Error(`Sync generation must contain ${SYNC_GENERATION_FILE_KEYS.length} files`);
+function validateSourceFiles(
+  sourceFiles: readonly SyncGenerationSourceFile[],
+  options: { requireAll: boolean },
+): void {
+  if (options.requireAll) {
+    if (sourceFiles.length !== SYNC_GENERATION_FILE_KEYS.length) {
+      throw new Error(`Sync generation must contain ${SYNC_GENERATION_FILE_KEYS.length} files`);
+    }
+  } else if (sourceFiles.length === 0) {
+    throw new Error('Sync generation must contain at least 1 file');
+  } else if (sourceFiles.length > SYNC_GENERATION_FILE_KEYS.length) {
+    throw new Error(`Sync generation cannot contain more than ${SYNC_GENERATION_FILE_KEYS.length} files`);
   }
+
   const keys = new Set<SyncFileKey>();
+  let previousCanonicalIndex = -1;
   sourceFiles.forEach((file, index) => {
     if (!isSyncFileKey(file.key)) throw new Error(`Unsupported sync file key: ${String(file.key)}`);
     if (keys.has(file.key)) throw new Error(`Duplicate sync file key: ${file.key}`);
-    if (file.key !== SYNC_GENERATION_FILE_KEYS[index]) {
+    const canonicalIndex = SYNC_GENERATION_FILE_KEYS.indexOf(file.key);
+    if (options.requireAll) {
+      if (file.key !== SYNC_GENERATION_FILE_KEYS[index]) {
+        throw new Error(`Sync generation file order is invalid at index ${index}`);
+      }
+    } else if (canonicalIndex <= previousCanonicalIndex) {
       throw new Error(`Sync generation file order is invalid at index ${index}`);
     }
     if (typeof file.content !== 'string') throw new Error(`Sync file content must be a string: ${file.key}`);
     keys.add(file.key);
+    previousCanonicalIndex = canonicalIndex;
   });
-  for (const requiredKey of SYNC_GENERATION_FILE_KEYS) {
-    if (!keys.has(requiredKey)) throw new Error(`Sync generation file is missing: ${requiredKey}`);
+
+  if (options.requireAll) {
+    for (const requiredKey of SYNC_GENERATION_FILE_KEYS) {
+      if (!keys.has(requiredKey)) throw new Error(`Sync generation file is missing: ${requiredKey}`);
+    }
   }
 }
 
@@ -234,17 +263,24 @@ function parseManifest(content: string): SyncGenerationManifest {
   if (object.kind !== SYNC_GENERATION_KIND) {
     throw new Error('Sync generation manifest kind is not supported');
   }
-  if (object.schemaVersion !== SYNC_GENERATION_SCHEMA_VERSION) {
+  if (
+    object.schemaVersion !== SYNC_GENERATION_SCHEMA_VERSION
+    && object.schemaVersion !== SYNC_GENERATION_SELECTIVE_SCHEMA_VERSION
+  ) {
     throw new Error('Sync generation manifest schema is not supported');
   }
+  const schemaVersion = object.schemaVersion;
   const generationId = requiredString(object.generationId, 'Sync generation manifest generationId');
   validateGenerationId(generationId);
   if (!Array.isArray(object.files)) throw new Error('Sync generation manifest files must be an array');
   const files = object.files.map((value, index) => parseFileRecord(value, index));
-  validateSourceFiles(files.map((file) => ({ key: file.key, content: '' })));
+  validateSourceFiles(
+    files.map((file) => ({ key: file.key, content: '' })),
+    { requireAll: schemaVersion === SYNC_GENERATION_SCHEMA_VERSION },
+  );
   return {
     kind: SYNC_GENERATION_KIND,
-    schemaVersion: SYNC_GENERATION_SCHEMA_VERSION,
+    schemaVersion,
     generationId,
     createdAt: validateTimestamp(object.createdAt, 'Sync generation manifest createdAt'),
     files,
