@@ -28,11 +28,11 @@ function main() {
     'spec-driven-develop': resolve(root, 'core/skill/spec-driven-develop-official'),
   };
   bundledSkillGroups = {
-    officecli: collectFiles(bundledSkillSourceRoots.officecli).filter((path) =>
-      /^skills\/[^/]+\/SKILL\.md$/.test(path) || path === 'styles/INDEX.md',
+    officecli: collectFiles(bundledSkillSourceRoots.officecli).filter(
+      (path) => /^skills\/[^/]+\/SKILL\.md$/.test(path) || path === 'styles/INDEX.md',
     ),
-    'spec-driven-develop': collectFiles(bundledSkillSourceRoots['spec-driven-develop']).filter((path) =>
-      /\.(?:md|py|sh|js)$/.test(path),
+    'spec-driven-develop': collectFiles(bundledSkillSourceRoots['spec-driven-develop']).filter(
+      (path) => /\.(?:md|py|sh|js)$/.test(path),
     ),
   };
 
@@ -45,7 +45,13 @@ function main() {
   const releaseNotesEntry = `docs/releases/${version}.md`;
   const workspaceReleaseNotesPath = resolve(root, releaseNotesEntry);
   if (existsSync(workspaceReleaseNotesPath)) {
-    failures.push(...validateReleaseNotesContent(readFileSync(workspaceReleaseNotesPath, 'utf8'), version, releaseNotesEntry));
+    failures.push(
+      ...validateReleaseNotesContent(
+        readFileSync(workspaceReleaseNotesPath, 'utf8'),
+        version,
+        releaseNotesEntry,
+      ),
+    );
   } else {
     failures.push(`release notes file is missing: ${releaseNotesEntry}`);
   }
@@ -53,7 +59,13 @@ function main() {
   const whatsNewEntry = 'core/whats-new.ts';
   const workspaceWhatsNewPath = resolve(root, whatsNewEntry);
   if (existsSync(workspaceWhatsNewPath)) {
-    failures.push(...validateWhatsNewVersionSource(readFileSync(workspaceWhatsNewPath, 'utf8'), version, whatsNewEntry));
+    failures.push(
+      ...validateWhatsNewVersionSource(
+        readFileSync(workspaceWhatsNewPath, 'utf8'),
+        version,
+        whatsNewEntry,
+      ),
+    );
   } else {
     failures.push(`whats-new source file is missing: ${whatsNewEntry}`);
   }
@@ -66,7 +78,9 @@ function main() {
     const manifest = readZipJson(zip.path, 'manifest.json');
     if (!manifest) continue;
     if (manifest.version !== version) {
-      failures.push(`${zip.browser} zip manifest version ${manifest.version} does not match ${version}`);
+      failures.push(
+        `${zip.browser} zip manifest version ${manifest.version} does not match ${version}`,
+      );
     }
     if (manifest.name !== '__MSG_extension_name__') {
       failures.push(`${zip.browser} zip manifest name mismatch: ${manifest.name}`);
@@ -75,8 +89,16 @@ function main() {
       failures.push(`${zip.browser} zip default_locale mismatch: ${manifest.default_locale}`);
     }
     assertZipContains(zip.path, 'background.js', `${zip.browser} zip must contain background.js`);
-    assertZipContains(zip.path, '_locales/en/messages.json', `${zip.browser} zip must contain English locale messages`);
-    assertZipContains(zip.path, '_locales/zh_CN/messages.json', `${zip.browser} zip must contain Chinese locale messages`);
+    assertZipContains(
+      zip.path,
+      '_locales/en/messages.json',
+      `${zip.browser} zip must contain English locale messages`,
+    );
+    assertZipContains(
+      zip.path,
+      '_locales/zh_CN/messages.json',
+      `${zip.browser} zip must contain Chinese locale messages`,
+    );
     inspectPyodidePackage(zip.browser, zip.path);
     inspectBundledSkillPackage(zip.browser, zip.path);
   }
@@ -88,7 +110,11 @@ function main() {
     const sourceShellPackage = readZipJson(sourceZip, 'packages/shell-host/package.json');
     assertVersion(sourcePackage?.version, version, 'source zip package.json');
     assertVersion(sourceLock?.version, version, 'source zip package-lock.json');
-    assertVersion(sourceLock?.packages?.['']?.version, version, 'source zip package-lock root package');
+    assertVersion(
+      sourceLock?.packages?.['']?.version,
+      version,
+      'source zip package-lock root package',
+    );
     assertVersion(sourceShellPackage?.version, version, 'source zip Shell Host package');
     assertVersion(
       sourceLock?.packages?.['packages/shell-host']?.version,
@@ -97,33 +123,55 @@ function main() {
     );
     assertZipContains(sourceZip, 'package.json', 'source zip must contain package.json');
     assertZipContains(sourceZip, 'wxt.config.ts', 'source zip must contain wxt.config.ts');
-    assertZipContains(
-      sourceZip,
-      releaseNotesEntry,
-      `source zip must contain ${releaseNotesEntry}`,
-    );
+    assertZipContains(sourceZip, releaseNotesEntry, `source zip must contain ${releaseNotesEntry}`);
     const sourceReleaseNotes = readZipText(sourceZip, releaseNotesEntry);
     if (sourceReleaseNotes !== null) {
-      failures.push(...validateReleaseNotesContent(sourceReleaseNotes, version, `source zip ${releaseNotesEntry}`));
+      failures.push(
+        ...validateReleaseNotesContent(
+          sourceReleaseNotes,
+          version,
+          `source zip ${releaseNotesEntry}`,
+        ),
+      );
     }
     assertZipContains(sourceZip, whatsNewEntry, `source zip must contain ${whatsNewEntry}`);
     const sourceWhatsNew = readZipText(sourceZip, whatsNewEntry);
     if (sourceWhatsNew !== null) {
-      failures.push(...validateWhatsNewVersionSource(sourceWhatsNew, version, `source zip ${whatsNewEntry}`));
+      failures.push(
+        ...validateWhatsNewVersionSource(sourceWhatsNew, version, `source zip ${whatsNewEntry}`),
+      );
     }
-    assertZipContains(sourceZip, pyodidePolicyEntry, `source zip must contain ${pyodidePolicyEntry}`);
-    assertZipContains(sourceZip, bundledSkillPolicyEntry, `source zip must contain ${bundledSkillPolicyEntry}`);
-    assertZipContains(sourceZip, '.github/workflows/release.yml', 'source zip must contain release workflow');
+    assertZipContains(
+      sourceZip,
+      pyodidePolicyEntry,
+      `source zip must contain ${pyodidePolicyEntry}`,
+    );
+    assertZipContains(
+      sourceZip,
+      bundledSkillPolicyEntry,
+      `source zip must contain ${bundledSkillPolicyEntry}`,
+    );
+    assertZipContains(
+      sourceZip,
+      '.github/workflows/release.yml',
+      'source zip must contain release workflow',
+    );
     assertZipDoesNotContain(sourceZip, 'node_modules/', 'source zip must not contain node_modules');
     assertZipDoesNotContain(sourceZip, 'dist/', 'source zip must not contain dist');
-    assertZipDoesNotContain(sourceZip, 'bundled-skills/', 'source zip must not duplicate generated bundled Skill assets');
+    assertZipDoesNotContain(
+      sourceZip,
+      'bundled-skills/',
+      'source zip must not duplicate generated bundled Skill assets',
+    );
     const sourcePyodidePayloads = readZipListing(sourceZip).filter((entry) =>
-      pyodidePolicy.assets.some(({ file }) =>
-        entry === `pyodide/${file}` || entry.endsWith(`/pyodide/${file}`),
+      pyodidePolicy.assets.some(
+        ({ file }) => entry === `pyodide/${file}` || entry.endsWith(`/pyodide/${file}`),
       ),
     );
     if (sourcePyodidePayloads.length > 0) {
-      failures.push(`source zip must not duplicate built Pyodide payloads: ${sourcePyodidePayloads.join(', ')}`);
+      failures.push(
+        `source zip must not duplicate built Pyodide payloads: ${sourcePyodidePayloads.join(', ')}`,
+      );
     }
     console.log(`Pyodide source payload count: ${sourcePyodidePayloads.length}`);
   }
@@ -137,11 +185,18 @@ function main() {
   console.log('Release asset check passed');
 }
 
-export function validateReleaseNotesContent(content, expectedVersion, label = `docs/releases/${expectedVersion}.md`) {
+export function validateReleaseNotesContent(
+  content,
+  expectedVersion,
+  label = `docs/releases/${expectedVersion}.md`,
+) {
   const errors = [];
   const normalized = typeof content === 'string' ? content.replace(/\r\n/g, '\n') : '';
   const expectedHeading = `## AI Studio++ ${expectedVersion}`;
-  const headingPattern = new RegExp(`^## AI Studio\\+\\+ ${escapeRegExp(expectedVersion)}[ \\t]*$`, 'm');
+  const headingPattern = new RegExp(
+    `^## AI Studio\\+\\+ ${escapeRegExp(expectedVersion)}[ \\t]*$`,
+    'm',
+  );
   if (!headingPattern.test(normalized)) {
     errors.push(`${label} must contain heading "${expectedHeading}"`);
   }
@@ -151,7 +206,11 @@ export function validateReleaseNotesContent(content, expectedVersion, label = `d
   return errors;
 }
 
-export function validateWhatsNewVersionSource(source, expectedVersion, label = 'core/whats-new.ts') {
+export function validateWhatsNewVersionSource(
+  source,
+  expectedVersion,
+  label = 'core/whats-new.ts',
+) {
   const errors = [];
   const text = typeof source === 'string' ? source : '';
   const match = text.match(/\bexport\s+const\s+WHATS_NEW_VERSION\s*=\s*['"]([^'"]+)['"]/);
@@ -204,9 +263,7 @@ function readZipJson(zipFile, entry) {
 }
 
 function readZipListing(zipFile) {
-  return execFileSync('unzip', ['-Z1', zipFile], { encoding: 'utf8' })
-    .split('\n')
-    .filter(Boolean);
+  return execFileSync('unzip', ['-Z1', zipFile], { encoding: 'utf8' }).split('\n').filter(Boolean);
 }
 
 function assertZipContains(zipFile, entry, message) {
@@ -238,10 +295,17 @@ function inspectPyodidePackage(browser, zipFile) {
   }
 
   const buildEntries = readdirSync(buildDir, { withFileTypes: true });
-  const buildFiles = buildEntries.filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
-  const unexpectedBuildEntries = buildEntries.filter((entry) => !entry.isFile()).map((entry) => entry.name);
+  const buildFiles = buildEntries
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name)
+    .sort();
+  const unexpectedBuildEntries = buildEntries
+    .filter((entry) => !entry.isFile())
+    .map((entry) => entry.name);
   if (unexpectedBuildEntries.length > 0) {
-    failures.push(`${browser} build Pyodide directory must be flat: ${unexpectedBuildEntries.join(', ')}`);
+    failures.push(
+      `${browser} build Pyodide directory must be flat: ${unexpectedBuildEntries.join(', ')}`,
+    );
   }
 
   const expectedFiles = pyodidePolicy.assets.map(({ file }) => file).sort();
@@ -257,28 +321,36 @@ function inspectPyodidePackage(browser, zipFile) {
     buildRawBytes += contents.byteLength;
     buildInventory.set(asset.file, { bytes: contents.byteLength, hash });
     if (contents.byteLength !== asset.bytes) {
-      failures.push(`${browser} build pyodide/${asset.file} has ${contents.byteLength} bytes; expected ${asset.bytes}`);
+      failures.push(
+        `${browser} build pyodide/${asset.file} has ${contents.byteLength} bytes; expected ${asset.bytes}`,
+      );
     }
     if (hash !== asset.sha256) {
-      failures.push(`${browser} build pyodide/${asset.file} SHA-256 ${hash} does not match ${asset.sha256}`);
+      failures.push(
+        `${browser} build pyodide/${asset.file} SHA-256 ${hash} does not match ${asset.sha256}`,
+      );
     }
   }
 
   if (buildFiles.length !== pyodidePolicy.budgets.assetCount) {
-    failures.push(`${browser} build has ${buildFiles.length} Pyodide assets; budget requires ${pyodidePolicy.budgets.assetCount}`);
+    failures.push(
+      `${browser} build has ${buildFiles.length} Pyodide assets; budget requires ${pyodidePolicy.budgets.assetCount}`,
+    );
   }
   if (buildRawBytes > pyodidePolicy.budgets.maxRawBytes) {
-    failures.push(`${browser} build Pyodide raw bytes ${buildRawBytes} exceed budget ${pyodidePolicy.budgets.maxRawBytes}`);
+    failures.push(
+      `${browser} build Pyodide raw bytes ${buildRawBytes} exceed budget ${pyodidePolicy.budgets.maxRawBytes}`,
+    );
   }
 
-  const zipEntries = readZipListing(zipFile).filter((entry) =>
-    entry.startsWith('pyodide/') && !entry.endsWith('/'),
+  const zipEntries = readZipListing(zipFile).filter(
+    (entry) => entry.startsWith('pyodide/') && !entry.endsWith('/'),
   );
   const expectedZipEntries = pyodidePolicy.assets.map(({ file }) => `pyodide/${file}`).sort();
   assertExactEntries([...zipEntries].sort(), expectedZipEntries, `${browser} zip Pyodide assets`);
 
-  const zipMetrics = readZipMetrics(zipFile).filter(({ name }) =>
-    name.startsWith('pyodide/') && !name.endsWith('/'),
+  const zipMetrics = readZipMetrics(zipFile).filter(
+    ({ name }) => name.startsWith('pyodide/') && !name.endsWith('/'),
   );
   let zipCompressedBytes = 0;
   const zipInventory = new Map();
@@ -286,7 +358,9 @@ function inspectPyodidePackage(browser, zipFile) {
     const entry = `pyodide/${asset.file}`;
     const occurrences = zipMetrics.filter((metric) => metric.name === entry);
     if (occurrences.length !== 1) {
-      failures.push(`${browser} zip must contain ${entry} exactly once; found ${occurrences.length}`);
+      failures.push(
+        `${browser} zip must contain ${entry} exactly once; found ${occurrences.length}`,
+      );
       continue;
     }
     const contents = readZipEntry(zipFile, entry);
@@ -304,28 +378,36 @@ function inspectPyodidePackage(browser, zipFile) {
   }
 
   if (zipEntries.length !== pyodidePolicy.budgets.assetCount) {
-    failures.push(`${browser} zip has ${zipEntries.length} Pyodide assets; budget requires ${pyodidePolicy.budgets.assetCount}`);
+    failures.push(
+      `${browser} zip has ${zipEntries.length} Pyodide assets; budget requires ${pyodidePolicy.budgets.assetCount}`,
+    );
   }
   if (zipCompressedBytes > pyodidePolicy.budgets.maxZipCompressedBytes) {
-    failures.push(`${browser} zip Pyodide compressed bytes ${zipCompressedBytes} exceed budget ${pyodidePolicy.budgets.maxZipCompressedBytes}`);
+    failures.push(
+      `${browser} zip Pyodide compressed bytes ${zipCompressedBytes} exceed budget ${pyodidePolicy.budgets.maxZipCompressedBytes}`,
+    );
   }
 
-  console.log([
-    `[pyodide:${browser}]`,
-    `count=${buildFiles.length}`,
-    `rawBytes=${buildRawBytes}`,
-    `zipCompressedBytes=${zipCompressedBytes}`,
-  ].join(' '));
+  console.log(
+    [
+      `[pyodide:${browser}]`,
+      `count=${buildFiles.length}`,
+      `rawBytes=${buildRawBytes}`,
+      `zipCompressedBytes=${zipCompressedBytes}`,
+    ].join(' '),
+  );
   for (const asset of pyodidePolicy.assets) {
     const built = buildInventory.get(asset.file);
     const zipped = zipInventory.get(asset.file);
     if (!built || !zipped) continue;
-    console.log([
-      `- pyodide/${asset.file}`,
-      `bytes=${built.bytes}`,
-      `zipCompressedBytes=${zipped.compressedBytes}`,
-      `sha256=${built.hash}`,
-    ].join(' '));
+    console.log(
+      [
+        `- pyodide/${asset.file}`,
+        `bytes=${built.bytes}`,
+        `zipCompressedBytes=${zipped.compressedBytes}`,
+        `sha256=${built.hash}`,
+      ].join(' '),
+    );
   }
 }
 
@@ -341,7 +423,11 @@ function inspectBundledSkillPackage(browser, zipFile) {
     .flatMap(([group, paths]) => paths.map((path) => `${group}/${path}`))
     .sort(comparePaths);
   const expectedBuildEntries = ['catalog.json', ...expectedPayloadEntries].sort(comparePaths);
-  assertExactEntries(collectFiles(buildDir), expectedBuildEntries, `${browser} build bundled Skill assets`);
+  assertExactEntries(
+    collectFiles(buildDir),
+    expectedBuildEntries,
+    `${browser} build bundled Skill assets`,
+  );
 
   const buildCatalog = JSON.parse(readFileSync(buildCatalogPath, 'utf8'));
   assertBundledSkillCatalog(buildCatalog, `${browser} build bundled Skill catalog`);
@@ -372,12 +458,18 @@ function inspectBundledSkillPackage(browser, zipFile) {
   }
 
   if (expectedPayloadEntries.length !== bundledSkillPolicy.budget.assetCount) {
-    failures.push(`${browser} bundled Skill count ${expectedPayloadEntries.length} does not match ${bundledSkillPolicy.budget.assetCount}`);
+    failures.push(
+      `${browser} bundled Skill count ${expectedPayloadEntries.length} does not match ${bundledSkillPolicy.budget.assetCount}`,
+    );
   }
   if (rawBytes !== bundledSkillPolicy.budget.assetRawBytes) {
-    failures.push(`${browser} bundled Skill bytes ${rawBytes} do not match ${bundledSkillPolicy.budget.assetRawBytes}`);
+    failures.push(
+      `${browser} bundled Skill bytes ${rawBytes} do not match ${bundledSkillPolicy.budget.assetRawBytes}`,
+    );
   }
-  console.log(`[bundled-skills:${browser}] count=${expectedPayloadEntries.length} rawBytes=${rawBytes}`);
+  console.log(
+    `[bundled-skills:${browser}] count=${expectedPayloadEntries.length} rawBytes=${rawBytes}`,
+  );
 }
 
 function assertBundledSkillCatalog(catalog, label) {
@@ -388,8 +480,9 @@ function assertBundledSkillCatalog(catalog, label) {
   for (const [group, expectedPaths] of Object.entries(bundledSkillGroups)) {
     assertExactEntries(catalog.groups[group] ?? [], expectedPaths, `${label} ${group}`);
   }
-  const unexpectedGroups = Object.keys(catalog.groups)
-    .filter((group) => !(group in bundledSkillGroups));
+  const unexpectedGroups = Object.keys(catalog.groups).filter(
+    (group) => !(group in bundledSkillGroups),
+  );
   if (unexpectedGroups.length > 0) {
     failures.push(`${label} has unexpected groups: ${unexpectedGroups.join(', ')}`);
   }
@@ -427,10 +520,10 @@ function readPyodidePolicy(file) {
 function readBundledSkillPolicy(file) {
   const policy = JSON.parse(readFileSync(file, 'utf8'));
   if (
-    policy?.schemaVersion !== 1
-    || !policy.budget
-    || !Number.isInteger(policy.budget.assetCount)
-    || !Number.isInteger(policy.budget.assetRawBytes)
+    policy?.schemaVersion !== 1 ||
+    !policy.budget ||
+    !Number.isInteger(policy.budget.assetCount) ||
+    !Number.isInteger(policy.budget.assetRawBytes)
   ) {
     throw new Error(`${file}: invalid bundled Skill package policy`);
   }
@@ -477,8 +570,14 @@ function comparePaths(left, right) {
 }
 
 function assertExactEntries(actual, expected, label) {
-  if (actual.length === expected.length && actual.every((entry, index) => entry === expected[index])) return;
-  failures.push(`${label} mismatch: actual=${JSON.stringify(actual)} expected=${JSON.stringify(expected)}`);
+  if (
+    actual.length === expected.length &&
+    actual.every((entry, index) => entry === expected[index])
+  )
+    return;
+  failures.push(
+    `${label} mismatch: actual=${JSON.stringify(actual)} expected=${JSON.stringify(expected)}`,
+  );
 }
 
 function sha256(contents) {

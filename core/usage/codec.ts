@@ -1,9 +1,6 @@
 import { toLocalDayKey } from './stats';
 import { createCodecPrimitives } from '../persistence/codec-primitives';
-import type {
-  UsageRecordSource,
-  UsageTurnRecord,
-} from './types';
+import type { UsageRecordSource, UsageTurnRecord } from './types';
 
 const USAGE_RECORD_SOURCES = new Set<UsageRecordSource>([
   'deepseek-web',
@@ -13,7 +10,10 @@ const USAGE_RECORD_SOURCES = new Set<UsageRecordSource>([
 const METRIC_SOURCES = new Set(['server', 'estimated']);
 
 export class UsageStorageContractError extends Error {
-  constructor(readonly path: string, message: string) {
+  constructor(
+    readonly path: string,
+    message: string,
+  ) {
     super(`${path}: ${message}`);
     this.name = 'UsageStorageContractError';
   }
@@ -23,15 +23,16 @@ export class UsageStorageContractError extends Error {
  * Decodes the released bare-array v1 contract. Missing storage is the only
  * empty-state case; a present envelope/scalar/corrupt row must remain intact.
  */
-export function decodeUsageRecords(
-  raw: unknown,
-  path = 'usageRecords',
-): UsageTurnRecord[] {
+export function decodeUsageRecords(raw: unknown, path = 'usageRecords'): UsageTurnRecord[] {
   if (raw === undefined) return [];
   if (!Array.isArray(raw)) fail(path, 'Expected the released usage record array.');
 
   const records = raw.map((value, index) => decodeUsageRecord(value, `${path}[${index}]`));
-  assertUniqueIds(records.map((record) => record.id), path, 'usage record id');
+  assertUniqueIds(
+    records.map((record) => record.id),
+    path,
+    'usage record id',
+  );
   return records;
 }
 
@@ -49,12 +50,12 @@ function decodeUsageRecord(raw: unknown, path: string): UsageTurnRecord {
     recordedAt,
     // Early v1 readers projected absent fields; explicit invalid values are
     // rejected instead of being silently rewritten as those legacy defaults.
-    day: value.day === undefined
-      ? toLocalDayKey(recordedAt)
-      : calendarDay(value.day, `${path}.day`),
-    source: value.source === undefined
-      ? 'deepseek-web'
-      : enumValue(value.source, USAGE_RECORD_SOURCES, `${path}.source`),
+    day:
+      value.day === undefined ? toLocalDayKey(recordedAt) : calendarDay(value.day, `${path}.day`),
+    source:
+      value.source === undefined
+        ? 'deepseek-web'
+        : enumValue(value.source, USAGE_RECORD_SOURCES, `${path}.source`),
     chatSessionId: optionalNullableString(value.chatSessionId, `${path}.chatSessionId`),
     assistantMessageId: optionalNullableInteger(
       value.assistantMessageId,
@@ -62,19 +63,21 @@ function decodeUsageRecord(raw: unknown, path: string): UsageTurnRecord {
     ),
     modelType: optionalNullableString(value.modelType, `${path}.modelType`),
     totalTokens: nonNegativeInteger(value.totalTokens, `${path}.totalTokens`),
-    tokenSource: value.tokenSource === undefined
-      ? 'estimated'
-      : enumValue(value.tokenSource, METRIC_SOURCES, `${path}.tokenSource`),
+    tokenSource:
+      value.tokenSource === undefined
+        ? 'estimated'
+        : enumValue(value.tokenSource, METRIC_SOURCES, `${path}.tokenSource`),
     tps: value.tps === undefined ? 0 : nonNegativeNumber(value.tps, `${path}.tps`),
-    speedSource: value.speedSource === undefined
-      ? 'estimated'
-      : enumValue(value.speedSource, METRIC_SOURCES, `${path}.speedSource`),
-    elapsedMs: value.elapsedMs === undefined
-      ? 0
-      : nonNegativeNumber(value.elapsedMs, `${path}.elapsedMs`),
-    messageCount: value.messageCount === undefined
-      ? 2
-      : positiveInteger(value.messageCount, `${path}.messageCount`),
+    speedSource:
+      value.speedSource === undefined
+        ? 'estimated'
+        : enumValue(value.speedSource, METRIC_SOURCES, `${path}.speedSource`),
+    elapsedMs:
+      value.elapsedMs === undefined ? 0 : nonNegativeNumber(value.elapsedMs, `${path}.elapsedMs`),
+    messageCount:
+      value.messageCount === undefined
+        ? 2
+        : positiveInteger(value.messageCount, `${path}.messageCount`),
   } as UsageTurnRecord;
 }
 

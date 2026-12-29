@@ -31,7 +31,9 @@ describe('scenarioAdjustment', () => {
 
   it('适用场景部分命中（覆盖率<0.6）→ 不给加成', () => {
     // 查询 2-gram 仅 1/3 命中适用场景文本 → coverage≈0.33 < 0.6 → 返回 0（避免弱粒度误加成）。
-    expect(scenarioAdjustment('适用场景：生成周报、月报、季报', '周报 年报', ['周报', '年报'])).toBe(0);
+    expect(
+      scenarioAdjustment('适用场景：生成周报、月报、季报', '周报 年报', ['周报', '年报']),
+    ).toBe(0);
   });
 
   it('不适用 / 禁用场景命中 → -1000', () => {
@@ -56,11 +58,9 @@ describe('scoreLocalSkill', () => {
   });
 
   it('不适用场景把正分拉成负分（低于阈值）', () => {
-    const score = scoreLocalSkill(
-      index('writer', '通用写作助手。禁用场景：写周报'),
+    const score = scoreLocalSkill(index('writer', '通用写作助手。禁用场景：写周报'), '周报', [
       '周报',
-      ['周报'],
-    );
+    ]);
     // P1-B 修法3：查询整串长度=2 < 3 → 不吃描述整串 +400，仅逐词 +40；不适用场景 -1000 → -960。
     expect(score).toBe(40 - 1000);
   });
@@ -82,20 +82,14 @@ describe('selectImplicitSkill', () => {
   });
 
   it('例3：无相关 Skill → null', () => {
-    const skills = [
-      index('weather', '查询天气与气象预警'),
-      index('news', '新闻摘要与聚合'),
-    ];
+    const skills = [index('weather', '查询天气与气象预警'), index('news', '新闻摘要与聚合')];
     expect(selectImplicitSkill('周报', skills)).toBeNull();
   });
 
   it('例4：双弱候选未过阈值（ACTIVATION_THRESHOLD）→ null', () => {
     // 两个 Skill 仅在描述含「周报」整串；但 queryNorm 长度=2 < 3 不吃 +400，仅逐词 +40 → 各得 40，
     // 未过 ACTIVATION_THRESHOLD(100)，双闸（阈值 + 领先差）拦截，避免「两弱争激活」。
-    const skills = [
-      index('a', '处理周报'),
-      index('b', '整理周报'),
-    ];
+    const skills = [index('a', '处理周报'), index('b', '整理周报')];
     const picked = selectImplicitSkill('周报', skills);
     expect(picked).toBeNull();
   });
@@ -144,11 +138,10 @@ describe('P1-B 修法3（2 字查询不吃描述整串 +400）', () => {
   });
 
   it('3 字及以上查询命中描述整串 → 照常 +400', () => {
-    const score = scoreLocalSkill(
-      index('writer', '生成季度周报汇总'),
-      '季度周报',
-      ['季度', '周报'],
-    );
+    const score = scoreLocalSkill(index('writer', '生成季度周报汇总'), '季度周报', [
+      '季度',
+      '周报',
+    ]);
     // 描述整串「季度周报」命中 +400；逐词 季度+40 周报+40；无场景块 → +400+80=480。
     expect(score).toBe(400 + 40 + 40);
   });
@@ -162,12 +155,16 @@ describe('P1-C 场景块提取负向防御（防「适用场景」被「不适�
 
   it('负向块在前、正向块在后 → 适用场景抓到正向块', () => {
     const desc = '## 不适用场景\n- 写周报\n## 适用场景\n- 生成月报';
-    expect(extractScenarioBlock(desc, '适用场景', '适用场景|适用|使用场景').trim()).toBe('生成月报');
+    expect(extractScenarioBlock(desc, '适用场景', '适用场景|适用|使用场景').trim()).toBe(
+      '生成月报',
+    );
   });
 
   it('正向块在前、负向块在后 → 适用场景抓到正向块', () => {
     const desc = '## 适用场景\n- 生成月报\n## 不适用场景\n- 写周报';
-    expect(extractScenarioBlock(desc, '适用场景', '适用场景|适用|使用场景').trim()).toBe('生成月报');
+    expect(extractScenarioBlock(desc, '适用场景', '适用场景|适用|使用场景').trim()).toBe(
+      '生成月报',
+    );
   });
 
   it('inline「不适用场景：」不污染适用场景提取（均行首）', () => {

@@ -64,9 +64,9 @@ beforeEach(() => {
   vi.stubGlobal('chrome', {
     storage: {
       local: {
-        get: vi.fn(async (key: string) => Object.prototype.hasOwnProperty.call(storage, key)
-          ? { [key]: storage[key] }
-          : {}),
+        get: vi.fn(async (key: string) =>
+          Object.prototype.hasOwnProperty.call(storage, key) ? { [key]: storage[key] } : {},
+        ),
         set: storageSet,
         remove: storageRemove,
       },
@@ -120,11 +120,9 @@ describe('MCP persisted-config contract', () => {
 
   it('normalizes a released manual execution mode to auto at decode without rewriting storage', () => {
     const raw = structuredClone(MCP_STORAGE_V2);
-    raw.servers = raw.servers.map((server, index) => (
-      index === 0
-        ? { ...server, execution: { ...server.execution, mode: 'manual' } }
-        : server
-    )) as typeof raw.servers;
+    raw.servers = raw.servers.map((server, index) =>
+      index === 0 ? { ...server, execution: { ...server.execution, mode: 'manual' } } : server,
+    ) as typeof raw.servers;
 
     const decoded = decodeMcpStorageState(raw);
     const decodedFirst = decoded.servers[0];
@@ -153,7 +151,9 @@ describe('MCP persisted-config contract', () => {
   it('migrates a stale v1 cache before serving its server configuration exactly once', async () => {
     storage[MCP_STORAGE_KEY] = structuredClone(MCP_STORAGE_V1_STALE_CACHE);
 
-    await expect(getAllMcpServers({ includeSecrets: true })).resolves.toEqual(MCP_STORAGE_V2.servers);
+    await expect(getAllMcpServers({ includeSecrets: true })).resolves.toEqual(
+      MCP_STORAGE_V2.servers,
+    );
     expect(storage[MCP_STORAGE_KEY]).toEqual({
       ...MCP_STORAGE_V2,
       toolCaches: [],
@@ -272,17 +272,21 @@ describe('MCP persisted-config contract', () => {
 
   it('rejects a current cache collision when it becomes an active catalog', async () => {
     const state = decodeMcpStorageState(structuredClone(MCP_STORAGE_V2_COLLIDING_CACHE));
-    const registry = new ToolProviderRegistry([{
-      registration: { kind: 'mcp' },
-      async listTools() {
-        return state.toolCaches[0].descriptors;
+    const registry = new ToolProviderRegistry([
+      {
+        registration: { kind: 'mcp' },
+        async listTools() {
+          return state.toolCaches[0].descriptors;
+        },
+        execute: vi.fn(),
       },
-      execute: vi.fn(),
-    }]);
+    ]);
 
-    await expect(registry.listTools({ locale: 'en', includeDisabled: true })).rejects.toMatchObject({
-      code: 'tool_invocation_duplicate',
-    });
+    await expect(registry.listTools({ locale: 'en', includeDisabled: true })).rejects.toMatchObject(
+      {
+        code: 'tool_invocation_duplicate',
+      },
+    );
   });
 
   it('preserves additive top-level fields through codec and store mutations', async () => {
@@ -322,10 +326,12 @@ describe('MCP persisted-config contract', () => {
       displayName: 'Must not be created',
       transport: { kind: 'native_messaging', nativeHost: 'com.example.must_not_run' },
     });
-    await expect(first).rejects.toEqual(expect.objectContaining({
-      name: 'McpStorageContractError',
-      code,
-    }));
+    await expect(first).rejects.toEqual(
+      expect.objectContaining({
+        name: 'McpStorageContractError',
+        code,
+      }),
+    );
     await expect(getAllMcpServers()).rejects.toBeInstanceOf(McpStorageContractError);
 
     expect(JSON.stringify(storage[MCP_STORAGE_KEY])).toBe(originalJson);
@@ -364,10 +370,12 @@ describe('MCP persisted-config contract', () => {
     ]);
 
     const state = decodeMcpStorageState(storage[MCP_STORAGE_KEY]);
-    expect(state.servers.find((server) => server.id === MCP_SERVER_IDS.http)?.displayName)
-      .toBe('Updated HTTP');
-    expect(state.servers.find((server) => server.id === MCP_SERVER_IDS.shell)?.displayName)
-      .toBe('Updated Shell');
+    expect(state.servers.find((server) => server.id === MCP_SERVER_IDS.http)?.displayName).toBe(
+      'Updated HTTP',
+    );
+    expect(state.servers.find((server) => server.id === MCP_SERVER_IDS.shell)?.displayName).toBe(
+      'Updated Shell',
+    );
   });
 
   it('preserves server and secret identities through redacted updates', async () => {

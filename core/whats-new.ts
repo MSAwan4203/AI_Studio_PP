@@ -30,10 +30,10 @@ export async function shouldShowWhatsNew(): Promise<boolean> {
 
 export async function getWhatsNewState(): Promise<WhatsNewState> {
   const version = getExtensionVersion();
-  const data = await chrome.storage.local.get([
+  const data = (await chrome.storage.local.get([
     LAST_SEEN_VERSION_KEY,
     PENDING_UPDATE_VERSION_KEY,
-  ]) as Record<string, unknown>;
+  ])) as Record<string, unknown>;
   const pendingUpdate = data[PENDING_UPDATE_VERSION_KEY] === version;
 
   return {

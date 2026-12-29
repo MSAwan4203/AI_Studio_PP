@@ -1,8 +1,7 @@
 import { withSyncLocalStateLock } from './local-state-lock';
 
 export type RawStorageSlot =
-  | { readonly present: false }
-  | { readonly present: true; readonly value: unknown };
+  { readonly present: false } | { readonly present: true; readonly value: unknown };
 
 export interface StorageSlotPort {
   read(): Promise<RawStorageSlot>;
@@ -32,7 +31,7 @@ export interface VersionedRepositoryOptions<T> {
 export function createChromeStorageSlot(key: string): StorageSlotPort {
   return {
     async read() {
-      const values = await chrome.storage.local.get(key) as Record<string, unknown>;
+      const values = (await chrome.storage.local.get(key)) as Record<string, unknown>;
       if (!Object.hasOwn(values, key) || values[key] === undefined) {
         return { present: false };
       }
@@ -52,9 +51,7 @@ export function createVersionedRepository<T>(
 ): VersionedRepository<T> {
   const readAlreadyLocked = async (): Promise<T> => {
     const raw = await options.storage.read();
-    return raw.present
-      ? options.codec.decode(raw.value, options.label)
-      : options.createDefault();
+    return raw.present ? options.codec.decode(raw.value, options.label) : options.createDefault();
   };
 
   const writeAfterReadAlreadyLocked = async (value: T): Promise<void> => {

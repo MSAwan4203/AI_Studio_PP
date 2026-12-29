@@ -41,46 +41,55 @@ export function createBrowserToolRuntimeHandlers(
   dependencies: BrowserToolRuntimeHandlerDependencies,
 ): readonly RuntimeCommandHandler[] {
   return Object.freeze([
-    definePayloadlessRuntimeCommandHandler('GET_WEB_TOOL_SETTINGS', () => (
-      dependencies.getWebToolSettings()
-    )),
+    definePayloadlessRuntimeCommandHandler('GET_WEB_TOOL_SETTINGS', () =>
+      dependencies.getWebToolSettings(),
+    ),
     defineToolPayloadRuntimeCommandHandler('SET_WEB_TOOL_SETTING', async (payload, context) => {
       await dependencies.setWebToolEnabled(payload.name, payload.enabled);
       await dependencies.broadcastToolDescriptorsUpdate(context.tabId);
       return { ok: true as const };
     }),
-    definePayloadlessRuntimeCommandHandler('GET_BROWSER_CONTROL_SETTINGS', () => (
-      dependencies.getBrowserControlSettings()
-    )),
-    defineToolPayloadRuntimeCommandHandler('SAVE_BROWSER_CONTROL_SETTINGS', async (payload, context) => {
-      const settings = await dependencies.saveBrowserControlSettings(payload ?? {});
-      await dependencies.broadcastToolDescriptorsUpdate(context.tabId);
-      await dependencies.broadcastBrowserControlUpdate(context.tabId);
-      return settings;
-    }),
-    defineToolPayloadRuntimeCommandHandler('SET_BROWSER_CONTROL_ENABLED', async (payload, context) => {
-      const settings = await dependencies.setBrowserControlEnabled(payload.enabled);
-      if (!payload.enabled) await dependencies.detachBrowserControl();
-      await dependencies.broadcastToolDescriptorsUpdate(context.tabId);
-      await dependencies.broadcastBrowserControlUpdate(context.tabId);
-      return settings;
-    }),
-    definePayloadlessRuntimeCommandHandler('GET_BROWSER_CONTROL_STATE', () => (
-      dependencies.getBrowserControlState()
-    )),
-    defineToolPayloadRuntimeCommandHandler('SET_BROWSER_CONTROL_TARGET', async (payload, context) => {
-      const target = await dependencies.setBrowserControlTarget(payload.tabId);
-      await dependencies.broadcastBrowserControlUpdate(context.tabId);
-      return { ok: true as const, target };
-    }),
+    definePayloadlessRuntimeCommandHandler('GET_BROWSER_CONTROL_SETTINGS', () =>
+      dependencies.getBrowserControlSettings(),
+    ),
+    defineToolPayloadRuntimeCommandHandler(
+      'SAVE_BROWSER_CONTROL_SETTINGS',
+      async (payload, context) => {
+        const settings = await dependencies.saveBrowserControlSettings(payload ?? {});
+        await dependencies.broadcastToolDescriptorsUpdate(context.tabId);
+        await dependencies.broadcastBrowserControlUpdate(context.tabId);
+        return settings;
+      },
+    ),
+    defineToolPayloadRuntimeCommandHandler(
+      'SET_BROWSER_CONTROL_ENABLED',
+      async (payload, context) => {
+        const settings = await dependencies.setBrowserControlEnabled(payload.enabled);
+        if (!payload.enabled) await dependencies.detachBrowserControl();
+        await dependencies.broadcastToolDescriptorsUpdate(context.tabId);
+        await dependencies.broadcastBrowserControlUpdate(context.tabId);
+        return settings;
+      },
+    ),
+    definePayloadlessRuntimeCommandHandler('GET_BROWSER_CONTROL_STATE', () =>
+      dependencies.getBrowserControlState(),
+    ),
+    defineToolPayloadRuntimeCommandHandler(
+      'SET_BROWSER_CONTROL_TARGET',
+      async (payload, context) => {
+        const target = await dependencies.setBrowserControlTarget(payload.tabId);
+        await dependencies.broadcastBrowserControlUpdate(context.tabId);
+        return { ok: true as const, target };
+      },
+    ),
     definePayloadlessRuntimeCommandHandler('DETACH_BROWSER_CONTROL', async (context) => {
       await dependencies.detachBrowserControl();
       await dependencies.broadcastBrowserControlUpdate(context.tabId);
       return { ok: true as const };
     }),
-    defineToolPayloadRuntimeCommandHandler('DIAGNOSE_WEB_SEARCH', (payload) => (
-      diagnoseWebSearch(payload?.query ?? 'test', dependencies.fetch)
-    )),
+    defineToolPayloadRuntimeCommandHandler('DIAGNOSE_WEB_SEARCH', (payload) =>
+      diagnoseWebSearch(payload?.query ?? 'test', dependencies.fetch),
+    ),
     defineToolPayloadRuntimeCommandHandler('REQUEST_HOST_PERMISSION', async (payload) => {
       if (payload.origins.length === 0) {
         return { ok: false as const, error: 'no_origins' };
@@ -128,8 +137,10 @@ async function diagnoseWebSearch(
       diagnostics[domain] = {
         status: 0,
         length: 0,
-        error: (error instanceof Error ? error.message : String(error))
-          .slice(0, WEB_SEARCH_DIAGNOSTIC_ERROR_LENGTH),
+        error: (error instanceof Error ? error.message : String(error)).slice(
+          0,
+          WEB_SEARCH_DIAGNOSTIC_ERROR_LENGTH,
+        ),
       };
     }
   }

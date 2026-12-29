@@ -54,7 +54,8 @@ export const sidepanel = {
     },
     autoActivation: {
       title: '自动激活',
-      description: '开启后，AI Studio++ 会根据对话内容自动匹配并激活本地 Skill；关闭则只有你显式调用 /技能名 时才能激活。',
+      description:
+        '开启后，AI Studio++ 会根据对话内容自动匹配并激活本地 Skill；关闭则只有你显式调用 /技能名 时才能激活。',
       firstMessage: '新对话首条消息自动激活',
       firstMessageDescription: '仅在新对话的第一条消息上自动匹配并激活本地 Skill。',
       everyMessage: '当前对话每条消息自动激活',
@@ -117,7 +118,8 @@ export const sidepanel = {
   },
   localSkillImport: {
     title: '从本地导入 Skill',
-    description: '通过 Shell MCP 读取本地 Skill 文件夹。AI Studio++ 会保留文件夹引用，导入时不会执行脚本。',
+    description:
+      '通过 Shell MCP 读取本地 Skill 文件夹。AI Studio++ 会保留文件夹引用，导入时不会执行脚本。',
     pathPlaceholder: '/Users/me/.codex/skills/my-skill',
     pickFolder: '选择',
     pickFailed: '选择文件夹失败',
@@ -135,8 +137,10 @@ export const sidepanel = {
     scriptCount: '脚本 {count}',
     omittedCount: '按需读取 {count}',
     notBundledCount: '未内嵌 {count}',
-    omittedExplanation: '另有 {count} 个支持文件因数量或大小上限未嵌入上下文。文件没有被删除，仍保留在本地 Skill 目录，可通过 Shell MCP 按需读取。',
-    omittedUnavailableExplanation: '另有 {count} 个支持文件未嵌入上下文。文件没有被删除，仍保留在本地 Skill 目录，但当前无法按需读取；请先修复受影响 Skill 的 Shell MCP 读取器再导入。',
+    omittedExplanation:
+      '另有 {count} 个支持文件因数量或大小上限未嵌入上下文。文件没有被删除，仍保留在本地 Skill 目录，可通过 Shell MCP 按需读取。',
+    omittedUnavailableExplanation:
+      '另有 {count} 个支持文件未嵌入上下文。文件没有被删除，仍保留在本地 Skill 目录，但当前无法按需读取；请先修复受影响 Skill 的 Shell MCP 读取器再导入。',
     readerUnavailable: '按需读取器不可用',
     readerTechnicalDetail: '技术详情：{detail}',
     readerActions: {
@@ -161,7 +165,8 @@ export const sidepanel = {
     createProject: '创建项目',
     projectCreated: '已创建项目「{name}」',
     empty: '暂无项目',
-    emptyHelp: '创建项目后，可以把当前 Google AI Studio 对话加入项目，或让下一条新会话自动进入项目。',
+    emptyHelp:
+      '创建项目后，可以把当前 Google AI Studio 对话加入项目，或让下一条新会话自动进入项目。',
     deleteProject: '删除',
     deleteConfirm: '确定删除项目“{name}”吗？',
     conversationCount: '{count} 个对话',
@@ -210,10 +215,13 @@ export const sidepanel = {
     versionBadge: 'v{version}',
     dismiss: '知道了',
     items: {
-      localCompanionSync: '本地伴侣配对后自动同步系统指令、预设与只读 Auto-Loop，无需 Gemini API Key。',
-      strictReadOnlyMcp: '严格只读 MCP 支持 GitHub、Sentry、Cloudflare 与自定义 HTTP/stdio，自动拦截写入与部署工具。',
+      localCompanionSync:
+        '本地伴侣配对后自动同步系统指令、预设与只读 Auto-Loop，无需 Gemini API Key。',
+      strictReadOnlyMcp:
+        '严格只读 MCP 支持 GitHub、Sentry、Cloudflare 与自定义 HTTP/stdio，自动拦截写入与部署工具。',
       memoryAndSkills: '侧边栏管理长期记忆、/ 斜杠命令 Skill，以及需审批的受限本地工作区工具。',
-      floatingChatAndSync: '支持网页悬浮聊天开关、可选浏览器控制及 Google Drive 私有应用目录备份同步。',
+      floatingChatAndSync:
+        '支持网页悬浮聊天开关、可选浏览器控制及 Google Drive 私有应用目录备份同步。',
     },
   },
   memoryPage: {
@@ -236,7 +244,8 @@ export const sidepanel = {
     inactiveMeta: '未启用预设',
     empty: '暂无预设',
     emptyHelp: '创建系统提示词预设后，选中即可在每次新对话的第一条消息前自动注入，无需手动触发。',
-    activeHelp: '启用一个预设后，每次新对话的首条消息会自动注入该提示词。同一时间只能激活一个预设。',
+    activeHelp:
+      '启用一个预设后，每次新对话的首条消息会自动注入该提示词。同一时间只能激活一个预设。',
     deleteConfirm: '确定删除这个预设吗？',
     backendUnavailable: '预设存储不可用，请重新加载扩展后再试。',
     operationFailed: '预设操作失败：{error}',
@@ -314,7 +323,8 @@ export const sidepanel = {
     dataDescription: '云同步与本地记忆的导入、导出和清除。',
     projectFilesDescription: '授权本地项目目录，供对话中 @ 引用文件。',
     projectFilesSection: '受信任目录',
-    projectFilesSectionDescription: '目录只在本机扫描，本地路径不会上传；文件内容仅在发送时按需读取。',
+    projectFilesSectionDescription:
+      '目录只在本机扫描，本地路径不会上传；文件内容仅在发送时按需读取。',
     projectFilesChoose: '选择目录',
     projectFilesChooseAgain: '重新选择',
     projectFilesRemove: '移除授权',
@@ -343,8 +353,10 @@ export const sidepanel = {
     webDavPermissionDenied: '需要访问权限才能连接 WebDAV 服务器',
     operationFailed: '操作失败',
     syncConfigChanged: '同步设置已变化，请确认当前目标后重试',
-    syncRemoteCommittedWarning: '远端操作已经完成，但本地同步记录未能确认。请勿立即重试；已重新载入权威同步配置。',
-    syncCounts: '记忆 {memories} 条，Skill {skills} 个，预设 {presets} 个，项目 {projects} 个，项目对话 {projectConversations} 个，保存项 {savedItems} 条',
+    syncRemoteCommittedWarning:
+      '远端操作已经完成，但本地同步记录未能确认。请勿立即重试；已重新载入权威同步配置。',
+    syncCounts:
+      '记忆 {memories} 条，Skill {skills} 个，预设 {presets} 个，项目 {projects} 个，项目对话 {projectConversations} 个，保存项 {savedItems} 条',
     connectionSuccess: '连接成功',
     connectionFailed: '连接失败',
     uploadConfirm: '确定要用本地记忆、Skill、预设、项目和保存项覆盖云端数据吗？',
@@ -360,7 +372,8 @@ export const sidepanel = {
     neverSynced: '从未同步',
     modelSection: '对话设置',
     modelMode: '网页模型模式',
-    modelModeDescription: '选择 aistudio.google.com 网页对话使用的模式；侧边栏对话仍在对话页选择模型。',
+    modelModeDescription:
+      '选择 aistudio.google.com 网页对话使用的模式；侧边栏对话仍在对话页选择模型。',
     modelDefault: '默认',
     modelExpert: '专家',
     modelVision: '识图',
@@ -374,7 +387,8 @@ export const sidepanel = {
     notConfigured: '未配置',
     apiKeyReplacePlaceholder: '输入新 Key 可替换',
     multimodalApi: '多模态 API',
-    multimodalApiDescription: '为内置多模态 MCP 配置 OpenAI 图片分析、Gemini 视频分析和自定义请求地址。',
+    multimodalApiDescription:
+      '为内置多模态 MCP 配置 OpenAI 图片分析、Gemini 视频分析和自定义请求地址。',
     openaiKeyReplacePlaceholder: '输入新 OpenAI Key 可替换',
     geminiKeyReplacePlaceholder: '输入新 Gemini Key 可替换',
     openaiImageModel: 'OpenAI 图片模型',
@@ -410,7 +424,8 @@ export const sidepanel = {
     floatingChatSection: '全局悬浮球',
     floatingChat: '悬浮聊天球',
     floatingChatDescription: '在所有网页显示可拖动的悬浮球。点击打开聊天窗口，长按拖动位置。',
-    floatingChatPermissionMissing: '尚未获得网页访问权限，悬浮聊天球仍保持关闭。再次开启可重新授权。',
+    floatingChatPermissionMissing:
+      '尚未获得网页访问权限，悬浮聊天球仍保持关闭。再次开启可重新授权。',
     floatingChatContextInvalidated: '扩展上下文已失效，请重新加载扩展后再设置悬浮聊天球。',
     cloudSyncSection: '云同步',
     syncProvider: '同步方式',
@@ -441,7 +456,8 @@ export const sidepanel = {
     memoryTotal: '记忆总数',
     exportMemories: '导出记忆',
     exportLogs: '导出诊断日志',
-    exportLogsHint: '导出最近一次会话内后台工具执行与错误诊断信息，用于排查 shell_exec / MCP / 授权问题。',
+    exportLogsHint:
+      '导出最近一次会话内后台工具执行与错误诊断信息，用于排查 shell_exec / MCP / 授权问题。',
     importMemories: '导入记忆',
     clearAllMemories: '清除所有记忆',
     usage: {
@@ -454,7 +470,8 @@ export const sidepanel = {
       clearSuccess: '使用统计已清除',
       clearFailed: '使用统计清除失败',
       emptyTitle: '暂无使用统计',
-      emptyDescription: '完成下一次 Google AI Studio 网页回复后，这里会开始记录 Token、TPS、活跃日期和模型分布。',
+      emptyDescription:
+        '完成下一次 Google AI Studio 网页回复后，这里会开始记录 Token、TPS、活跃日期和模型分布。',
       totalTokens: 'Tokens 用量',
       serverSamples: '服务端样本 {server}/{total}',
       sessions: '会话数量',
@@ -518,7 +535,8 @@ export const sidepanel = {
   },
   browserControlPage: {
     title: '浏览器控制',
-    description: '让 AI Studio++ 通过浏览器 Debugger 和 Accessibility Tree 控制选中的 Chrome 或 Edge 标签页。',
+    description:
+      '让 AI Studio++ 通过浏览器 Debugger 和 Accessibility Tree 控制选中的 Chrome 或 Edge 标签页。',
     enableTitle: '启用浏览器工具',
     enableDescription: '启用后，新对话会注入 browser_* 工具。模型接收文本快照，不需要截图输入。',
     unsupported: '浏览器控制需要 Chromium debugger 和 tabs API，当前平台不可用。',
@@ -550,7 +568,8 @@ export const sidepanel = {
   },
   mcpPage: {
     title: 'MCP',
-    description: '连接本机或远程 MCP 服务，让 AI Studio++ 可以发现工具、控制自动执行策略并回传结果。',
+    description:
+      '连接本机或远程 MCP 服务，让 AI Studio++ 可以发现工具、控制自动执行策略并回传结果。',
     summary: '{servers} 个服务，{enabled} 个启用，{tools} 个自动工具',
     loading: '正在加载 MCP 配置',
     empty: '暂无 MCP 服务',
@@ -602,7 +621,8 @@ export const sidepanel = {
       transport: '传输',
       serviceUrl: '服务 URL',
       bridgeEndpointUrl: '桥接端点 URL',
-      bridgeEndpointHint: '这里填写 stdio 桥接服务暴露的 HTTP MCP 地址，不是本地 exe 路径；本地 Shell/stdio 能力请优先使用 Shell Native Host 预设。',
+      bridgeEndpointHint:
+        '这里填写 stdio 桥接服务暴露的 HTTP MCP 地址，不是本地 exe 路径；本地 Shell/stdio 能力请优先使用 Shell Native Host 预设。',
       command: '命令',
       args: '参数',
       cwd: '工作目录',
@@ -655,7 +675,8 @@ export const sidepanel = {
       executionPolicy: '自动执行策略',
       injectionSummary: '当前注入 {count} 个工具；禁用或手动策略不会进入 Google AI Studio 提示词。',
       promptExposure: 'Prompt 暴露策略',
-      promptExposureDescription: '控制这个服务的工具 Schema 如何进入新请求；不会改变服务权限或执行策略。',
+      promptExposureDescription:
+        '控制这个服务的工具 Schema 如何进入新请求；不会改变服务权限或执行策略。',
       exposureDirect: '直接：展示全部工具',
       exposureAdaptive: '自适应：展示相关工具',
       exposureOnDemand: '按需：仅能力目录',
@@ -697,8 +718,10 @@ export const sidepanel = {
       publishedIntro: '打开终端，执行以下命令（只需一次）：',
       fallbackIntro: '如果你使用的是已发布扩展而不是本地源码版，执行：',
       detectedExtensionId: '已自动检测 {browser} 扩展 ID。安装需要本机已安装 Node.js/npm。',
-      firefoxFixedId: 'Firefox 使用固定扩展 ID，不需要额外填写 extension id。安装需要本机已安装 Node.js/npm。',
-      installNote: '命令会安装或更新 Shell Native Host；默认跳过 OfficeCLI，如需 OfficeCLI 可去掉 --skip-officecli。',
+      firefoxFixedId:
+        'Firefox 使用固定扩展 ID，不需要额外填写 extension id。安装需要本机已安装 Node.js/npm。',
+      installNote:
+        '命令会安装或更新 Shell Native Host；默认跳过 OfficeCLI，如需 OfficeCLI 可去掉 --skip-officecli。',
       enableAndTest: '安装完成后，打开上方开关启用此服务，再点击「测试」验证连接。',
       restartAndTest: '安装完成后重启浏览器，回到这里点击「测试」验证连接。',
       forbidden: 'Native Host 已安装，但未授权当前扩展 ID。请重新运行下方安装命令后重启浏览器。',
@@ -713,21 +736,26 @@ export const sidepanel = {
       localIntro: '打开终端，在 aistudio-plus-plus 项目根目录执行以下命令：',
       publishedIntro: '打开终端，执行以下命令（只需一次）：',
       fallbackIntro: '如果你使用的是已发布扩展而不是本地源码版，执行：',
-      settingsNote: 'API Key、模型和请求地址请在设置页的「多模态 API」中配置；图片使用 OpenAI，视频使用 Gemini。',
-      enableAndTest: '安装完成后，在设置页配置多模态 API，打开上方开关启用，再点击「测试」验证连接。',
-      forbidden: 'Multimodal Native Host 已安装，但未授权当前扩展 ID。请重新运行下方安装命令后重启浏览器。',
+      settingsNote:
+        'API Key、模型和请求地址请在设置页的「多模态 API」中配置；图片使用 OpenAI，视频使用 Gemini。',
+      enableAndTest:
+        '安装完成后，在设置页配置多模态 API，打开上方开关启用，再点击「测试」验证连接。',
+      forbidden:
+        'Multimodal Native Host 已安装，但未授权当前扩展 ID。请重新运行下方安装命令后重启浏览器。',
       notFound: '未找到 Multimodal Native Host — 请先运行下方安装命令，并确保已安装 Node.js/npm。',
       cannotConnect: '无法连接到 Multimodal Native Host — 请确认已运行安装脚本并重启浏览器。',
       ready: '已连接，发现 {count} 个多模态工具。',
       disabled: '服务已创建但尚未启用。请先安装 Native Host、配置多模态 API，再启用并测试。',
-      installFirst: '请先安装 Multimodal Native Host，在设置页配置多模态 API 后点击「测试」验证连接。',
+      installFirst:
+        '请先安装 Multimodal Native Host，在设置页配置多模态 API 后点击「测试」验证连接。',
     },
   },
   chatPage: {
     authRequired: '请先启动本地 Node.js 后端（`npm run backend`），并在设置 → 本地后端中配对。',
     authHint: 'GEMINI_API_KEY 仅保存在本地服务端的 .env 文件中，不会存入浏览器。',
     title: '本地对话',
-    description: '通过本地 Node 后端与 Gemini 对话，复用记忆、预设、Skill 及本机 Shell / MCP 工具。',
+    description:
+      '通过本地 Node 后端与 Gemini 对话，复用记忆、预设、Skill 及本机 Shell / MCP 工具。',
     apiDescription: '本地 Node.js Gemini 后端，支持模型、思考强度与本机工具调用。',
     webDescription: '本地 Node.js Gemini 后端，可复用记忆、预设、Skill 和本机工具。',
     apiProvider: '本地',
@@ -805,11 +833,13 @@ export const sidepanel = {
     pythonRefresh: '刷新工具',
     pythonRefreshing: '刷新中',
     pythonStatusAvailable: 'python_status 可用',
-    pythonMissingDetail: '当前 Shell Native Host 版本没有返回 python_exec。重装 Shell Native Host 并重启浏览器后再刷新。',
+    pythonMissingDetail:
+      '当前 Shell Native Host 版本没有返回 python_exec。重装 Shell Native Host 并重启浏览器后再刷新。',
     shellExists: 'Shell MCP 已存在，请刷新工具或重装 Native Host。',
     shellCreated: '已创建 Shell MCP。安装或重装 Shell Native Host 后点击刷新工具。',
     pythonFound: '已发现 Python 解释器工具。',
-    pythonMissingAfterRefresh: '未发现 python_exec。请重装 Shell Native Host 后重启浏览器，再刷新工具。',
+    pythonMissingAfterRefresh:
+      '未发现 python_exec。请重装 Shell Native Host 后重启浏览器，再刷新工具。',
     pythonMissingBeforeToggle: '未发现 python_exec。请先刷新工具，必要时重装 Shell Native Host。',
     pythonEnabled: 'Python 解释器已开启。',
     pythonDisabled: 'Python 解释器已关闭。',
@@ -829,7 +859,8 @@ export const sidepanel = {
   },
   automationPage: {
     title: '自动化',
-    description: '把固定任务交给独立 Google AI Studio 会话运行，可手动触发或按 Cron / RRULE 定时执行。',
+    description:
+      '把固定任务交给独立 Google AI Studio 会话运行，可手动触发或按 Cron / RRULE 定时执行。',
     summary: '{total} 个任务，{active} 个启用',
     create: '新建',
     created: '自动化已创建',

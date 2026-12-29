@@ -6,29 +6,31 @@ release packaging, and Chrome Web Store uploads.
 ## Required Checks
 
 Protect `main` and require the `Quality gates` job from `.github/workflows/ci.yml`
-before merge. The job runs `npm run ci:quality`, which chains all 20 sequential checks
+before merge. The job runs `npm run ci:quality`, which chains all 22 sequential checks
 defined in `package.json`:
 
 1. `npm run verify:workflows` — lint GitHub Actions workflows with `actionlint`.
 2. `npm run audit:prod` — production dependency audit (`npm audit --audit-level=high --omit=dev`).
-3. `npm run prompt:freeze` — prompt contract freeze check.
-4. `npm run compile` — TypeScript typecheck (`tsc --noEmit`).
-5. `npm test` — Vitest unit and contract test suite (`vitest run`).
-6. `npm run verify:persistence-burst` — persistence burst budget test (`tests/persistence-burst-budget.test.ts`).
-7. `npm run verify:i18n` — locale message parity and i18n coverage audit.
-8. `npm run verify:automation` — automation contract smoke check.
-9. `npm run smoke:mcp` — MCP smoke check.
-10. `npm run verify:mcp:mock` — live mock MCP verification.
-11. `npm run smoke:shell` — local shell host smoke check.
-12. `npm run smoke:pow` — PoW solver smoke check.
-13. `npm run build:all` — Chrome, Edge, and Firefox extension builds.
-14. `npm run verify:bundled-skills` — bundled Skill package and budget check.
-15. `npm run verify:sidepanel-chunks` — sidepanel initial shell chunk budget check.
-16. `npm run verify:extension-utf8` — UTF-8 encoding verification for built extension assets.
-17. `npm run verify:manifest-policy` — manifest permissions and Web Store documentation alignment check.
-18. `npm run zip:all` — Chrome, Edge, Firefox, and source zip packaging.
-19. `npm run verify:release-assets` — release zip, manifest, Pyodide, bundled Skill, release note heading/branding, and `WHATS_NEW_VERSION` parity validation.
-20. `npm run smoke:pyodide` — offline Pyodide smoke check.
+3. `npm run lint` — Biome lint check (`biome lint .`).
+4. `npm run format:check` — Biome formatting check (`biome format .`).
+5. `npm run prompt:freeze` — prompt contract freeze check.
+6. `npm run compile` — TypeScript typecheck (`tsc --noEmit` and `packages/local-backend` compile).
+7. `npm test` — Vitest unit and contract test suite (`vitest run`).
+8. `npm run verify:persistence-burst` — persistence burst budget test (`tests/persistence-burst-budget.test.ts`).
+9. `npm run verify:i18n` — locale message parity and i18n coverage audit.
+10. `npm run verify:automation` — automation contract smoke check.
+11. `npm run smoke:mcp` — MCP smoke check.
+12. `npm run verify:mcp:mock` — live mock MCP verification.
+13. `npm run smoke:shell` — local shell host smoke check.
+14. `npm run smoke:pow` — PoW solver smoke check.
+15. `npm run build:all` — Chrome, Edge, and Firefox extension builds.
+16. `npm run verify:bundled-skills` — bundled Skill package and budget check.
+17. `npm run verify:sidepanel-chunks` — sidepanel initial shell chunk budget check.
+18. `npm run verify:extension-utf8` — UTF-8 encoding verification for built extension assets.
+19. `npm run verify:manifest-policy` — manifest permissions and Web Store documentation alignment check.
+20. `npm run zip:all` — Chrome, Edge, Firefox, and source zip packaging.
+21. `npm run verify:release-assets` — release zip, manifest, Pyodide, bundled Skill, release note heading/branding, and `WHATS_NEW_VERSION` parity validation.
+22. `npm run smoke:pyodide` — offline Pyodide smoke check.
 
 ## Release Flow
 
