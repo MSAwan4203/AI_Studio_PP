@@ -1,3 +1,10 @@
+import {
+  fetchLocalBackendWorkspaceSnapshot,
+  restoreLocalBackendWorkspaceSnapshot,
+  type LocalBackendWorkspaceRestoreResult,
+  type LocalBackendWorkspaceSnapshotResult,
+} from '../../core/local-backend/client';
+import { getLocalBackendConfig } from '../../core/local-backend/config';
 import { getAllMemoriesAlreadyLocked } from '../../core/memory/store';
 import { decodePresetCollection } from '../../core/preset/codec';
 import { getAllPresetsAlreadyLocked } from '../../core/preset/store';
@@ -33,6 +40,10 @@ import {
 } from '../../core/sync/generation';
 import { authorizeGDrive } from '../../core/sync/gdrive-client';
 import { mergeLocalSkillImportsIntoSyncSnapshot } from '../../core/sync/local-skill-merge';
+import {
+  decodeMcpServersSyncPayload,
+  type RedactedMcpServerConfig,
+} from '../../core/sync/mcp-snapshot';
 import type { SyncDownloadResult } from '../../core/sync/operation-coordinator';
 import { authorizeOneDrive } from '../../core/sync/onedrive-client';
 import type { SyncErrorTranslator } from '../../core/sync/oauth-client';
@@ -48,9 +59,17 @@ import {
 import type { StorageBackend } from '../../core/sync/storage-backend';
 import type { SyncConfig, SyncCounts } from '../../core/types';
 
+export interface LocalBackendSyncBridge {
+  fetchWorkspaceSnapshot(): Promise<LocalBackendWorkspaceSnapshotResult>;
+  restoreWorkspaceSnapshot(
+    mcpServers: readonly RedactedMcpServerConfig[],
+  ): Promise<LocalBackendWorkspaceRestoreResult>;
+}
+
 export interface SyncRuntimeServiceDependencies {
   translate: SyncErrorTranslator;
   beginLocalApply(stage: () => Promise<SyncDataSnapshot>): Promise<SyncDataSnapshot>;
+  localBackendBridge?: LocalBackendSyncBridge;
 }
 
 export interface SyncRuntimeService {
@@ -60,9 +79,42 @@ export interface SyncRuntimeService {
   download(config: SyncConfig): Promise<SyncDownloadResult>;
 }
 
+function createDefaultLocalBackendSyncBridge(): LocalBackendSyncBridge {
+  return {
+    async fetchWorkspaceSnapshot(): Promise<LocalBackendWorkspaceSnapshotResult> {
+      const config = await getLocalBackendConfig().catch(() => null);
+      if (!config || !config.pairingToken) {
+        return {
+          ok: false,
+          reachable: false,
+          deferred: true,
+          reason: 'Local backend is not paired.',
+        };
+      }
+      return fetchLocalBackendWorkspaceSnapshot(config);
+    },
+    async restoreWorkspaceSnapshot(
+      mcpServers: readonly RedactedMcpServerConfig[],
+    ): Promise<LocalBackendWorkspaceRestoreResult> {
+      const config = await getLocalBackendConfig().catch(() => null);
+      if (!config || !config.pairingToken) {
+        return {
+          ok: false,
+          reachable: false,
+          deferred: true,
+          reason: 'Local backend is not paired.',
+        };
+      }
+      return restoreLocalBackendWorkspaceSnapshot(config, mcpServers);
+    },
+  };
+}
+
 export function createSyncRuntimeService(
   dependencies: SyncRuntimeServiceDependencies,
 ): SyncRuntimeService {
+  const localBackendBridge = dependencies.localBackendBridge ?? createDefaultLocalBackendSyncBridge();
+
   const test = async (config: SyncConfig): Promise<void> => {
     await createStorageBackend(config, dependencies.translate).test();
   };
@@ -75,12 +127,23 @@ export function createSyncRuntimeService(
 
   const upload = async (config: SyncConfig): Promise<SyncCounts> => {
     const backend = createStorageBackend(config, dependencies.translate);
-    const [, snapshot] = await Promise.all([
+    const [, localSnapshot, workspaceSnapshotResult] = await Promise.all([
       backend.ensureStore(),
       getLocalSyncDataSnapshot(),
+      localBackendBridge.fetchWorkspaceSnapshot().catch((error): LocalBackendWorkspaceSnapshotResult => ({
+        ok: false,
+        reachable: false,
+        deferred: true,
+        reason: error instanceof Error ? error.message : 'Local backend is offline.',
+      })),
     ]);
+    const snapshot: SyncDataSnapshot = workspaceSnapshotResult.ok && workspaceSnapshotResult.snapshot
+      ? { ...localSnapshot, mcpServers: workspaceSnapshotResult.snapshot }
+      : localSnapshot;
     await uploadSyncDataSnapshot(backend, snapshot);
-    return getSyncCounts(snapshot);
+    return getSyncCounts(snapshot, {
+      mcpSyncDeferred: !workspaceSnapshotResult.ok,
+    });
   };
 
   const download = async (config: SyncConfig): Promise<SyncDownloadResult> => {
@@ -89,8 +152,33 @@ export function createSyncRuntimeService(
     const snapshot = await dependencies.beginLocalApply(
       () => mergeSyncSnapshotWithLocalImports(remoteSnapshot),
     );
+    let mcpSyncDeferred = false;
+    let mcpServersNeedingCredentials: string[] | undefined;
+    let restoredMcpCount: number | undefined;
+    if (remoteSnapshot.mcpServers) {
+      const restoreResult = await localBackendBridge
+        .restoreWorkspaceSnapshot(remoteSnapshot.mcpServers.mcpServers)
+        .catch((error): LocalBackendWorkspaceRestoreResult => ({
+          ok: false,
+          reachable: false,
+          deferred: true,
+          reason: error instanceof Error ? error.message : 'Local backend is offline.',
+        }));
+      if (restoreResult.ok) {
+        restoredMcpCount = restoreResult.restoredCount ?? remoteSnapshot.mcpServers.mcpServers.length;
+        if (restoreResult.serversNeedingCredentials && restoreResult.serversNeedingCredentials.length > 0) {
+          mcpServersNeedingCredentials = restoreResult.serversNeedingCredentials;
+        }
+      } else {
+        mcpSyncDeferred = true;
+      }
+    }
     return {
-      counts: getSyncCounts(snapshot),
+      counts: getSyncCounts(snapshot, {
+        mcpServers: restoredMcpCount,
+        mcpSyncDeferred,
+        mcpServersNeedingCredentials,
+      }),
       projectContextChanged: snapshot.projectContext !== null,
       savedItemsChanged: snapshot.savedItems !== null,
     };
@@ -167,6 +255,7 @@ function parseRemoteSyncDataSnapshot(
   const remoteSkillSourceJson = remoteFiles.get(SYNC_FILE_KEYS.skillSources) ?? null;
   const remoteProjectContextJson = remoteFiles.get(SYNC_FILE_KEYS.projectContext) ?? null;
   const remoteSavedItemsJson = remoteFiles.get(SYNC_FILE_KEYS.savedItems) ?? null;
+  const remoteMcpServersJson = remoteFiles.get(SYNC_FILE_KEYS.mcpServers) ?? null;
 
   const memories = parseValidatedArray(SYNC_FILE_KEYS.memories, remoteMemJson, validateSyncMemory);
   const skills = parseValidatedJson(
@@ -204,6 +293,13 @@ function parseRemoteSyncDataSnapshot(
         SYNC_FILE_KEYS.savedItems,
         remoteSavedItemsJson,
         decodeSavedItemsState,
+      ),
+    mcpServers: remoteMcpServersJson === null
+      ? null
+      : parseValidatedJson(
+        SYNC_FILE_KEYS.mcpServers,
+        remoteMcpServersJson,
+        decodeMcpServersSyncPayload,
       ),
   };
 }
@@ -256,7 +352,15 @@ async function backendGetRequired(
   return content;
 }
 
-function getSyncCounts(snapshot: SyncDataSnapshot): SyncCounts {
+function getSyncCounts(
+  snapshot: SyncDataSnapshot,
+  options?: {
+    mcpServers?: number;
+    mcpSyncDeferred?: boolean;
+    mcpServersNeedingCredentials?: string[];
+  },
+): SyncCounts {
+  const mcpServers = options?.mcpServers ?? (snapshot.mcpServers ? snapshot.mcpServers.mcpServers.length : undefined);
   return {
     memories: snapshot.memories.length,
     skills: snapshot.skills.length,
@@ -264,5 +368,10 @@ function getSyncCounts(snapshot: SyncDataSnapshot): SyncCounts {
     projects: snapshot.projectContext?.projects.length ?? 0,
     projectConversations: snapshot.projectContext?.conversations.length ?? 0,
     savedItems: snapshot.savedItems?.items.length ?? 0,
+    ...(mcpServers !== undefined ? { mcpServers } : {}),
+    ...(options?.mcpSyncDeferred ? { mcpSyncDeferred: true } : {}),
+    ...(options?.mcpServersNeedingCredentials && options.mcpServersNeedingCredentials.length > 0
+      ? { mcpServersNeedingCredentials: options.mcpServersNeedingCredentials }
+      : {}),
   };
 }

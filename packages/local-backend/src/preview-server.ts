@@ -81,31 +81,6 @@ function readBuiltManifest(cwd: string): Record<string, unknown> | null {
   }
 }
 
-const GDRIVE_APPDATA_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
-
-function readFirebaseAppletConfig(cwd: string): Record<string, string> | null {
-  const configPath = path.resolve(cwd, 'firebase-applet-config.json');
-  if (!fs.existsSync(configPath)) return null;
-  try {
-    const raw = JSON.parse(fs.readFileSync(configPath, 'utf8')) as Record<string, unknown>;
-    const apiKey = typeof raw.apiKey === 'string' ? raw.apiKey.trim() : '';
-    const authDomain = typeof raw.authDomain === 'string' ? raw.authDomain.trim() : '';
-    const projectId = typeof raw.projectId === 'string' ? raw.projectId.trim() : '';
-    const appId = typeof raw.appId === 'string' ? raw.appId.trim() : '';
-    if (!apiKey || !authDomain || !projectId || !appId) return null;
-    return {
-      apiKey,
-      authDomain,
-      projectId,
-      appId,
-      storageBucket: typeof raw.storageBucket === 'string' ? raw.storageBucket : '',
-      messagingSenderId: typeof raw.messagingSenderId === 'string' ? raw.messagingSenderId : '',
-    };
-  } catch {
-    return null;
-  }
-}
-
 function renderDashboardHtml(previewSessionToken: string): string {
   const escapedToken = JSON.stringify(previewSessionToken);
   return `<!doctype html>
@@ -949,9 +924,9 @@ function renderDashboardHtml(previewSessionToken: string): string {
           <span>MCP Servers</span>
           <span id="nav-mcp-count" class="nav-count">0</span>
         </button>
-        <button type="button" class="nav-btn" data-view="gdrive">
-          <span>Google Drive Sync</span>
-          <span id="nav-gdrive-state" class="nav-count">Off</span>
+        <button type="button" class="nav-btn" data-view="sync">
+          <span>Extension Sync</span>
+          <span id="nav-sync-state" class="nav-count">Ready</span>
         </button>
         <button type="button" class="nav-btn" data-view="playground">
           <span>Gemini Playground</span>
@@ -1260,83 +1235,57 @@ npm run build:chrome</pre>
           </div>
         </section>
 
-        <!-- VIEW 5: GOOGLE DRIVE AUTO-SYNC -->
-        <section id="view-gdrive" class="view">
+        <!-- VIEW 5: UNIFIED EXTENSION SYNC & LEGACY IMPORT -->
+        <section id="view-sync" class="view">
           <div class="page-head">
             <div>
-              <h1 class="page-title">Google Drive Auto-Sync</h1>
-              <p class="page-desc">Automatically back up your AI Studio++ workspace and Read-Only MCP server catalog in a private Google Drive app folder. Secrets and API tokens are stripped locally and never uploaded.</p>
+              <h1 class="page-title">Unified Extension Sync</h1>
+              <p class="page-desc">Your local Read-Only MCP server catalog now syncs automatically inside the AI Studio++ browser extension&rsquo;s checksummed sync generations across Google Drive, OneDrive, and WebDAV. Local headers and environment secrets never leave this machine.</p>
+            </div>
+            <div class="row">
+              <button type="button" id="sync-refresh-btn" class="btn">Refresh Sync Status</button>
             </div>
           </div>
 
-          <div id="gdrive-signed-out" class="panel">
-            <div class="panel-head">
-              <h2 class="panel-title">Connect Google Drive</h2>
-              <span class="muted">Private App Data Folder</span>
-            </div>
-            <div class="panel-body">
-              <div style="font-size:14px;color:var(--text-secondary);max-width:66ch;">
-                Sign in with Google to enable automatic cloud backup in your private Google Drive app folder. AI Studio++ only accesses its own hidden app data folder and cannot read, modify, or delete any of your personal Google Drive files.
-              </div>
-              <div id="gdrive-auth-notice" class="notice" style="display:none;"></div>
-              <div class="row">
-                <button type="button" id="gdrive-signin-btn" class="gsi-material-button">
-                  <span class="gsi-material-button-icon" aria-hidden="true">
-                    <svg version="1.1" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" style="display:block;width:18px;height:18px;">
-                      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"></path>
-                      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"></path>
-                      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"></path>
-                      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"></path>
-                      <path fill="none" d="M0 0h48v48H0z"></path>
-                    </svg>
-                  </span>
-                  <span>Sign in with Google</span>
-                </button>
-              </div>
-              <div class="muted">For extension Memories, Skills, Presets &amp; Projects auto-sync, you can also enable Auto-Sync in the Chrome Side Panel under <strong>Settings &rarr; Data</strong>.</div>
-            </div>
-          </div>
-
-          <div id="gdrive-signed-in" class="panel-grid" style="display:none;">
+          <div class="panel-grid">
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">Connected Google Drive Account</h2>
-                <button type="button" id="gdrive-signout-btn" class="btn btn-sm">Sign Out</button>
+                <h2 class="panel-title">Extension Sync Bridge</h2>
+                <span class="tone-ok" style="font-size:12px;font-weight:600;">Managed by Extension</span>
               </div>
               <div class="panel-body">
+                <div style="font-size:14px;color:var(--text-secondary);max-width:66ch;">
+                  Standalone Workspace Console Google Drive uploads have been replaced by the extension&rsquo;s unified sync pipeline. When this local backend is paired and running, extension uploads include a secret-redacted <span class="mono">mcp-servers.json</span> file alongside your Memories, Skills, Presets, Projects, and Saved Items.
+                </div>
+                <div id="sync-bridge-state" class="muted">Checking local MCP snapshot status...</div>
                 <div class="notice">
                   <div>
-                    <div id="gdrive-user-name" style="font-weight:600;color:var(--text);">Signed in</div>
-                    <div id="gdrive-user-email" class="muted"></div>
+                    <div style="font-weight:600;color:var(--text);margin-bottom:4px;">How to sync across machines</div>
+                    <div class="muted">1. Open the AI Studio++ browser Side Panel &rarr; <strong>Settings &rarr; Local Backend</strong> and confirm pairing.</div>
+                    <div class="muted">2. Open <strong>Settings &rarr; Data</strong> to upload or download via <strong>Google Drive</strong>, <strong>OneDrive</strong>, or <strong>WebDAV</strong>.</div>
+                    <div class="muted">3. Restoring a cloud generation preserves existing local <span class="mono">headers</span> and <span class="mono">env</span> secrets for matching server IDs.</div>
                   </div>
-                  <span class="tone-ok" style="font-size:12px;font-weight:600;">Google Drive Connected</span>
                 </div>
-
-                <label class="check-card" for="gdrive-autosync-toggle">
-                  <input id="gdrive-autosync-toggle" type="checkbox" checked />
-                  <div>
-                    <div style="font-size:12px;font-weight:600;color:var(--text);">Auto-Sync on Workspace Changes</div>
-                    <div class="muted">Automatically uploads secret-redacted MCP server configurations to Google Drive whenever you add or remove servers and every 15 minutes while open.</div>
-                  </div>
-                </label>
-
-                <div class="row">
-                  <button type="button" id="gdrive-sync-now-btn" class="btn btn-primary">Sync Now to Drive</button>
-                  <button type="button" id="gdrive-restore-btn" class="btn">Restore from Drive</button>
-                  <button type="button" id="gdrive-refresh-btn" class="btn">Refresh</button>
-                  <button type="button" id="gdrive-delete-btn" class="btn btn-danger" style="display:none;">Delete Backup</button>
-                </div>
-                <div id="gdrive-status-notice" class="notice" style="display:none;"></div>
               </div>
             </div>
 
             <div class="panel">
               <div class="panel-head">
-                <h2 class="panel-title">Remote Backup Status</h2>
-                <span class="mono muted">appDataFolder</span>
+                <h2 class="panel-title">One-Time Legacy Backup Import</h2>
+                <span class="mono muted">aistudio-pp-workspace-sync.json</span>
               </div>
               <div class="panel-body">
-                <div id="gdrive-remote-state" class="muted">Checking Google Drive app folder...</div>
+                <div style="font-size:14px;color:var(--text-secondary);max-width:66ch;">
+                  Have an older standalone <span class="mono">aistudio-pp-workspace-sync.json</span> backup file? Import it once here to reconcile your local MCP servers (preserving existing local secrets for matching IDs), then run an extension sync upload to move it into your unified cloud generation.
+                </div>
+                <div class="field">
+                  <label class="label" for="legacy-sync-file-input">Legacy Workspace Sync JSON File</label>
+                  <input id="legacy-sync-file-input" class="input" type="file" accept=".json,application/json" />
+                </div>
+                <div class="row">
+                  <button type="button" id="legacy-sync-import-btn" class="btn btn-primary">Import Legacy Backup</button>
+                </div>
+                <div id="legacy-sync-notice" class="notice" style="display:none;"></div>
               </div>
             </div>
           </div>
@@ -1408,7 +1357,7 @@ npm run build:chrome</pre>
       autoloop: 'Keyless Auto-Loop',
       tools: 'Workspace Tools',
       mcp: 'MCP Servers',
-      gdrive: 'Google Drive Sync',
+      sync: 'Extension Sync',
       playground: 'Gemini Playground',
     };
 
@@ -1779,7 +1728,7 @@ npm run build:chrome</pre>
           await apiFetch('/api/mcp/servers/' + encodeURIComponent(srv.id), { method: 'DELETE' });
           showToast('Removed MCP server ' + srv.name);
           await loadAll();
-          scheduleGdriveAutoSync('mcp_removed');
+          void refreshExtensionSyncStatus();
         };
 
         actions.append(refreshBtn, delBtn);
@@ -2128,7 +2077,7 @@ npm run build:chrome</pre>
         syncMcpTransportFields();
         showToast('Registered MCP server ' + name + (readOnly ? ' (Strict Read-Only)' : ''));
         await loadAll();
-        scheduleGdriveAutoSync('mcp_added');
+        void refreshExtensionSyncStatus();
       } else {
         showToast(data.error || 'Failed to add MCP server');
       }
@@ -2187,27 +2136,9 @@ npm run build:chrome</pre>
     document.getElementById('confirm-modal-cancel').addEventListener('click', () => closeConfirm(false));
     document.getElementById('confirm-modal-ok').addEventListener('click', () => closeConfirm(true));
 
-    /* --- Google Drive Auto-Sync (Firebase Auth, in-memory token cache ONLY) --- */
-    const GDRIVE_BACKUP_FILENAME = 'aistudio-pp-workspace-sync.json';
-    const GDRIVE_AUTOSYNC_PREF_KEY = 'aistudio_pp_console_gdrive_autosync';
-    let gdriveFirebaseConfig = null;
-    let gdriveScope = 'https://www.googleapis.com/auth/drive.appdata';
-    let gdriveAuthInstance = null;
-    let gdriveFirebaseMods = null;
-    let gdriveIsSigningIn = false;
-    let cachedDriveAccessToken = null;
-    let gdriveUser = null;
-    let gdriveRemoteFile = null;
-    let gdriveAutoSyncTimer = null;
-    let gdrivePeriodicTimer = null;
-
-    function isGdriveAutoSyncEnabled() {
-      const toggle = document.getElementById('gdrive-autosync-toggle');
-      return toggle ? toggle.checked : true;
-    }
-
-    function setGdriveAuthNotice(msg) {
-      const box = document.getElementById('gdrive-auth-notice');
+    /* --- Unified Extension Sync Status & One-Time Legacy Backup Import --- */
+    function setLegacySyncNotice(msg) {
+      const box = document.getElementById('legacy-sync-notice');
       if (!msg) {
         box.style.display = 'none';
         box.textContent = '';
@@ -2217,343 +2148,114 @@ npm run build:chrome</pre>
       }
     }
 
-    function setGdriveStatusNotice(msg) {
-      const box = document.getElementById('gdrive-status-notice');
-      if (!msg) {
-        box.style.display = 'none';
-        box.textContent = '';
-      } else {
-        box.style.display = 'flex';
-        box.textContent = msg;
-      }
-    }
-
-    function updateGdriveUiState() {
-      const signedIn = Boolean(gdriveUser && cachedDriveAccessToken);
-      document.getElementById('gdrive-signed-out').style.display = signedIn ? 'none' : 'block';
-      document.getElementById('gdrive-signed-in').style.display = signedIn ? 'grid' : 'none';
-      document.getElementById('nav-gdrive-state').textContent = signedIn
-        ? (isGdriveAutoSyncEnabled() ? 'Auto' : 'On')
-        : 'Off';
-
-      if (signedIn && gdriveUser) {
-        document.getElementById('gdrive-user-name').textContent = gdriveUser.displayName || 'Google Account';
-        document.getElementById('gdrive-user-email').textContent = gdriveUser.email || '';
-      }
-    }
-
-    function renderGdriveRemoteState(loading) {
-      const box = document.getElementById('gdrive-remote-state');
-      const delBtn = document.getElementById('gdrive-delete-btn');
-      box.replaceChildren();
-      if (loading) {
-        box.textContent = 'Fetching live Google Drive app folder status...';
-        delBtn.style.display = 'none';
-        return;
-      }
-      if (!gdriveRemoteFile) {
-        box.textContent = 'No AI Studio++ backup exists in your Google Drive app folder yet. Click "Sync Now to Drive" to create your first backup.';
-        delBtn.style.display = 'none';
-        return;
-      }
-      delBtn.style.display = 'inline-flex';
-      const rows = [
-        ['Backup File', gdriveRemoteFile.name],
-        ['Last Updated', gdriveRemoteFile.modifiedTime ? new Date(gdriveRemoteFile.modifiedTime).toLocaleString() : '-'],
-        ['Size', gdriveRemoteFile.size ? (gdriveRemoteFile.size + ' bytes') : '-'],
-      ];
-      const list = document.createElement('div');
-      list.style.display = 'grid';
-      list.style.gap = '10px';
-      for (const [label, val] of rows) {
-        const row = document.createElement('div');
-        row.style.display = 'flex';
-        row.style.justifyContent = 'space-between';
-        row.style.gap = '12px';
-        row.style.paddingBottom = '8px';
-        row.style.borderBottom = '1px solid var(--border)';
-        const l = document.createElement('span');
-        l.className = 'muted';
-        l.textContent = label;
-        const v = document.createElement('span');
-        v.className = 'mono';
-        v.textContent = val;
-        row.append(l, v);
-        list.appendChild(row);
-      }
-      box.appendChild(list);
-    }
-
-    async function driveFetch(url, options) {
-      if (!cachedDriveAccessToken) {
-        throw new Error('Google Drive session expired. Please sign in again.');
-      }
-      const res = await fetch(url, Object.assign({}, options || {}, {
-        headers: Object.assign(
-          { Authorization: 'Bearer ' + cachedDriveAccessToken },
-          (options && options.headers) || {},
-        ),
-      }));
-      if (res.status === 401) {
-        cachedDriveAccessToken = null;
-        gdriveUser = null;
-        updateGdriveUiState();
-        setGdriveAuthNotice('Your Google Drive session expired. Sign in with Google again to resume auto-sync.');
-        throw new Error('Google Drive session expired (401).');
-      }
-      return res;
-    }
-
-    async function refreshGdriveBackupMeta() {
-      if (!cachedDriveAccessToken) return;
-      renderGdriveRemoteState(true);
+    async function refreshExtensionSyncStatus() {
+      const box = document.getElementById('sync-bridge-state');
+      const badge = document.getElementById('nav-sync-state');
+      if (!box) return;
       try {
-        const params = new URLSearchParams({
-          spaces: 'appDataFolder',
-          fields: 'files(id,name,modifiedTime,size)',
-          q: "name = '" + GDRIVE_BACKUP_FILENAME + "' and trashed = false",
-          pageSize: '10',
-        });
-        const res = await driveFetch('https://www.googleapis.com/drive/v3/files?' + params.toString(), { method: 'GET' });
-        if (!res.ok) throw new Error('Drive query failed (HTTP ' + res.status + ')');
-        const data = await res.json();
-        gdriveRemoteFile = Array.isArray(data.files) && data.files.length > 0 ? data.files[0] : null;
-        renderGdriveRemoteState(false);
-      } catch (err) {
-        document.getElementById('gdrive-remote-state').textContent = 'Unable to read Google Drive status: ' + (err && err.message ? err.message : String(err));
-      }
-    }
-
-    async function uploadWorkspaceSnapshotToDrive(isAutomatic) {
-      if (!cachedDriveAccessToken) return;
-      const snapRes = await apiFetch('/api/sync/workspace-snapshot');
-      const snapData = await snapRes.json();
-      if (!snapData.ok || !snapData.snapshot) {
-        throw new Error(snapData.error || 'Could not capture local workspace snapshot.');
-      }
-      const content = JSON.stringify(snapData.snapshot, null, 2);
-      if (gdriveRemoteFile && gdriveRemoteFile.id) {
-        const res = await driveFetch(
-          'https://www.googleapis.com/upload/drive/v3/files/' + encodeURIComponent(gdriveRemoteFile.id) + '?uploadType=media',
-          {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json; charset=utf-8' },
-            body: content,
-          },
-        );
-        if (!res.ok) throw new Error('Drive upload failed (HTTP ' + res.status + ')');
-      } else {
-        const boundary = 'aistudio_pp_drive_sync';
-        const body = '--' + boundary + '\\r\\n'
-          + 'Content-Type: application/json; charset=UTF-8\\r\\n\\r\\n'
-          + JSON.stringify({ name: GDRIVE_BACKUP_FILENAME, parents: ['appDataFolder'] })
-          + '\\r\\n--' + boundary + '\\r\\n'
-          + 'Content-Type: application/json; charset=utf-8\\r\\n\\r\\n'
-          + content
-          + '\\r\\n--' + boundary + '--';
-        const res = await driveFetch(
-          'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart',
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'multipart/related; boundary=' + boundary },
-            body,
-          },
-        );
-        if (!res.ok) throw new Error('Drive create failed (HTTP ' + res.status + ')');
-      }
-      await refreshGdriveBackupMeta();
-      const label = isAutomatic ? 'Auto-synced to Google Drive' : 'Synced backup to Google Drive';
-      setGdriveStatusNotice(label + ' at ' + new Date().toLocaleTimeString());
-      showToast(label);
-    }
-
-    function scheduleGdriveAutoSync(reason) {
-      if (!cachedDriveAccessToken || !isGdriveAutoSyncEnabled()) return;
-      if (gdriveAutoSyncTimer) clearTimeout(gdriveAutoSyncTimer);
-      gdriveAutoSyncTimer = setTimeout(() => {
-        gdriveAutoSyncTimer = null;
-        void uploadWorkspaceSnapshotToDrive(true).catch((err) => {
-          setGdriveStatusNotice('Auto-sync failed (' + reason + '): ' + (err && err.message ? err.message : String(err)));
-        });
-      }, 2500);
-    }
-
-    async function ensureFirebaseAuthReady() {
-      if (gdriveAuthInstance && gdriveFirebaseMods) return true;
-      const cfgRes = await apiFetch('/api/gdrive/config');
-      const cfgData = await cfgRes.json();
-      if (!cfgData.ok || !cfgData.configured || !cfgData.firebaseConfig) {
-        setGdriveAuthNotice('Google Drive sign-in is not configured for this workspace yet.');
-        return false;
-      }
-      gdriveFirebaseConfig = cfgData.firebaseConfig;
-      gdriveScope = cfgData.scope || 'https://www.googleapis.com/auth/drive.appdata';
-      const [appMod, authMod] = await Promise.all([
-        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
-        import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
-      ]);
-      const app = appMod.getApps().length > 0 ? appMod.getApp() : appMod.initializeApp(gdriveFirebaseConfig);
-      gdriveAuthInstance = authMod.getAuth(app);
-      gdriveFirebaseMods = authMod;
-      authMod.onAuthStateChanged(gdriveAuthInstance, (user) => {
-        if (!user) {
-          cachedDriveAccessToken = null;
-          gdriveUser = null;
-          gdriveRemoteFile = null;
-          updateGdriveUiState();
-        } else if (!cachedDriveAccessToken && !gdriveIsSigningIn) {
-          cachedDriveAccessToken = null;
-          gdriveUser = null;
-          updateGdriveUiState();
+        const snapRes = await apiFetch('/api/sync/workspace-snapshot');
+        const snapData = await snapRes.json();
+        if (!snapRes.ok || !snapData.ok || !snapData.snapshot) {
+          throw new Error(snapData.error || 'Could not read local workspace snapshot.');
         }
-      });
-      return true;
+        const servers = Array.isArray(snapData.snapshot.mcpServers) ? snapData.snapshot.mcpServers : [];
+        const localStatusServers = Array.isArray(state.mcpServers) ? state.mcpServers : [];
+        const withSecretsCount = localStatusServers.filter((s) => s.hasHeaders || s.hasEnv).length;
+        if (badge) badge.textContent = String(servers.length);
+
+        box.replaceChildren();
+        const rows = [
+          ['Sync Pipeline', 'Unified Extension Sync (core/sync)'],
+          ['Redacted MCP Servers Ready', String(servers.length)],
+          ['Local Secret-Bearing Servers (Never Uploaded)', String(withSecretsCount)],
+          ['Snapshot Checked At', snapData.snapshot.updatedAt ? new Date(snapData.snapshot.updatedAt).toLocaleString() : '-'],
+        ];
+        const list = document.createElement('div');
+        list.style.display = 'grid';
+        list.style.gap = '10px';
+        for (const [label, val] of rows) {
+          const row = document.createElement('div');
+          row.style.display = 'flex';
+          row.style.justifyContent = 'space-between';
+          row.style.gap = '12px';
+          row.style.paddingBottom = '8px';
+          row.style.borderBottom = '1px solid var(--border)';
+          const l = document.createElement('span');
+          l.className = 'muted';
+          l.textContent = label;
+          const v = document.createElement('span');
+          v.className = 'mono';
+          v.textContent = val;
+          row.append(l, v);
+          list.appendChild(row);
+        }
+        box.appendChild(list);
+      } catch (err) {
+        if (badge) badge.textContent = 'Err';
+        box.textContent = 'Unable to inspect local sync snapshot: ' + (err && err.message ? err.message : String(err));
+      }
     }
 
-    document.getElementById('gdrive-signin-btn').addEventListener('click', async () => {
-      const btn = document.getElementById('gdrive-signin-btn');
-      btn.disabled = true;
-      setGdriveAuthNotice('');
-      try {
-        const ready = await ensureFirebaseAuthReady();
-        if (!ready) return;
-        gdriveIsSigningIn = true;
-        const provider = new gdriveFirebaseMods.GoogleAuthProvider();
-        provider.addScope(gdriveScope);
-        const result = await gdriveFirebaseMods.signInWithPopup(gdriveAuthInstance, provider);
-        const credential = gdriveFirebaseMods.GoogleAuthProvider.credentialFromResult(result);
-        if (!credential || !credential.accessToken) {
-          throw new Error('Could not obtain Google Drive access token.');
-        }
-        cachedDriveAccessToken = credential.accessToken;
-        gdriveUser = result.user;
-        updateGdriveUiState();
-        await refreshGdriveBackupMeta();
-        if (gdrivePeriodicTimer) clearInterval(gdrivePeriodicTimer);
-        gdrivePeriodicTimer = setInterval(() => {
-          if (cachedDriveAccessToken && isGdriveAutoSyncEnabled()) {
-            void uploadWorkspaceSnapshotToDrive(true).catch(() => undefined);
-          }
-        }, 15 * 60 * 1000);
-        showToast('Connected to Google Drive');
-      } catch (err) {
-        setGdriveAuthNotice('Sign-in was cancelled or blocked. Allow pop-ups and try again. (' + (err && err.message ? err.message : String(err)) + ')');
-      } finally {
-        gdriveIsSigningIn = false;
-        btn.disabled = false;
-      }
+    document.getElementById('sync-refresh-btn').addEventListener('click', () => {
+      void refreshExtensionSyncStatus();
     });
 
-    document.getElementById('gdrive-signout-btn').addEventListener('click', async () => {
-      if (gdrivePeriodicTimer) {
-        clearInterval(gdrivePeriodicTimer);
-        gdrivePeriodicTimer = null;
-      }
-      cachedDriveAccessToken = null;
-      gdriveUser = null;
-      gdriveRemoteFile = null;
-      if (gdriveAuthInstance) {
-        await gdriveAuthInstance.signOut().catch(() => undefined);
-      }
-      updateGdriveUiState();
-      showToast('Signed out of Google Drive');
-    });
-
-    document.getElementById('gdrive-autosync-toggle').addEventListener('change', (e) => {
-      try {
-        localStorage.setItem(GDRIVE_AUTOSYNC_PREF_KEY, e.target.checked ? '1' : '0');
-      } catch {}
-      updateGdriveUiState();
-      showToast(e.target.checked ? 'Google Drive Auto-Sync enabled' : 'Google Drive Auto-Sync paused');
-    });
-
-    document.getElementById('gdrive-refresh-btn').addEventListener('click', () => {
-      void refreshGdriveBackupMeta();
-    });
-
-    document.getElementById('gdrive-sync-now-btn').addEventListener('click', async () => {
-      const actionMsg = gdriveRemoteFile
-        ? ('Overwrite your existing Google Drive backup "' + GDRIVE_BACKUP_FILENAME + '" with your current local MCP server catalog? (Auth tokens and secrets are stripped locally and never uploaded.)')
-        : ('Create a private Google Drive app-folder backup "' + GDRIVE_BACKUP_FILENAME + '" with your current local MCP server catalog? (Auth tokens and secrets are stripped locally.)');
-      const confirmed = await askConfirm('Sync to Google Drive', actionMsg, 'Sync Now', false);
-      if (!confirmed) return;
-      try {
-        await uploadWorkspaceSnapshotToDrive(false);
-      } catch (err) {
-        setGdriveStatusNotice('Sync failed: ' + (err && err.message ? err.message : String(err)));
-      }
-    });
-
-    document.getElementById('gdrive-restore-btn').addEventListener('click', async () => {
-      if (!gdriveRemoteFile || !gdriveRemoteFile.id) {
-        showToast('No Google Drive backup found to restore');
+    document.getElementById('legacy-sync-import-btn').addEventListener('click', async () => {
+      setLegacySyncNotice('');
+      const input = document.getElementById('legacy-sync-file-input');
+      const file = input && input.files && input.files[0];
+      if (!file) {
+        setLegacySyncNotice('Choose a legacy aistudio-pp-workspace-sync.json file first.');
         return;
       }
       try {
-        const res = await driveFetch(
-          'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(gdriveRemoteFile.id) + '?alt=media',
-          { method: 'GET' },
-        );
-        if (!res.ok) throw new Error('Download failed (HTTP ' + res.status + ')');
-        const snapshot = await res.json();
-        const servers = Array.isArray(snapshot && snapshot.mcpServers) ? snapshot.mcpServers : [];
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        const servers = Array.isArray(parsed && parsed.mcpServers) ? parsed.mcpServers : null;
+        if (!servers) {
+          throw new Error('Legacy backup JSON must contain an "mcpServers" array.');
+        }
         const confirmed = await askConfirm(
-          'Restore from Google Drive',
-          'Restore ' + servers.length + ' MCP server configuration(s) from "' + GDRIVE_BACKUP_FILENAME + '" into your local backend?',
-          'Restore Backup',
+          'Import Legacy Workspace Backup',
+          'Reconcile ' + servers.length + ' MCP server definition(s) from "' + file.name + '"? Existing local headers/env for matching IDs will be preserved; servers not in this file will be removed.',
+          'Import Backup',
           false,
         );
         if (!confirmed) return;
+
         const restoreRes = await apiFetch('/api/sync/workspace-restore', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ mcpServers: servers }),
         });
         const restoreData = await restoreRes.json();
-        if (!restoreData.ok) throw new Error(restoreData.error || 'Restore failed');
-        setGdriveStatusNotice('Restored ' + restoreData.restoredCount + ' MCP server(s) from Google Drive.');
-        showToast('Restored from Google Drive');
+        if (!restoreRes.ok || !restoreData.ok) {
+          throw new Error(restoreData.error || 'Legacy backup import failed (HTTP ' + restoreRes.status + ').');
+        }
+        const preservedCount = Array.isArray(restoreData.preservedSecretServerIds)
+          ? restoreData.preservedSecretServerIds.length
+          : 0;
+        const needingCreds = Array.isArray(restoreData.serversNeedingCredentials)
+          ? restoreData.serversNeedingCredentials
+          : [];
+        let summary = 'Imported ' + restoreData.restoredCount + ' MCP server(s)';
+        if (restoreData.removedCount > 0) summary += ', removed ' + restoreData.removedCount;
+        if (preservedCount > 0) summary += ', preserved local secrets for ' + preservedCount;
+        if (needingCreds.length > 0) summary += '. Servers without local credentials: ' + needingCreds.join(', ');
+        else summary += '.';
+        setLegacySyncNotice(summary);
+        showToast('Imported legacy MCP backup');
+        input.value = '';
         await loadAll();
+        await refreshExtensionSyncStatus();
       } catch (err) {
-        setGdriveStatusNotice('Restore failed: ' + (err && err.message ? err.message : String(err)));
+        setLegacySyncNotice('Import failed: ' + (err && err.message ? err.message : String(err)));
       }
     });
-
-    document.getElementById('gdrive-delete-btn').addEventListener('click', async () => {
-      if (!gdriveRemoteFile || !gdriveRemoteFile.id) return;
-      const confirmed = await askConfirm(
-        'Delete Google Drive Backup',
-        'Permanently delete "' + GDRIVE_BACKUP_FILENAME + '" from your Google Drive app folder? This action cannot be undone.',
-        'Delete Backup',
-        true,
-      );
-      if (!confirmed) return;
-      try {
-        const res = await driveFetch(
-          'https://www.googleapis.com/drive/v3/files/' + encodeURIComponent(gdriveRemoteFile.id),
-          { method: 'DELETE' },
-        );
-        if (!res.ok && res.status !== 204) throw new Error('Delete failed (HTTP ' + res.status + ')');
-        gdriveRemoteFile = null;
-        renderGdriveRemoteState(false);
-        setGdriveStatusNotice('Deleted backup from Google Drive.');
-        showToast('Deleted Google Drive backup');
-      } catch (err) {
-        setGdriveStatusNotice('Delete failed: ' + (err && err.message ? err.message : String(err)));
-      }
-    });
-
-    try {
-      const savedPref = localStorage.getItem(GDRIVE_AUTOSYNC_PREF_KEY);
-      if (savedPref === '0') {
-        document.getElementById('gdrive-autosync-toggle').checked = false;
-      }
-    } catch {}
 
     syncMcpTransportFields();
-    updateGdriveUiState();
     renderMessages();
-    void loadAll();
+    void loadAll().then(() => refreshExtensionSyncStatus());
   </script>
 </body>
 </html>`;
@@ -2680,22 +2382,6 @@ async function handleRequest(
 
   if (req.method === 'GET' && pathname === '/api/manifest') {
     sendJson(res, 200, { ok: true, manifest: readBuiltManifest(cwd) }, PREVIEW_JSON_HEADERS);
-    return;
-  }
-
-  if (req.method === 'GET' && pathname === '/api/gdrive/config') {
-    const firebaseConfig = readFirebaseAppletConfig(cwd);
-    sendJson(
-      res,
-      200,
-      {
-        ok: true,
-        configured: Boolean(firebaseConfig),
-        firebaseConfig,
-        scope: GDRIVE_APPDATA_SCOPE,
-      },
-      PREVIEW_JSON_HEADERS,
-    );
     return;
   }
 

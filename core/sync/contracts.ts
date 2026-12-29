@@ -5,6 +5,7 @@ export const SYNC_FILE_KEYS = {
   presets: 'presets.json',
   projectContext: 'project-context.json',
   savedItems: 'saved-items.json',
+  mcpServers: 'mcp-servers.json',
 } as const;
 
 export const REQUIRED_SYNC_FILE_KEYS = [
@@ -17,11 +18,23 @@ export const OPTIONAL_SYNC_FILE_KEYS = [
   SYNC_FILE_KEYS.skillSources,
   SYNC_FILE_KEYS.projectContext,
   SYNC_FILE_KEYS.savedItems,
+  SYNC_FILE_KEYS.mcpServers,
 ] as const;
 
 export type SyncFileKey = typeof SYNC_FILE_KEYS[keyof typeof SYNC_FILE_KEYS];
 
-export const SYNC_GENERATION_FILE_KEYS: readonly SyncFileKey[] = Object.freeze(Object.values(SYNC_FILE_KEYS));
+export const SYNC_GENERATION_FILE_KEYS: readonly SyncFileKey[] = Object.freeze([
+  SYNC_FILE_KEYS.memories,
+  SYNC_FILE_KEYS.skills,
+  SYNC_FILE_KEYS.skillSources,
+  SYNC_FILE_KEYS.presets,
+  SYNC_FILE_KEYS.projectContext,
+  SYNC_FILE_KEYS.savedItems,
+]);
+
+export const SYNC_GENERATION_OPTIONAL_FILE_KEYS: readonly SyncFileKey[] = Object.freeze([
+  SYNC_FILE_KEYS.mcpServers,
+]);
 
 export const SYNC_GENERATION_SCHEMA_VERSION = 1 as const;
 export const SYNC_GENERATION_KIND = 'deepseek-pp.sync-generation' as const;

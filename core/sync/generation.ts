@@ -1,6 +1,7 @@
 import {
   SYNC_CURRENT_POINTER_KEY,
   SYNC_GENERATION_FILE_KEYS,
+  SYNC_GENERATION_OPTIONAL_FILE_KEYS,
   SYNC_GENERATION_KIND,
   SYNC_GENERATION_POINTER_KIND,
   SYNC_GENERATION_SCHEMA_VERSION,
@@ -191,18 +192,33 @@ function createGenerationId(createdAt: number): string {
   return `${createdAt.toString(36)}-${suffix}`;
 }
 
+const CANONICAL_GENERATION_FILE_KEYS: readonly SyncFileKey[] = [
+  ...SYNC_GENERATION_FILE_KEYS,
+  ...SYNC_GENERATION_OPTIONAL_FILE_KEYS,
+];
+
 function validateSourceFiles(sourceFiles: readonly SyncGenerationSourceFile[]): void {
-  if (sourceFiles.length !== SYNC_GENERATION_FILE_KEYS.length) {
+  if (sourceFiles.length < SYNC_GENERATION_FILE_KEYS.length) {
     throw new Error(`Sync generation must contain ${SYNC_GENERATION_FILE_KEYS.length} files`);
   }
+  if (sourceFiles.length > CANONICAL_GENERATION_FILE_KEYS.length) {
+    throw new Error(`Sync generation contains too many files (${sourceFiles.length})`);
+  }
   const keys = new Set<SyncFileKey>();
+  let lastCanonicalIndex = -1;
   sourceFiles.forEach((file, index) => {
     if (!isSyncFileKey(file.key)) throw new Error(`Unsupported sync file key: ${String(file.key)}`);
     if (keys.has(file.key)) throw new Error(`Duplicate sync file key: ${file.key}`);
-    if (file.key !== SYNC_GENERATION_FILE_KEYS[index]) {
+    const canonicalIndex = CANONICAL_GENERATION_FILE_KEYS.indexOf(file.key);
+    if (canonicalIndex === -1) throw new Error(`Unsupported sync file key: ${String(file.key)}`);
+    if (index < SYNC_GENERATION_FILE_KEYS.length && file.key !== SYNC_GENERATION_FILE_KEYS[index]) {
+      throw new Error(`Sync generation file order is invalid at index ${index}`);
+    }
+    if (canonicalIndex <= lastCanonicalIndex) {
       throw new Error(`Sync generation file order is invalid at index ${index}`);
     }
     if (typeof file.content !== 'string') throw new Error(`Sync file content must be a string: ${file.key}`);
+    lastCanonicalIndex = canonicalIndex;
     keys.add(file.key);
   });
   for (const requiredKey of SYNC_GENERATION_FILE_KEYS) {

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { Readable } from 'node:stream';
 import { tmpdir } from 'node:os';
@@ -570,6 +570,301 @@ describe('shared local backend api-routes helpers and router', () => {
       mcpManager.shutdownAll();
       rmSync(tempDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('MCP transactional restore and atomic serialized persistence', () => {
+  it('preserves local headers and env for matching IDs, ignores incoming secrets, removes absent servers, and reports servers needing credentials', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-mcp-restore-'));
+    const serversFile = join(tempDir, 'mcp-servers.json');
+    const backend = await startLocalBackendServer({
+      port: 0,
+      shellRoot: tempDir,
+      mcpServersFile: serversFile,
+      authToken: 'restore-token',
+      authTokenGenerated: false,
+    });
+    const addr = backend.server.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      await backend.mcpManager.addServer({
+        id: 'http-1',
+        name: 'github',
+        transport: 'http',
+        url: 'https://api.githubcopilot.com/mcp/',
+        headers: { Authorization: 'Bearer local-http-secret' },
+        readOnly: true,
+        requireApproval: false,
+        enabled: false,
+      });
+      await backend.mcpManager.addServer({
+        id: 'stdio-1',
+        name: 'local-tool',
+        transport: 'stdio',
+        command: 'node',
+        args: ['-v'],
+        env: { SECRET_KEY: 'local-stdio-secret' },
+        readOnly: true,
+        requireApproval: false,
+        enabled: false,
+      });
+      await backend.mcpManager.addServer({
+        id: 'to-remove',
+        name: 'obsolete',
+        transport: 'http',
+        url: 'https://example.com/old',
+        readOnly: true,
+        requireApproval: false,
+        enabled: false,
+      });
+
+      const restoreRes = await fetch(`${baseUrl}/api/sync/workspace-restore`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer restore-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          mcpServers: [
+            {
+              id: 'http-1',
+              name: 'github-renamed',
+              transport: 'http',
+              url: 'https://api.githubcopilot.com/mcp/',
+              headers: { Authorization: 'Bearer untrusted-cloud-secret' },
+              readOnly: true,
+              enabled: false,
+            },
+            {
+              id: 'stdio-1',
+              name: 'local-tool',
+              transport: 'stdio',
+              command: 'node',
+              args: ['--version'],
+              env: { SECRET_KEY: 'untrusted-cloud-env' },
+              readOnly: true,
+              enabled: false,
+            },
+            {
+              id: 'brand-new',
+              name: 'sentry',
+              transport: 'http',
+              url: 'https://mcp.sentry.dev/mcp',
+              readOnly: true,
+              enabled: false,
+            },
+          ],
+        }),
+      });
+      expect(restoreRes.status).toBe(200);
+      const restoreData = await restoreRes.json() as {
+        ok: boolean;
+        restoredCount: number;
+        removedCount: number;
+        preservedSecretServerIds: string[];
+        serversNeedingCredentials: string[];
+      };
+      expect(restoreData.ok).toBe(true);
+      expect(restoreData.restoredCount).toBe(3);
+      expect(restoreData.removedCount).toBe(1);
+      expect(restoreData.preservedSecretServerIds.sort()).toEqual(['http-1', 'stdio-1']);
+      expect(restoreData.serversNeedingCredentials).toEqual(['sentry']);
+
+      // Verify persisted JSON kept local secrets and rejected cloud-injected secrets
+      const persisted = JSON.parse(readFileSync(serversFile, 'utf8')) as {
+        servers: Array<{ id: string; name: string; headers?: Record<string, string>; env?: Record<string, string> }>;
+      };
+      expect(persisted.servers.map((s) => s.id).sort()).toEqual(['brand-new', 'http-1', 'stdio-1']);
+      expect(persisted.servers.find((s) => s.id === 'http-1')?.headers).toEqual({
+        Authorization: 'Bearer local-http-secret',
+      });
+      expect(persisted.servers.find((s) => s.id === 'stdio-1')?.env).toEqual({
+        SECRET_KEY: 'local-stdio-secret',
+      });
+      expect(persisted.servers.find((s) => s.id === 'brand-new')?.headers).toBeUndefined();
+      // No leftover temp files
+      expect(readdirSync(tempDir).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    } finally {
+      await backend.close();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('rolls back in-memory state and leaves mcp-servers.json untouched on validation error or disk write failure', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-mcp-rollback-'));
+    const serversFile = join(tempDir, 'mcp-servers.json');
+    const backend = await startLocalBackendServer({
+      port: 0,
+      shellRoot: tempDir,
+      mcpServersFile: serversFile,
+      authToken: 'rollback-token',
+      authTokenGenerated: false,
+    });
+    const addr = backend.server.address();
+    const port = typeof addr === 'object' && addr ? addr.port : 0;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    try {
+      await backend.mcpManager.addServer({
+        id: 'existing-1',
+        name: 'github',
+        transport: 'http',
+        url: 'https://api.githubcopilot.com/mcp/',
+        headers: { Authorization: 'Bearer keep-on-rollback' },
+        readOnly: true,
+        requireApproval: false,
+        enabled: false,
+      });
+      const beforeDisk = readFileSync(serversFile, 'utf8');
+
+      // 1. Validation error on second entry must reject with 400 and leave state untouched
+      const badValRes = await fetch(`${baseUrl}/api/sync/workspace-restore`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer rollback-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          mcpServers: [
+            {
+              id: 'valid-first',
+              name: 'sentry',
+              transport: 'http',
+              url: 'https://mcp.sentry.dev/mcp',
+              enabled: false,
+            },
+            {
+              id: 'invalid-second',
+              name: 'broken',
+              transport: 'http',
+              url: 'file:///etc/passwd',
+              enabled: false,
+            },
+          ],
+        }),
+      });
+      expect(badValRes.status).toBe(400);
+      expect(backend.mcpManager.listServers().map((s) => s.id)).toEqual(['existing-1']);
+      expect(readFileSync(serversFile, 'utf8')).toBe(beforeDisk);
+
+      // 2. Simulated disk write failure (replace target path with a directory so fs.rename fails with EISDIR)
+      rmSync(serversFile);
+      mkdirSync(serversFile);
+      const diskFailRes = await fetch(`${baseUrl}/api/sync/workspace-restore`, {
+        method: 'POST',
+        headers: {
+          Authorization: 'Bearer rollback-token',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          mcpServers: [
+            {
+              id: 'new-server',
+              name: 'cloudflare',
+              transport: 'http',
+              url: 'https://docs.mcp.cloudflare.com/mcp',
+              enabled: false,
+            },
+          ],
+        }),
+      });
+      expect(diskFailRes.status).toBe(500);
+      // In-memory state rolled back to existing-1 with its secret intact
+      const afterFail = backend.mcpManager.listServers();
+      expect(afterFail.map((s) => s.id)).toEqual(['existing-1']);
+      expect(afterFail[0].hasHeaders).toBe(true);
+      // Temp file cleaned up
+      expect(readdirSync(tempDir).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+
+      // 3. DELETE /api/mcp/servers/:id awaits persistence and returns 500 + rolls back on disk write failure
+      const delFailRes = await fetch(`${baseUrl}/api/mcp/servers/existing-1`, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer rollback-token' },
+      });
+      expect(delFailRes.status).toBe(500);
+      expect(backend.mcpManager.listServers().map((s) => s.id)).toEqual(['existing-1']);
+
+      // 4. Restore file path and verify DELETE awaits atomic persistence cleanly
+      rmSync(serversFile, { recursive: true, force: true });
+      const delOkRes = await fetch(`${baseUrl}/api/mcp/servers/existing-1`, {
+        method: 'DELETE',
+        headers: { Authorization: 'Bearer rollback-token' },
+      });
+      expect(delOkRes.status).toBe(200);
+      expect(backend.mcpManager.listServers()).toEqual([]);
+      const persistedAfterDelete = JSON.parse(readFileSync(serversFile, 'utf8')) as { servers: unknown[] };
+      expect(persistedAfterDelete.servers).toEqual([]);
+      expect(readdirSync(tempDir).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    } finally {
+      await backend.close();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('serializes concurrent MCP mutations and leaves mcp-servers.json valid and consistent', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-mcp-concurrent-'));
+    const serversFile = join(tempDir, 'mcp-servers.json');
+    const manager = new LocalMcpManager(tempDir);
+    await manager.loadFromFile(serversFile);
+
+    try {
+      await Promise.all([
+        manager.addServer({
+          id: 'c1',
+          name: 'srv-1',
+          transport: 'http',
+          url: 'https://example.com/1',
+          enabled: false,
+        }),
+        manager.addServer({
+          id: 'c2',
+          name: 'srv-2',
+          transport: 'http',
+          url: 'https://example.com/2',
+          enabled: false,
+        }),
+        manager.addServer({
+          id: 'c3',
+          name: 'srv-3',
+          transport: 'http',
+          url: 'https://example.com/3',
+          enabled: false,
+        }),
+      ]);
+      await Promise.all([
+        manager.removeServer('c2'),
+        manager.addServer({
+          id: 'c4',
+          name: 'srv-4',
+          transport: 'http',
+          url: 'https://example.com/4',
+          enabled: false,
+        }),
+      ]);
+
+      const persisted = JSON.parse(readFileSync(serversFile, 'utf8')) as {
+        servers: Array<{ id: string }>;
+      };
+      const diskIds = persisted.servers.map((s) => s.id).sort();
+      const memIds = manager.listServers().map((s) => s.id).sort();
+      expect(diskIds).toEqual(['c1', 'c3', 'c4']);
+      expect(memIds).toEqual(diskIds);
+      expect(readdirSync(tempDir).filter((f) => f.endsWith('.tmp'))).toEqual([]);
+    } finally {
+      manager.shutdownAll();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('removes the standalone Google Drive upload path from preview-server.ts while retaining legacy one-time import', () => {
+    const previewSource = readFileSync('packages/local-backend/src/preview-server.ts', 'utf8');
+    expect(previewSource).not.toContain('uploadWorkspaceSnapshotToDrive');
+    expect(previewSource).not.toContain('scheduleGdriveAutoSync');
+    expect(previewSource).not.toContain('/api/gdrive/config');
+    expect(previewSource).toContain('aistudio-pp-workspace-sync.json');
+    expect(previewSource).toContain('/api/sync/workspace-restore');
   });
 });
 

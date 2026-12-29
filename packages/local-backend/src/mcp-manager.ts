@@ -1,8 +1,24 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { resolveConfinedPath, sanitizeChildEnv, validateHttpMcpUrl } from './security';
 import type { LocalToolDefinition, LocalToolExecutionResult } from './shell-service';
+
+export class McpValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'McpValidationError';
+  }
+}
+
+export interface LocalMcpRestoreResult {
+  restoredCount: number;
+  removedCount: number;
+  preservedSecretServerIds: string[];
+  serversNeedingCredentials: string[];
+  servers: LocalMcpServerStatus[];
+}
 
 export type LocalMcpTransportType = 'stdio' | 'http';
 
@@ -199,9 +215,23 @@ export class LocalMcpManager {
   private readonly servers = new Map<string, ManagedServer>();
   private readonly shellRoot: string;
   private persistencePath: string | null = null;
+  private mutationQueue: Promise<void> = Promise.resolve();
+  private persistQueue: Promise<void> = Promise.resolve();
 
   constructor(shellRoot: string) {
     this.shellRoot = shellRoot;
+  }
+
+  private enqueueMutation<T>(operation: () => Promise<T>): Promise<T> {
+    const run = this.mutationQueue.then(operation, operation);
+    this.mutationQueue = run.then(() => undefined, () => undefined);
+    return run;
+  }
+
+  private enqueuePersist(operation: () => Promise<void>): Promise<void> {
+    const run = this.persistQueue.then(operation, operation);
+    this.persistQueue = run.catch(() => undefined);
+    return run;
   }
 
   async loadFromFile(filePath: string | null): Promise<void> {
@@ -241,21 +271,34 @@ export class LocalMcpManager {
     }
   }
 
-  private async persistToFile(): Promise<void> {
-    if (!this.persistencePath) return;
-    try {
-      const configs = [...this.servers.values()].map((entry) => entry.config);
-      await fs.writeFile(
-        this.persistencePath,
-        `${JSON.stringify({ servers: configs }, null, 2)}\n`,
-        'utf8',
+  private persistToFile(): Promise<void> {
+    const targetPath = this.persistencePath;
+    if (!targetPath) return Promise.resolve();
+    const configs = [...this.servers.values()].map((entry) => entry.config);
+    const payload = `${JSON.stringify({ servers: configs }, null, 2)}\n`;
+    return this.enqueuePersist(async () => {
+      const dir = path.dirname(targetPath);
+      const base = path.basename(targetPath);
+      const tempPath = path.join(
+        dir,
+        `.${base}.${process.pid}.${Date.now()}.${crypto.randomBytes(6).toString('hex')}.tmp`,
       );
-    } catch (error) {
-      console.warn(
-        `[AI Studio++ Backend] Could not persist MCP config file (${this.persistencePath}):`,
-        error instanceof Error ? error.message : String(error),
-      );
-    }
+      let handle: fs.FileHandle | null = null;
+      try {
+        handle = await fs.open(tempPath, 'w', 0o600);
+        await handle.writeFile(payload, 'utf8');
+        await handle.sync();
+        await handle.close();
+        handle = null;
+        await fs.rename(tempPath, targetPath);
+      } catch (error) {
+        if (handle) {
+          await handle.close().catch(() => undefined);
+        }
+        await fs.unlink(tempPath).catch(() => undefined);
+        throw error;
+      }
+    });
   }
 
   listServers(): LocalMcpServerStatus[] {
@@ -323,36 +366,198 @@ export class LocalMcpManager {
   async addServer(rawInput: unknown): Promise<LocalMcpServerStatus> {
     const config = normalizeMcpServerInput(rawInput);
     if (!config) {
-      throw new Error('Invalid MCP server configuration. Provide name, transport ("stdio" or "http"), and command or url.');
+      throw new McpValidationError('Invalid MCP server configuration. Provide name, transport ("stdio" or "http"), and command or url.');
     }
     if (config.transport === 'http' && config.url) {
-      validateHttpMcpUrl(config.url);
+      try {
+        validateHttpMcpUrl(config.url);
+      } catch (error) {
+        throw new McpValidationError(error instanceof Error ? error.message : String(error));
+      }
     }
-    if (this.servers.has(config.id)) {
-      this.closeServerSession(this.servers.get(config.id)!);
-    }
-    const managed: ManagedServer = {
-      config,
-      connected: false,
-      lastError: null,
-      tools: [],
-      filteredWriteToolCount: 0,
-    };
-    this.servers.set(config.id, managed);
+
+    await this.enqueueMutation(async () => {
+      const previous = this.servers.get(config.id);
+      const managed: ManagedServer = {
+        config,
+        connected: false,
+        lastError: null,
+        tools: [],
+        filteredWriteToolCount: 0,
+      };
+      this.servers.set(config.id, managed);
+      try {
+        await this.persistToFile();
+      } catch (error) {
+        if (previous) {
+          this.servers.set(config.id, previous);
+        } else {
+          this.servers.delete(config.id);
+        }
+        throw error;
+      }
+      if (previous) {
+        this.closeServerSession(previous);
+      }
+    });
+
     if (config.enabled) {
       await this.refreshServer(config.id).catch(() => undefined);
     }
-    await this.persistToFile();
     return this.getServerStatus(config.id)!;
   }
 
-  removeServer(id: string): boolean {
-    const entry = this.servers.get(id);
-    if (!entry) return false;
-    this.closeServerSession(entry);
-    this.servers.delete(id);
-    void this.persistToFile();
-    return true;
+  async removeServer(id: string): Promise<boolean> {
+    return this.enqueueMutation(async () => {
+      const entry = this.servers.get(id);
+      if (!entry) return false;
+      this.servers.delete(id);
+      try {
+        await this.persistToFile();
+      } catch (error) {
+        this.servers.set(id, entry);
+        throw error;
+      }
+      this.closeServerSession(entry);
+      return true;
+    });
+  }
+
+  async restoreRedactedServers(rawServers: unknown): Promise<LocalMcpRestoreResult> {
+    if (!Array.isArray(rawServers)) {
+      throw new McpValidationError('Snapshot must include an "mcpServers" array.');
+    }
+    if (rawServers.length > 50) {
+      throw new McpValidationError('Snapshot cannot include more than 50 MCP servers.');
+    }
+
+    const validatedConfigs: LocalMcpServerConfig[] = [];
+    const seenIds = new Set<string>();
+    for (let index = 0; index < rawServers.length; index += 1) {
+      const item = rawServers[index];
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new McpValidationError(`Invalid MCP server entry at index ${index}.`);
+      }
+      const obj = item as Record<string, unknown>;
+      // Never accept untrusted secret fields (headers/env) from cloud restore payloads.
+      const redactedInput = {
+        id: obj.id,
+        name: obj.name,
+        transport: obj.transport,
+        enabled: obj.enabled !== false,
+        readOnly: obj.readOnly !== false,
+        requireApproval: obj.readOnly === false ? true : false,
+        command: obj.command,
+        args: obj.args,
+        cwd: obj.cwd,
+        url: obj.url,
+      };
+      const config = normalizeMcpServerInput(redactedInput);
+      if (!config) {
+        throw new McpValidationError(`Invalid MCP server configuration at index ${index}.`);
+      }
+      if (config.transport === 'http' && config.url) {
+        try {
+          validateHttpMcpUrl(config.url);
+        } catch (error) {
+          throw new McpValidationError(error instanceof Error ? error.message : String(error));
+        }
+      }
+      if (seenIds.has(config.id)) {
+        throw new McpValidationError(`Duplicate MCP server ID "${config.id}" in restore payload.`);
+      }
+      seenIds.add(config.id);
+      validatedConfigs.push(config);
+    }
+
+    const {
+      restoredCount,
+      removedCount,
+      preservedSecretServerIds,
+      serversNeedingCredentials,
+      enabledIds,
+    } = await this.enqueueMutation(async () => {
+      const previousEntries = new Map(this.servers);
+      const nextEntries = new Map<string, ManagedServer>();
+      const preservedIds: string[] = [];
+      const needingCredentials: string[] = [];
+
+      for (const incomingConfig of validatedConfigs) {
+        const existing = previousEntries.get(incomingConfig.id);
+        const mergedConfig: LocalMcpServerConfig = { ...incomingConfig };
+        let preservedSecret = false;
+
+        if (mergedConfig.transport === 'http' && existing?.config.headers && Object.keys(existing.config.headers).length > 0) {
+          mergedConfig.headers = { ...existing.config.headers };
+          preservedSecret = true;
+        } else if (mergedConfig.transport === 'stdio' && existing?.config.env && Object.keys(existing.config.env).length > 0) {
+          mergedConfig.env = { ...existing.config.env };
+          preservedSecret = true;
+        }
+
+        if (preservedSecret) {
+          preservedIds.push(mergedConfig.id);
+        } else {
+          needingCredentials.push(mergedConfig.name);
+        }
+
+        nextEntries.set(mergedConfig.id, {
+          config: mergedConfig,
+          connected: false,
+          lastError: null,
+          tools: [],
+          filteredWriteToolCount: 0,
+        });
+      }
+
+      let removed = 0;
+      for (const id of previousEntries.keys()) {
+        if (!nextEntries.has(id)) removed += 1;
+      }
+
+      this.servers.clear();
+      for (const [id, entry] of nextEntries) {
+        this.servers.set(id, entry);
+      }
+
+      try {
+        await this.persistToFile();
+      } catch (error) {
+        this.servers.clear();
+        for (const [id, entry] of previousEntries) {
+          this.servers.set(id, entry);
+        }
+        throw error;
+      }
+
+      for (const entry of previousEntries.values()) {
+        this.closeServerSession(entry);
+      }
+
+      const enabled = [...nextEntries.values()]
+        .filter((entry) => entry.config.enabled)
+        .map((entry) => entry.config.id);
+
+      return {
+        restoredCount: nextEntries.size,
+        removedCount: removed,
+        preservedSecretServerIds: preservedIds,
+        serversNeedingCredentials: needingCredentials,
+        enabledIds: enabled,
+      };
+    });
+
+    for (const id of enabledIds) {
+      await this.refreshServer(id).catch(() => undefined);
+    }
+
+    return {
+      restoredCount,
+      removedCount,
+      preservedSecretServerIds,
+      serversNeedingCredentials,
+      servers: this.listServers(),
+    };
   }
 
   getServerStatus(id: string): LocalMcpServerStatus | null {

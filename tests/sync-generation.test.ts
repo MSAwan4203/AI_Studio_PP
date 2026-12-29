@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   SYNC_CURRENT_POINTER_KEY,
+  SYNC_FILE_KEYS,
   SYNC_GENERATION_FILE_KEYS,
   getSyncGenerationFileKey,
   getSyncGenerationManifestKey,
@@ -52,6 +53,70 @@ describe('sync generation publication', () => {
       .toThrow('Project context is required');
     expect(() => serializeSyncDataSnapshot({ ...snapshot, savedItems: null }))
       .toThrow('Saved items are required');
+
+    const withMcp = serializeSyncDataSnapshot({
+      ...snapshot,
+      mcpServers: {
+        schemaVersion: 1,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+        mcpServers: [
+          {
+            id: 'srv-1',
+            name: 'github',
+            transport: 'http',
+            enabled: true,
+            readOnly: true,
+            requireApproval: false,
+            url: 'https://api.githubcopilot.com/mcp/',
+            headers: { Authorization: 'Bearer secret-should-be-stripped' },
+          } as unknown as NonNullable<SyncDataSnapshot['mcpServers']>['mcpServers'][number],
+        ],
+      },
+    });
+    expect(withMcp).toHaveLength(7);
+    expect(withMcp[6].key).toBe(SYNC_FILE_KEYS.mcpServers);
+    expect(withMcp[6].content).not.toContain('secret-should-be-stripped');
+    expect(withMcp[6].content).not.toContain('headers');
+  });
+
+  it('round-trips a checksummed generation that includes optional mcp-servers.json', async () => {
+    const backend = new MemoryStorageBackend();
+    const mcpContent = JSON.stringify({
+      schemaVersion: 1,
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      mcpServers: [
+        {
+          id: 'mcp-1',
+          name: 'github',
+          transport: 'http',
+          enabled: true,
+          readOnly: true,
+          requireApproval: false,
+          url: 'https://api.githubcopilot.com/mcp/',
+        },
+      ],
+    });
+    const files: SyncGenerationSourceFile[] = [
+      ...sourceFiles('with-mcp'),
+      { key: SYNC_FILE_KEYS.mcpServers, content: mcpContent },
+    ];
+    const manifest = await upload(backend, files, 'generation-with-mcp');
+    expect(manifest.files.map((file) => file.key)).toEqual([
+      ...SYNC_GENERATION_FILE_KEYS,
+      SYNC_FILE_KEYS.mcpServers,
+    ]);
+    const mcpRecord = manifest.files.find((file) => file.key === SYNC_FILE_KEYS.mcpServers);
+    expect(mcpRecord?.checksum.algorithm).toBe('sha256');
+    expect(mcpRecord?.checksum.value).toMatch(/^[a-f0-9]{64}$/);
+
+    const downloaded = await readCurrentSyncGeneration(backend);
+    expect(Object.fromEntries(downloaded ?? [])).toEqual(sourceFileRecord(files));
+
+    // Tampering with mcp-servers.json breaks checksum verification
+    const mcpRemoteKey = getSyncGenerationFileKey('generation-with-mcp', SYNC_FILE_KEYS.mcpServers);
+    backend.store.set(mcpRemoteKey, mcpContent.replace('github', 'tamper'));
+    await expect(readCurrentSyncGeneration(backend))
+      .rejects.toThrow('Sync generation file mcp-servers.json checksum does not match');
   });
 
   it('publishes complete data before the manifest and current pointer', async () => {

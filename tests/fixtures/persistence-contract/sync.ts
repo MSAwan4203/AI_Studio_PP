@@ -90,6 +90,22 @@ export const SYNC_PRESET = {
   updatedAt: 660,
 } as const;
 
+export const SYNC_MCP_SERVERS = {
+  schemaVersion: 1,
+  updatedAt: '2026-01-01T00:00:00.000Z',
+  mcpServers: [
+    {
+      id: 'mcp-contract-1',
+      name: 'github',
+      transport: 'http',
+      enabled: true,
+      readOnly: true,
+      requireApproval: false,
+      url: 'https://api.githubcopilot.com/mcp/',
+    },
+  ],
+} as const;
+
 export const SYNC_JSON_FIXTURES = [
   { key: 'memories.json', required: true, content: JSON.stringify([SYNC_MEMORY_RECORD]) },
   { key: 'skills.json', required: true, content: JSON.stringify([SYNC_SKILL]) },
@@ -97,6 +113,7 @@ export const SYNC_JSON_FIXTURES = [
   { key: 'presets.json', required: true, content: JSON.stringify([SYNC_PRESET]) },
   { key: 'project-context.json', required: false, content: JSON.stringify(PROJECT_V2_STATE) },
   { key: 'saved-items.json', required: false, content: JSON.stringify(SAVED_ITEMS_V1_STATE) },
+  { key: 'mcp-servers.json', required: false, content: JSON.stringify(SYNC_MCP_SERVERS) },
 ] as const;
 
 export const SYNC_LEGACY_JSON_FIXTURES = {

@@ -291,6 +291,9 @@ export interface SyncCounts {
   projects: number;
   projectConversations: number;
   savedItems: number;
+  mcpServers?: number;
+  mcpSyncDeferred?: boolean;
+  mcpServersNeedingCredentials?: string[];
 }
 
 export type SkillSource = 'builtin' | 'third-party' | 'official' | 'custom' | 'remote';

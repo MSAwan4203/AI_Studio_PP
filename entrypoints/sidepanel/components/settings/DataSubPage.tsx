@@ -150,7 +150,7 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
 
   const formatSyncCounts = (counts?: SyncCounts) => {
     if (!counts) return '';
-    return t('sidepanel.settings.syncCounts', {
+    const base = t('sidepanel.settings.syncCounts', {
       memories: counts.memories,
       skills: counts.skills,
       presets: counts.presets,
@@ -158,6 +158,17 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
       projectConversations: counts.projectConversations,
       savedItems: counts.savedItems,
     });
+    const extras: string[] = [];
+    if (typeof counts.mcpServers === 'number' && !counts.mcpSyncDeferred) {
+      extras.push(`${counts.mcpServers} MCP`);
+    }
+    if (counts.mcpSyncDeferred) {
+      extras.push('local MCP sync deferred');
+    }
+    if (counts.mcpServersNeedingCredentials && counts.mcpServersNeedingCredentials.length > 0) {
+      extras.push(`credentials needed: ${counts.mcpServersNeedingCredentials.join(', ')}`);
+    }
+    return extras.length > 0 ? `${base} (${extras.join('; ')})` : base;
   };
 
   const onTest = () =>

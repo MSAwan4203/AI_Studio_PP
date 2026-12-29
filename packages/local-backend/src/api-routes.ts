@@ -7,7 +7,7 @@ import {
   SUPPORTED_GEMINI_MODELS,
   type GeminiStreamRequest,
 } from './gemini-service';
-import { LocalMcpManager, MCP_READONLY_PRESETS } from './mcp-manager';
+import { LocalMcpManager, MCP_READONLY_PRESETS, McpValidationError } from './mcp-manager';
 
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
@@ -156,31 +156,34 @@ export async function handleAuthenticatedApiRoute(
 
   if (req.method === 'POST' && pathname === '/api/sync/workspace-restore') {
     const body = await readJsonBody(req);
-    const rawServers = Array.isArray(body.mcpServers) ? body.mcpServers.slice(0, 50) : null;
-    if (!rawServers) {
+    if (!Array.isArray(body.mcpServers)) {
       sendJson(res, 400, { ok: false, error: 'Snapshot must include an "mcpServers" array.' }, jsonHeaders);
       return true;
     }
-    let restoredCount = 0;
-    for (const item of rawServers) {
-      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
-      const obj = item as Record<string, unknown>;
-      // Never accept untrusted secrets from cloud snapshot; preserve existing local secrets if same id exists
-      const safeInput = {
-        id: obj.id,
-        name: obj.name,
-        transport: obj.transport,
-        enabled: obj.enabled !== false,
-        readOnly: obj.readOnly !== false,
-        requireApproval: obj.readOnly === false ? true : false,
-        command: obj.command,
-        args: obj.args,
-        url: obj.url,
-      };
-      await mcpManager.addServer(safeInput);
-      restoredCount += 1;
+    try {
+      const result = await mcpManager.restoreRedactedServers(body.mcpServers);
+      sendJson(
+        res,
+        200,
+        {
+          ok: true,
+          restoredCount: result.restoredCount,
+          removedCount: result.removedCount,
+          preservedSecretServerIds: result.preservedSecretServerIds,
+          serversNeedingCredentials: result.serversNeedingCredentials,
+          servers: result.servers,
+        },
+        jsonHeaders,
+      );
+    } catch (error) {
+      const statusCode = error instanceof McpValidationError ? 400 : 500;
+      sendJson(
+        res,
+        statusCode,
+        { ok: false, error: error instanceof Error ? error.message : 'Workspace restore failed.' },
+        jsonHeaders,
+      );
     }
-    sendJson(res, 200, { ok: true, restoredCount, servers: mcpManager.listServers() }, jsonHeaders);
     return true;
   }
 
@@ -191,8 +194,18 @@ export async function handleAuthenticatedApiRoute(
 
   if (req.method === 'POST' && pathname === '/api/mcp/servers') {
     const body = await readJsonBody(req);
-    const server = await mcpManager.addServer(body);
-    sendJson(res, 201, { ok: true, server }, jsonHeaders);
+    try {
+      const server = await mcpManager.addServer(body);
+      sendJson(res, 201, { ok: true, server }, jsonHeaders);
+    } catch (error) {
+      const statusCode = error instanceof McpValidationError ? 400 : 500;
+      sendJson(
+        res,
+        statusCode,
+        { ok: false, error: error instanceof Error ? error.message : 'Failed to add MCP server.' },
+        jsonHeaders,
+      );
+    }
     return true;
   }
 
@@ -207,13 +220,22 @@ export async function handleAuthenticatedApiRoute(
   const deleteMatch = pathname.match(/^\/api\/mcp\/servers\/([^/]+)$/);
   if (req.method === 'DELETE' && deleteMatch) {
     const serverId = decodeURIComponent(deleteMatch[1]!);
-    const removed = mcpManager.removeServer(serverId);
-    sendJson(
-      res,
-      removed ? 200 : 404,
-      removed ? { ok: true } : { ok: false, error: 'MCP server not found.' },
-      jsonHeaders,
-    );
+    try {
+      const removed = await mcpManager.removeServer(serverId);
+      sendJson(
+        res,
+        removed ? 200 : 404,
+        removed ? { ok: true } : { ok: false, error: 'MCP server not found.' },
+        jsonHeaders,
+      );
+    } catch (error) {
+      sendJson(
+        res,
+        500,
+        { ok: false, error: error instanceof Error ? error.message : 'Failed to remove MCP server.' },
+        jsonHeaders,
+      );
+    }
     return true;
   }
 

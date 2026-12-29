@@ -1,4 +1,10 @@
 import type { LocalBackendClientConfig } from './config';
+import {
+  decodeMcpServersSyncPayload,
+  sanitizeRedactedMcpServerConfig,
+  type McpServersSyncPayload,
+  type RedactedMcpServerConfig,
+} from '../sync/mcp-snapshot';
 
 export interface LocalBackendHealthResponse {
   ok: boolean;
@@ -94,6 +100,25 @@ export interface LocalBackendChatStreamResult {
   fullReasoning: string;
   model: string;
   pendingApprovals: LocalBackendPendingApproval[];
+}
+
+export interface LocalBackendWorkspaceSnapshotResult {
+  ok: boolean;
+  reachable: boolean;
+  deferred: boolean;
+  snapshot?: McpServersSyncPayload;
+  reason?: string;
+}
+
+export interface LocalBackendWorkspaceRestoreResult {
+  ok: boolean;
+  reachable: boolean;
+  deferred: boolean;
+  restoredCount?: number;
+  removedCount?: number;
+  preservedSecretServerIds?: string[];
+  serversNeedingCredentials?: string[];
+  reason?: string;
 }
 
 function authHeaders(config: LocalBackendClientConfig): Record<string, string> {
@@ -279,6 +304,122 @@ export async function refreshLocalBackendMcpServer(
     throw new Error(data.error || `Failed to refresh MCP server (HTTP ${response.status}).`);
   }
   return data.server;
+}
+
+export async function fetchLocalBackendWorkspaceSnapshot(
+  config: LocalBackendClientConfig,
+  signal?: AbortSignal,
+): Promise<LocalBackendWorkspaceSnapshotResult> {
+  if (!config.pairingToken) {
+    return {
+      ok: false,
+      reachable: false,
+      deferred: true,
+      reason: 'Local backend is not paired.',
+    };
+  }
+  try {
+    const response = await fetch(`${config.baseUrl}/api/sync/workspace-snapshot`, {
+      method: 'GET',
+      headers: authHeaders(config),
+      signal,
+    });
+    if (!response.ok) {
+      return {
+        ok: false,
+        reachable: true,
+        deferred: true,
+        reason: response.status === 401
+          ? 'Local backend pairing token mismatch.'
+          : `Local backend returned HTTP ${response.status}.`,
+      };
+    }
+    const data = await response.json() as { ok?: boolean; snapshot?: unknown; error?: string };
+    if (!data.ok || !data.snapshot) {
+      return {
+        ok: false,
+        reachable: true,
+        deferred: true,
+        reason: data.error || 'Local backend did not return a valid workspace snapshot.',
+      };
+    }
+    const snapshot = decodeMcpServersSyncPayload(data.snapshot, 'mcp-servers.json');
+    return {
+      ok: true,
+      reachable: true,
+      deferred: false,
+      snapshot,
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reachable: false,
+      deferred: true,
+      reason: error instanceof Error ? error.message : 'Local backend is offline.',
+    };
+  }
+}
+
+export async function restoreLocalBackendWorkspaceSnapshot(
+  config: LocalBackendClientConfig,
+  mcpServers: readonly RedactedMcpServerConfig[],
+  signal?: AbortSignal,
+): Promise<LocalBackendWorkspaceRestoreResult> {
+  if (!config.pairingToken) {
+    return {
+      ok: false,
+      reachable: false,
+      deferred: true,
+      reason: 'Local backend is not paired.',
+    };
+  }
+  const safeServers = mcpServers.map((entry, index) => (
+    sanitizeRedactedMcpServerConfig(entry, `mcpServers[${index}]`)
+  ));
+  try {
+    const response = await fetch(`${config.baseUrl}/api/sync/workspace-restore`, {
+      method: 'POST',
+      headers: authHeaders(config),
+      body: JSON.stringify({ mcpServers: safeServers }),
+      signal,
+    });
+    const data = await response.json().catch(() => ({})) as {
+      ok?: boolean;
+      restoredCount?: number;
+      removedCount?: number;
+      preservedSecretServerIds?: unknown;
+      serversNeedingCredentials?: unknown;
+      error?: string;
+    };
+    if (!response.ok || data.ok !== true) {
+      return {
+        ok: false,
+        reachable: true,
+        deferred: true,
+        reason: data.error || `Local backend workspace restore failed (HTTP ${response.status}).`,
+      };
+    }
+    return {
+      ok: true,
+      reachable: true,
+      deferred: false,
+      restoredCount: typeof data.restoredCount === 'number' ? data.restoredCount : safeServers.length,
+      removedCount: typeof data.removedCount === 'number' ? data.removedCount : 0,
+      preservedSecretServerIds: Array.isArray(data.preservedSecretServerIds)
+        ? data.preservedSecretServerIds.filter((id): id is string => typeof id === 'string')
+        : [],
+      serversNeedingCredentials: Array.isArray(data.serversNeedingCredentials)
+        ? data.serversNeedingCredentials.filter((name): name is string => typeof name === 'string')
+        : [],
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      reachable: false,
+      deferred: true,
+      reason: error instanceof Error ? error.message : 'Local backend is offline.',
+    };
+  }
 }
 
 export async function streamLocalBackendChat(
