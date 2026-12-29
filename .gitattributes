@@ -41,3 +41,6 @@
 *.eot       binary
 *.zip       binary
 *.pdf       binary
+
+# Exclude tracked build artifacts from source archives
+dist/       export-ignore

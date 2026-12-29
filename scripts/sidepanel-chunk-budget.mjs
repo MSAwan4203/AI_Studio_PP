@@ -101,8 +101,12 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // Refreshed after PR #9 (07847cc, shared codec-primitives.ts refactor):
 // rolldown's shared-module wrapper added +44 raw / +10 gzip to initialShell
 // across chrome/edge/firefox (409132 raw / 124822 gzip under Node 22).
+// Refreshed for PR #16 (harden shared memory sanitizer & untrusted-data framing):
+// prompt.memoryUntrustedNotice in en/zh-CN joined the shared prompt resource tree
+// bundled into initialShell, adding +385 raw / +171 gzip across chrome/edge/firefox
+// (409517 raw / 124993 gzip under Node 22).
 const BASELINE = Object.freeze({
-  initialShell: { raw: 409_132, gzip: 124_822 },
+  initialShell: { raw: 409_517, gzip: 124_993 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },
