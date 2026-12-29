@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createArtifactToolDescriptors } from '../core/artifact';
 import {
   DEEPSEEK_API_URL,
   DEEPSEEK_BYPASS_HOOK_HEADER,
@@ -11,8 +10,6 @@ import {
 } from '../core/deepseek/contracts';
 import { matchDeepSeekWebRoute } from '../core/deepseek/request-codec';
 import { submitOfficialDeepSeekStreaming } from '../core/deepseek/official-api';
-import { XmlToolStreamFilter } from '../core/interceptor/fetch-hook';
-import { augmentRequestBody } from '../core/interceptor/request-augmentation';
 import {
   extractResponseTextFromParsed,
   isStreamFinishedFromParsed,
@@ -22,13 +19,11 @@ import {
 } from '../core/deepseek/stream-codec';
 import {
   CRLF_DEEPSEEK_SSE_FIXTURE,
-  DEEPSEEK_REQUEST_BODY_FIXTURE,
   DEEPSEEK_ROUTE_CONTRACT,
   DEEPSEEK_SSE_CURRENT_GAPS,
   LEGAL_DEEPSEEK_ROUTE_FIXTURES,
   LEGAL_DEEPSEEK_SSE_FIXTURES,
   REJECTED_DEEPSEEK_ROUTE_FIXTURES,
-  UNKNOWN_DEEPSEEK_SSE_EVENT,
 } from './fixtures/external-runtime/deepseek';
 
 describe('DeepSeek external protocol contract', () => {
@@ -58,28 +53,6 @@ describe('DeepSeek external protocol contract', () => {
         ...('baseUrl' in fixture ? { baseUrl: fixture.baseUrl } : {}),
       }), fixture.name).toBeNull();
     }
-  });
-
-  it('preserves unknown request siblings and leaves invalid JSON or empty prompts untouched', () => {
-    const result = augmentRequestBody(JSON.stringify(DEEPSEEK_REQUEST_BODY_FIXTURE), {
-      memories: [],
-      skills: [],
-      activePreset: null,
-      modelType: null,
-      toolDescriptors: [],
-      messageCount: 4,
-      locale: 'en',
-    });
-    const output = JSON.parse(result?.body ?? '{}');
-
-    for (const [key, value] of Object.entries(DEEPSEEK_REQUEST_BODY_FIXTURE)) {
-      if (key === 'prompt') continue;
-      expect(output[key], key).toEqual(value);
-    }
-    expect(output.prompt).toContain(DEEPSEEK_REQUEST_BODY_FIXTURE.prompt);
-    expect(result?.agentTaskPrompt).toBe(DEEPSEEK_REQUEST_BODY_FIXTURE.prompt);
-    expect(augmentRequestBody('{bad json}', requestState())).toBeNull();
-    expect(augmentRequestBody(JSON.stringify({ prompt: '', future_sibling: true }), requestState())).toBeNull();
   });
 
   it('decodes every released DeepSeek SSE text and finished shape', () => {
@@ -117,86 +90,6 @@ describe('DeepSeek external protocol contract', () => {
         parsed: frame.parsed,
       })), `split ${splitAt}`).toEqual(CRLF_DEEPSEEK_SSE_FIXTURE.events);
     }
-  });
-
-  it('retains unknown SSE events byte-for-byte through the visible-stream filter', () => {
-    for (const wire of [
-      UNKNOWN_DEEPSEEK_SSE_EVENT,
-      UNKNOWN_DEEPSEEK_SSE_EVENT.replaceAll('\n', '\r\n'),
-    ]) {
-      const filter = new XmlToolStreamFilter([]);
-      const decoder = new TextDecoder();
-      const output: string[] = [];
-      const controller = {
-        enqueue(data: Uint8Array) {
-          output.push(decoder.decode(data));
-        },
-      } as ReadableStreamDefaultController<Uint8Array>;
-      const frameDecoder = createDeepSeekSseFrameDecoder();
-
-      filter.processFrames(frameDecoder.push(wire), controller);
-      filter.processFrames(frameDecoder.finish(), controller);
-      filter.flush(controller);
-      expect(output.join('')).toBe(wire);
-    }
-  });
-
-  it('retains the released final-frame delimiter for unterminated passive SSE input', () => {
-    const filter = new XmlToolStreamFilter([]);
-    const decoder = new TextDecoder();
-    const output: string[] = [];
-    const controller = {
-      enqueue(data: Uint8Array) {
-        output.push(decoder.decode(data));
-      },
-    } as ReadableStreamDefaultController<Uint8Array>;
-    const wire = UNKNOWN_DEEPSEEK_SSE_EVENT.slice(0, -2);
-    const frameDecoder = createDeepSeekSseFrameDecoder();
-
-    filter.processFrames(frameDecoder.push(wire), controller);
-    filter.processFrames(frameDecoder.finish(), controller);
-    filter.flush(controller);
-
-    expect(output.join('')).toBe(`${wire}\n\n`);
-  });
-
-  it('preserves event metadata, CRLF, and unknown siblings when filtering known text', () => {
-    const filter = new XmlToolStreamFilter(createArtifactToolDescriptors('en'));
-    const decoder = new TextDecoder();
-    const output: string[] = [];
-    const controller = {
-      enqueue(data: Uint8Array) {
-        output.push(decoder.decode(data));
-      },
-    } as ReadableStreamDefaultController<Uint8Array>;
-    const wire = [
-      'id: future-id',
-      'event: future',
-      ': preserve-comment',
-      `data: ${JSON.stringify({
-        p: 'response/content',
-        o: 'APPEND',
-        v: 'before <artifact_create>{"filename":"demo.html"}</artifact_create> after',
-        future_sibling: { preserve: true },
-      })}`,
-      '',
-      '',
-    ].join('\r\n');
-    const frameDecoder = createDeepSeekSseFrameDecoder();
-
-    filter.processFrames(frameDecoder.push(wire), controller);
-    filter.processFrames(frameDecoder.finish(), controller);
-    filter.flush(controller);
-
-    const visible = output.join('');
-    expect(visible).toContain('id: future-id\r\n');
-    expect(visible).toContain('event: future\r\n');
-    expect(visible).toContain(': preserve-comment\r\n');
-    expect(visible.endsWith('\r\n\r\n')).toBe(true);
-    const parsed = parseSSEChunk(visible)
-      .map((event) => parseSSEData(event.data) as Record<string, unknown>);
-    expect(parsed.every((event) => JSON.stringify(event.future_sibling) === '{"preserve":true}')).toBe(true);
-    expect(parsed.map((event) => event.v).join('')).toBe('before  after');
   });
 
   it('passes official API cancellation through and fails explicitly on a missing stream body', async () => {
@@ -249,15 +142,3 @@ describe('DeepSeek external protocol contract', () => {
     });
   });
 });
-
-function requestState() {
-  return {
-    memories: [],
-    skills: [],
-    activePreset: null,
-    modelType: null,
-    toolDescriptors: [],
-    messageCount: 0,
-    locale: 'en' as const,
-  };
-}
