@@ -50,11 +50,9 @@ const PRIVATE_KEY_BLOCK_PATTERN =
 const URL_QUERY_SECRET_PATTERN =
   /([?&](?:api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|auth[_-]?token|pairing[_-]?token|token|secret|password|passwd|auth|key|client[_-]?secret|sig|signature)=)([^&#\s"']+)/gi;
 
-const BEARER_OR_BASIC_PATTERN =
-  /\b(Bearer|Basic)(\s+)(?!\[REDACTED\])([A-Za-z0-9._~+/=-]{6,})/gi;
+const BEARER_OR_BASIC_PATTERN = /\b(Bearer|Basic)(\s+)(?!\[REDACTED\])([A-Za-z0-9._~+/=-]{6,})/gi;
 
-const JWT_PATTERN =
-  /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g;
+const JWT_PATTERN = /\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b/g;
 
 const KNOWN_API_KEY_PATTERNS: readonly RegExp[] = [
   /\bAIza[0-9A-Za-z_-]{20,}\b/g,
@@ -113,9 +111,9 @@ function isLikelyHighEntropyToken(candidate: string): boolean {
 function isAlreadyRedactedValue(value: string): boolean {
   const trimmed = value.trim();
   return (
-    trimmed === REDACTED_PLACEHOLDER
-    || /^Bearer\s+\[REDACTED\]$/i.test(trimmed)
-    || /^Basic\s+\[REDACTED\]$/i.test(trimmed)
+    trimmed === REDACTED_PLACEHOLDER ||
+    /^Bearer\s+\[REDACTED\]$/i.test(trimmed) ||
+    /^Basic\s+\[REDACTED\]$/i.test(trimmed)
   );
 }
 
@@ -162,9 +160,12 @@ export function redactDiagnosticText(input: string): string {
       const value = doubleQuoted ?? singleQuoted ?? bare ?? '';
       if (!value || isAlreadyRedactedValue(value)) return match;
       if (
-        bare !== undefined
-        && /^(?:Bearer|Basic)$/i.test(bare)
-        && fullString.slice(offset + match.length).trimStart().startsWith(REDACTED_PLACEHOLDER)
+        bare !== undefined &&
+        /^(?:Bearer|Basic)$/i.test(bare) &&
+        fullString
+          .slice(offset + match.length)
+          .trimStart()
+          .startsWith(REDACTED_PLACEHOLDER)
       ) {
         return match;
       }
@@ -175,14 +176,16 @@ export function redactDiagnosticText(input: string): string {
   );
 
   // 7. High-entropy standalone pairing/secret tokens.
-  text = text.replace(STANDALONE_TOKEN_PATTERN, (match) => (
-    isLikelyHighEntropyToken(match) ? REDACTED_PLACEHOLDER : match
-  ));
+  text = text.replace(STANDALONE_TOKEN_PATTERN, (match) =>
+    isLikelyHighEntropyToken(match) ? REDACTED_PLACEHOLDER : match,
+  );
 
   return text;
 }
 
-export function redactDiagnosticEntry<T extends { message: string; details?: string }>(entry: T): T {
+export function redactDiagnosticEntry<T extends { message: string; details?: string }>(
+  entry: T,
+): T {
   const redactedMessage = redactDiagnosticText(entry.message);
   if (entry.details === undefined) {
     return {

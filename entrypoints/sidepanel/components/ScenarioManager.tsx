@@ -16,26 +16,35 @@ export default function ScenarioManager() {
   const [newLabel, setNewLabel] = useState('');
   const [newTemplate, setNewTemplate] = useState('');
   const banner = useBanner();
+  const bannerShowRef = useRef(banner.show);
+  bannerShowRef.current = banner.show;
+  const tRef = useRef(t);
+  tRef.current = t;
   const requestFence = useRef(createRequestGenerationFence());
 
   useEffect(() => {
     const generation = requestFence.current.begin();
-    void scenarioController.getAll()
+    void scenarioController
+      .getAll()
       .then((next) => {
         if (requestFence.current.isCurrent(generation)) setScenarios(next);
       })
       .catch((error) => {
         if (!requestFence.current.isCurrent(generation)) return;
-        banner.show('error', t('sidepanel.scenario.operationFailed', { error: getRuntimeErrorMessage(error) }));
+        bannerShowRef.current(
+          'error',
+          tRef.current('sidepanel.scenario.operationFailed', {
+            error: getRuntimeErrorMessage(error),
+          }),
+        );
       });
     return () => requestFence.current.invalidate();
   }, []);
 
   const toggleEnabled = async (scenario: ScenarioConfig) => {
     const next = { ...scenario, enabled: !scenario.enabled };
-    await runMutation(
-      { operation: 'save', scenario: next },
-      (items) => items.some((item) => item.id === next.id && item.enabled === next.enabled),
+    await runMutation({ operation: 'save', scenario: next }, (items) =>
+      items.some((item) => item.id === next.id && item.enabled === next.enabled),
     );
   };
 
@@ -61,7 +70,8 @@ export default function ScenarioManager() {
     const template = newTemplate.trim();
     await runMutation(
       { operation: 'add', label, template },
-      (items) => items.some((item) => !item.builtIn && item.label === label && item.template === template),
+      (items) =>
+        items.some((item) => !item.builtIn && item.label === label && item.template === template),
       () => {
         setNewLabel('');
         setNewTemplate('');
@@ -70,9 +80,8 @@ export default function ScenarioManager() {
   };
 
   const handleDelete = async (id: string) => {
-    await runMutation(
-      { operation: 'delete', id },
-      (items) => items.every((item) => item.id !== id),
+    await runMutation({ operation: 'delete', id }, (items) =>
+      items.every((item) => item.id !== id),
     );
   };
 
@@ -100,89 +109,143 @@ export default function ScenarioManager() {
         setScenarios(next);
         if (wasCommitted(next)) {
           onCommitted?.();
-          banner.show('warning', t('sidepanel.scenario.savedButMenuFailed', {
-            error: getRuntimeErrorMessage(error),
-          }));
+          banner.show(
+            'warning',
+            t('sidepanel.scenario.savedButMenuFailed', {
+              error: getRuntimeErrorMessage(error),
+            }),
+          );
           return;
         }
       } catch (reloadError) {
         if (!requestFence.current.isCurrent(generation)) return;
-        banner.show('warning', t('sidepanel.scenario.savedButReloadFailed', {
-          error: getRuntimeErrorMessage(reloadError),
-        }));
+        banner.show(
+          'warning',
+          t('sidepanel.scenario.savedButReloadFailed', {
+            error: getRuntimeErrorMessage(reloadError),
+          }),
+        );
         return;
       }
-      banner.show('error', t('sidepanel.scenario.operationFailed', {
-        error: getRuntimeErrorMessage(error),
-      }));
+      banner.show(
+        'error',
+        t('sidepanel.scenario.operationFailed', {
+          error: getRuntimeErrorMessage(error),
+        }),
+      );
     }
   };
 
   return (
     <section className="space-y-3">
       <div className="space-y-0.5">
-        <h2 className="ds-settings-section-title">
-          {t('sidepanel.scenario.title')}
-        </h2>
-        <p className="ds-settings-section-description">
-          {t('sidepanel.scenario.description')}
-        </p>
+        <h2 className="ds-settings-section-title">{t('sidepanel.scenario.title')}</h2>
+        <p className="ds-settings-section-description">{t('sidepanel.scenario.description')}</p>
       </div>
       {banner.node}
       <div className="ds-surface-panel rounded-xl p-4 space-y-1">
-      {scenarios.filter((s) => s.builtIn).map((s) => (
-        <div key={s.id} className="flex items-center gap-2 py-1.5">
-          <label className="switch">
-            <input type="checkbox" checked={s.enabled} onChange={() => toggleEnabled(s)} />
-            <span className="slider" />
-          </label>
-          <span className="text-sm flex-1" style={{ color: 'var(--ds-text)' }}>{s.label}</span>
-          {editingId === s.id ? (
-            <div className="flex gap-1">
-              <input
-                value={editTemplate}
-                onChange={(e) => setEditTemplate(e.target.value)}
-                className="text-xs px-2 py-1 rounded w-48"
-                style={{ background: 'var(--ds-surface)', color: 'var(--ds-text)', border: '1px solid var(--ds-border)' }}
-              />
-              <button onClick={() => saveTemplate(s)} className="text-xs px-2 py-1 rounded" style={{ background: 'var(--ds-accent)', color: '#fff' }}>{t('common.save')}</button>
+        {scenarios
+          .filter((s) => s.builtIn)
+          .map((s) => (
+            <div key={s.id} className="flex items-center gap-2 py-1.5">
+              <label className="switch">
+                <input type="checkbox" checked={s.enabled} onChange={() => toggleEnabled(s)} />
+                <span className="slider" />
+              </label>
+              <span className="text-sm flex-1" style={{ color: 'var(--ds-text)' }}>
+                {s.label}
+              </span>
+              {editingId === s.id ? (
+                <div className="flex gap-1">
+                  <input
+                    value={editTemplate}
+                    onChange={(e) => setEditTemplate(e.target.value)}
+                    className="text-xs px-2 py-1 rounded w-48"
+                    style={{
+                      background: 'var(--ds-surface)',
+                      color: 'var(--ds-text)',
+                      border: '1px solid var(--ds-border)',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => saveTemplate(s)}
+                    className="text-xs px-2 py-1 rounded"
+                    style={{ background: 'var(--ds-accent)', color: '#fff' }}
+                  >
+                    {t('common.save')}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => startEdit(s)}
+                  className="text-xs"
+                  style={{ color: 'var(--ds-text-tertiary)' }}
+                >
+                  {t('common.edit')}
+                </button>
+              )}
             </div>
-          ) : (
-            <button onClick={() => startEdit(s)} className="text-xs" style={{ color: 'var(--ds-text-tertiary)' }}>{t('common.edit')}</button>
-          )}
-        </div>
-      ))}
+          ))}
 
-      <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--ds-border)' }}>
-        <span className="text-xs font-medium" style={{ color: 'var(--ds-text-secondary)' }}>{t('sidepanel.scenario.customTitle')}</span>
-        {scenarios.filter((s) => !s.builtIn).map((s) => (
-          <div key={s.id} className="flex items-center gap-2 py-1.5">
-            <label className="switch">
-              <input type="checkbox" checked={s.enabled} onChange={() => toggleEnabled(s)} />
-              <span className="slider" />
-            </label>
-            <span className="text-sm flex-1" style={{ color: 'var(--ds-text)' }}>{s.label}</span>
-            <button onClick={() => handleDelete(s.id)} className="text-xs text-red-400">{t('common.delete')}</button>
+        <div className="mt-3 pt-3" style={{ borderTop: '1px solid var(--ds-border)' }}>
+          <span className="text-xs font-medium" style={{ color: 'var(--ds-text-secondary)' }}>
+            {t('sidepanel.scenario.customTitle')}
+          </span>
+          {scenarios
+            .filter((s) => !s.builtIn)
+            .map((s) => (
+              <div key={s.id} className="flex items-center gap-2 py-1.5">
+                <label className="switch">
+                  <input type="checkbox" checked={s.enabled} onChange={() => toggleEnabled(s)} />
+                  <span className="slider" />
+                </label>
+                <span className="text-sm flex-1" style={{ color: 'var(--ds-text)' }}>
+                  {s.label}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => handleDelete(s.id)}
+                  className="text-xs text-red-400"
+                >
+                  {t('common.delete')}
+                </button>
+              </div>
+            ))}
+          <div className="flex gap-1 mt-2">
+            <input
+              value={newLabel}
+              onChange={(e) => setNewLabel(e.target.value)}
+              placeholder={t('sidepanel.scenario.namePlaceholder')}
+              className="text-xs px-2 py-1 rounded flex-1"
+              style={{
+                background: 'var(--ds-surface)',
+                color: 'var(--ds-text)',
+                border: '1px solid var(--ds-border)',
+              }}
+            />
+            <input
+              value={newTemplate}
+              onChange={(e) => setNewTemplate(e.target.value)}
+              placeholder={t('sidepanel.scenario.templatePlaceholder')}
+              className="text-xs px-2 py-1 rounded flex-[2]"
+              style={{
+                background: 'var(--ds-surface)',
+                color: 'var(--ds-text)',
+                border: '1px solid var(--ds-border)',
+              }}
+            />
+            <button
+              type="button"
+              onClick={handleAdd}
+              className="text-xs px-2 py-1 rounded"
+              style={{ background: 'var(--ds-accent)', color: '#fff' }}
+            >
+              {t('common.add')}
+            </button>
           </div>
-        ))}
-        <div className="flex gap-1 mt-2">
-          <input
-            value={newLabel}
-            onChange={(e) => setNewLabel(e.target.value)}
-            placeholder={t('sidepanel.scenario.namePlaceholder')}
-            className="text-xs px-2 py-1 rounded flex-1"
-            style={{ background: 'var(--ds-surface)', color: 'var(--ds-text)', border: '1px solid var(--ds-border)' }}
-          />
-          <input
-            value={newTemplate}
-            onChange={(e) => setNewTemplate(e.target.value)}
-            placeholder={t('sidepanel.scenario.templatePlaceholder')}
-            className="text-xs px-2 py-1 rounded flex-[2]"
-            style={{ background: 'var(--ds-surface)', color: 'var(--ds-text)', border: '1px solid var(--ds-border)' }}
-          />
-          <button onClick={handleAdd} className="text-xs px-2 py-1 rounded" style={{ background: 'var(--ds-accent)', color: '#fff' }}>{t('common.add')}</button>
         </div>
-      </div>
       </div>
     </section>
   );

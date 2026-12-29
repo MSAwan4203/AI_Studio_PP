@@ -1,7 +1,4 @@
-import {
-  pendingChatTextStore,
-  type PendingChatTextStore,
-} from '../../../core/chat/pending-text';
+import { pendingChatTextStore, type PendingChatTextStore } from '../../../core/chat/pending-text';
 
 export type PendingTextConsumerOperation = 'read' | 'watch' | 'clear';
 
@@ -44,11 +41,14 @@ export function startPendingTextConsumer(options: {
     },
   );
   const readGeneration = storageGeneration;
-  void store.read().then((text) => {
-    if (storageGeneration === readGeneration) consume(text);
-  }).catch((error) => {
-    if (!stopped) options.onError('read', error);
-  });
+  void store
+    .read()
+    .then((text) => {
+      if (storageGeneration === readGeneration) consume(text);
+    })
+    .catch((error) => {
+      if (!stopped) options.onError('read', error);
+    });
 
   return Object.freeze({
     stop() {

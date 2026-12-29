@@ -159,9 +159,11 @@ export function useToolsPageController(t: Translator) {
       );
       if (!saved) throw new Error('MCP server no longer exists.');
       setPythonMessageTone('success');
-      setPythonMessage(t(shouldEnable
-        ? 'sidepanel.toolsPage.pythonEnabled'
-        : 'sidepanel.toolsPage.pythonDisabled'));
+      setPythonMessage(
+        t(
+          shouldEnable ? 'sidepanel.toolsPage.pythonEnabled' : 'sidepanel.toolsPage.pythonDisabled',
+        ),
+      );
       await loadPythonTool();
     } catch (error) {
       setPythonMessageTone('error');
@@ -171,17 +173,20 @@ export function useToolsPageController(t: Translator) {
     }
   }, [loadPythonTool, pythonCache, pythonServer, t]);
 
-  const toggleWebTool = useCallback(async (name: WebSearchToolName, enabled: boolean) => {
-    const previous = settings[name];
-    setSettings((current) => ({ ...current, [name]: enabled }));
-    setSettingsError('');
-    try {
-      await mcpToolsController.setWebToolEnabled(name, enabled);
-    } catch (error) {
-      setSettings((current) => ({ ...current, [name]: previous }));
-      setSettingsError(getRuntimeErrorMessage(error));
-    }
-  }, [settings]);
+  const toggleWebTool = useCallback(
+    async (name: WebSearchToolName, enabled: boolean) => {
+      const previous = settings[name];
+      setSettings((current) => ({ ...current, [name]: enabled }));
+      setSettingsError('');
+      try {
+        await mcpToolsController.setWebToolEnabled(name, enabled);
+      } catch (error) {
+        setSettings((current) => ({ ...current, [name]: previous }));
+        setSettingsError(getRuntimeErrorMessage(error));
+      }
+    },
+    [settings],
+  );
 
   const updatePermissionUrl = useCallback((value: string) => {
     setPermUrl(value);
@@ -214,10 +219,7 @@ export function useToolsPageController(t: Translator) {
     setAllSitesState('granting');
     setAllSitesError('');
     try {
-      const granted = await mcpToolsController.requestHostPermission([
-        'http://*/*',
-        'https://*/*',
-      ]);
+      const granted = await mcpToolsController.requestHostPermission(['http://*/*', 'https://*/*']);
       setAllSitesState(granted ? 'granted' : 'denied');
     } catch (error) {
       setAllSitesState('error');

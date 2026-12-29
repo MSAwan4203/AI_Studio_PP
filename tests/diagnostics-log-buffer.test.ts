@@ -7,10 +7,7 @@ import {
 import { REDACTED_PLACEHOLDER, redactDiagnosticText } from '../core/diagnostics/redact';
 import { createDiagnosticsRuntimeHandlers } from '../entrypoints/background/diagnostics-handlers';
 import type { RuntimeMessageContext } from '../core/messaging/runtime-boundary';
-import {
-  ToolProviderRegistry,
-  type RuntimeToolProvider,
-} from '../core/tool/provider-registry';
+import { ToolProviderRegistry, type RuntimeToolProvider } from '../core/tool/provider-registry';
 import { createRuntimeToolRuntime } from '../core/tool/runtime';
 import type {
   ToolCall,
@@ -23,7 +20,12 @@ describe('diagnostic log buffer', () => {
   it('keeps entries in insertion order and clears on demand', () => {
     const buffer = createDiagnosticLogBuffer(100, 1024 * 1024);
     buffer.record({ level: 'info', source: 'tool-runtime', message: 'tool start: shell_exec' });
-    buffer.record({ level: 'warn', source: 'tool-runtime', message: 'authorization denied', details: 'tool_authorization_missing: ...' });
+    buffer.record({
+      level: 'warn',
+      source: 'tool-runtime',
+      message: 'authorization denied',
+      details: 'tool_authorization_missing: ...',
+    });
 
     const snapshot = buffer.snapshot();
     expect(snapshot).toHaveLength(2);
@@ -57,14 +59,21 @@ describe('diagnostic log buffer', () => {
 
   it('never exposes raw payloads through the message field contract', () => {
     const buffer = createDiagnosticLogBuffer();
-    buffer.record({ level: 'info', source: 'tool-runtime', message: 'tool start: shell_exec', details: 'ok:true | wrote 123 bytes' });
+    buffer.record({
+      level: 'info',
+      source: 'tool-runtime',
+      message: 'tool start: shell_exec',
+      details: 'ok:true | wrote 123 bytes',
+    });
     for (const entry of buffer.snapshot()) {
-      expect(entry).toEqual(expect.objectContaining({
-        ts: expect.any(Number),
-        level: expect.stringMatching(/^(info|warn|error)$/),
-        source: expect.any(String),
-        message: expect.any(String),
-      }));
+      expect(entry).toEqual(
+        expect.objectContaining({
+          ts: expect.any(Number),
+          level: expect.stringMatching(/^(info|warn|error)$/),
+          source: expect.any(String),
+          message: expect.any(String),
+        }),
+      );
       expect(JSON.stringify(entry)).not.toContain('secret');
     }
   });
@@ -74,7 +83,8 @@ describe('diagnostic log buffer', () => {
     const geminiKey = 'AIzaSyD4kExampleKeyValue1234567890abcd';
     const openaiKey = 'sk-proj-TestSecretKeyValue1234567890abcdef';
     const githubToken = 'ghp_TestSecretGitHubToken1234567890abcd';
-    const jwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IlRlc3QifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+    const jwt =
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IlRlc3QifQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
     const pairingToken = '9f8e7d6c5b4a3210fedcba9876543210a1b2c3d4e5f60718';
     const privateKey = [
       '-----BEGIN PRIVATE KEY-----',
@@ -157,10 +167,7 @@ describe('EXPORT_DIAGNOSTIC_LOGS handler', () => {
     const exportHandler = handlers.find((handler) => handler.type === 'EXPORT_DIAGNOSTIC_LOGS');
     expect(exportHandler).toBeDefined();
 
-    const response = await exportHandler!.handle(
-      { type: 'EXPORT_DIAGNOSTIC_LOGS' },
-      context,
-    ) as {
+    const response = (await exportHandler!.handle({ type: 'EXPORT_DIAGNOSTIC_LOGS' }, context)) as {
       exportedAt: string;
       extensionVersion: string;
       entries: readonly DiagnosticLogEntry[];
@@ -255,9 +262,9 @@ describe('tool runtime diagnostic sanitization', () => {
     const result = await runtime.executeToolCall(call, 'test', 'en');
     expect(result.ok).toBe(false);
 
-    const finished = diagnosticLogBuffer.snapshot().find((entry) =>
-      entry.message.startsWith('tool finished: shell_exec'),
-    );
+    const finished = diagnosticLogBuffer
+      .snapshot()
+      .find((entry) => entry.message.startsWith('tool finished: shell_exec'));
     expect(finished).toBeDefined();
     expect(finished!.message).toBe('tool finished: shell_exec (error)');
     expect(finished!.details).toContain('code=shell_exit_nonzero');
@@ -278,9 +285,9 @@ describe('tool runtime diagnostic sanitization', () => {
 
     await expect(runtime.executeToolCall(call, 'test', 'en')).rejects.toThrow();
 
-    const failed = diagnosticLogBuffer.snapshot().find((entry) =>
-      entry.message === 'tool execution failed: shell_exec',
-    );
+    const failed = diagnosticLogBuffer
+      .snapshot()
+      .find((entry) => entry.message === 'tool execution failed: shell_exec');
     expect(failed).toBeDefined();
     expect(failed!.details).not.toContain(secretToken);
     expect(failed!.details).toContain(`Bearer ${REDACTED_PLACEHOLDER}`);

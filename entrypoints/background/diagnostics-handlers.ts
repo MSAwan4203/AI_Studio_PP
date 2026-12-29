@@ -2,10 +2,7 @@ import {
   definePayloadlessRuntimeCommandHandler,
   type RuntimeCommandHandler,
 } from '../../core/messaging/runtime-command-registry';
-import {
-  diagnosticLogBuffer,
-  type DiagnosticLogBuffer,
-} from '../../core/diagnostics/log-buffer';
+import { diagnosticLogBuffer, type DiagnosticLogBuffer } from '../../core/diagnostics/log-buffer';
 import { redactDiagnosticEntry } from '../../core/diagnostics/redact';
 
 export interface DiagnosticsRuntimeHandlerDependencies {
