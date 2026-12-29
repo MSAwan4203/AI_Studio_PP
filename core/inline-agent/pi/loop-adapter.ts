@@ -32,7 +32,7 @@ import type { StreamFn, AgentEvent, AgentLoopConfig } from '@earendil-works/pi-a
 import { runAgentLoop } from '@earendil-works/pi-agent-core';
 import { DEFAULT_LOCALE, translate, type SupportedLocale } from '../../i18n';
 import type { ToolCall, ToolDescriptor, ToolExecutionRecord, ToolProviderIdentity } from '../../types';
-import { createClientHeaders } from '../../deepseek/adapter';
+import { createClientHeaders } from '../../deepseek/active-client';
 import { getDeepSeekApiKey } from '../../chat/api-key';
 import { getOfficialApiChatConfig } from '../../chat/official-api-config';
 import { createDeepSeekTurnSubmitter } from './deepseek-stream-fn';
