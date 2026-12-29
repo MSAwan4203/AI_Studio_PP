@@ -12,17 +12,28 @@ import {
 import type { LocalBackendStatusResponse } from '../../../../core/local-backend/client';
 import { SettingsSection, StatusBadge, StatusMessage, TextField, ToggleRow } from './primitives';
 import type { SettingsState } from '../../controllers/useSettingsController';
+import { useI18n } from '../../i18n';
 import { sidepanelRuntimeClient } from '../../runtime-client';
 import { getRuntimeErrorMessage } from '../../runtime-response';
+import type { LocaleMessageKey } from '../../../../core/i18n';
 
-const MODEL_LABELS: Record<GeminiBackendModel, string> = {
-  'gemini-helium': 'Gemini Helium (Default)',
-  'gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
-  'gemini-4-neon': 'Gemini 4 Neon',
-  'gemini-4-carbon': 'Gemini 4 Carbon',
+const MODEL_LABEL_KEYS: Record<GeminiBackendModel, LocaleMessageKey> = {
+  'gemini-helium': 'sidepanel.apiPage.models.geminiHeliumDefault',
+  'gemini-3.5-flash-lite': 'sidepanel.apiPage.models.geminiFlashLite',
+  'gemini-4-neon': 'sidepanel.apiPage.models.gemini4Neon',
+  'gemini-4-carbon': 'sidepanel.apiPage.models.gemini4Carbon',
+};
+
+const THINKING_LEVEL_KEYS: Record<GeminiThinkingLevel, LocaleMessageKey> = {
+  minimal: 'sidepanel.chatPage.thinkingLevels.minimal',
+  low: 'sidepanel.chatPage.thinkingLevels.low',
+  medium: 'sidepanel.chatPage.thinkingLevels.medium',
+  high: 'sidepanel.chatPage.thinkingLevels.high',
+  xhigh: 'sidepanel.chatPage.thinkingLevels.xhigh',
 };
 
 export default function ApiSubPage({ state: _state }: { state: SettingsState }) {
+  const { t } = useI18n();
   const [config, setConfig] = useState<LocalBackendClientConfig>(DEFAULT_LOCAL_BACKEND_CONFIG);
   const [status, setStatus] = useState<LocalBackendStatusResponse | null>(null);
   const [saving, setSaving] = useState(false);
@@ -109,17 +120,17 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
       if (nextStatus.ok && nextStatus.authorized && nextStatus.geminiApiKeyConfigured) {
         setFeedback({
           tone: 'success',
-          text: `Connected to local backend (${nextStatus.toolCount} tools ready).`,
+          text: t('sidepanel.apiPage.feedback.connected', { count: nextStatus.toolCount }),
         });
       } else {
         setFeedback({
           tone: 'error',
           text: nextStatus.error
             || (!nextStatus.reachable
-              ? 'Local backend is unreachable. Run `npm run backend` in your terminal.'
+              ? t('sidepanel.apiPage.feedback.unreachable')
               : !nextStatus.authorized
-                ? 'Pairing token did not match the running local server.'
-                : 'Connected, but GEMINI_API_KEY is not configured in the server .env file.'),
+                ? t('sidepanel.apiPage.feedback.tokenMismatch')
+                : t('sidepanel.apiPage.feedback.missingApiKey')),
         });
       }
     } catch (err) {
@@ -131,15 +142,15 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
 
   const handleAddLocalMcp = async () => {
     if (!mcpName.trim()) {
-      setMcpFeedback({ tone: 'error', text: 'Enter a server name.' });
+      setMcpFeedback({ tone: 'error', text: t('sidepanel.apiPage.mcp.validation.nameRequired') });
       return;
     }
     if (mcpTransport === 'stdio' && !mcpCommand.trim()) {
-      setMcpFeedback({ tone: 'error', text: 'Enter a command for the stdio MCP server.' });
+      setMcpFeedback({ tone: 'error', text: t('sidepanel.apiPage.mcp.validation.commandRequired') });
       return;
     }
     if (mcpTransport === 'http' && !mcpUrl.trim()) {
-      setMcpFeedback({ tone: 'error', text: 'Enter an endpoint URL for the HTTP MCP server.' });
+      setMcpFeedback({ tone: 'error', text: t('sidepanel.apiPage.mcp.validation.urlRequired') });
       return;
     }
 
@@ -192,7 +203,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
         payload,
       });
       if (!response.ok) {
-        throw new Error(response.error || 'Failed to add MCP server.');
+        throw new Error(response.error || t('sidepanel.apiPage.mcp.feedback.addFailed'));
       }
       setMcpName('');
       setMcpCommand('');
@@ -203,8 +214,8 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
       setMcpFeedback({
         tone: 'success',
         text: mcpReadOnly
-          ? 'Read-only MCP server registered (write/mutate tools blocked).'
-          : 'Local MCP server registered.',
+          ? t('sidepanel.apiPage.mcp.feedback.addedReadOnly')
+          : t('sidepanel.apiPage.mcp.feedback.added'),
       });
       await loadAll();
     } catch (err) {
@@ -222,7 +233,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
         type: 'LOCAL_BACKEND_MCP_REFRESH',
         payload: { id },
       });
-      if (!response.ok) throw new Error(response.error || 'Refresh failed.');
+      if (!response.ok) throw new Error(response.error || t('sidepanel.apiPage.mcp.feedback.refreshFailed'));
       await loadAll();
     } catch (err) {
       setMcpFeedback({ tone: 'error', text: getRuntimeErrorMessage(err) });
@@ -239,7 +250,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
         type: 'LOCAL_BACKEND_MCP_REMOVE',
         payload: { id },
       });
-      if (!response.ok) throw new Error(response.error || 'Remove failed.');
+      if (!response.ok) throw new Error(response.error || t('sidepanel.apiPage.mcp.feedback.removeFailed'));
       await loadAll();
     } catch (err) {
       setMcpFeedback({ tone: 'error', text: getRuntimeErrorMessage(err) });
@@ -253,45 +264,47 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
   return (
     <div className="space-y-5">
       <SettingsSection
-        title="Local Node.js Backend"
-        description="Pair the extension with your local AI Studio++ Node server. GEMINI_API_KEY stays strictly in your local .env file and is never stored in Chrome."
+        title={t('sidepanel.apiPage.backendTitle')}
+        description={t('sidepanel.apiPage.backendDescription')}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="text-[11px] font-mono space-y-0.5" style={{ color: 'var(--ds-text-tertiary)' }}>
-            <div>Server: {config.baseUrl}</div>
+            <div>{t('sidepanel.apiPage.serverUrl', { url: config.baseUrl })}</div>
             {status?.shellRoot && (
               <div className="truncate max-w-[230px]" title={status.shellRoot}>
-                Root: {status.shellRoot}
+                {t('sidepanel.apiPage.shellRoot', { path: status.shellRoot })}
               </div>
             )}
           </div>
           <div className="flex flex-col gap-1 items-end shrink-0">
             <StatusBadge
               configured={connected}
-              configuredLabel="Connected"
-              notConfiguredLabel={status?.reachable ? 'Token Required' : 'Offline'}
+              configuredLabel={t('sidepanel.apiPage.status.connected')}
+              notConfiguredLabel={status?.reachable
+                ? t('sidepanel.apiPage.status.tokenRequired')
+                : t('sidepanel.apiPage.status.offline')}
             />
             <StatusBadge
               configured={Boolean(status?.geminiApiKeyConfigured)}
-              configuredLabel=".env Key Loaded"
-              notConfiguredLabel=".env Key Missing"
+              configuredLabel={t('sidepanel.apiPage.status.envKeyLoaded')}
+              notConfiguredLabel={t('sidepanel.apiPage.status.envKeyMissing')}
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 pt-2 border-t" style={{ borderColor: 'var(--ds-border)' }}>
           <TextField
-            label="Backend URL (loopback only)"
+            label={t('sidepanel.apiPage.fields.backendUrl')}
             type="url"
             value={config.baseUrl}
             placeholder="http://127.0.0.1:3456"
             onChange={(baseUrl) => setConfig((prev) => ({ ...prev, baseUrl }))}
           />
           <TextField
-            label="Local Pairing Token (AISTUDIO_BACKEND_TOKEN)"
+            label={t('sidepanel.apiPage.fields.pairingToken')}
             type="password"
             value={config.pairingToken}
-            placeholder="Paste token printed by `npm run backend`"
+            placeholder={t('sidepanel.apiPage.fields.pairingTokenPlaceholder')}
             onChange={(pairingToken) => setConfig((prev) => ({ ...prev, pairingToken }))}
           />
         </div>
@@ -299,7 +312,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <label className="block space-y-1">
             <span className="text-[11px] font-medium" style={{ color: 'var(--ds-text-secondary)' }}>
-              Gemini Model
+              {t('sidepanel.apiPage.fields.geminiModel')}
             </span>
             <select
               value={config.model}
@@ -309,7 +322,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             >
               {GEMINI_BACKEND_MODELS.map((model) => (
                 <option key={model} value={model}>
-                  {MODEL_LABELS[model]}
+                  {t(MODEL_LABEL_KEYS[model])}
                 </option>
               ))}
             </select>
@@ -317,7 +330,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
 
           <label className="block space-y-1">
             <span className="text-[11px] font-medium" style={{ color: 'var(--ds-text-secondary)' }}>
-              Thinking Level
+              {t('sidepanel.apiPage.fields.thinkingLevel')}
             </span>
             <select
               value={config.thinkingLevel}
@@ -330,7 +343,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             >
               {GEMINI_THINKING_LEVELS.map((level) => (
                 <option key={level} value={level}>
-                  {level}
+                  {t(THINKING_LEVEL_KEYS[level])}
                 </option>
               ))}
             </select>
@@ -338,8 +351,8 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
         </div>
 
         <ToggleRow
-          title="Enable Local Workspace Shell & MCP Tools"
-          description="Expose confined workspace file/shell tools and registered local MCP tools to Gemini."
+          title={t('sidepanel.apiPage.fields.enableLocalToolsTitle')}
+          description={t('sidepanel.apiPage.fields.enableLocalToolsDescription')}
           enabled={config.enableLocalTools}
           onToggle={(enableLocalTools) => setConfig((prev) => ({ ...prev, enableLocalTools }))}
         />
@@ -351,17 +364,17 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             disabled={saving || testing}
             className="ds-btn-primary flex-1 px-3 py-2 text-xs font-medium rounded-lg disabled:opacity-40"
           >
-            {saving ? 'Saving…' : 'Save & Test Connection'}
+            {saving ? t('sidepanel.apiPage.actions.saving') : t('sidepanel.apiPage.actions.saveAndTest')}
           </button>
           <button
             type="button"
             onClick={() => void loadAll()}
             disabled={testing}
             className="ds-btn-secondary inline-flex items-center gap-1 px-3 py-2 text-xs font-medium rounded-lg disabled:opacity-40"
-            title="Refresh backend status"
+            title={t('sidepanel.apiPage.actions.refreshStatusTitle')}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
-            Check
+            {t('sidepanel.apiPage.actions.check')}
           </button>
         </div>
 
@@ -371,17 +384,17 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text-secondary)' }}
           >
             <div>
-              <div style={{ color: 'var(--ds-text-tertiary)' }}>Tools</div>
+              <div style={{ color: 'var(--ds-text-tertiary)' }}>{t('sidepanel.apiPage.metrics.tools')}</div>
               <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>{status.toolCount}</div>
             </div>
             <div>
-              <div style={{ color: 'var(--ds-text-tertiary)' }}>MCP Servers</div>
+              <div style={{ color: 'var(--ds-text-tertiary)' }}>{t('sidepanel.apiPage.metrics.mcpServers')}</div>
               <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>{status.mcpServers.length}</div>
             </div>
             <div>
-              <div style={{ color: 'var(--ds-text-tertiary)' }}>Auth</div>
+              <div style={{ color: 'var(--ds-text-tertiary)' }}>{t('sidepanel.apiPage.metrics.auth')}</div>
               <div className="font-semibold" style={{ color: 'var(--ds-text)' }}>
-                {status.authorized ? 'Paired' : 'Unpaired'}
+                {status.authorized ? t('sidepanel.apiPage.metrics.paired') : t('sidepanel.apiPage.metrics.unpaired')}
               </div>
             </div>
           </div>
@@ -393,8 +406,8 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
       </SettingsSection>
 
       <SettingsSection
-        title="Local MCP Host Servers"
-        description="Manage stdio child-process and HTTP/SSE MCP servers hosted directly by your local Node backend."
+        title={t('sidepanel.apiPage.mcp.title')}
+        description={t('sidepanel.apiPage.mcp.description')}
       >
         {status?.mcpServers && status.mcpServers.length > 0 ? (
           <div className="space-y-2">
@@ -410,8 +423,8 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
                     <span className="truncate">{server.name}</span>
                   </div>
                   <div className="text-[11px] font-mono tabular-nums" style={{ color: 'var(--ds-text-tertiary)' }}>
-                    {server.transport} · {server.readOnly ? 'read-only · ' : ''}{server.connected ? 'connected' : 'disconnected'} · {server.toolCount} tools
-                    {server.readOnly && server.filteredWriteToolCount ? ` (${server.filteredWriteToolCount} write blocked)` : ''}
+                    {server.transport} · {server.readOnly ? `${t('sidepanel.apiPage.mcp.readOnlyBadge')} · ` : ''}{server.connected ? t('sidepanel.apiPage.mcp.connected') : t('sidepanel.apiPage.mcp.disconnected')} · {t('sidepanel.apiPage.mcp.toolCount', { count: server.toolCount })}
+                    {server.readOnly && server.filteredWriteToolCount ? t('sidepanel.apiPage.mcp.writeBlocked', { count: server.filteredWriteToolCount }) : ''}
                   </div>
                   {server.lastError && (
                     <div className="text-[11px] text-red-500 break-words">
@@ -425,8 +438,8 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
                     disabled={mcpBusy}
                     onClick={() => void handleRefreshMcp(server.id)}
                     className="ds-btn-secondary p-1.5 rounded-md disabled:opacity-40"
-                    title="Refresh tools"
-                    aria-label="Refresh tools"
+                    title={t('sidepanel.apiPage.mcp.actions.refreshTools')}
+                    aria-label={t('sidepanel.apiPage.mcp.actions.refreshTools')}
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                   </button>
@@ -435,8 +448,8 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
                     disabled={mcpBusy}
                     onClick={() => void handleRemoveMcp(server.id)}
                     className="ds-btn-secondary p-1.5 rounded-md disabled:opacity-40"
-                    title="Remove server"
-                    aria-label="Remove server"
+                    title={t('sidepanel.apiPage.mcp.actions.removeServer')}
+                    aria-label={t('sidepanel.apiPage.mcp.actions.removeServer')}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -447,15 +460,15 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
         ) : (
           <div className="text-xs" style={{ color: 'var(--ds-text-tertiary)' }}>
             {connected
-              ? 'No local MCP servers configured yet. Pick a read-only preset or add a custom MCP below.'
-              : 'Connect to the local backend to manage GitHub, Sentry, Cloudflare, and custom MCP servers.'}
+              ? t('sidepanel.apiPage.mcp.emptyConnected')
+              : t('sidepanel.apiPage.mcp.emptyDisconnected')}
           </div>
         )}
 
         <div className="space-y-2.5 pt-2 border-t" style={{ borderColor: 'var(--ds-border)' }}>
           <div className="space-y-1">
             <div className="text-[11px] font-medium" style={{ color: 'var(--ds-text-secondary)' }}>
-              Quick Read-Only Presets
+              {t('sidepanel.apiPage.mcp.presetsTitle')}
             </div>
             <div className="grid grid-cols-2 gap-1.5">
               <button
@@ -463,42 +476,42 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
                 onClick={() => applyReadOnlyPreset('github')}
                 className="ds-btn-secondary px-2 py-1.5 text-[11px] font-medium rounded-md text-left"
               >
-                GitHub (Read-Only)
+                {t('sidepanel.apiPage.mcp.presets.github')}
               </button>
               <button
                 type="button"
                 onClick={() => applyReadOnlyPreset('sentry')}
                 className="ds-btn-secondary px-2 py-1.5 text-[11px] font-medium rounded-md text-left"
               >
-                Sentry (Read-Only)
+                {t('sidepanel.apiPage.mcp.presets.sentry')}
               </button>
               <button
                 type="button"
                 onClick={() => applyReadOnlyPreset('cloudflare')}
                 className="ds-btn-secondary px-2 py-1.5 text-[11px] font-medium rounded-md text-left"
               >
-                Cloudflare (Read-Only)
+                {t('sidepanel.apiPage.mcp.presets.cloudflare')}
               </button>
               <button
                 type="button"
                 onClick={() => applyReadOnlyPreset('custom')}
                 className="ds-btn-secondary px-2 py-1.5 text-[11px] font-medium rounded-md text-left"
               >
-                Custom MCP (Read-Only)
+                {t('sidepanel.apiPage.mcp.presets.custom')}
               </button>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <TextField
-              label="Server Name"
+              label={t('sidepanel.apiPage.mcp.form.serverName')}
               value={mcpName}
-              placeholder="e.g. github, sentry, cloudflare"
+              placeholder={t('sidepanel.apiPage.mcp.form.serverNamePlaceholder')}
               onChange={setMcpName}
             />
             <label className="block space-y-1">
               <span className="text-[11px] font-medium" style={{ color: 'var(--ds-text-secondary)' }}>
-                Transport
+                {t('sidepanel.apiPage.mcp.form.transport')}
               </span>
               <select
                 value={mcpTransport}
@@ -506,8 +519,8 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
                 className="w-full px-2.5 py-2 text-xs rounded-lg border bg-transparent"
                 style={{ borderColor: 'var(--ds-border)', color: 'var(--ds-text)' }}
               >
-                <option value="http">http (remote/local URL)</option>
-                <option value="stdio">stdio (local command)</option>
+                <option value="http">{t('sidepanel.apiPage.mcp.form.transportHttp')}</option>
+                <option value="stdio">{t('sidepanel.apiPage.mcp.form.transportStdio')}</option>
               </select>
             </label>
           </div>
@@ -516,20 +529,20 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             <div className="space-y-2">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <TextField
-                  label="Command"
+                  label={t('sidepanel.apiPage.mcp.form.command')}
                   value={mcpCommand}
                   placeholder="npx"
                   onChange={setMcpCommand}
                 />
                 <TextField
-                  label="Arguments (space-separated)"
+                  label={t('sidepanel.apiPage.mcp.form.args')}
                   value={mcpArgs}
                   placeholder="-y @modelcontextprotocol/server-github"
                   onChange={setMcpArgs}
                 />
               </div>
               <TextField
-                label="Environment Variables (optional, KEY=VALUE per line)"
+                label={t('sidepanel.apiPage.mcp.form.env')}
                 value={mcpEnvText}
                 placeholder="GITHUB_PERSONAL_ACCESS_TOKEN=ghp_..."
                 onChange={setMcpEnvText}
@@ -538,25 +551,25 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
           ) : (
             <div className="space-y-2">
               <TextField
-                label="MCP HTTP Endpoint URL"
+                label={t('sidepanel.apiPage.mcp.form.httpUrl')}
                 type="url"
                 value={mcpUrl}
                 placeholder="https://api.githubcopilot.com/mcp/"
                 onChange={setMcpUrl}
               />
               <TextField
-                label="Auth Header / Bearer Token (optional, kept on local backend)"
+                label={t('sidepanel.apiPage.mcp.form.authHeader')}
                 type="password"
                 value={mcpAuthHeader}
-                placeholder="Bearer ghp_... or Authorization: Bearer ..."
+                placeholder={t('sidepanel.apiPage.mcp.form.authHeaderPlaceholder')}
                 onChange={setMcpAuthHeader}
               />
             </div>
           )}
 
           <ToggleRow
-            title="Strict Read-Only Mode"
-            description="Block all write/delete/deploy tools and let read-only queries run automatically in AI Studio."
+            title={t('sidepanel.apiPage.mcp.form.readOnlyTitle')}
+            description={t('sidepanel.apiPage.mcp.form.readOnlyDescription')}
             enabled={mcpReadOnly}
             onToggle={setMcpReadOnly}
           />
@@ -568,7 +581,7 @@ export default function ApiSubPage({ state: _state }: { state: SettingsState }) 
             className="ds-btn-secondary w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg disabled:opacity-40"
           >
             <Plus className="w-3.5 h-3.5" />
-            Add Local MCP Server
+            {t('sidepanel.apiPage.mcp.actions.addServer')}
           </button>
 
           {mcpFeedback && (

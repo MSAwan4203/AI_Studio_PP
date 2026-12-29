@@ -478,11 +478,12 @@ export function Meta({ label, value }: { label: string; value: string }) {
 
 /** Small inline spinner. Promoted from 2 duplicated definitions + ad-hoc markup. */
 export function Spinner({ className = 'w-3 h-3' }: { className?: string }) {
+  const { t } = useI18n();
   return (
     <span
       className={`inline-block border-2 border-current border-t-transparent rounded-full animate-spin ${className}`}
       role="status"
-      aria-label="loading"
+      aria-label={t('common.loading')}
     />
   );
 }

@@ -59,6 +59,63 @@ describe('i18n translation', () => {
     expect(translate('zh-CN', 'sidepanel.automationPage.status.timeout')).toBe('超时');
   });
 
+  it('translates local backend, local chat, auto-sync, and runtime sidepanel keys by locale', () => {
+    expect(translate('en', 'sidepanel.apiPage.backendTitle')).toBe('Local Node.js Backend');
+    expect(translate('zh-CN', 'sidepanel.apiPage.backendTitle')).toBe('本地 Node.js 后端');
+    expect(translate('en', 'sidepanel.apiPage.feedback.connected', { count: 5 })).toBe(
+      'Connected to local backend (5 tools ready).',
+    );
+    expect(translate('zh-CN', 'sidepanel.apiPage.feedback.connected', { count: 5 })).toBe(
+      '已连接本地后端（5 个工具就绪）。',
+    );
+    expect(translate('en', 'sidepanel.apiPage.mcp.presets.github')).toBe('GitHub (Read-Only)');
+    expect(translate('zh-CN', 'sidepanel.apiPage.mcp.presets.github')).toBe('GitHub（只读）');
+    expect(translate('zh-CN', 'sidepanel.apiPage.fields.pairingToken')).toContain('AISTUDIO_BACKEND_TOKEN');
+    expect(translate('zh-CN', 'sidepanel.apiPage.feedback.unreachable')).toContain('npm run backend');
+
+    expect(translate('en', 'sidepanel.chatPage.localChatTitle')).toBe('AI Studio++ Local Chat');
+    expect(translate('zh-CN', 'sidepanel.chatPage.localChatTitle')).toBe('AI Studio++ 本地对话');
+    expect(translate('en', 'sidepanel.chatPage.thinkingLevels.xhigh')).toBe('X-High');
+    expect(translate('zh-CN', 'sidepanel.chatPage.thinkingLevels.xhigh')).toBe('极高');
+    expect(translate('en', 'sidepanel.chatPage.toolApprovalTitle', { count: 2 })).toBe(
+      'Tool Approval Required (2)',
+    );
+    expect(translate('zh-CN', 'sidepanel.chatPage.toolApprovalTitle', { count: 2 })).toBe(
+      '需要批准工具调用（2）',
+    );
+    expect(translate('en', 'sidepanel.chatPage.stopGeneration')).toBe('Stop generation');
+    expect(translate('zh-CN', 'sidepanel.chatPage.stopGeneration')).toBe('停止生成');
+
+    expect(translate('en', 'sidepanel.settings.autoSync.title', { provider: 'Google Drive' })).toBe(
+      'Auto-Sync to Google Drive',
+    );
+    expect(translate('zh-CN', 'sidepanel.settings.autoSync.title', { provider: 'Google Drive' })).toBe(
+      '自动同步到 Google Drive',
+    );
+    expect(translate('en', 'sidepanel.settings.autoSync.activeDescription', { minutes: 15 })).toBe(
+      'Active — automatically backs up memories, skills, presets & projects when they change and every 15 min.',
+    );
+    expect(translate('zh-CN', 'sidepanel.settings.autoSync.activeDescription', { minutes: 15 })).toBe(
+      '运行中 — 记忆、Skill、预设和项目变更时及每 15 分钟自动备份。',
+    );
+    expect(translate('zh-CN', 'sidepanel.settings.autoSync.lastError', { error: '401' })).toBe(
+      '上次自动同步错误：401',
+    );
+
+    expect(translate('en', 'sidepanel.runtime.noResponse', { command: 'GET_CONFIG' })).toBe(
+      'GET_CONFIG did not return a response.',
+    );
+    expect(translate('zh-CN', 'sidepanel.runtime.noResponse', { command: 'GET_CONFIG' })).toBe(
+      'GET_CONFIG 未返回响应。',
+    );
+    expect(translate('en', 'sidepanel.runtime.backgroundStarting')).toBe(
+      'The extension background is still starting. Please try again in a moment.',
+    );
+    expect(translate('zh-CN', 'sidepanel.runtime.backgroundStarting')).toBe(
+      '扩展后台正在启动，请稍后再试。',
+    );
+  });
+
   it('translates content/background injected surfaces and locale-backed pet lines', () => {
     expect(translate('en', 'background.contextMenus.sendToChat')).toBe('Send to chat');
     expect(translate('zh-CN', 'background.contextMenus.sendToChat')).toBe('发送到对话');

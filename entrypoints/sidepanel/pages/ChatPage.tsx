@@ -48,6 +48,7 @@ import {
 import { consumePendingText, onPendingText } from '../pending-text';
 import { useI18n } from '../i18n';
 import { getRuntimeErrorMessage } from '../runtime-response';
+import type { LocaleMessageKey } from '../../../core/i18n';
 
 interface ChatStreamMessage extends Partial<ChatAuthStatus> {
   type: string;
@@ -72,19 +73,26 @@ interface ToolActivityItem {
   durationMs?: number;
 }
 
-const MODEL_LABELS: Record<GeminiBackendModel, string> = {
-  'gemini-helium': 'Gemini Helium',
-  'gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
-  'gemini-4-neon': 'Gemini 4 Neon',
-  'gemini-4-carbon': 'Gemini 4 Carbon',
+const MODEL_LABEL_KEYS: Record<GeminiBackendModel, LocaleMessageKey> = {
+  'gemini-helium': 'sidepanel.chatPage.models.geminiHelium',
+  'gemini-3.5-flash-lite': 'sidepanel.chatPage.models.geminiFlashLite',
+  'gemini-4-neon': 'sidepanel.chatPage.models.gemini4Neon',
+  'gemini-4-carbon': 'sidepanel.chatPage.models.gemini4Carbon',
 };
 
-const THINKING_LABELS: Record<GeminiThinkingLevel, string> = {
-  minimal: 'Minimal',
-  low: 'Low',
-  medium: 'Medium',
-  high: 'High',
-  xhigh: 'X-High',
+const THINKING_LABEL_KEYS: Record<GeminiThinkingLevel, LocaleMessageKey> = {
+  minimal: 'sidepanel.chatPage.thinkingLevels.minimal',
+  low: 'sidepanel.chatPage.thinkingLevels.low',
+  medium: 'sidepanel.chatPage.thinkingLevels.medium',
+  high: 'sidepanel.chatPage.thinkingLevels.high',
+  xhigh: 'sidepanel.chatPage.thinkingLevels.xhigh',
+};
+
+const TOOL_STATUS_KEYS: Record<ToolActivityItem['status'], LocaleMessageKey> = {
+  running: 'sidepanel.chatPage.toolStatus.running',
+  approval_required: 'sidepanel.chatPage.toolStatus.approval_required',
+  completed: 'sidepanel.chatPage.toolStatus.completed',
+  error: 'sidepanel.chatPage.toolStatus.error',
 };
 
 export default function ChatPage() {
@@ -384,7 +392,7 @@ export default function ChatPage() {
     setPendingApprovals([]);
     setToolActivities((prev) => prev.map((item) => (
       deniedCallIds.includes(item.callId)
-        ? { ...item, status: 'error', summary: 'Denied by user' }
+        ? { ...item, status: 'error', summary: t('sidepanel.chatPage.toolDeniedByUser') }
         : item
     )));
     try {
@@ -409,7 +417,7 @@ export default function ChatPage() {
     if (!text.trim()) return;
     try {
       await chatController.insertIntoAiStudio(text);
-      setStatusNotice('Inserted response into Google AI Studio.');
+      setStatusNotice(t('sidepanel.chatPage.insertedIntoAiStudio'));
       setTimeout(() => setStatusNotice(null), 2600);
     } catch (err) {
       setError(getRuntimeErrorMessage(err));
@@ -503,10 +511,10 @@ export default function ChatPage() {
 
   if (authStatus?.available === false) {
     const issueTitle = !authStatus.backendReachable
-      ? 'Local Backend Offline'
+      ? t('sidepanel.chatPage.backendOfflineTitle')
       : !authStatus.hasToken
-        ? 'Pairing Token Required'
-        : 'GEMINI_API_KEY Missing in Local .env';
+        ? t('sidepanel.chatPage.pairingRequiredTitle')
+        : t('sidepanel.chatPage.apiKeyMissingTitle');
 
     return (
       <div className="p-4 flex flex-col justify-center min-h-full">
@@ -525,8 +533,7 @@ export default function ChatPage() {
           </div>
 
           <p className="text-xs leading-relaxed" style={{ color: 'var(--ds-text-secondary)' }}>
-            {authStatus.error
-              || 'Start the local AI Studio++ Node server on 127.0.0.1:3456 with your GEMINI_API_KEY in .env, then paste its pairing token in Settings -> Local Backend.'}
+            {authStatus.error || t('sidepanel.chatPage.backendStartHint')}
           </p>
 
           <pre
@@ -548,7 +555,7 @@ export default function ChatPage() {
               className="ds-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${checkingConnection ? 'animate-spin' : ''}`} />
-              {checkingConnection ? 'Checking...' : 'Retry Connection'}
+              {checkingConnection ? t('sidepanel.chatPage.checkingConnection') : t('sidepanel.chatPage.retryConnection')}
             </button>
             <span className="text-[11px] font-mono" style={{ color: 'var(--ds-text-tertiary)' }}>
               {backendConfig.baseUrl}
@@ -566,11 +573,11 @@ export default function ChatPage() {
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <span className="text-sm font-semibold" style={{ color: 'var(--ds-text)' }}>
-                AI Studio++ Local Chat
+                {t('sidepanel.chatPage.localChatTitle')}
               </span>
             </div>
             <p className="ds-chat-subtitle font-mono">
-              {MODEL_LABELS[backendConfig.model]} · {THINKING_LABELS[backendConfig.thinkingLevel]} · {backendConfig.enableLocalTools ? 'Tools On' : 'Tools Off'}
+              {t(MODEL_LABEL_KEYS[backendConfig.model])} · {t(THINKING_LABEL_KEYS[backendConfig.thinkingLevel])} · {backendConfig.enableLocalTools ? t('sidepanel.chatPage.toolsOn') : t('sidepanel.chatPage.toolsOff')}
             </p>
           </div>
 
@@ -604,11 +611,11 @@ export default function ChatPage() {
               disabled={isStreaming}
               onChange={(e) => void updateBackendConfig({ model: e.target.value as GeminiBackendModel })}
               className="ds-chat-effort-select flex-1"
-              aria-label="Gemini Model"
+              aria-label={t('sidepanel.chatPage.geminiModelAriaLabel')}
             >
               {GEMINI_BACKEND_MODELS.map((model) => (
                 <option key={model} value={model}>
-                  {MODEL_LABELS[model]}
+                  {t(MODEL_LABEL_KEYS[model])}
                 </option>
               ))}
             </select>
@@ -618,11 +625,11 @@ export default function ChatPage() {
               disabled={isStreaming}
               onChange={(e) => void updateBackendConfig({ thinkingLevel: e.target.value as GeminiThinkingLevel })}
               className="ds-chat-effort-select"
-              aria-label="Thinking Level"
+              aria-label={t('sidepanel.chatPage.thinkingLevelAriaLabel')}
             >
               {GEMINI_THINKING_LEVELS.map((level) => (
                 <option key={level} value={level}>
-                  Think: {THINKING_LABELS[level]}
+                  {t('sidepanel.chatPage.thinkOption', { level: t(THINKING_LABEL_KEYS[level]) })}
                 </option>
               ))}
             </select>
@@ -632,10 +639,10 @@ export default function ChatPage() {
               disabled={isStreaming}
               onClick={() => void updateBackendConfig({ enableLocalTools: !backendConfig.enableLocalTools })}
               className={`ds-chat-segment inline-flex items-center gap-1${backendConfig.enableLocalTools ? ' ds-chat-segment-active' : ''}`}
-              title="Toggle local workspace shell and MCP tools"
+              title={t('sidepanel.chatPage.toggleToolsTitle')}
             >
               <Wrench className="w-3 h-3" />
-              Tools
+              {t('sidepanel.chatPage.toolsButton')}
             </button>
           </div>
         </div>
@@ -649,9 +656,9 @@ export default function ChatPage() {
             <div className="ds-empty-state-icon">
               <Terminal className="w-5 h-5" />
             </div>
-            <div className="ds-empty-state-title">Local Gemini + MCP Session</div>
+            <div className="ds-empty-state-title">{t('sidepanel.chatPage.localEmptyTitle')}</div>
             <div className="ds-empty-state-description">
-              Memories, presets, and /skills are injected automatically. Local shell & MCP tools run via your Node server.
+              {t('sidepanel.chatPage.localEmptyDescription')}
             </div>
           </div>
         )}
@@ -670,10 +677,10 @@ export default function ChatPage() {
                   onClick={() => void handleInsertIntoAiStudio(msg.text)}
                   className="inline-flex items-center gap-1 text-[11px] opacity-70 hover:opacity-100 transition-opacity"
                   style={{ color: 'var(--ds-text-secondary)' }}
-                  title="Insert this response into the active Google AI Studio tab"
+                  title={t('sidepanel.chatPage.insertToAiStudioTitle')}
                 >
                   <CornerDownRight className="w-3 h-3" />
-                  Insert to AI Studio
+                  {t('sidepanel.chatPage.insertToAiStudio')}
                 </button>
               </div>
             )}
@@ -696,7 +703,7 @@ export default function ChatPage() {
                     {item.name}
                   </span>
                   <span className="font-mono text-[10px] tabular-nums" style={{ color: 'var(--ds-text-tertiary)' }}>
-                    {item.provider} · {item.status}
+                    {item.provider} · {t(TOOL_STATUS_KEYS[item.status])}
                     {typeof item.durationMs === 'number' ? ` · ${item.durationMs}ms` : ''}
                   </span>
                 </div>
@@ -708,7 +715,7 @@ export default function ChatPage() {
                 {item.detail && (
                   <details className="text-[11px]">
                     <summary className="cursor-pointer select-none" style={{ color: 'var(--ds-text-tertiary)' }}>
-                      Output
+                      {t('sidepanel.chatPage.toolOutput')}
                     </summary>
                     <pre
                       className="mt-1 p-2 rounded border font-mono text-[10px] overflow-x-auto max-h-40 whitespace-pre-wrap"
@@ -737,7 +744,7 @@ export default function ChatPage() {
           >
             <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--ds-text)' }}>
               <ShieldAlert className="w-4 h-4 shrink-0" style={{ color: 'var(--ds-accent)' }} />
-              Tool Approval Required ({pendingApprovals.length})
+              {t('sidepanel.chatPage.toolApprovalTitle', { count: pendingApprovals.length })}
             </div>
             <div className="space-y-1.5">
               {pendingApprovals.map((item) => (
@@ -766,7 +773,7 @@ export default function ChatPage() {
                 className="ds-btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md"
               >
                 <Check className="w-3.5 h-3.5" />
-                Approve & Run
+                {t('sidepanel.chatPage.approveAndRun')}
               </button>
               <button
                 type="button"
@@ -774,7 +781,7 @@ export default function ChatPage() {
                 className="ds-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-md"
               >
                 <X className="w-3.5 h-3.5" />
-                Deny
+                {t('sidepanel.chatPage.deny')}
               </button>
             </div>
           </div>
@@ -809,7 +816,7 @@ export default function ChatPage() {
             value={inputText}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
-            placeholder="Ask Gemini via local backend… (type /skill to include skills)"
+            placeholder={t('sidepanel.chatPage.localInputPlaceholder')}
             rows={1}
             className="ds-chat-input"
           />
@@ -834,8 +841,8 @@ export default function ChatPage() {
                   type="button"
                   onClick={() => void handleAbort()}
                   className="ds-chat-send-button"
-                  title="Stop generation"
-                  aria-label="Stop generation"
+                  title={t('sidepanel.chatPage.stopGeneration')}
+                  aria-label={t('sidepanel.chatPage.stopGeneration')}
                 >
                   <Square className="w-3.5 h-3.5" />
                 </button>

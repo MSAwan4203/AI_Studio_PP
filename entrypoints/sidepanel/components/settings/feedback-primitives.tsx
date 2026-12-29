@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useI18n } from '../../i18n';
 
 export function StatusMessage({
   tone,
@@ -9,6 +10,7 @@ export function StatusMessage({
   children: ReactNode;
   onDismiss?: () => void;
 }) {
+  const { t } = useI18n();
   const palette = {
     success: { color: 'var(--ds-success)', bg: 'var(--ds-success-bg)' },
     error: { color: 'var(--ds-danger)', bg: 'var(--ds-danger-bg)' },
@@ -25,7 +27,7 @@ export function StatusMessage({
         <button
           type="button"
           onClick={onDismiss}
-          aria-label="dismiss"
+          aria-label={t('common.close')}
           className="shrink-0 leading-none opacity-60 hover:opacity-100"
           style={{ color: palette.color }}
         >

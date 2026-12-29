@@ -283,45 +283,54 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
           <OAuthConfigFields state={state} />
         )}
 
-        <div
-          className="rounded-lg p-2.5 space-y-1.5"
-          style={{
-            background: 'var(--ds-bg-tertiary)',
-            border: '1px solid var(--ds-border)',
-          }}
-        >
-          <label className="flex items-start justify-between gap-2 cursor-pointer">
-            <div className="space-y-0.5">
-              <div className="text-[11px] font-semibold" style={{ color: 'var(--ds-text-primary)' }}>
-                Auto-Sync to {state.syncConfig.provider === 'gdrive' ? 'Google Drive' : state.syncConfig.provider === 'onedrive' ? 'OneDrive' : 'WebDAV'}
-              </div>
-              <div className="text-[10px] leading-snug" style={{ color: 'var(--ds-text-tertiary)' }}>
-                {autoSync.enabled && autoSyncReady
-                  ? `Active — automatically backs up memories, skills, presets & projects when they change and every ${autoSync.intervalMinutes} min.`
-                  : autoSync.enabled
-                    ? 'Enabled — authorize Google Drive above to start automatic background backups.'
-                    : 'Paused — use Upload / Download buttons below to sync manually.'}
-              </div>
+        {(() => {
+          const providerLabel = state.syncConfig.provider === 'gdrive'
+            ? t('sidepanel.settings.providerGdrive')
+            : state.syncConfig.provider === 'onedrive'
+              ? t('sidepanel.settings.providerOnedrive')
+              : t('sidepanel.settings.providerWebdav');
+          return (
+            <div
+              className="rounded-lg p-2.5 space-y-1.5"
+              style={{
+                background: 'var(--ds-bg-tertiary)',
+                border: '1px solid var(--ds-border)',
+              }}
+            >
+              <label className="flex items-start justify-between gap-2 cursor-pointer">
+                <div className="space-y-0.5">
+                  <div className="text-[11px] font-semibold" style={{ color: 'var(--ds-text-primary)' }}>
+                    {t('sidepanel.settings.autoSync.title', { provider: providerLabel })}
+                  </div>
+                  <div className="text-[10px] leading-snug" style={{ color: 'var(--ds-text-tertiary)' }}>
+                    {autoSync.enabled && autoSyncReady
+                      ? t('sidepanel.settings.autoSync.activeDescription', { minutes: autoSync.intervalMinutes })
+                      : autoSync.enabled
+                        ? t('sidepanel.settings.autoSync.enabledDescription', { provider: providerLabel })
+                        : t('sidepanel.settings.autoSync.pausedDescription')}
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={autoSync.enabled}
+                  disabled={state.syncBusy}
+                  onChange={(e) => void handleToggleAutoSync(e.target.checked)}
+                  className="mt-0.5"
+                />
+              </label>
+              {autoSync.lastAutoSyncAt && (
+                <div className="text-[10px]" style={{ color: 'var(--ds-text-tertiary)' }}>
+                  {t('sidepanel.settings.autoSync.lastSync', { time: formatTime(autoSync.lastAutoSyncAt) })}
+                </div>
+              )}
+              {autoSync.lastAutoSyncError && (
+                <div className="text-[10px]" style={{ color: 'var(--ds-danger)' }}>
+                  {t('sidepanel.settings.autoSync.lastError', { error: autoSync.lastAutoSyncError })}
+                </div>
+              )}
             </div>
-            <input
-              type="checkbox"
-              checked={autoSync.enabled}
-              disabled={state.syncBusy}
-              onChange={(e) => void handleToggleAutoSync(e.target.checked)}
-              className="mt-0.5"
-            />
-          </label>
-          {autoSync.lastAutoSyncAt && (
-            <div className="text-[10px]" style={{ color: 'var(--ds-text-tertiary)' }}>
-              Last auto-sync: {formatTime(autoSync.lastAutoSyncAt)}
-            </div>
-          )}
-          {autoSync.lastAutoSyncError && (
-            <div className="text-[10px]" style={{ color: 'var(--ds-danger)' }}>
-              Last auto-sync error: {autoSync.lastAutoSyncError}
-            </div>
-          )}
-        </div>
+          );
+        })()}
       </SettingsSection>
 
       <div className="grid grid-cols-2 gap-2">

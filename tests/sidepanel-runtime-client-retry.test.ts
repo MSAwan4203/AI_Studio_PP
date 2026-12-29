@@ -108,4 +108,45 @@ describe('sidepanel runtime retry transport', () => {
       message: 'x',
     }))).toBe(false);
   });
+
+  it('localizes startup retry and missing-response errors using stored locale preference', async () => {
+    vi.useFakeTimers();
+    const originalChrome = globalThis.chrome;
+    Object.defineProperty(globalThis, 'chrome', {
+      configurable: true,
+      writable: true,
+      value: {
+        storage: {
+          local: {
+            get: vi.fn(async () => ({ deepseek_pp_locale_preference: 'zh-CN' })),
+          },
+        },
+      },
+    });
+
+    try {
+      const retryTransport = vi
+        .fn<() => Promise<unknown>>()
+        .mockRejectedValue('The message port closed before a response was received.');
+      const retryClient = createSidepanelRuntimeClient(retryTransport, {
+        retry: { maxAttempts: 2, retryDelayMs: 100 },
+      });
+      const retryPending = retryClient.request({ type: 'GET_CONFIG' }).catch((caught) => caught);
+      await vi.advanceTimersByTimeAsync(100);
+      const retryError = await retryPending;
+      expect(retryError).toBeInstanceOf(SidepanelRuntimeError);
+      expect(retryError.message).toBe('扩展后台正在启动，请稍后再试。');
+
+      const missingClient = createSidepanelRuntimeClient(async () => undefined);
+      const missingError = await missingClient.request({ type: 'GET_CONFIG' }).catch((caught) => caught);
+      expect(missingError).toBeInstanceOf(SidepanelRuntimeError);
+      expect(missingError.message).toBe('GET_CONFIG 未返回响应。');
+    } finally {
+      Object.defineProperty(globalThis, 'chrome', {
+        configurable: true,
+        writable: true,
+        value: originalChrome,
+      });
+    }
+  });
 });

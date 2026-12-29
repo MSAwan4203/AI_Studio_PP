@@ -7,6 +7,12 @@ import {
   getRuntimeErrorMessage,
   isRuntimeFailure,
 } from '../../core/messaging/runtime-response';
+import {
+  resolveLocalePreference,
+  translate,
+  type SupportedLocale,
+} from '../../core/i18n';
+import { getResolvedLocaleState } from '../../core/i18n/store';
 
 export type SidepanelRuntimeErrorKind =
   | 'transport'
@@ -109,19 +115,27 @@ export function createSidepanelRuntimeClient(
       );
 
       if (response === undefined) {
+        const locale = await resolveSidepanelRuntimeLocale();
         throw new SidepanelRuntimeError({
           kind: 'unavailable',
           command: request.type,
-          message: options?.unavailableMessage ?? `${request.type} did not return a response.`,
+          message: options?.unavailableMessage
+            ?? translate(locale, 'sidepanel.runtime.noResponse', { command: request.type }),
         });
       }
       if (isRuntimeFailure(response) && !options?.acceptFailure) {
+        const message = typeof response.error === 'string'
+          ? response.error
+          : options?.unavailableMessage
+            ?? translate(
+              await resolveSidepanelRuntimeLocale(),
+              'sidepanel.runtime.commandFailed',
+              { command: request.type },
+            );
         throw new SidepanelRuntimeError({
           kind: 'command',
           command: request.type,
-          message: typeof response.error === 'string'
-            ? response.error
-            : options?.unavailableMessage ?? `${request.type} failed.`,
+          message,
         });
       }
 
@@ -173,11 +187,12 @@ async function sendWithRetry(
   }
 
   if (retried) {
+    const locale = await resolveSidepanelRuntimeLocale();
     throw new SidepanelRuntimeError({
       kind: 'transport',
       command: request.type,
       retryable: true,
-      message: 'The extension background is still starting. Please try again in a moment.',
+      message: translate(locale, 'sidepanel.runtime.backgroundStarting'),
       cause: lastError,
     });
   }
@@ -187,6 +202,17 @@ async function sendWithRetry(
     message: getRuntimeErrorMessage(lastError),
     cause: lastError,
   });
+}
+
+async function resolveSidepanelRuntimeLocale(): Promise<SupportedLocale> {
+  if (typeof chrome !== 'undefined' && typeof chrome.storage?.local?.get === 'function') {
+    try {
+      return (await getResolvedLocaleState()).locale;
+    } catch {
+      // Fall back to browser language detection if storage is unavailable.
+    }
+  }
+  return resolveLocalePreference('auto').locale;
 }
 
 function sleep(ms: number): Promise<void> {
