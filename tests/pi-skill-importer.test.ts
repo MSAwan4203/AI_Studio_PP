@@ -147,6 +147,8 @@ describe('pi-field bridge contract (B3-T2)', () => {
       '../core/skill/local-importer.ts',
       '../core/skill/pi-importer.ts',
       '../core/skill/github-importer.ts',
+      '../core/skill/skill-doc-parser.ts',
+      '../core/skill/import-shared.ts',
       '../core/skill/codec.ts',
       '../core/skill/registry.ts',
       '../core/skill/bundled-loader.ts',
