@@ -4,6 +4,7 @@ import {
   isToolDescriptorRecord,
   isToolExecutionRecord,
 } from '../messaging/tool-record-codec';
+import { createCodecPrimitives } from '../persistence/codec-primitives';
 import type {
   Automation,
   AutomationDeepSeekSession,
@@ -382,48 +383,45 @@ function requireStorageVersion(value: unknown, path: string): void {
   corrupt(path, 'Automation storage version must be 1.');
 }
 
-function recordValue(value: unknown, path: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    corrupt(path, 'Expected an object.');
-  }
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    corrupt(path, 'Expected a plain object.');
-  }
-  return value as Record<string, unknown>;
-}
-
-function arrayValue(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) corrupt(path, 'Expected an array.');
-  return value;
-}
-
-function stringValue(value: unknown, path: string): string {
-  if (typeof value !== 'string') corrupt(path, 'Expected a string.');
-  return value;
-}
-
-function nonEmptyString(value: unknown, path: string): string {
-  const result = stringValue(value, path);
-  if (!result.trim()) corrupt(path, 'Expected a non-empty string.');
-  return result;
-}
+const {
+  plainRecordValue: recordValue,
+  arrayValue,
+  stringValue,
+  nonEmptyString,
+  booleanValue,
+  finiteNumber,
+  stringArray,
+  assertUniqueIds,
+} = createCodecPrimitives(corrupt, {
+  separateNonObjectError: true,
+  checkStringBeforeNonEmpty: true,
+  formatMessage(kind, _path, context) {
+    switch (kind) {
+      case 'object':
+        return 'Expected an object.';
+      case 'plainObject':
+        return 'Expected a plain object.';
+      case 'array':
+        return 'Expected an array.';
+      case 'string':
+        return 'Expected a string.';
+      case 'nonEmptyString':
+        return 'Expected a non-empty string.';
+      case 'boolean':
+        return 'Expected a boolean.';
+      case 'finiteNumber':
+        return 'Expected a finite number.';
+      case 'stringArray':
+        return 'Expected an array.';
+      case 'duplicateId':
+        return `Duplicate ${context?.label ?? 'id'}: ${context?.id ?? ''}.`;
+    }
+  },
+});
 
 function nullableString(value: unknown, path: string): string | null {
   if (value === null) return null;
   return stringValue(value, path);
-}
-
-function booleanValue(value: unknown, path: string): boolean {
-  if (typeof value !== 'boolean') corrupt(path, 'Expected a boolean.');
-  return value;
-}
-
-function finiteNumber(value: unknown, path: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    corrupt(path, 'Expected a finite number.');
-  }
-  return value;
 }
 
 function positiveNumber(value: unknown, path: string): number {
@@ -479,23 +477,11 @@ function requiredStoredMessageId(value: unknown, path: string): number {
   return result ?? 0;
 }
 
-function stringArray(value: unknown, path: string): string[] {
-  return arrayValue(value, path).map((item, index) => stringValue(item, `${path}[${index}]`));
-}
-
 function enumValue<T extends string>(value: unknown, allowed: ReadonlySet<string>, path: string): T {
   if (typeof value !== 'string' || !allowed.has(value)) {
     corrupt(path, `Expected one of: ${[...allowed].join(', ')}.`);
   }
   return value as T;
-}
-
-function assertUniqueIds(ids: readonly string[], path: string): void {
-  const seen = new Set<string>();
-  for (const id of ids) {
-    if (seen.has(id)) corrupt(path, `Duplicate id: ${id}.`);
-    seen.add(id);
-  }
 }
 
 function unsupportedVersion(path: string): never {

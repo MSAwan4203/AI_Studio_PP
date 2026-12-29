@@ -10,6 +10,14 @@ import type {
 import type { OfficialApiChatConfig } from '../chat/official-api-config-contract';
 import type { MultimodalMediaAnalyzeRequest } from '../multimodal/media';
 import { isPlainRuntimeRecord } from './runtime-boundary';
+import {
+  createCodecPrimitives,
+  defaultCodecPrimitiveMessage,
+} from '../persistence/codec-primitives';
+
+const { plainRecordValue: recordValue } = createCodecPrimitives(undefined, {
+  formatMessage: (kind, path, context) => `${defaultCodecPrimitiveMessage(kind, path, context)}.`,
+});
 
 type DeepSeekRuntimeCommandType = keyof DeepSeekRuntimeCommandContracts;
 
@@ -247,11 +255,6 @@ function coerceRefFileIds(value: unknown): string[] {
     .filter((item): item is string => typeof item === 'string')
     .map((item) => item.trim())
     .filter(Boolean);
-}
-
-function recordValue(value: unknown, label: string): Record<string, unknown> {
-  if (!isPlainRuntimeRecord(value)) throw new Error(`${label} must be a plain object.`);
-  return value;
 }
 
 function formatUploadBytes(bytes: number): string {
