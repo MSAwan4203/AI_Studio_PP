@@ -41,3 +41,7 @@
 *.eot       binary
 *.zip       binary
 *.pdf       binary
+
+# Exclude generated build outputs from git archive source packages
+dist           export-ignore
+bundled-skills export-ignore

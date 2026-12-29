@@ -56,9 +56,22 @@ export async function getAllSkills(
     getUserSkills(),
     getBundledSkillEnabledOverrides(),
   ]);
-  const bundledSkills = await loadBundledSkills(
-    resolveBundledSkillNames(bundledEnabled, options.includeDisabled === true),
+  const requestedBundledNames = resolveBundledSkillNames(
+    bundledEnabled,
+    options.includeDisabled === true,
   );
+  let bundledSkills: Skill[] = [];
+  if (requestedBundledNames.length > 0) {
+    try {
+      bundledSkills = await loadBundledSkills(requestedBundledNames);
+    } catch (error) {
+      console.warn('[DeepSeek++] bundled_skills_load_failed', {
+        requestedNames: requestedBundledNames,
+        includeDisabled: options.includeDisabled === true,
+        error: error instanceof Error ? error.message : String(error),
+      }, error);
+    }
+  }
   const skills = [
     ...mergeBuiltinAndBundledSkills(
       applyBundledSkillEnabledOverrides(

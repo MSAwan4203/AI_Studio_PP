@@ -3,9 +3,9 @@ import { gzipSync } from 'node:zlib';
 import {
   existsSync,
   readFileSync,
-  readdirSync,
 } from 'node:fs';
 import { resolve } from 'node:path';
+import { collectBundledSkillInventory } from './bundled-skill-inventory.mjs';
 
 const rootDir = resolve(import.meta.dirname, '..');
 const packagePolicy = JSON.parse(readFileSync(
@@ -16,20 +16,7 @@ const requestedTargets = process.argv.slice(2);
 const targets = requestedTargets.length > 0
   ? requestedTargets
   : ['chrome-mv3', 'edge-mv3', 'firefox-mv3'];
-const expectedGroups = {
-  officecli: collectAssetPaths(
-    resolve(rootDir, 'core/skill/officecli-official'),
-    (path) => /^skills\/[^/]+\/SKILL\.md$/.test(path) || path === 'styles/INDEX.md',
-  ),
-  'spec-driven-develop': collectAssetPaths(
-    resolve(rootDir, 'core/skill/spec-driven-develop-official'),
-    (path) => /\.(?:md|py|sh|js)$/.test(path),
-  ),
-};
-const sourceRoots = {
-  officecli: resolve(rootDir, 'core/skill/officecli-official'),
-  'spec-driven-develop': resolve(rootDir, 'core/skill/spec-driven-develop-official'),
-};
+const { groups: expectedGroups, sourceRoots } = collectBundledSkillInventory(rootDir);
 const leakedResourceMarkers = [
   'Use this skill any time a .docx file is involved',
   'Data Dashboard: Visual Storytelling',
@@ -121,16 +108,3 @@ if (failures.length > 0) {
 }
 
 console.log('Bundled Skill package check passed');
-
-function collectAssetPaths(directory, include, prefix = '') {
-  const paths = [];
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const relativePath = prefix ? `${prefix}/${entry.name}` : entry.name;
-    if (entry.isDirectory()) {
-      paths.push(...collectAssetPaths(resolve(directory, entry.name), include, relativePath));
-    } else if (entry.isFile() && include(relativePath)) {
-      paths.push(relativePath);
-    }
-  }
-  return paths.sort((left, right) => left.localeCompare(right));
-}

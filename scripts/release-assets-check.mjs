@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, statSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { collectBundledSkillInventory } from './bundled-skill-inventory.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const packageJson = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
@@ -13,18 +14,10 @@ const pyodidePolicyEntry = 'scripts/pyodide-package-policy.json';
 const pyodidePolicy = readPyodidePolicy(resolve(root, pyodidePolicyEntry));
 const bundledSkillPolicyEntry = 'scripts/bundled-skill-package-policy.json';
 const bundledSkillPolicy = readBundledSkillPolicy(resolve(root, bundledSkillPolicyEntry));
-const bundledSkillSourceRoots = {
-  officecli: resolve(root, 'core/skill/officecli-official'),
-  'spec-driven-develop': resolve(root, 'core/skill/spec-driven-develop-official'),
-};
-const bundledSkillGroups = {
-  officecli: collectFiles(bundledSkillSourceRoots.officecli).filter((path) =>
-    /^skills\/[^/]+\/SKILL\.md$/.test(path) || path === 'styles/INDEX.md',
-  ),
-  'spec-driven-develop': collectFiles(bundledSkillSourceRoots['spec-driven-develop']).filter((path) =>
-    /\.(?:md|py|sh|js)$/.test(path),
-  ),
-};
+const {
+  sourceRoots: bundledSkillSourceRoots,
+  groups: bundledSkillGroups,
+} = collectBundledSkillInventory(root);
 
 const extensionZips = ['chrome', 'edge', 'firefox'].map((browser) => ({
   browser,
