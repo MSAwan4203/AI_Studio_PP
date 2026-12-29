@@ -208,7 +208,6 @@ async function createBundle(call: ToolCall, locale: SupportedLocale): Promise<To
     filename: artifact.filename,
     mimeType: 'application/zip',
     content: artifact.content,
-    files: artifact.files,
   });
   const output: ArtifactOutput = {
     kind: 'artifact',

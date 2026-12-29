@@ -127,7 +127,12 @@ describe('artifact tool provider', () => {
     const record = await artifact.getArtifact(output.artifactId);
     expect(record?.kind).toBe('bundle');
     expect(record?.content.slice(0, 4)).toBe('UEsD');
-    expect(record?.files?.map((file) => file.path)).toEqual(['src/index.ts', 'README.md']);
+    expect(record?.files).toBeUndefined();
+    const decodedZipText = Buffer.from(record!.content, 'base64').toString('utf8');
+    expect(decodedZipText).toContain('src/index.ts');
+    expect(decodedZipText).toContain('export const ok = true;');
+    expect(decodedZipText).toContain('README.md');
+    expect(decodedZipText).toContain('# Demo');
   });
 
   it('fails visibly on malformed bundle payloads', async () => {

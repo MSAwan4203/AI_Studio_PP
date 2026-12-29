@@ -7,8 +7,11 @@ import {
 import {
   MEMORY_DATABASE_NAME,
   MEMORY_DATABASE_VERSION,
+  MEMORY_MAX_RECORD_BYTES,
+  MEMORY_MAX_TOTAL_BYTES,
   MEMORY_TABLE_NAME,
   MEMORY_TABLE_SCHEMAS,
+  measureMemoryRecordBytes,
   migrateMemoryV1RecordToV2,
   migrateMemoryV2RecordToV3,
 } from './schema';
@@ -57,7 +60,10 @@ export async function getAllMemoriesAlreadyLocked(): Promise<Memory[]> {
 }
 
 export async function getMemoryById(id: number): Promise<Memory | undefined> {
-  return (await readValidatedMemoryRecords()).find((memory) => memory.id === id);
+  await assertCurrentMemoryDatabaseVersion();
+  const record = await memories.get(id);
+  if (record === undefined) return undefined;
+  return decodePersistedMemoryRecord(record, `memories[${id}]`);
 }
 
 export async function saveMemory(
@@ -74,6 +80,17 @@ export async function importMemoriesAtomically(
   const validated = memoriesToImport.map((memory, index) => (
     decodeImportedMemory(memory, `memories[${index}]`)
   ));
+  const validationNow = Date.now();
+  for (const memory of validated) {
+    assertMemoryRecordWithinByteBudget({
+      ...memory,
+      syncId: memory.syncId ?? '00000000-0000-4000-8000-000000000000',
+      createdAt: validationNow,
+      updatedAt: validationNow,
+      accessCount: 0,
+      lastAccessedAt: validationNow,
+    });
+  }
   await assertCurrentMemoryDatabaseVersion();
 
   return withSyncLocalStateLock(() => db.transaction('rw', memories, async (tx) => {
@@ -101,6 +118,7 @@ export async function importMemoriesAtomically(
           syncId,
           updatedAt: now,
         };
+        assertMemoryRecordWithinByteBudget(merged);
         await table.put(merged);
         ids.push(existing.id);
         continue;
@@ -115,6 +133,7 @@ export async function importMemoriesAtomically(
             syncId,
             updatedAt: now,
           };
+          assertMemoryRecordWithinByteBudget(merged);
           await table.put(merged);
           batchRows.set(memory.syncId, merged);
           ids.push(batchRow.id);
@@ -129,10 +148,14 @@ export async function importMemoriesAtomically(
         accessCount: 0,
         lastAccessedAt: now,
       } as Memory;
+      assertMemoryRecordWithinByteBudget(record);
       const id = await table.add(record);
       const numericId = id as number;
       if (memory.syncId) batchRows.set(memory.syncId, { ...record, id: numericId });
       ids.push(numericId);
+    }
+    if (ids.length > 0) {
+      await pruneMemoryDb(tx, new Set(ids));
     }
     return ids;
   }));
@@ -142,18 +165,35 @@ export async function updateMemory(mem: Memory): Promise<void> {
   const validated = decodePersistedMemoryRecord(mem);
   const id = validated.id;
   if (id === undefined) throw new Error('Memory id is required');
+  const updated: Memory = { ...validated, updatedAt: Date.now() };
+  assertMemoryRecordWithinByteBudget(updated);
   await assertCurrentMemoryDatabaseVersion();
   await withSyncLocalStateLock(() => db.transaction('rw', memories, async (tx) => {
-    await readValidatedMemoryRecords(tx);
-    await tx.table(MEMORY_TABLE_NAME).update(id, { ...validated, updatedAt: Date.now() });
+    const table = tx.table(MEMORY_TABLE_NAME);
+    const existing = await table.get(id);
+    if (existing === undefined) return;
+    decodePersistedMemoryRecord(existing, `memories[${id}]`);
+    const existingBytes = measureMemoryRecordBytes(existing);
+    const merged: Memory = {
+      ...(existing as Record<string, unknown>),
+      ...updated,
+    } as Memory;
+    const mergedBytes = assertMemoryRecordWithinByteBudget(merged);
+    await table.put(merged);
+    if (mergedBytes > existingBytes) {
+      await pruneMemoryDb(tx, new Set([id]));
+    }
   }));
 }
 
 export async function deleteMemory(id: number): Promise<void> {
   await assertCurrentMemoryDatabaseVersion();
   await withSyncLocalStateLock(() => db.transaction('rw', memories, async (tx) => {
-    await readValidatedMemoryRecords(tx);
-    await tx.table(MEMORY_TABLE_NAME).delete(id);
+    const table = tx.table(MEMORY_TABLE_NAME);
+    const existing = await table.get(id);
+    if (existing === undefined) return;
+    decodePersistedMemoryRecord(existing, `memories[${id}]`);
+    await table.delete(id);
   }));
 }
 
@@ -167,10 +207,9 @@ export async function deleteMemoriesForProjectAlreadyLocked(projectId: string): 
   const trimmedProjectId = projectId.trim();
   if (!trimmedProjectId) throw new Error('Project id is required.');
   await assertCurrentMemoryDatabaseVersion();
-  return db.transaction('rw', memories, async (tx) => {
-    await readValidatedMemoryRecords(tx);
-    return tx.table(MEMORY_TABLE_NAME).where('projectId').equals(trimmedProjectId).delete();
-  });
+  return db.transaction('rw', memories, async (tx) => (
+    tx.table(MEMORY_TABLE_NAME).where('projectId').equals(trimmedProjectId).delete()
+  ));
 }
 
 export async function assertMemoryRecordsValidAlreadyLocked(): Promise<void> {
@@ -179,19 +218,24 @@ export async function assertMemoryRecordsValidAlreadyLocked(): Promise<void> {
 
 export async function touchMemories(ids: number[]): Promise<void> {
   await assertCurrentMemoryDatabaseVersion();
+  const uniqueIds = [...new Set(ids)];
+  if (uniqueIds.length === 0) return;
   await withSyncLocalStateLock(async () => {
     await db.transaction('rw', memories, async (tx) => {
-      const current = await readValidatedMemoryRecords(tx);
-      const targetIds = new Set(ids);
+      const table = tx.table(MEMORY_TABLE_NAME);
       const now = Date.now();
-      const touched = current
-        .filter((memory) => memory.id !== undefined && targetIds.has(memory.id))
-        .map((memory) => ({
-          ...memory,
-          accessCount: memory.accessCount + 1,
+      const touched: Memory[] = [];
+      for (const id of uniqueIds) {
+        const existing = await table.get(id);
+        if (existing === undefined) continue;
+        const validated = decodePersistedMemoryRecord(existing, `memories[${id}]`);
+        touched.push({
+          ...validated,
+          accessCount: validated.accessCount + 1,
           lastAccessedAt: now,
-        }));
-      if (touched.length > 0) await tx.table(MEMORY_TABLE_NAME).bulkPut(touched);
+        });
+      }
+      if (touched.length > 0) await table.bulkPut(touched);
     });
   });
 }
@@ -256,6 +300,51 @@ export async function archiveStaleMemories(): Promise<number> {
 }
 
 export { db };
+
+function assertMemoryRecordWithinByteBudget(record: unknown): number {
+  const bytes = measureMemoryRecordBytes(record);
+  if (bytes > MEMORY_MAX_RECORD_BYTES) {
+    throw new Error(
+      `Memory record exceeds the ${MEMORY_MAX_RECORD_BYTES} byte limit (${bytes} bytes)`,
+    );
+  }
+  return bytes;
+}
+
+async function pruneMemoryDb(
+  tx: IndexedDbTransaction,
+  preserveIds: ReadonlySet<number>,
+): Promise<void> {
+  const table = tx.table(MEMORY_TABLE_NAME);
+  const orderedIds = await table
+    .orderBy('lastAccessedAt')
+    .primaryKeys() as number[];
+
+  let totalBytes = 0;
+  const evictable: Array<{ id: number; bytes: number }> = [];
+
+  for (const id of orderedIds) {
+    const record = await table.get(id);
+    if (record === undefined) continue;
+    const bytes = measureMemoryRecordBytes(record);
+    totalBytes += bytes;
+    const pinned = Boolean((record as Record<string, unknown>).pinned);
+    if (!pinned && !preserveIds.has(id)) {
+      evictable.push({ id, bytes });
+    }
+  }
+
+  if (totalBytes <= MEMORY_MAX_TOTAL_BYTES) return;
+
+  const staleIds: number[] = [];
+  for (const candidate of evictable) {
+    if (totalBytes <= MEMORY_MAX_TOTAL_BYTES) break;
+    staleIds.push(candidate.id);
+    totalBytes -= candidate.bytes;
+  }
+
+  if (staleIds.length > 0) await table.bulkDelete(staleIds);
+}
 
 async function readValidatedMemoryRecords(tx?: IndexedDbTransaction): Promise<Memory[]> {
   await assertCurrentMemoryDatabaseVersion();

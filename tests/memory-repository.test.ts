@@ -144,9 +144,9 @@ describe('Memory repository transaction and codec boundaries', () => {
       .rejects.toThrow('memories[0].scope');
     await expect(updateMemory(cloneMemory({
       ...MEMORY_V3_RECORD,
-      id: 99,
+      id: MEMORY_CORRUPT_RAW_RECORD.id,
       tags: [...MEMORY_V3_RECORD.tags],
-    }))).rejects.toThrow('memories[0].scope');
+    }))).rejects.toThrow(`memories[${MEMORY_CORRUPT_RAW_RECORD.id}].scope`);
     await expect(replaceAllMemoriesForSyncApply([cloneMemory({
       ...MEMORY_V3_RECORD,
       tags: [...MEMORY_V3_RECORD.tags],

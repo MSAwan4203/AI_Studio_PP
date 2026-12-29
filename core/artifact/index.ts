@@ -11,10 +11,13 @@ export type {
 export { ARTIFACT_SCHEMA_VERSION } from './types';
 
 export {
+  ARTIFACT_MAX_RECORD_BYTES,
+  ARTIFACT_MAX_TOTAL_BYTES,
   ARTIFACT_PERSISTENCE_CONTRACT,
   decodeArtifactRecord,
   decodeArtifactRecords,
   isArtifactRecord,
+  measureArtifactRecordBytes,
 } from './schema';
 
 export {

@@ -9,6 +9,13 @@ export const ARTIFACT_PERSISTENCE_CONTRACT = {
   maxRecords: 50,
 } as const;
 
+export const ARTIFACT_MAX_RECORD_BYTES = 5 * 1024 * 1024;
+export const ARTIFACT_MAX_TOTAL_BYTES = 25 * 1024 * 1024;
+
+export function measureArtifactRecordBytes(record: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(record)).byteLength;
+}
+
 export function isArtifactRecord(value: unknown): value is ArtifactRecord {
   try {
     decodeArtifactRecord(value);

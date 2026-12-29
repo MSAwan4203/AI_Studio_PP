@@ -1,6 +1,12 @@
 export const MEMORY_DATABASE_NAME = 'DeepSeekPP';
 export const MEMORY_DATABASE_VERSION = 3 as const;
 export const MEMORY_TABLE_NAME = 'memories';
+export const MEMORY_MAX_RECORD_BYTES = 256 * 1024;
+export const MEMORY_MAX_TOTAL_BYTES = 4 * 1024 * 1024;
+
+export function measureMemoryRecordBytes(record: unknown): number {
+  return new TextEncoder().encode(JSON.stringify(record)).byteLength;
+}
 
 export const MEMORY_TABLE_SCHEMAS = {
   1: '++id, type, name, pinned, createdAt, updatedAt, lastAccessedAt',

@@ -1,8 +1,11 @@
 import type { ArtifactFile, ArtifactRecord, ArtifactView } from './types';
 import {
+  ARTIFACT_MAX_RECORD_BYTES,
+  ARTIFACT_MAX_TOTAL_BYTES,
   ARTIFACT_PERSISTENCE_CONTRACT,
   decodeArtifactRecord,
   decodeArtifactRecords,
+  measureArtifactRecordBytes,
 } from './schema';
 import {
   IndexedDb,
@@ -38,11 +41,11 @@ export async function saveArtifact(input: {
   view?: ArtifactView;
 }): Promise<ArtifactRecord> {
   const record = decodeArtifactRecord(buildArtifactRecord(input), 'artifactInput');
+  assertArtifactRecordWithinByteBudget(record);
   await ensureLegacyArtifactsMigrated();
 
   await db.transaction('rw', artifacts, async (tx) => {
     const table = tx.table(ARTIFACT_PERSISTENCE_CONTRACT.tableName);
-    await readValidatedArtifactRecords(tx);
     await table.put(record);
     await pruneArtifactDb(tx, record.id);
     if (!await table.get(record.id)) {
@@ -54,7 +57,9 @@ export async function saveArtifact(input: {
 
 export async function getArtifact(id: string): Promise<ArtifactRecord | null> {
   await ensureLegacyArtifactsMigrated();
-  return (await readValidatedArtifactRecords()).find((record) => record.id === id) ?? null;
+  const record = await artifacts.get(id);
+  if (record === undefined) return null;
+  return decodeArtifactRecord(record, `artifactDatabase[${id}]`);
 }
 
 export async function getArtifacts(): Promise<ArtifactRecord[]> {
@@ -81,9 +86,18 @@ function buildArtifactRecord(input: {
     content: input.content,
     sizeBytes: new TextEncoder().encode(input.content).length,
     createdAt: Date.now(),
-    files: input.files,
-    view: input.view,
+    ...(input.files !== undefined ? { files: input.files } : {}),
+    ...(input.view !== undefined ? { view: input.view } : {}),
   };
+}
+
+function assertArtifactRecordWithinByteBudget(record: ArtifactRecord): void {
+  const bytes = measureArtifactRecordBytes(record);
+  if (bytes > ARTIFACT_MAX_RECORD_BYTES) {
+    throw new Error(
+      `Artifact record exceeds the ${ARTIFACT_MAX_RECORD_BYTES} byte limit (${bytes} bytes)`,
+    );
+  }
 }
 
 async function ensureLegacyArtifactsMigrated(): Promise<void> {
@@ -101,7 +115,6 @@ async function ensureLegacyArtifactsMigrated(): Promise<void> {
 async function migrateLegacyArtifacts(): Promise<void> {
   const slot = await readLegacyArtifactSlot();
   if (!slot.present) {
-    await readValidatedArtifactRecords();
     return;
   }
 
@@ -141,10 +154,21 @@ async function pruneArtifactDb(tx: IndexedDbTransaction, preserveId: string): Pr
     .orderBy('createdAt')
     .reverse()
     .primaryKeys() as string[];
+  const preserveRecord = await table.get(preserveId);
   const retainedIds = new Set<string>([preserveId]);
+  let retainedBytes = preserveRecord === undefined
+    ? 0
+    : measureArtifactRecordBytes(preserveRecord);
+
   for (const id of orderedIds) {
+    if (id === preserveId) continue;
     if (retainedIds.size >= ARTIFACT_PERSISTENCE_CONTRACT.maxRecords) break;
+    const candidate = await table.get(id);
+    if (candidate === undefined) continue;
+    const candidateBytes = measureArtifactRecordBytes(candidate);
+    if (retainedBytes + candidateBytes > ARTIFACT_MAX_TOTAL_BYTES) break;
     retainedIds.add(id);
+    retainedBytes += candidateBytes;
   }
   const staleIds = orderedIds.filter((id) => !retainedIds.has(id));
   if (staleIds.length > 0) await table.bulkDelete(staleIds);
