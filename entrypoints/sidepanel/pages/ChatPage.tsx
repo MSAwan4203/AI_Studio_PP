@@ -72,6 +72,10 @@ interface ToolActivityItem {
   durationMs?: number;
 }
 
+interface ChatMessageItem extends ChatMessageType {
+  id: string;
+}
+
 const MODEL_LABELS: Record<GeminiBackendModel, string> = {
   'gemini-helium': 'Gemini Helium',
   'gemini-3.5-flash-lite': 'Gemini 3.5 Flash Lite',
@@ -89,7 +93,7 @@ const THINKING_LABELS: Record<GeminiThinkingLevel, string> = {
 
 export default function ChatPage() {
   const { t } = useI18n();
-  const [messages, setMessages] = useState<ChatMessageType[]>([]);
+  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
   const [inputText, setInputText] = useState('');
   const [isStreaming, setIsStreaming] = useState(false);
   const [authStatus, setAuthStatus] = useState<ChatAuthStatus | null>(null);
@@ -103,12 +107,13 @@ export default function ChatPage() {
   const [checkingConnection, setCheckingConnection] = useState(false);
   const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
   const [isListening, setIsListening] = useState(false);
-  const [msgSeq, setMsgSeq] = useState(0);
   const { confirm, node: confirmNode } = useConfirm();
 
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const messagesRef = useRef<ChatMessageType[]>([]);
+  const messagesRef = useRef<ChatMessageItem[]>([]);
+  const nextMessageIdRef = useRef(0);
+  const scrollRafRef = useRef<number | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const voiceSettingsRef = useRef<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
   const requestFence = useRef(createRequestGenerationFence());
@@ -116,9 +121,15 @@ export default function ChatPage() {
 
   const canSendMessage = !isStreaming && pendingApprovals.length === 0 && !!inputText.trim();
 
+  const createMessageId = useCallback(() => `msg-${++nextMessageIdRef.current}`, []);
+
   const scrollMessagesToBottom = useCallback(() => {
-    const messageList = listRef.current;
-    if (messageList) messageList.scrollTop = messageList.scrollHeight;
+    if (scrollRafRef.current !== null) return;
+    scrollRafRef.current = window.requestAnimationFrame(() => {
+      scrollRafRef.current = null;
+      const messageList = listRef.current;
+      if (messageList) messageList.scrollTop = messageList.scrollHeight;
+    });
   }, []);
 
   const loadSnapshot = useCallback(async () => {
@@ -146,7 +157,7 @@ export default function ChatPage() {
     }
   }, []);
 
-  function updateLastAssistant(update: (message: ChatMessageType) => ChatMessageType) {
+  function updateLastAssistant(update: (message: ChatMessageItem) => ChatMessageItem) {
     setMessages((prev) => {
       const last = prev[prev.length - 1];
       if (last?.role === 'assistant') {
@@ -154,7 +165,7 @@ export default function ChatPage() {
         messagesRef.current = next;
         return next;
       }
-      const next = [...prev, update({ role: 'assistant', text: '' })];
+      const next = [...prev, update({ id: createMessageId(), role: 'assistant', text: '' })];
       messagesRef.current = next;
       return next;
     });
@@ -321,6 +332,13 @@ export default function ChatPage() {
     scrollMessagesToBottom();
   }, [messages, toolActivities, pendingApprovals, scrollMessagesToBottom]);
 
+  useEffect(() => () => {
+    if (scrollRafRef.current !== null) {
+      window.cancelAnimationFrame(scrollRafRef.current);
+      scrollRafRef.current = null;
+    }
+  }, []);
+
   const updateBackendConfig = async (patch: Partial<LocalBackendClientConfig>) => {
     const previous = backendConfig;
     const optimistic = { ...backendConfig, ...patch };
@@ -339,11 +357,10 @@ export default function ChatPage() {
     if (!text || !canSendMessage) return;
 
     setMessages((prev) => {
-      const next = [...prev, { role: 'user' as const, text }];
+      const next = [...prev, { id: createMessageId(), role: 'user' as const, text }];
       messagesRef.current = next;
       return next;
     });
-    setMsgSeq((n) => n + 1);
     setInputText('');
     setIsStreaming(true);
     setError(null);
@@ -657,7 +674,7 @@ export default function ChatPage() {
         )}
 
         {messages.map((msg, index) => (
-          <div key={`${msg.role}-${index}-${msgSeq}`} className="space-y-1">
+          <div key={msg.id} className="space-y-1">
             <ChatMessage
               message={msg}
               isStreaming={isStreaming && index === messages.length - 1 && msg.role === 'assistant'}

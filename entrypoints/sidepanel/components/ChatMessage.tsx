@@ -1,6 +1,7 @@
 import {
   Component,
   lazy,
+  memo,
   Suspense,
   type ErrorInfo,
   type ReactNode,
@@ -47,7 +48,7 @@ export class RichMessageErrorBoundary extends Component<
   }
 }
 
-export default function ChatMessage({
+const ChatMessage = memo(function ChatMessage({
   message,
   isStreaming,
   onRichContentRendered,
@@ -98,7 +99,9 @@ export default function ChatMessage({
       </div>
     </div>
   );
-}
+});
+
+export default ChatMessage;
 
 function PlainTextMessageContent({ text }: { text: string }) {
   return <span className="whitespace-pre-wrap" data-rich-message-fallback="plain-text">{text}</span>;

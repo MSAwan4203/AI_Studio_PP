@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { memo, useLayoutEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 
 interface RichMessageContentProps {
@@ -6,10 +6,12 @@ interface RichMessageContentProps {
   onRendered?: () => void;
 }
 
-export default function RichMessageContent({ text, onRendered }: RichMessageContentProps) {
+const RichMessageContent = memo(function RichMessageContent({ text, onRendered }: RichMessageContentProps) {
   useLayoutEffect(() => {
     onRendered?.();
   }, [onRendered]);
 
   return <ReactMarkdown>{text}</ReactMarkdown>;
-}
+});
+
+export default RichMessageContent;

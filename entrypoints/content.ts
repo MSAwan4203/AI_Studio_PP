@@ -251,10 +251,14 @@ async function runAutoInjectIfReady(): Promise<void> {
 }
 
 function startThemeSync(): void {
+  themeObserver?.disconnect();
+  let lastTheme: 'dark' | 'light' | null = null;
   const syncTheme = () => {
     const theme = detectAiStudioTheme(document);
+    if (theme === lastTheme) return;
+    lastTheme = theme;
     activeBar?.update({ theme });
-    void sendRuntime({ type: 'SET_DEEPSEEK_THEME', payload: theme }).catch(() => undefined);
+    void sendRuntime({ type: 'SET_DEEPSEEK_THEME', payload: { theme } }).catch(() => undefined);
   };
   syncTheme();
 
