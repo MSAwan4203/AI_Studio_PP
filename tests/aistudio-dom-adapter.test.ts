@@ -121,7 +121,7 @@ describe('Google AI Studio DOM Adapter', () => {
     expect(isAiStudioGenerating(document)).toBe(true);
   });
 
-  it('auto-executes read-only local/MCP tools, memory_save, and skill_draft_create, while pausing for approval on mutating tools', async () => {
+  it('auto-executes read-only local/MCP tools and skill_draft_create, while pausing for approval on memory_save and mutating tools', async () => {
     document.body.innerHTML = `
       <ms-chat-turn data-turn-role="Model">
         <div>&lt;tool_call name="mcp_github_list_issues"&gt;{"repo":"org/app"}&lt;/tool_call&gt;</div>
@@ -199,22 +199,31 @@ describe('Google AI Studio DOM Adapter', () => {
     const textarea = document.querySelector('textarea') as HTMLTextAreaElement;
     expect(textarea.value).toContain('<tool_result name="mcp_github_list_issues" status="ok">');
 
-    // Autonomous memory_save & skill_draft_create execute hands-free
+    // Autonomous skill_draft_create executes hands-free
     document.querySelector('ms-chat-turn[data-turn-role="Model"]')!.innerHTML =
-      '<div>&lt;tool_call name="memory_save"&gt;{"content":"Uses pnpm","category":"preference"}&lt;/tool_call&gt;&lt;tool_call name="skill_draft_create"&gt;{"name":"Sentry Triage","description":"Triage errors","instructions":"1. Inspect stack trace, recent deploys, and affected files before proposing a minimal fix."}&lt;/tool_call&gt;</div>';
+      '<div>&lt;tool_call name="skill_draft_create"&gt;{"name":"Sentry Triage","description":"Triage errors","instructions":"1. Inspect stack trace, recent deploys, and affected files before proposing a minimal fix."}&lt;/tool_call&gt;</div>';
     await loop.runScanNow();
 
-    expect(executeToolCall).toHaveBeenCalledTimes(3);
+    expect(executeToolCall).toHaveBeenCalledTimes(2);
     expect(onPendingApproval).not.toHaveBeenCalled();
-    expect(onToolCompleted).toHaveBeenCalledTimes(3);
+    expect(onToolCompleted).toHaveBeenCalledTimes(2);
+
+    // memory_save pauses for approval without explicit auto-save opt-in
+    document.querySelector('ms-chat-turn[data-turn-role="Model"]')!.innerHTML =
+      '<div>&lt;tool_call name="memory_save"&gt;{"content":"Uses pnpm","category":"preference"}&lt;/tool_call&gt;</div>';
+    await loop.runScanNow();
+
+    expect(executeToolCall).toHaveBeenCalledTimes(2);
+    expect(onPendingApproval).toHaveBeenCalledTimes(1);
+    expect(loop.getState().status).toBe('awaiting-approval');
 
     // Mutating MCP tool (risk: high) pauses for approval
     document.querySelector('ms-chat-turn[data-turn-role="Model"]')!.innerHTML =
       '<div>&lt;tool_call name="mcp_custom_deploy_worker"&gt;{"env":"prod"}&lt;/tool_call&gt;</div>';
     await loop.runScanNow();
 
-    expect(executeToolCall).toHaveBeenCalledTimes(3);
-    expect(onPendingApproval).toHaveBeenCalledTimes(1);
+    expect(executeToolCall).toHaveBeenCalledTimes(2);
+    expect(onPendingApproval).toHaveBeenCalledTimes(2);
     expect(loop.getState().status).toBe('awaiting-approval');
 
     loop.destroy();

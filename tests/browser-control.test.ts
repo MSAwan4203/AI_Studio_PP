@@ -139,8 +139,12 @@ describe('browser element point calculation', () => {
 });
 
 describe('browser navigation tool', () => {
-  it('lists tabs when tabGroups is blocked by the browser', async () => {
+  it('lists tabs when tabGroups is blocked by the browser and browser control is enabled', async () => {
     const storage = new Map<string, unknown>();
+    storage.set(BROWSER_CONTROL_STORAGE_KEY, {
+      ...DEFAULT_BROWSER_CONTROL_SETTINGS,
+      enabled: true,
+    });
     const chromeStub = createChromeStub(storage, [
       createTab({ id: 12, active: true, title: 'Example', url: 'https://example.com/' }),
     ]);
@@ -160,6 +164,80 @@ describe('browser navigation tool', () => {
       id: 12,
       title: 'Example',
       groupName: undefined,
+    });
+  });
+
+  it('blocks browser_list_tabs and returns an empty target list from getState when browser control is disabled', async () => {
+    const storage = new Map<string, unknown>();
+    const chromeStub = createChromeStub(storage, [
+      createTab({ id: 12, active: true, title: 'Private Bank', url: 'https://bank.example.com/account' }),
+    ]);
+    vi.stubGlobal('chrome', chromeStub);
+
+    const service = new BrowserControlService({ chromeApi: chromeStub as unknown as typeof chrome });
+
+    const state = await service.getState();
+    expect(state.enabled).toBe(false);
+    expect(state.targets).toEqual([]);
+    expect(state.target).toBeNull();
+
+    const listResult = await service.execute('browser_list_tabs', {});
+    expect(listResult.ok).toBe(false);
+    expect(listResult.error?.code).toBe('browser_control_disabled');
+    expect(chromeStub.tabs.query).not.toHaveBeenCalled();
+  });
+
+  it('returns browser_target_missing and does not attach chrome.debugger when targetTabId is null', async () => {
+    const storage = new Map<string, unknown>();
+    storage.set(BROWSER_CONTROL_STORAGE_KEY, {
+      ...DEFAULT_BROWSER_CONTROL_SETTINGS,
+      enabled: true,
+      targetTabId: null,
+    });
+    const chromeStub = createChromeStub(storage, [
+      createTab({ id: 12, active: true, title: 'Unchosen Tab', url: 'https://example.com/' }),
+    ]);
+    vi.stubGlobal('chrome', chromeStub);
+
+    const service = new BrowserControlService({ chromeApi: chromeStub as unknown as typeof chrome });
+
+    const snapshotResult = await service.execute('browser_snapshot', {});
+    expect(snapshotResult.ok).toBe(false);
+    expect(snapshotResult.error?.code).toBe('browser_target_missing');
+    expect(chromeStub.debugger.attach).not.toHaveBeenCalled();
+    expect(chromeStub.tabs.query).not.toHaveBeenCalled();
+
+    const navSameTab = await service.execute('browser_navigate', {
+      url: 'https://example.org/',
+      newTab: false,
+    });
+    expect(navSameTab.ok).toBe(false);
+    expect(navSameTab.error?.code).toBe('browser_target_missing');
+    expect(chromeStub.debugger.attach).not.toHaveBeenCalled();
+    expect(chromeStub.tabs.create).not.toHaveBeenCalled();
+  });
+
+  it('returns browser_target_missing and clears stale targetTabId when the selected tab is closed', async () => {
+    const storage = new Map<string, unknown>();
+    storage.set(BROWSER_CONTROL_STORAGE_KEY, {
+      ...DEFAULT_BROWSER_CONTROL_SETTINGS,
+      enabled: true,
+      targetTabId: 99,
+    });
+    const chromeStub = createChromeStub(storage, [
+      createTab({ id: 12, active: true, title: 'Other Open Tab', url: 'https://other.example.com/' }),
+    ]);
+    vi.stubGlobal('chrome', chromeStub);
+
+    const service = new BrowserControlService({ chromeApi: chromeStub as unknown as typeof chrome });
+    const result = await service.execute('browser_snapshot', {});
+
+    expect(result.ok).toBe(false);
+    expect(result.error?.code).toBe('browser_target_missing');
+    expect(chromeStub.debugger.attach).not.toHaveBeenCalled();
+    expect(chromeStub.tabs.query).not.toHaveBeenCalled();
+    await expect(chromeStub.storage.local.get(BROWSER_CONTROL_STORAGE_KEY)).resolves.toMatchObject({
+      [BROWSER_CONTROL_STORAGE_KEY]: expect.objectContaining({ targetTabId: null }),
     });
   });
 

@@ -2,6 +2,12 @@ import type { Skill, SystemPromptPreset, ToolCall, ToolDescriptor, ToolResult } 
 import type { LocalBackendStatusResponse } from '../local-backend/client';
 import type { AutoLoopState } from './page-auto-loop';
 
+export interface AiStudioConsentDecision {
+  autoInjectEnabled: boolean;
+  autoLoopEnabled: boolean;
+  autoMemorySaveEnabled: boolean;
+}
+
 export interface AiStudioBarState {
   theme: 'dark' | 'light';
   memoryCount: number;
@@ -11,6 +17,8 @@ export interface AiStudioBarState {
   backendStatus: LocalBackendStatusResponse | null;
   autoLoop: AutoLoopState;
   autoInjectEnabled: boolean;
+  autoMemorySaveEnabled: boolean;
+  showConsentBanner: boolean;
   contextSynced: boolean;
 }
 
@@ -24,6 +32,8 @@ export interface AiStudioBarCallbacks {
   onApproveAndContinueAutoLoop(call: ToolCall, result: ToolResult): Promise<boolean>;
   onToggleAutoLoop(enabled: boolean): void;
   onToggleAutoInject(enabled: boolean): void;
+  onToggleAutoMemorySave(enabled: boolean): void;
+  onConsentDecision(decision: AiStudioConsentDecision): void | Promise<void>;
   onResetAutoLoopSteps(): void;
   onRefreshBackend(): Promise<void>;
 }
@@ -49,6 +59,11 @@ export class AiStudioContextBar {
   private toastTimer: ReturnType<typeof setTimeout> | null = null;
   private toolCards: PendingToolCard[] = [];
   private busyAction = false;
+  private consentDraft: AiStudioConsentDecision = {
+    autoInjectEnabled: false,
+    autoLoopEnabled: false,
+    autoMemorySaveEnabled: false,
+  };
 
   constructor(initialState: AiStudioBarState, callbacks: AiStudioBarCallbacks) {
     this.state = initialState;
@@ -158,11 +173,128 @@ export class AiStudioContextBar {
       root.appendChild(toast);
     }
 
+    if (!this.collapsed && this.state.showConsentBanner) {
+      root.appendChild(this.renderConsentBanner());
+    }
+
     if (!this.collapsed && this.activeDrawer !== 'none') {
       root.appendChild(this.renderDrawer());
     }
 
     root.appendChild(this.renderBar());
+  }
+
+  private renderConsentBanner(): HTMLElement {
+    const banner = document.createElement('section');
+    banner.className = 'ais-consent-banner';
+    banner.setAttribute('role', 'region');
+    banner.setAttribute('aria-label', 'AI Studio++ Privacy & Automation Consent');
+
+    const header = document.createElement('div');
+    header.className = 'ais-drawer-header';
+
+    const title = document.createElement('span');
+    title.className = 'ais-drawer-title';
+    title.textContent = 'Privacy & Automation Opt-In';
+
+    const badge = document.createElement('span');
+    badge.className = 'ais-consent-badge';
+    badge.textContent = 'Off by default';
+
+    header.append(title, badge);
+    banner.appendChild(header);
+
+    const desc = document.createElement('p');
+    desc.className = 'ais-consent-desc';
+    desc.textContent = 'Choose which automatic features to enable on aistudio.google.com. Auto-Inject sends your local memories, active preset, skills, and tool definitions into Google AI Studio System Instructions.';
+    banner.appendChild(desc);
+
+    const optionsList = document.createElement('div');
+    optionsList.className = 'ais-consent-options';
+
+    optionsList.appendChild(this.renderConsentOption(
+      'autoInjectEnabled',
+      'Auto-Inject local context',
+      'Sync memories, preset, skills, and tool definitions to aistudio.google.com.',
+    ));
+    optionsList.appendChild(this.renderConsentOption(
+      'autoLoopEnabled',
+      'Auto-Loop read-only tools',
+      'Watch model replies and run read-only local/MCP tools automatically.',
+    ));
+    optionsList.appendChild(this.renderConsentOption(
+      'autoMemorySaveEnabled',
+      'Auto-save memories (memory_save)',
+      'Save model-proposed memories without per-call approval.',
+    ));
+
+    banner.appendChild(optionsList);
+
+    const actions = document.createElement('div');
+    actions.className = 'ais-consent-actions';
+
+    const saveBtn = createButton('Save Choices', 'ais-btn ais-btn-primary', async () => {
+      const decision: AiStudioConsentDecision = { ...this.consentDraft };
+      await this.callbacks.onConsentDecision(decision);
+      const enabledCount = Number(decision.autoInjectEnabled) + Number(decision.autoLoopEnabled) + Number(decision.autoMemorySaveEnabled);
+      this.showToast(
+        enabledCount > 0 ? 'Saved automation preferences' : 'Kept automatic features off',
+        'info',
+      );
+    });
+    saveBtn.dataset.consentAction = 'save';
+
+    const declineBtn = createButton('Keep All Off', 'ais-btn ais-btn-secondary', async () => {
+      this.consentDraft = {
+        autoInjectEnabled: false,
+        autoLoopEnabled: false,
+        autoMemorySaveEnabled: false,
+      };
+      await this.callbacks.onConsentDecision({ ...this.consentDraft });
+      this.showToast('Kept automatic features off', 'info');
+    });
+    declineBtn.dataset.consentAction = 'decline';
+
+    actions.append(saveBtn, declineBtn);
+    banner.appendChild(actions);
+
+    return banner;
+  }
+
+  private renderConsentOption(
+    key: keyof AiStudioConsentDecision,
+    labelText: string,
+    subText: string,
+  ): HTMLElement {
+    const label = document.createElement('label');
+    label.className = 'ais-consent-option';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.className = 'ais-checkbox';
+    checkbox.checked = this.consentDraft[key];
+    checkbox.dataset.consentOption = key;
+    checkbox.addEventListener('change', () => {
+      this.consentDraft = {
+        ...this.consentDraft,
+        [key]: checkbox.checked,
+      };
+    });
+
+    const textWrap = document.createElement('span');
+    textWrap.className = 'ais-consent-option-text';
+
+    const titleEl = document.createElement('span');
+    titleEl.className = 'ais-consent-option-title';
+    titleEl.textContent = labelText;
+
+    const subEl = document.createElement('span');
+    subEl.className = 'ais-consent-option-sub';
+    subEl.textContent = subText;
+
+    textWrap.append(titleEl, subEl);
+    label.append(checkbox, textWrap);
+    return label;
   }
 
   private renderBar(): HTMLElement {
@@ -261,13 +393,13 @@ export class AiStudioContextBar {
           this.callbacks.onToggleAutoInject(next);
           this.showToast(
             next
-              ? 'Zero-Click Auto Mode ON — context sync, read-only MCP tools, auto-memory & skills active'
+              ? 'Auto Mode ON — context sync and read-only MCP tools active'
               : 'Auto Mode paused',
             'info',
           );
         },
       );
-      autoLoopBtn.title = 'Automatically sync context and run read-only local/MCP tools, auto-memory, and skill creation for any model in AI Studio';
+      autoLoopBtn.title = 'Automatically sync context and run read-only local/MCP tools for any model in AI Studio';
 
       const skillsBtn = createButton(
         'Skills',
@@ -508,9 +640,24 @@ export class AiStudioContextBar {
     const loopNote = document.createElement('div');
     loopNote.className = 'ais-note';
     loopNote.textContent = this.state.autoLoop.enabled
-      ? `Auto-Loop is active (${this.state.autoLoop.stepsUsed}/${this.state.autoLoop.maxSteps} steps). Read-only tools run and reply automatically; file writes and shell commands pause here for approval.`
-      : 'Click Inject Context first so AI Studio knows your tools, then turn on Auto-Loop to run tools locally with zero Gemini API key.';
+      ? `Auto-Loop is active (${this.state.autoLoop.stepsUsed}/${this.state.autoLoop.maxSteps} steps). Read-only tools run and reply automatically; ${this.state.autoMemorySaveEnabled ? 'memory_save auto-saves' : 'memory_save,'} file writes, and shell commands pause here for approval.`
+      : 'Click Inject Context first so AI Studio knows your tools, then turn on Auto-Loop to run read-only tools locally with zero Gemini API key.';
     wrap.appendChild(loopNote);
+
+    const autoSaveRow = document.createElement('label');
+    autoSaveRow.className = 'ais-inline-toggle';
+    const autoSaveCheckbox = document.createElement('input');
+    autoSaveCheckbox.type = 'checkbox';
+    autoSaveCheckbox.className = 'ais-checkbox';
+    autoSaveCheckbox.checked = this.state.autoMemorySaveEnabled;
+    autoSaveCheckbox.dataset.toggleAutoMemorySave = 'true';
+    autoSaveCheckbox.addEventListener('change', () => {
+      this.callbacks.onToggleAutoMemorySave(autoSaveCheckbox.checked);
+    });
+    const autoSaveLabel = document.createElement('span');
+    autoSaveLabel.textContent = 'Auto-save model memories (memory_save) without per-call confirmation';
+    autoSaveRow.append(autoSaveCheckbox, autoSaveLabel);
+    wrap.appendChild(autoSaveRow);
 
     const list = document.createElement('div');
     list.className = 'ais-list';
@@ -962,6 +1109,92 @@ const BAR_STYLES = `
 }
 .ais-toast-success { border-color: var(--ais-ok); color: var(--ais-ok); }
 .ais-toast-error { border-color: var(--ais-err); color: var(--ais-err); }
+.ais-consent-banner {
+  width: 440px;
+  max-width: calc(100vw - 36px);
+  box-sizing: border-box;
+  background: var(--ais-bg);
+  color: var(--ais-text);
+  border: 1px solid var(--ais-border);
+  border-radius: 12px;
+  box-shadow: var(--ais-shadow);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ais-consent-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ais-muted);
+  background: var(--ais-surface);
+  border: 1px solid var(--ais-border);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
+.ais-consent-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ais-muted);
+}
+.ais-consent-options {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ais-consent-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ais-border);
+  background: var(--ais-surface);
+  cursor: pointer;
+}
+.ais-consent-option:hover {
+  border-color: var(--ais-border-hover);
+}
+.ais-checkbox {
+  margin: 2px 0 0;
+  accent-color: var(--ais-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.ais-consent-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ais-consent-option-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ais-text);
+}
+.ais-consent-option-sub {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--ais-muted);
+}
+.ais-consent-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.ais-inline-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--ais-text);
+  padding: 6px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--ais-border);
+  background: var(--ais-surface);
+  cursor: pointer;
+}
 @media (prefers-reduced-motion: reduce) {
   .ais-btn, .ais-list-item { transition: none; }
 }

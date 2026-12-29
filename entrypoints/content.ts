@@ -20,16 +20,20 @@ import type {
 } from '../core/types';
 import { initSkillPopup, stopSkillPopup } from '../core/ui/skill-popup';
 
-const PAGE_AUTOMATION_STORAGE_KEY = 'aistudio_pp_page_automation';
+export const PAGE_AUTOMATION_STORAGE_KEY = 'aistudio_pp_page_automation';
 
-interface PageAutomationPrefs {
+export interface PageAutomationPrefs {
   autoInjectEnabled: boolean;
   autoLoopEnabled: boolean;
+  autoMemorySaveEnabled: boolean;
+  consentDecided: boolean;
 }
 
-const DEFAULT_PAGE_AUTOMATION_PREFS: PageAutomationPrefs = {
-  autoInjectEnabled: true,
-  autoLoopEnabled: true,
+export const DEFAULT_PAGE_AUTOMATION_PREFS: PageAutomationPrefs = {
+  autoInjectEnabled: false,
+  autoLoopEnabled: false,
+  autoMemorySaveEnabled: false,
+  consentDecided: false,
 };
 
 let activeBar: AiStudioContextBar | null = null;
@@ -38,7 +42,8 @@ let themeObserver: MutationObserver | null = null;
 let autoInjectObserver: MutationObserver | null = null;
 let autoInjectTimer: ReturnType<typeof setTimeout> | null = null;
 let lastHref = '';
-let autoInjectEnabled = true;
+let autoInjectEnabled = false;
+let autoMemorySaveEnabled = false;
 let contextSynced = false;
 let runtimeListener: ((
   message: Record<string, unknown>,
@@ -61,24 +66,30 @@ export default defineContentScript({
   },
 });
 
-async function loadPageAutomationPrefs(): Promise<PageAutomationPrefs> {
+export async function loadPageAutomationPrefs(): Promise<PageAutomationPrefs> {
   try {
     const stored = await chrome.storage.local.get(PAGE_AUTOMATION_STORAGE_KEY) as Record<string, unknown>;
     const raw = stored[PAGE_AUTOMATION_STORAGE_KEY];
     if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
       const obj = raw as Record<string, unknown>;
+      const hasExplicitLegacyPrefs = typeof obj.autoInjectEnabled === 'boolean'
+        || typeof obj.autoLoopEnabled === 'boolean';
       return {
-        autoInjectEnabled: obj.autoInjectEnabled !== false,
-        autoLoopEnabled: obj.autoLoopEnabled !== false,
+        autoInjectEnabled: obj.autoInjectEnabled === true,
+        autoLoopEnabled: obj.autoLoopEnabled === true,
+        autoMemorySaveEnabled: obj.autoMemorySaveEnabled === true,
+        consentDecided: typeof obj.consentDecided === 'boolean'
+          ? obj.consentDecided
+          : hasExplicitLegacyPrefs,
       };
     }
   } catch {
-    // Fall back to defaults when storage is unavailable.
+    // Fall back to strict opt-in defaults when storage is unavailable.
   }
   return { ...DEFAULT_PAGE_AUTOMATION_PREFS };
 }
 
-async function savePageAutomationPrefs(patch: Partial<PageAutomationPrefs>): Promise<void> {
+export async function savePageAutomationPrefs(patch: Partial<PageAutomationPrefs>): Promise<void> {
   try {
     const current = await loadPageAutomationPrefs();
     await chrome.storage.local.set({
@@ -89,40 +100,44 @@ async function savePageAutomationPrefs(patch: Partial<PageAutomationPrefs>): Pro
   }
 }
 
-async function startAiStudioContent(): Promise<void> {
+export async function startAiStudioContent(): Promise<void> {
   const prefs = await loadPageAutomationPrefs();
   autoInjectEnabled = prefs.autoInjectEnabled;
+  autoMemorySaveEnabled = prefs.autoMemorySaveEnabled;
   contextSynced = false;
   lastHref = window.location.href;
 
-  activeAutoLoop = new AiStudioPageAutoLoop({
-    getToolDescriptors: () => cachedToolDescriptors,
-    parseToolCalls: (text) => parseAiStudioToolCalls(text, cachedToolDescriptors),
-    executeToolCall: (call, approved) => handleExecuteToolCall(call, approved),
-    onPendingApproval: (calls) => {
-      activeBar?.queuePendingToolCalls(calls, true);
+  activeAutoLoop = new AiStudioPageAutoLoop(
+    {
+      getToolDescriptors: () => cachedToolDescriptors,
+      parseToolCalls: (text) => parseAiStudioToolCalls(text, cachedToolDescriptors),
+      executeToolCall: (call, approved) => handleExecuteToolCall(call, approved),
+      onPendingApproval: (calls) => {
+        activeBar?.queuePendingToolCalls(calls, true);
+      },
+      onToolCompleted: (call, result) => {
+        activeBar?.recordCompletedToolCall(call, result);
+        if (result.ok && (call.name === 'memory_save' || call.name === 'skill_draft_create')) {
+          void refreshExtensionState().then(() => {
+            if (autoInjectEnabled) scheduleAutoInject(400);
+          });
+          activeBar?.showToast(
+            call.name === 'memory_save'
+              ? `Auto-saved memory: ${result.detail || result.summary}`
+              : result.summary || 'Saved reusable skill',
+            'success',
+          );
+        }
+      },
+      onStateChange: (autoLoop) => {
+        activeBar?.update({ autoLoop });
+      },
+      onNotify: (message, tone) => {
+        activeBar?.showToast(message, tone);
+      },
     },
-    onToolCompleted: (call, result) => {
-      activeBar?.recordCompletedToolCall(call, result);
-      if (result.ok && (call.name === 'memory_save' || call.name === 'skill_draft_create')) {
-        void refreshExtensionState().then(() => {
-          if (autoInjectEnabled) scheduleAutoInject(400);
-        });
-        activeBar?.showToast(
-          call.name === 'memory_save'
-            ? `Auto-saved memory: ${result.detail || result.summary}`
-            : result.summary || 'Saved reusable skill',
-          'success',
-        );
-      }
-    },
-    onStateChange: (autoLoop) => {
-      activeBar?.update({ autoLoop });
-    },
-    onNotify: (message, tone) => {
-      activeBar?.showToast(message, tone);
-    },
-  });
+    { autoMemorySaveEnabled },
+  );
 
   activeBar = new AiStudioContextBar(
     {
@@ -134,6 +149,8 @@ async function startAiStudioContent(): Promise<void> {
       backendStatus: cachedBackendStatus,
       autoLoop: activeAutoLoop.getState(),
       autoInjectEnabled,
+      autoMemorySaveEnabled,
+      showConsentBanner: !prefs.consentDecided,
       contextSynced,
     },
     {
@@ -148,13 +165,40 @@ async function startAiStudioContent(): Promise<void> {
       ),
       onToggleAutoLoop: (enabled) => {
         activeAutoLoop?.setEnabled(enabled);
-        void savePageAutomationPrefs({ autoLoopEnabled: enabled });
+        activeBar?.update({ showConsentBanner: false });
+        void savePageAutomationPrefs({ autoLoopEnabled: enabled, consentDecided: true });
       },
       onToggleAutoInject: (enabled) => {
         autoInjectEnabled = enabled;
-        activeBar?.update({ autoInjectEnabled: enabled });
-        void savePageAutomationPrefs({ autoInjectEnabled: enabled });
+        activeBar?.update({ autoInjectEnabled: enabled, showConsentBanner: false });
+        void savePageAutomationPrefs({ autoInjectEnabled: enabled, consentDecided: true });
         if (enabled) {
+          scheduleAutoInject(200);
+        }
+      },
+      onToggleAutoMemorySave: (enabled) => {
+        autoMemorySaveEnabled = enabled;
+        activeAutoLoop?.setAutoMemorySaveEnabled(enabled);
+        activeBar?.update({ autoMemorySaveEnabled: enabled, showConsentBanner: false });
+        void savePageAutomationPrefs({ autoMemorySaveEnabled: enabled, consentDecided: true });
+      },
+      onConsentDecision: async (decision) => {
+        autoInjectEnabled = decision.autoInjectEnabled;
+        autoMemorySaveEnabled = decision.autoMemorySaveEnabled;
+        activeAutoLoop?.setAutoMemorySaveEnabled(decision.autoMemorySaveEnabled);
+        activeAutoLoop?.setEnabled(decision.autoLoopEnabled);
+        activeBar?.update({
+          autoInjectEnabled: decision.autoInjectEnabled,
+          autoMemorySaveEnabled: decision.autoMemorySaveEnabled,
+          showConsentBanner: false,
+        });
+        await savePageAutomationPrefs({
+          autoInjectEnabled: decision.autoInjectEnabled,
+          autoLoopEnabled: decision.autoLoopEnabled,
+          autoMemorySaveEnabled: decision.autoMemorySaveEnabled,
+          consentDecided: true,
+        });
+        if (decision.autoInjectEnabled) {
           scheduleAutoInject(200);
         }
       },
@@ -182,7 +226,7 @@ async function startAiStudioContent(): Promise<void> {
   }
 }
 
-function stopAiStudioContent(): void {
+export function stopAiStudioContent(): void {
   stopSkillPopup();
   if (autoInjectTimer) {
     clearTimeout(autoInjectTimer);

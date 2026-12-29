@@ -38,9 +38,12 @@ export interface AutoLoopCallbacks {
 const READ_ONLY_TOOL_NAMES = new Set([
   'local_workspace_list',
   'local_workspace_read',
-  'memory_save',
   'skill_draft_create',
 ]);
+
+export interface AutoLoopToolPolicyOptions {
+  allowAutoMemorySave?: boolean;
+}
 
 export function parseAiStudioToolCalls(
   text: string,
@@ -92,7 +95,11 @@ export function parseAiStudioToolCalls(
 export function isToolReadOnlyForAutoLoop(
   call: ToolCall,
   descriptors: readonly ToolDescriptor[],
+  options: AutoLoopToolPolicyOptions = {},
 ): boolean {
+  if (call.name === 'memory_save') {
+    return options.allowAutoMemorySave === true;
+  }
   if (READ_ONLY_TOOL_NAMES.has(call.name)) return true;
   const descriptor = descriptors.find((item) => item.name === call.name || item.invocationName === call.name);
   if (!descriptor) return false;
@@ -124,15 +131,21 @@ export class AiStudioPageAutoLoop {
   private readonly processedSignatures = new Set<string>();
   private readonly root: ParentNode;
   private readonly callbacks: AutoLoopCallbacks;
+  private autoMemorySaveEnabled: boolean;
 
   constructor(
     callbacks: AutoLoopCallbacks,
-    options: { root?: ParentNode; maxSteps?: number; settleMs?: number } = {},
+    options: { root?: ParentNode; maxSteps?: number; settleMs?: number; autoMemorySaveEnabled?: boolean } = {},
   ) {
     this.callbacks = callbacks;
     this.root = options.root ?? document;
     this.maxSteps = options.maxSteps ?? 8;
     this.settleMs = options.settleMs ?? 1200;
+    this.autoMemorySaveEnabled = options.autoMemorySaveEnabled === true;
+  }
+
+  setAutoMemorySaveEnabled(enabled: boolean): void {
+    this.autoMemorySaveEnabled = enabled;
   }
 
   getState(): AutoLoopState {
@@ -224,7 +237,9 @@ export class AiStudioPageAutoLoop {
     this.processedSignatures.add(signature);
 
     const descriptors = this.callbacks.getToolDescriptors();
-    const needsApproval = calls.some((call) => !isToolReadOnlyForAutoLoop(call, descriptors));
+    const needsApproval = calls.some((call) => !isToolReadOnlyForAutoLoop(call, descriptors, {
+      allowAutoMemorySave: this.autoMemorySaveEnabled,
+    }));
 
     if (needsApproval) {
       this.setStatus('awaiting-approval', `${calls.length} tool call(s) waiting for approval`);

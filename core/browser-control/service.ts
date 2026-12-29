@@ -62,7 +62,7 @@ export class BrowserControlService {
   async getState(): Promise<BrowserControlState> {
     const settings = await getBrowserControlSettings();
     const supported = this.isSupported();
-    const targets = supported ? await this.listTargets() : [];
+    const targets = supported && settings.enabled ? await this.listTargets() : [];
     const target = settings.targetTabId === null
       ? null
       : targets.find((item) => item.id === settings.targetTabId) ?? null;
@@ -137,10 +137,10 @@ export class BrowserControlService {
     const started = this.now();
     try {
       const settings = await getBrowserControlSettings();
-      if (!settings.enabled && name !== 'browser_list_tabs') {
+      if (!settings.enabled) {
         throw new BrowserControlError(
           'browser_control_disabled',
-          'Browser control is disabled. Enable it in the DeepSeek++ side panel before using browser tools.',
+          'Browser control is disabled. Enable it in the AI Studio++ side panel before using browser tools.',
         );
       }
 
@@ -237,7 +237,7 @@ export class BrowserControlService {
       }
       await saveBrowserControlSettings({ targetTabId: tabId });
     } else {
-      tabId = await this.ensureTargetTabId(settings, { createIfMissing: true, navigateUrl: url });
+      tabId = await this.ensureTargetTabId(settings);
       await this.ensureAttached(tabId);
       const before = await this.requireChromeApi().tabs.get(tabId);
       previousUrl = before.url;
@@ -605,39 +605,28 @@ export class BrowserControlService {
 
   private async ensureTargetTabId(
     settings: BrowserControlSettings,
-    options: { createIfMissing?: boolean; navigateUrl?: string } = {},
   ): Promise<number> {
     if (typeof settings.targetTabId === 'number') {
       try {
         const target = await this.getTargetOrThrow(settings.targetTabId);
         if (target.controllable) return settings.targetTabId;
+        throw new BrowserControlError(
+          'browser_target_not_controllable',
+          target.reason ?? 'This tab cannot be controlled by chrome.debugger.',
+        );
       } catch (error) {
         // The stored target tab is gone (closed or invalidated): clear the
-        // stale binding instead of failing every subsequent call (M22).
+        // stale binding and require explicit re-selection.
         if (!isMissingTargetError(error)) throw error;
         await saveBrowserControlSettings({ targetTabId: null }).catch(() => undefined);
       }
     }
 
-    const targets = await this.listTargets();
-    const active = targets.find((target) => target.currentWindow && target.controllable)
-      ?? targets.find((target) => target.controllable);
-    if (active) {
-      await saveBrowserControlSettings({ targetTabId: active.id });
-      return active.id;
-    }
-
-    if (options.createIfMissing && options.navigateUrl) {
-      const tab = await this.requireChromeApi().tabs.create({ url: options.navigateUrl, active: true });
-      if (typeof tab.id === 'number') {
-        await saveBrowserControlSettings({ targetTabId: tab.id });
-        return tab.id;
-      }
-    }
-
-    throw new BrowserControlError('browser_target_missing', 'No controllable browser tab is available.', {
-      retryable: true,
-    });
+    throw new BrowserControlError(
+      'browser_target_missing',
+      'No target browser tab is selected. Choose a controllable tab in the Browser Control side panel before running browser tools.',
+      { retryable: true },
+    );
   }
 
   private async ensureAttached(tabId: number): Promise<void> {
