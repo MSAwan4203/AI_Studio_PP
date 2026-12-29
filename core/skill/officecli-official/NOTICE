@@ -1,0 +1,8 @@
+OfficeCLI Official Skills
+Vendored from iOfficeAI/OfficeCLI:
+  Upstream repository: https://github.com/iOfficeAI/OfficeCLI
+  License: Apache License, Version 2.0 (see LICENSE in this directory).
+
+This directory contains vendored skill instruction documents and style definitions
+from OfficeCLI bundled into AI Studio++ for offline skill loading.
+All upstream copyrights and trademarks belong to their respective owners.

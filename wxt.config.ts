@@ -1,5 +1,6 @@
 import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
+import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
   existsSync,
@@ -68,6 +69,21 @@ function copyBundledSkillAssets(outDir: string): void {
     join(targetRoot, 'catalog.json'),
     `${JSON.stringify({ schemaVersion: 1, groups }, null, 2)}\n`,
     'utf8',
+  );
+}
+
+function copyLicenseAndNotices(outDir: string): void {
+  mkdirSync(outDir, { recursive: true });
+  copyFileSync(resolve('LICENSE'), join(outDir, 'LICENSE'));
+  copyFileSync(resolve('NOTICE'), join(outDir, 'NOTICE'));
+  execFileSync(
+    process.execPath,
+    [
+      resolve('scripts/generate-third-party-notices.mjs'),
+      '--out',
+      join(outDir, 'THIRD_PARTY_NOTICES.txt'),
+    ],
+    { stdio: 'inherit' },
   );
 }
 
@@ -176,6 +192,7 @@ export default defineConfig({
     'build:done': (wxt) => {
       copyPyodideAssets(wxt.config.outDir);
       copyBundledSkillAssets(wxt.config.outDir);
+      copyLicenseAndNotices(wxt.config.outDir);
     },
   },
   vite: () => ({

@@ -17,3 +17,21 @@ Summary of Modifications in AI Studio++:
 
 All trademarks, product names, and logos belong to their respective owners.
 AI Studio++ is an independent open-source project and is not affiliated with Google or DeepSeek.
+
+Third-Party Components & Notices:
+Complete third-party open-source attributions, copyright notices, and full license texts
+for all runtime dependencies and vendored components are generated at build time into
+THIRD_PARTY_NOTICES.txt in every extension distribution archive.
+
+Key Third-Party Components:
+- Pyodide (pyodide, licensed under the Mozilla Public License 2.0 / MPL-2.0):
+  Upstream repository: https://github.com/pyodide/pyodide
+  AI Studio++ bundles unmodified Pyodide runtime assets for offline Python execution.
+  The full MPL-2.0 license text and explicit source-code availability instructions
+  per MPL-2.0 Sections 3.1 and 3.2 are included in THIRD_PARTY_NOTICES.txt.
+- OfficeCLI Official Skills (core/skill/officecli-official/):
+  Upstream repository: https://github.com/iOfficeAI/OfficeCLI
+  License: Apache License, Version 2.0 (see core/skill/officecli-official/LICENSE and NOTICE).
+- Spec-Driven Develop Official Skills (core/skill/spec-driven-develop-official/):
+  Upstream repository: https://github.com/zhu1090093659/spec_driven_develop
+  License: Apache License, Version 2.0 (see core/skill/spec-driven-develop-official/LICENSE and NOTICE).

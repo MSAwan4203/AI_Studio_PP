@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "upstreamDerivative": {
+    "name": "DeepSeek++",
+    "repository": "https://github.com/zhu1090093659/deepseek-pp",
+    "license": "Apache-2.0"
+  },
+  "licenseTexts": {
+    "MPL-2.0": "scripts/licenses/MPL-2.0.txt"
+  },
+  "vendoredSkills": [
+    {
+      "id": "officecli-official",
+      "name": "OfficeCLI Official Skills",
+      "path": "core/skill/officecli-official",
+      "upstream": "https://github.com/iOfficeAI/OfficeCLI",
+      "provider": "iOfficeAI/OfficeCLI",
+      "license": "Apache-2.0",
+      "licenseFile": "core/skill/officecli-official/LICENSE",
+      "noticeFile": "core/skill/officecli-official/NOTICE",
+      "notes": "Vendored OfficeCLI skill documentation and style index bundled for offline skill loading."
+    },
+    {
+      "id": "spec-driven-develop-official",
+      "name": "Spec-Driven Develop Official Skills",
+      "path": "core/skill/spec-driven-develop-official",
+      "upstream": "https://github.com/zhu1090093659/spec_driven_develop",
+      "provider": "zhu1090093659/spec_driven_develop",
+      "license": "Apache-2.0",
+      "licenseFile": "core/skill/spec-driven-develop-official/LICENSE",
+      "noticeFile": "core/skill/spec-driven-develop-official/NOTICE",
+      "notes": "Vendored Spec-Driven Develop skill instructions, references, and helper scripts bundled for offline skill loading."
+    }
+  ],
+  "packageOverrides": {
+    "pyodide": {
+      "license": "MPL-2.0",
+      "homepage": "https://pyodide.org",
+      "repository": "https://github.com/pyodide/pyodide",
+      "npmUrl": "https://www.npmjs.com/package/pyodide",
+      "includeFullLicenseText": "MPL-2.0",
+      "bundledAssetsPolicy": "scripts/pyodide-package-policy.json",
+      "sourceAvailabilityInstructions": [
+        "Pyodide is licensed under the Mozilla Public License Version 2.0 (MPL-2.0).",
+        "AI Studio++ distributes unmodified Pyodide Executable Form assets (pyodide.mjs, pyodide.asm.mjs, pyodide.asm.wasm, python_stdlib.zip, and pyodide-lock.json) for offline Python execution.",
+        "In accordance with MPL-2.0 Sections 3.1 and 3.2, the corresponding Source Code Form for pyodide {version} is publicly available at no charge from:",
+        "  - Upstream Git repository: https://github.com/pyodide/pyodide (matching release/tag for pyodide {version})",
+        "  - npm distribution metadata and package archive: https://www.npmjs.com/package/pyodide/v/{version}",
+        "  - AI Studio++ repository lockfile and build metadata: https://github.com/MSAwan4203/AI_Studio_PP (see package-lock.json and scripts/pyodide-package-policy.json)",
+        "No modifications were made by AI Studio++ to the Pyodide Covered Software. Recipients' rights in the Source Code Form under MPL-2.0 are not altered or restricted."
+      ]
+    }
+  }
+}

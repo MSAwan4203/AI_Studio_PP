@@ -1,0 +1,8 @@
+Spec-Driven Develop Official Skills
+Vendored from zhu1090093659/spec_driven_develop:
+  Upstream repository: https://github.com/zhu1090093659/spec_driven_develop
+  License: Apache License, Version 2.0 (see LICENSE in this directory).
+
+This directory contains vendored skill instruction documents, references, and helper
+scripts from spec_driven_develop bundled into AI Studio++ for offline skill loading.
+All upstream copyrights and trademarks belong to their respective owners.

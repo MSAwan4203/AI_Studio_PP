@@ -2,8 +2,18 @@
   "name": "aistudio-pp-local-backend",
   "version": "1.0.0",
   "private": true,
+  "license": "Apache-2.0",
   "type": "module",
   "description": "Local Node.js backend for AI Studio++ (Gemini Interactions API, Shell Host, and MCP Host)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MSAwan4203/AI_Studio_PP.git",
+    "directory": "packages/local-backend"
+  },
+  "homepage": "https://github.com/MSAwan4203/AI_Studio_PP/tree/main/packages/local-backend#readme",
+  "bugs": {
+    "url": "https://github.com/MSAwan4203/AI_Studio_PP/issues"
+  },
   "scripts": {
     "start": "tsx src/server.ts"
   }

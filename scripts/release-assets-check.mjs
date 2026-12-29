@@ -3,12 +3,37 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, statSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { TextDecoder } from 'node:util';
+import {
+  collectRuntimeLockfileEntries,
+  validateVendoredSkills,
+} from './generate-third-party-notices.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const packageJson = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8'));
+const lockfile = JSON.parse(readFileSync(resolve(root, 'package-lock.json'), 'utf8'));
+const attributionManifest = JSON.parse(
+  readFileSync(resolve(root, 'scripts/third-party-attribution-manifest.json'), 'utf8'),
+);
+const rootLicenseBytes = readFileSync(resolve(root, 'LICENSE'));
+const rootNoticeBytes = readFileSync(resolve(root, 'NOTICE'));
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 const version = packageJson.version;
 const distDir = resolve(root, 'dist');
 const failures = [];
+let runtimeLockfileInventory = null;
+try {
+  runtimeLockfileInventory = collectRuntimeLockfileEntries(lockfile);
+} catch (error) {
+  failures.push(`package-lock.json runtime SPDX license check failed: ${error.message}`);
+}
+let validatedVendoredSkills = [];
+try {
+  validatedVendoredSkills = validateVendoredSkills(root, attributionManifest);
+} catch (error) {
+  failures.push(`vendored skill attribution check failed: ${error.message}`);
+}
+inspectWorkspacePackageLicenses();
 const pyodidePolicyEntry = 'scripts/pyodide-package-policy.json';
 const pyodidePolicy = readPyodidePolicy(resolve(root, pyodidePolicyEntry));
 const bundledSkillPolicyEntry = 'scripts/bundled-skill-package-policy.json';
@@ -51,6 +76,7 @@ for (const zip of extensionZips) {
   assertZipContains(zip.path, 'background.js', `${zip.browser} zip must contain background.js`);
   assertZipContains(zip.path, '_locales/en/messages.json', `${zip.browser} zip must contain English locale messages`);
   assertZipContains(zip.path, '_locales/zh_CN/messages.json', `${zip.browser} zip must contain Chinese locale messages`);
+  inspectLicenseAndNotices(zip.browser, zip.path);
   inspectPyodidePackage(zip.browser, zip.path);
   inspectBundledSkillPackage(zip.browser, zip.path);
 }
@@ -82,6 +108,7 @@ if (existsSync(sourceZip)) {
   assertZipDoesNotContain(sourceZip, 'node_modules/', 'source zip must not contain node_modules');
   assertZipDoesNotContain(sourceZip, 'dist/', 'source zip must not contain dist');
   assertZipDoesNotContain(sourceZip, 'bundled-skills/', 'source zip must not duplicate generated bundled Skill assets');
+  assertZipDoesNotContain(sourceZip, 'THIRD_PARTY_NOTICES.txt', 'source zip must not contain generated THIRD_PARTY_NOTICES.txt');
   const sourcePyodidePayloads = readZipListing(sourceZip).filter((entry) =>
     pyodidePolicy.assets.some(({ file }) =>
       entry === `pyodide/${file}` || entry.endsWith(`/pyodide/${file}`),
@@ -151,6 +178,114 @@ function assertSingleExtensionManifest(browser, zipFile) {
     ['manifest.json'],
     `${browser} zip Chrome Web Store manifest files`,
   );
+}
+
+function inspectWorkspacePackageLicenses() {
+  const localBackendPkgPath = resolve(root, 'packages/local-backend/package.json');
+  if (!existsSync(localBackendPkgPath)) {
+    failures.push('packages/local-backend/package.json is missing');
+  } else {
+    const localBackendPkg = JSON.parse(readFileSync(localBackendPkgPath, 'utf8'));
+    if (localBackendPkg.license !== 'Apache-2.0') {
+      failures.push(
+        `packages/local-backend/package.json license must be "Apache-2.0"; found ${JSON.stringify(localBackendPkg.license)}`,
+      );
+    }
+    if (!localBackendPkg.repository || !localBackendPkg.homepage || !localBackendPkg.bugs) {
+      failures.push('packages/local-backend/package.json must declare repository, homepage, and bugs fields');
+    }
+  }
+  assertFile(resolve(root, 'packages/local-backend/LICENSE'), 'packages/local-backend/LICENSE');
+  assertFile(resolve(root, 'packages/local-backend/NOTICE'), 'packages/local-backend/NOTICE');
+  assertFile(resolve(root, 'core/skill/officecli-official/LICENSE'), 'core/skill/officecli-official/LICENSE');
+  assertFile(resolve(root, 'core/skill/officecli-official/NOTICE'), 'core/skill/officecli-official/NOTICE');
+  assertFile(resolve(root, 'core/skill/spec-driven-develop-official/LICENSE'), 'core/skill/spec-driven-develop-official/LICENSE');
+  assertFile(resolve(root, 'core/skill/spec-driven-develop-official/NOTICE'), 'core/skill/spec-driven-develop-official/NOTICE');
+}
+
+function inspectLicenseAndNotices(browser, zipFile) {
+  const buildRoot = resolve(distDir, `${browser}-mv3`);
+  for (const fileName of ['LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.txt']) {
+    assertFile(resolve(buildRoot, fileName), `${browser} build ${fileName}`);
+    assertZipContains(zipFile, fileName, `${browser} zip must contain ${fileName} at root`);
+  }
+
+  const zipLicense = readZipEntry(zipFile, 'LICENSE');
+  if (zipLicense) {
+    if (zipLicense.byteLength === 0) {
+      failures.push(`${browser} zip LICENSE is empty`);
+    } else if (!zipLicense.equals(rootLicenseBytes)) {
+      failures.push(`${browser} zip LICENSE does not match root LICENSE`);
+    }
+  }
+
+  const zipNotice = readZipEntry(zipFile, 'NOTICE');
+  if (zipNotice) {
+    if (zipNotice.byteLength === 0) {
+      failures.push(`${browser} zip NOTICE is empty`);
+    } else if (!zipNotice.equals(rootNoticeBytes)) {
+      failures.push(`${browser} zip NOTICE does not match root NOTICE`);
+    }
+  }
+
+  const zipNoticesBytes = readZipEntry(zipFile, 'THIRD_PARTY_NOTICES.txt');
+  const buildNoticesPath = resolve(buildRoot, 'THIRD_PARTY_NOTICES.txt');
+  if (!zipNoticesBytes) return;
+
+  if (zipNoticesBytes.byteLength === 0) {
+    failures.push(`${browser} zip THIRD_PARTY_NOTICES.txt is empty`);
+    return;
+  }
+  if (existsSync(buildNoticesPath) && !zipNoticesBytes.equals(readFileSync(buildNoticesPath))) {
+    failures.push(`${browser} zip THIRD_PARTY_NOTICES.txt does not match built file`);
+  }
+
+  let noticesText;
+  try {
+    noticesText = utf8Decoder.decode(zipNoticesBytes);
+  } catch (error) {
+    failures.push(`${browser} zip THIRD_PARTY_NOTICES.txt is not valid UTF-8: ${error.message}`);
+    return;
+  }
+
+  const requiredMplMarkers = [
+    'Mozilla Public License Version 2.0',
+    '3.1. Distribution of Source Form',
+    '3.2. Distribution of Executable Form',
+    'https://github.com/pyodide/pyodide',
+  ];
+  for (const marker of requiredMplMarkers) {
+    if (!noticesText.includes(marker)) {
+      failures.push(`${browser} zip THIRD_PARTY_NOTICES.txt is missing required MPL-2.0 disclosure marker: ${marker}`);
+    }
+  }
+
+  for (const skill of validatedVendoredSkills) {
+    if (!noticesText.includes(`Path: ${skill.path}`)) {
+      failures.push(`${browser} zip THIRD_PARTY_NOTICES.txt is missing vendored skill attribution: ${skill.path}`);
+    }
+  }
+
+  if (runtimeLockfileInventory) {
+    const missingPackages = [];
+    for (const pkg of runtimeLockfileInventory.npmRuntimePackages) {
+      const marker = `Package: ${pkg.name}@${pkg.version}`;
+      if (!noticesText.includes(marker)) {
+        missingPackages.push(`${pkg.name}@${pkg.version}`);
+      }
+    }
+    if (missingPackages.length > 0) {
+      failures.push(
+        `${browser} zip THIRD_PARTY_NOTICES.txt is missing ${missingPackages.length} runtime lockfile packages: ${missingPackages.slice(0, 10).join(', ')}`,
+      );
+    }
+    const pyodidePkg = runtimeLockfileInventory.npmRuntimePackages.find((pkg) => pkg.name === 'pyodide');
+    if (pyodidePkg && !noticesText.includes(`pyodide ${pyodidePkg.version}`)) {
+      failures.push(`${browser} zip THIRD_PARTY_NOTICES.txt is missing pyodide ${pyodidePkg.version} source-availability instructions`);
+    }
+  }
+
+  console.log(`[notices:${browser}] bytes=${zipNoticesBytes.byteLength} sha256=${sha256(zipNoticesBytes)}`);
 }
 
 function inspectPyodidePackage(browser, zipFile) {
