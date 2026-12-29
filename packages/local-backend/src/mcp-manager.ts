@@ -517,6 +517,48 @@ export class LocalMcpManager {
     }
   }
 
+  async wipeAll(fallbackConfigPath?: string | null): Promise<{
+    stoppedServerCount: number;
+    mcpServersFile: string | null;
+    mcpConfigExisted: boolean;
+    mcpConfigDeleted: boolean;
+  }> {
+    const stoppedServerCount = this.servers.size;
+    this.shutdownAll();
+    this.servers.clear();
+
+    const targetFile = this.persistencePath ?? fallbackConfigPath ?? null;
+    if (!targetFile) {
+      return {
+        stoppedServerCount,
+        mcpServersFile: null,
+        mcpConfigExisted: false,
+        mcpConfigDeleted: false,
+      };
+    }
+
+    try {
+      await fs.unlink(targetFile);
+      return {
+        stoppedServerCount,
+        mcpServersFile: targetFile,
+        mcpConfigExisted: true,
+        mcpConfigDeleted: true,
+      };
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException | null)?.code;
+      if (code === 'ENOENT') {
+        return {
+          stoppedServerCount,
+          mcpServersFile: targetFile,
+          mcpConfigExisted: false,
+          mcpConfigDeleted: false,
+        };
+      }
+      throw error;
+    }
+  }
+
   private ensureStdioSession(entry: ManagedServer): StdioSession {
     if (entry.stdio && !entry.stdio.process.killed) return entry.stdio;
     if (!entry.config.command) {

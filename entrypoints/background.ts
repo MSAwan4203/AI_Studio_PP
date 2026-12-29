@@ -275,6 +275,7 @@ import {
 import { createDeepSeekRuntimeHandlers } from './background/deepseek-runtime-handlers';
 import { createBackgroundRuntimeHandlers } from './background/background-runtime-handlers';
 import { createLocalBackendRuntimeHandlers } from './background/local-backend-handlers';
+import { createPrivacyRuntimeHandlers } from './background/privacy-runtime-handlers';
 import { refreshRuntimeMessageContextFromBrowserTab } from './background/runtime-message-context';
 import { refreshDeepSeekAuthFromTabs } from './background/deepseek-auth-refresh';
 import { createSyncRuntimeService } from './background/sync-runtime-service';
@@ -293,6 +294,8 @@ import {
   getLocalBackendConfig,
   LOCAL_BACKEND_CONFIG_STORAGE_KEY,
 } from '../core/local-backend/config';
+import { executeLocalErasure } from '../core/privacy/erasure-service';
+import type { LocalErasureReport, LocalErasureRequest } from '../core/privacy/types';
 import {
   createTranslator,
   DEFAULT_LOCALE,
@@ -708,6 +711,9 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
         deleteScenario,
         refreshScenarioMenus: createContextMenus,
       },
+    }),
+    ...createPrivacyRuntimeHandlers({
+      eraseAllLocalData,
     }),
     ...createLocalBackendRuntimeHandlers({
       composeAiStudioContext,
@@ -1154,6 +1160,81 @@ async function notifyCommittedStateUpdate(excludeTabId?: number): Promise<void> 
     reportBackgroundStartupError('committed_state_broadcast_failed', error);
   }
   autoSyncScheduler.schedule('committed_state_update');
+}
+
+async function eraseAllLocalData(
+  request: LocalErasureRequest,
+  excludeTabId?: number,
+): Promise<LocalErasureReport> {
+  const report = await executeLocalErasure(request, {
+    autoSyncScheduler,
+  });
+
+  // Broadcast reset state to open tabs and side panel views without calling
+  // notifyCommittedStateUpdate (so zero cloud sync uploads are scheduled) and
+  // without re-opening deleted IndexedDB databases after a full factory reset.
+  const broadcastTasks: Promise<unknown>[] = [];
+  if (request.mode === 'factory_reset') {
+    const [skills, promptSettings, skillAutoActivation] = await Promise.all([
+      getAllSkills({ locale: currentBackgroundLocale }).catch(() => []),
+      getPromptInjectionSettings().catch(() => null),
+      getSkillAutoActivationSettings().catch(() => null),
+    ]);
+    const resetPayloads: Record<string, unknown>[] = [
+      {
+        type: 'STATE_UPDATED',
+        memories: [],
+        skills,
+        activePreset: null,
+        modelType: null,
+        promptSettings,
+        skillAutoActivation,
+      },
+      {
+        type: 'PROJECT_CONTEXT_UPDATED',
+        state: { schemaVersion: 2, projects: [], conversations: [], activeProjectId: null, pendingProjectId: null },
+      },
+      { type: 'SAVED_ITEMS_UPDATED', items: [] },
+      { type: 'TOOL_CALL_HISTORY_UPDATED' },
+      { type: 'MCP_SERVERS_UPDATED', servers: [] },
+      { type: 'BACKGROUND_UPDATED', config: null },
+      { type: 'THEME_UPDATED', theme: null },
+      { type: 'AUTOMATIONS_UPDATED', automations: [] },
+      { type: 'AUTOMATION_RUNS_UPDATED', runs: [] },
+    ];
+    broadcastTasks.push(
+      ...resetPayloads.map((payload) => broadcastToTabs(payload, excludeTabId)),
+      broadcastChatAuthStatus(),
+      broadcastLocalBackendStatusUpdate(excludeTabId),
+    );
+  } else {
+    const cleared = new Set(report.clearedCategories);
+    if (cleared.has('memories') || cleared.has('library')) {
+      broadcastTasks.push(broadcastStateUpdate(excludeTabId));
+    }
+    if (cleared.has('library')) {
+      broadcastTasks.push(
+        broadcastProjectContextUpdate(excludeTabId),
+        broadcastSavedItemsUpdate(excludeTabId),
+        broadcastAutomationUpdate(excludeTabId),
+        broadcastAutomationRunsUpdate(excludeTabId),
+      );
+    }
+    if (cleared.has('tool_history')) {
+      broadcastTasks.push(broadcastToolCallHistoryUpdate(excludeTabId));
+    }
+    if (cleared.has('credentials_sync') || cleared.has('local_backend')) {
+      broadcastTasks.push(
+        broadcastMcpServersUpdate(excludeTabId),
+        broadcastToolDescriptorsUpdate(excludeTabId),
+        broadcastChatAuthStatus(),
+        broadcastLocalBackendStatusUpdate(excludeTabId),
+      );
+    }
+  }
+
+  await Promise.allSettled(broadcastTasks);
+  return report;
 }
 
 async function broadcastBackgroundUpdate(config: BackgroundConfig | null) {

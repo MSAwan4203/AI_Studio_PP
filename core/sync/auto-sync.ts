@@ -108,6 +108,7 @@ export class AutoSyncScheduler {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private inFlight = false;
   private pendingReason: string | null = null;
+  private paused = false;
   private disposed = false;
   private readonly debounceMs: number;
   private readonly runSync: (reason: string) => Promise<void>;
@@ -119,8 +120,30 @@ export class AutoSyncScheduler {
     this.onError = options.onError;
   }
 
-  schedule(reason = 'state_change'): void {
+  pause(): void {
+    this.paused = true;
+    this.cancelPending();
+  }
+
+  resume(): void {
     if (this.disposed) return;
+    this.paused = false;
+  }
+
+  isPaused(): boolean {
+    return this.paused;
+  }
+
+  cancelPending(): void {
+    this.pendingReason = null;
+    if (this.timer !== null) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+  }
+
+  schedule(reason = 'state_change'): void {
+    if (this.disposed || this.paused) return;
     this.pendingReason = reason;
     if (this.timer !== null) {
       clearTimeout(this.timer);
@@ -133,7 +156,7 @@ export class AutoSyncScheduler {
   }
 
   async flush(explicitReason?: string): Promise<void> {
-    if (this.disposed) return;
+    if (this.disposed || this.paused) return;
     if (this.timer !== null) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -151,7 +174,7 @@ export class AutoSyncScheduler {
       this.onError?.(error, reason);
     } finally {
       this.inFlight = false;
-      if (!this.disposed && this.pendingReason !== null) {
+      if (!this.disposed && !this.paused && this.pendingReason !== null) {
         const nextReason = this.pendingReason;
         this.pendingReason = null;
         this.schedule(nextReason);
@@ -161,10 +184,7 @@ export class AutoSyncScheduler {
 
   dispose(): void {
     this.disposed = true;
-    this.pendingReason = null;
-    if (this.timer !== null) {
-      clearTimeout(this.timer);
-      this.timer = null;
-    }
+    this.paused = true;
+    this.cancelPending();
   }
 }

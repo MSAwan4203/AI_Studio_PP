@@ -12,6 +12,7 @@ import type { ToolRuntimeCommandContracts } from './tool-runtime-contracts';
 import type { DeepSeekRuntimeCommandContracts } from './deepseek-runtime-contracts';
 import type { BackgroundRuntimeCommandContracts } from './background-runtime-contracts';
 import type { LocalBackendRuntimeCommandContracts } from './local-backend-runtime-contracts';
+import type { LocalErasureReport, LocalErasureRequest } from '../privacy/types';
 
 export {
   CLIENT_ONLY_RUNTIME_COMMAND_TYPES,
@@ -40,6 +41,10 @@ export interface TypedRuntimeCommandContracts
   WHATS_NEW_DISMISSED: {
     request: { type: 'WHATS_NEW_DISMISSED' };
     response: { ok: true };
+  };
+  ERASE_ALL_LOCAL_DATA: {
+    request: { type: 'ERASE_ALL_LOCAL_DATA'; payload: LocalErasureRequest };
+    response: LocalErasureReport | { ok: false; error: string };
   };
 }
 

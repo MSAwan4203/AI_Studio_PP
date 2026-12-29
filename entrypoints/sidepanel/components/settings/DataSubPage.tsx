@@ -5,6 +5,11 @@ import { SegmentedControl, SettingsSection, StatusMessage, TextField, useBanner,
 import type { SettingsState } from '../../controllers/useSettingsController';
 import type { SyncConfig, SyncCounts, SyncProvider } from '../../../../core/types';
 import {
+  ERASURE_CATEGORIES,
+  type ErasureCategory,
+  type LocalErasureReport,
+} from '../../../../core/privacy/types';
+import {
   AUTO_SYNC_SETTINGS_STORAGE_KEY,
   DEFAULT_AUTO_SYNC_SETTINGS,
   getAutoSyncSettings,
@@ -110,6 +115,8 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
   const { confirm, node: confirmNode } = useConfirm();
   const banner = useBanner();
   const [autoSync, setAutoSync] = useState<AutoSyncSettings>(DEFAULT_AUTO_SYNC_SETTINGS);
+  const [selectedCategories, setSelectedCategories] = useState<ErasureCategory[]>(['memories']);
+  const [includeLocalBackendOnReset, setIncludeLocalBackendOnReset] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -208,16 +215,116 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
     });
   };
 
-  const onClearAll = async () => {
+  const categoryLabels: Record<ErasureCategory, { label: string; description: string }> = {
+    memories: {
+      label: t('sidepanel.settings.erasure.categoryMemories'),
+      description: t('sidepanel.settings.erasure.categoryMemoriesDesc'),
+    },
+    artifacts: {
+      label: t('sidepanel.settings.erasure.categoryArtifacts'),
+      description: t('sidepanel.settings.erasure.categoryArtifactsDesc'),
+    },
+    tool_history: {
+      label: t('sidepanel.settings.erasure.categoryToolHistory'),
+      description: t('sidepanel.settings.erasure.categoryToolHistoryDesc'),
+    },
+    library: {
+      label: t('sidepanel.settings.erasure.categoryLibrary'),
+      description: t('sidepanel.settings.erasure.categoryLibraryDesc'),
+    },
+    credentials_sync: {
+      label: t('sidepanel.settings.erasure.categoryCredentialsSync'),
+      description: t('sidepanel.settings.erasure.categoryCredentialsSyncDesc'),
+    },
+    local_backend: {
+      label: t('sidepanel.settings.erasure.categoryLocalBackend'),
+      description: t('sidepanel.settings.erasure.categoryLocalBackendDesc'),
+    },
+  };
+
+  const toggleCategory = (category: ErasureCategory) => {
+    setSelectedCategories((prev) =>
+      prev.includes(category)
+        ? prev.filter((item) => item !== category)
+        : [...prev, category],
+    );
+  };
+
+  const onEraseSelected = async () => {
+    if (selectedCategories.length === 0) return;
+    const includesCredentials = selectedCategories.includes('credentials_sync');
+    const message = includesCredentials
+      ? `${t('sidepanel.settings.erasure.eraseSelectedConfirmMessage')} ${t('sidepanel.settings.erasure.eraseSelectedCredentialsWarning')}`
+      : t('sidepanel.settings.erasure.eraseSelectedConfirmMessage');
     const ok = await confirm({
-      title: t('sidepanel.settings.clearAllMemories'),
-      message: t('sidepanel.settings.clearAllConfirm'),
-      confirmLabel: t('sidepanel.settings.clearAllMemories'),
+      title: t('sidepanel.settings.erasure.eraseSelectedConfirmTitle'),
+      message,
+      confirmLabel: t('sidepanel.settings.erasure.eraseSelected', { count: selectedCategories.length }),
       cancelLabel: t('common.cancel'),
     });
     if (!ok) return;
-    await state.handleClearAllMemories();
+    const result = await state.handleEraseLocalData({
+      mode: 'categories',
+      categories: selectedCategories,
+      includeLocalBackend: selectedCategories.includes('local_backend'),
+      confirmed: true,
+    });
+    if (!result.ok) {
+      banner.show('error', t('sidepanel.settings.erasure.eraseFailed', { error: result.error }));
+    } else if (result.mode === 'categories' && result.clearedCategories.includes('credentials_sync')) {
+      setAutoSync(DEFAULT_AUTO_SYNC_SETTINGS);
+    }
   };
+
+  const onFactoryReset = async () => {
+    const ok = await confirm({
+      title: t('sidepanel.settings.erasure.factoryResetConfirmTitle'),
+      message: t('sidepanel.settings.erasure.factoryResetConfirmMessage'),
+      confirmLabel: t('sidepanel.settings.erasure.factoryResetConfirmButton'),
+      cancelLabel: t('common.cancel'),
+    });
+    if (!ok) return;
+    const result = await state.handleEraseLocalData({
+      mode: 'factory_reset',
+      includeLocalBackend: includeLocalBackendOnReset,
+      confirmed: true,
+    });
+    if (!result.ok) {
+      banner.show('error', t('sidepanel.settings.erasure.eraseFailed', { error: result.error }));
+    } else {
+      setAutoSync(DEFAULT_AUTO_SYNC_SETTINGS);
+    }
+  };
+
+  const renderBackendOutcome = (report: LocalErasureReport) => {
+    if (!report.localBackend.attempted && report.localBackend.status === 'skipped') {
+      return null;
+    }
+    switch (report.localBackend.status) {
+      case 'wiped':
+        return t('sidepanel.settings.erasure.reportBackendWiped', {
+          count: report.localBackend.stoppedServerCount ?? 0,
+        });
+      case 'unreachable':
+        return t('sidepanel.settings.erasure.reportBackendUnreachable');
+      case 'unauthorized':
+        return t('sidepanel.settings.erasure.reportBackendUnauthorized');
+      case 'not_configured':
+        return t('sidepanel.settings.erasure.reportBackendNotConfigured');
+      case 'error':
+        return t('sidepanel.settings.erasure.reportBackendError', {
+          error: report.localBackend.error ?? 'Unknown error',
+        });
+      default:
+        return null;
+    }
+  };
+
+  const reportHasWarnings = (report: LocalErasureReport) =>
+    report.errors.length > 0
+    || report.localBackend.status === 'unreachable'
+    || report.localBackend.status === 'unauthorized'
+    || report.localBackend.status === 'error';
 
   return (
     <div className="space-y-5">
@@ -443,13 +550,174 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
             {t('sidepanel.settings.importMemories')}
           </button>
         </div>
+      </SettingsSection>
 
-        <button
-          onClick={onClearAll}
-          className="ds-btn-danger w-full py-2.5 text-xs font-medium rounded-lg transition-all duration-150"
+      <SettingsSection
+        title={t('sidepanel.settings.erasure.title')}
+        description={t('sidepanel.settings.erasure.description')}
+      >
+        <div className="space-y-2">
+          <div className="text-[11px] font-medium" style={{ color: 'var(--ds-text-secondary)' }}>
+            {t('sidepanel.settings.erasure.categoriesHeading')}
+          </div>
+          <div className="space-y-1.5">
+            {ERASURE_CATEGORIES.map((category) => {
+              const checked = selectedCategories.includes(category);
+              const meta = categoryLabels[category];
+              return (
+                <label
+                  key={category}
+                  className="flex items-start gap-2.5 rounded-lg p-2 cursor-pointer transition-colors"
+                  style={{
+                    background: 'var(--ds-bg-tertiary)',
+                    border: '1px solid var(--ds-border)',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={state.erasingLocalData || state.syncBusy}
+                    onChange={() => toggleCategory(category)}
+                    className="mt-0.5"
+                    data-erasure-category={category}
+                  />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="text-[11px] font-medium" style={{ color: 'var(--ds-text)' }}>
+                      {meta.label}
+                    </div>
+                    <div className="text-[10px] leading-snug" style={{ color: 'var(--ds-text-tertiary)' }}>
+                      {meta.description}
+                    </div>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => void onEraseSelected()}
+            disabled={selectedCategories.length === 0 || state.erasingLocalData || state.syncBusy}
+            className="ds-btn-secondary w-full py-2.5 text-xs font-medium rounded-lg transition-all duration-150 disabled:opacity-40"
+            data-testid="erase-selected-btn"
+          >
+            {state.erasingLocalData
+              ? t('sidepanel.settings.erasure.erasing')
+              : t('sidepanel.settings.erasure.eraseSelected', { count: selectedCategories.length })}
+          </button>
+        </div>
+
+        <div
+          className="rounded-lg p-3 space-y-2.5"
+          style={{
+            background: 'var(--ds-bg-tertiary)',
+            border: '1px solid var(--ds-border)',
+          }}
         >
-          {t('sidepanel.settings.clearAllMemories')}
-        </button>
+          <div className="space-y-0.5">
+            <div className="text-xs font-semibold" style={{ color: 'var(--ds-danger)' }}>
+              {t('sidepanel.settings.erasure.factoryResetHeading')}
+            </div>
+            <div className="text-[10px] leading-relaxed" style={{ color: 'var(--ds-text-tertiary)' }}>
+              {t('sidepanel.settings.erasure.factoryResetDesc')}
+            </div>
+          </div>
+
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={includeLocalBackendOnReset}
+              disabled={state.erasingLocalData || state.syncBusy}
+              onChange={(e) => setIncludeLocalBackendOnReset(e.target.checked)}
+              className="mt-0.5"
+              data-testid="factory-reset-include-backend"
+            />
+            <span className="text-[11px] leading-snug" style={{ color: 'var(--ds-text-secondary)' }}>
+              {t('sidepanel.settings.erasure.factoryResetIncludeBackend')}
+            </span>
+          </label>
+
+          <button
+            type="button"
+            onClick={() => void onFactoryReset()}
+            disabled={state.erasingLocalData || state.syncBusy}
+            className="ds-btn-danger w-full py-2.5 text-xs font-medium rounded-lg transition-all duration-150 disabled:opacity-40"
+            data-testid="factory-reset-btn"
+          >
+            {state.erasingLocalData
+              ? t('sidepanel.settings.erasure.erasing')
+              : t('sidepanel.settings.erasure.factoryResetButton')}
+          </button>
+        </div>
+
+        {state.lastErasureReport && (
+          <div data-testid="erasure-report">
+            <StatusMessage tone={reportHasWarnings(state.lastErasureReport) ? 'warning' : 'success'}>
+              <div className="space-y-1.5 text-[11px]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">
+                    {reportHasWarnings(state.lastErasureReport)
+                      ? t('sidepanel.settings.erasure.reportPartialTitle')
+                      : state.lastErasureReport.mode === 'factory_reset'
+                        ? t('sidepanel.settings.erasure.reportFactoryResetDone')
+                        : t('sidepanel.settings.erasure.reportSelectiveDone')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={state.clearErasureReport}
+                    className="text-[10px] underline opacity-80 hover:opacity-100"
+                  >
+                    {t('sidepanel.settings.erasure.reportDismiss')}
+                  </button>
+                </div>
+
+                {state.lastErasureReport.clearedCategories.length > 0 && (
+                  <div>
+                    {t('sidepanel.settings.erasure.reportClearedCategories', {
+                      categories: state.lastErasureReport.clearedCategories
+                        .map((cat) => categoryLabels[cat].label)
+                        .join(', '),
+                    })}
+                  </div>
+                )}
+
+                {state.lastErasureReport.deletedDatabases.length > 0 && (
+                  <div>
+                    {t('sidepanel.settings.erasure.reportClearedDatabases', {
+                      databases: state.lastErasureReport.deletedDatabases.join(', '),
+                    })}
+                  </div>
+                )}
+
+                {state.lastErasureReport.clearedStorageAreas.length > 0 && (
+                  <div>
+                    {t('sidepanel.settings.erasure.reportClearedStorage', {
+                      areas: state.lastErasureReport.clearedStorageAreas.join(', '),
+                    })}
+                  </div>
+                )}
+
+                {state.lastErasureReport.syncPaused && (
+                  <div>{t('sidepanel.settings.erasure.reportSyncPaused')}</div>
+                )}
+
+                {renderBackendOutcome(state.lastErasureReport) && (
+                  <div>{renderBackendOutcome(state.lastErasureReport)}</div>
+                )}
+
+                <div>{t('sidepanel.settings.erasure.reportNativeLogNotice')}</div>
+
+                {state.lastErasureReport.manualCleanupPaths.length > 0 && (
+                  <div className="break-all opacity-90">
+                    {t('sidepanel.settings.erasure.reportManualPaths', {
+                      paths: state.lastErasureReport.manualCleanupPaths.join(', '),
+                    })}
+                  </div>
+                )}
+              </div>
+            </StatusMessage>
+          </div>
+        )}
       </SettingsSection>
     </div>
   );

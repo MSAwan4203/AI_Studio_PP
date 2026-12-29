@@ -157,6 +157,13 @@ export async function deleteMemory(id: number): Promise<void> {
   }));
 }
 
+export async function clearAllMemoriesAlreadyLocked(): Promise<void> {
+  await assertCurrentMemoryDatabaseVersion();
+  await db.transaction('rw', memories, async (tx) => {
+    await tx.table(MEMORY_TABLE_NAME).clear();
+  });
+}
+
 export async function deleteMemoriesForProject(projectId: string): Promise<number> {
   const trimmedProjectId = projectId.trim();
   if (!trimmedProjectId) throw new Error('Project id is required.');

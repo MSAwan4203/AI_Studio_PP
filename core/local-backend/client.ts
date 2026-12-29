@@ -266,6 +266,68 @@ export async function removeLocalBackendMcpServer(
   }
 }
 
+export interface LocalBackendPrivacyWipeResponse {
+  attempted: boolean;
+  status: 'wiped' | 'skipped' | 'not_configured' | 'unreachable' | 'unauthorized' | 'error';
+  stoppedServerCount?: number;
+  mcpServersFile?: string | null;
+  mcpConfigExisted?: boolean;
+  mcpConfigDeleted?: boolean;
+  error?: string;
+}
+
+export async function wipeLocalBackendPrivacyData(
+  config: LocalBackendClientConfig,
+  signal?: AbortSignal,
+): Promise<LocalBackendPrivacyWipeResponse> {
+  if (!config.pairingToken) {
+    return {
+      attempted: false,
+      status: 'not_configured',
+      error: 'Local backend pairing token is not configured.',
+    };
+  }
+  try {
+    const response = await fetch(`${config.baseUrl}/api/privacy/wipe`, {
+      method: 'POST',
+      headers: authHeaders(config),
+      body: JSON.stringify({}),
+      signal,
+    });
+    if (response.status === 401) {
+      return {
+        attempted: true,
+        status: 'unauthorized',
+        error: 'Pairing token mismatch. Local backend rejected the wipe request.',
+      };
+    }
+    const data = await response.json().catch(() => ({})) as Record<string, unknown>;
+    if (!response.ok || data.ok !== true) {
+      return {
+        attempted: true,
+        status: 'error',
+        error: typeof data.error === 'string'
+          ? data.error
+          : `Local backend returned HTTP ${response.status}.`,
+      };
+    }
+    return {
+      attempted: true,
+      status: 'wiped',
+      stoppedServerCount: typeof data.stoppedServerCount === 'number' ? data.stoppedServerCount : 0,
+      mcpServersFile: typeof data.mcpServersFile === 'string' ? data.mcpServersFile : null,
+      mcpConfigExisted: data.mcpConfigExisted === true,
+      mcpConfigDeleted: data.mcpConfigDeleted === true,
+    };
+  } catch (error) {
+    return {
+      attempted: true,
+      status: 'unreachable',
+      error: error instanceof Error ? error.message : 'Local backend is offline.',
+    };
+  }
+}
+
 export async function refreshLocalBackendMcpServer(
   config: LocalBackendClientConfig,
   id: string,

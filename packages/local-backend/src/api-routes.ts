@@ -217,6 +217,12 @@ export async function handleAuthenticatedApiRoute(
     return true;
   }
 
+  if (req.method === 'POST' && pathname === '/api/privacy/wipe') {
+    const summary = await mcpManager.wipeAll(config.mcpServersFile);
+    sendJson(res, 200, { ok: true, ...summary }, jsonHeaders);
+    return true;
+  }
+
   if (req.method === 'POST' && pathname === '/api/chat/abort') {
     const body = await readJsonBody(req);
     const requestId = typeof body.requestId === 'string' ? body.requestId : '';

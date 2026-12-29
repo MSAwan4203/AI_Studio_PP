@@ -287,6 +287,17 @@ export async function loadClientHeadersFromStorage(): Promise<Record<string, str
   }
 }
 
+export async function clearCachedClientHeaders(): Promise<void> {
+  rememberedClientHeaders = null;
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local?.remove) {
+      await chrome.storage.local.remove(STORAGE_HEADERS_KEY);
+    }
+  } catch {
+    // Best-effort cleanup; storage clear handles remaining keys.
+  }
+}
+
 export async function uploadDeepSeekFile(input: DeepSeekFileUploadInput, signal?: AbortSignal): Promise<DeepSeekUploadedFile> {
   if (!input.file.type.startsWith('image/')) {
     throw new DeepSeekPayloadError(`${input.filename} is not an image file.`);

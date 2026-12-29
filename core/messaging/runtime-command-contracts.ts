@@ -186,6 +186,7 @@ export const RUNTIME_COMMAND_CONTRACTS = {
   DELETE_AUTOMATION: typedCommand('payload-decoded', 'ack', 'background-error', 'live-only'),
   RUN_AUTOMATION_NOW: typedCommand('payload-decoded', 'value', 'background-error', 'live-only'),
   SCENARIOS_UPDATED: typedCommand('payload-decoded', 'value', 'background-error', 'live-only', 'optional'),
+  ERASE_ALL_LOCAL_DATA: typedCommand('payload-decoded', 'status-or-domain-error', 'background-error', 'live-only'),
   GET_LOCAL_BACKEND_CONFIG: typedCommand('none', 'value', 'background-error', 'live-only'),
   SAVE_LOCAL_BACKEND_CONFIG: typedCommand('payload-decoded', 'value', 'background-error', 'live-only'),
   GET_LOCAL_BACKEND_STATUS: typedCommand('none', 'value', 'background-error', 'live-only'),

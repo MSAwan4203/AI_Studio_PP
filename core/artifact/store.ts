@@ -65,6 +65,23 @@ export async function getArtifacts(): Promise<ArtifactRecord[]> {
     .slice(0, ARTIFACT_PERSISTENCE_CONTRACT.maxRecords);
 }
 
+export async function clearArtifacts(): Promise<void> {
+  assertIndexedDbAvailable();
+  await assertCurrentArtifactDatabaseVersion();
+  await db.transaction('rw', artifacts, async (tx) => {
+    await tx.table(ARTIFACT_PERSISTENCE_CONTRACT.tableName).clear();
+  });
+  legacyMigrationPromise = null;
+  if (typeof chrome !== 'undefined' && chrome.storage?.local?.remove) {
+    await chrome.storage.local.remove(ARTIFACT_PERSISTENCE_CONTRACT.legacyStorageKey);
+  }
+}
+
+export function resetArtifactStoreSession(): void {
+  legacyMigrationPromise = null;
+  db.close();
+}
+
 function buildArtifactRecord(input: {
   kind: ArtifactRecord['kind'];
   filename: string;

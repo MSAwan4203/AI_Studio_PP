@@ -429,6 +429,70 @@ describe('AI Studio++ Local Node Backend', () => {
       await new Promise<void>((resolve) => mockMcp.close(() => resolve()));
     }
   });
+
+  it('authenticates POST /api/privacy/wipe, enforces CORS, deletes only mcpServersFile, and is idempotent on ENOENT', async () => {
+    // 1. Rejects missing Bearer token
+    const unauthRes = await fetch(`${baseUrl}/api/privacy/wipe`, {
+      method: 'POST',
+    });
+    expect(unauthRes.status).toBe(401);
+
+    // 2. Rejects untrusted Origin header
+    const badOriginRes = await fetch(`${baseUrl}/api/privacy/wipe`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Origin: 'https://evil.example',
+      },
+    });
+    expect(badOriginRes.status).toBe(403);
+
+    // 3. Create an unrelated sibling file in the workspace plus configured mcpServersFile
+    const unrelatedFile = join(workspaceDir, 'keep-me.txt');
+    writeFileSync(unrelatedFile, 'do not delete', 'utf8');
+    const mcpFile = join(workspaceDir, 'mcp-servers.json');
+    writeFileSync(mcpFile, JSON.stringify({ version: 1, servers: [] }), 'utf8');
+    expect(existsSync(mcpFile)).toBe(true);
+
+    // 4. Authenticated wipe deletes only mcpServersFile and preserves sibling files
+    const wipeRes = await fetch(`${baseUrl}/api/privacy/wipe`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    expect(wipeRes.status).toBe(200);
+    const wipeData = await wipeRes.json() as {
+      ok: boolean;
+      stoppedServerCount: number;
+      mcpServersFile: string;
+      mcpConfigExisted: boolean;
+      mcpConfigDeleted: boolean;
+    };
+    expect(wipeData.ok).toBe(true);
+    expect(wipeData.mcpServersFile).toBe(mcpFile);
+    expect(wipeData.mcpConfigExisted).toBe(true);
+    expect(wipeData.mcpConfigDeleted).toBe(true);
+    expect(existsSync(mcpFile)).toBe(false);
+    expect(existsSync(unrelatedFile)).toBe(true);
+
+    // 5. Idempotent when mcpServersFile does not exist (ENOENT)
+    const secondWipeRes = await fetch(`${baseUrl}/api/privacy/wipe`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    expect(secondWipeRes.status).toBe(200);
+    const secondData = await secondWipeRes.json() as {
+      ok: boolean;
+      mcpConfigExisted: boolean;
+      mcpConfigDeleted: boolean;
+    };
+    expect(secondData.ok).toBe(true);
+    expect(secondData.mcpConfigExisted).toBe(false);
+    expect(secondData.mcpConfigDeleted).toBe(false);
+  });
 });
 
 describe('shared local backend api-routes helpers and router', () => {

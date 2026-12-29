@@ -37,6 +37,7 @@ import {
   replaceSyncConfigProvider,
 } from '../../../core/sync/config';
 import { getOptionalRedirectUri } from '../../../core/sync/oauth-client';
+import type { LocalErasureReport, LocalErasureRequest } from '../../../core/privacy/types';
 import { getRuntimeErrorMessage, isRuntimeFailure } from '../runtime-response';
 import { sidepanelRuntimeClient } from '../runtime-client';
 import {
@@ -201,6 +202,10 @@ export function useSettingsController() {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [syncMessage, setSyncMessage] = useState('');
   const [activeSyncStatus, setActiveSyncStatus] = useState<ActiveSyncStatus | null>(null);
+
+  // --- local data erasure ---
+  const [erasingLocalData, setErasingLocalData] = useState(false);
+  const [lastErasureReport, setLastErasureReport] = useState<LocalErasureReport | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const bgConfigRef = useRef<BackgroundConfig>(DEFAULT_BACKGROUND_CONFIG);
@@ -999,6 +1004,66 @@ export function useSettingsController() {
     setMemoryCount(0);
   }, []);
 
+  const clearErasureReport = useCallback(() => {
+    setLastErasureReport(null);
+  }, []);
+
+  const handleEraseLocalData = useCallback(
+    async (
+      request: LocalErasureRequest,
+    ): Promise<LocalErasureReport | { ok: false; error: string }> => {
+      setErasingLocalData(true);
+      try {
+        const result = await sidepanelRuntimeClient.request({
+          type: 'ERASE_ALL_LOCAL_DATA',
+          payload: request,
+        });
+        if (!result || isRuntimeFailure(result)) {
+          return {
+            ok: false,
+            error: getRuntimeErrorMessage(result) ?? 'Failed to erase local data.',
+          };
+        }
+
+        setLastErasureReport(result);
+        const cleared = new Set(result.clearedCategories);
+        if (result.mode === 'factory_reset' || cleared.has('memories')) {
+          setMemoryCount(0);
+        }
+        if (result.mode === 'factory_reset' || cleared.has('credentials_sync')) {
+          setApiKeyConfigured(false);
+          setApiKeyInput('');
+          setApiKeyStatus('idle');
+          setApiKeyMessage('');
+          syncMultimodalStatus(DEFAULT_MULTIMODAL);
+          setOpenaiApiKeyInput('');
+          setGeminiApiKeyInput('');
+          setMultimodalStatus('idle');
+          setMultimodalMessage('');
+          applySyncSnapshot(DEFAULT_WEBDAV_CONFIG, null);
+          setSyncStatus('idle');
+          setSyncMessage('');
+        }
+        if (result.mode === 'factory_reset') {
+          syncBgState(DEFAULT_BACKGROUND_CONFIG);
+          syncPetState(DEFAULT_PET_CONFIG);
+          setMcpRequestTimeoutMs(DEFAULT_MCP_REQUEST_TIMEOUT_MS);
+          setModelTypeState(null);
+          setChatEnabledState(false);
+        }
+        return result;
+      } catch (error) {
+        return {
+          ok: false,
+          error: error instanceof Error ? error.message : String(error),
+        };
+      } finally {
+        setErasingLocalData(false);
+      }
+    },
+    [applySyncSnapshot, syncBgState, syncMultimodalStatus, syncPetState],
+  );
+
   return {
     // shared
     loading,
@@ -1084,6 +1149,10 @@ export function useSettingsController() {
     handleExportLogs,
     handleImport,
     handleClearAllMemories,
+    erasingLocalData,
+    lastErasureReport,
+    clearErasureReport,
+    handleEraseLocalData,
   };
 }
 
