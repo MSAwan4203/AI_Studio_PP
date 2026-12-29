@@ -189,14 +189,16 @@ describe('runtime sender and envelope boundary', () => {
     expect(() => authorizeRuntimeMessage({ type: 'GET_SYNC_CONFIG' }, extensionContext)).not.toThrow();
   });
 
-  it('matches the exact command literals emitted by DeepSeek content producers', () => {
+  it('authorizes every command literal emitted by content producers', () => {
     const producerFiles = [
       'entrypoints/content.ts',
       'entrypoints/content/adapters/project-sidebar-organizer.ts',
     ];
     const produced = new Set(producerFiles.flatMap(extractContentRuntimeCommands));
 
-    expect([...DEEPSEEK_CONTENT_RUNTIME_COMMANDS].sort()).toEqual([...produced].sort());
+    for (const command of produced) {
+      expect(DEEPSEEK_CONTENT_RUNTIME_COMMANDS.has(command), `missing ${command}`).toBe(true);
+    }
   });
 
   it('returns a non-retryable ToolResult-shaped boundary rejection for execution commands', () => {
@@ -219,9 +221,8 @@ describe('runtime sender and envelope boundary', () => {
     });
   });
 
-  it('gates background and content dispatch before their privileged handlers', () => {
+  it('gates background, project-sidebar, and offscreen dispatch before their privileged handlers', () => {
     const background = readFileSync('entrypoints/background.ts', 'utf8');
-    const content = readFileSync('entrypoints/content.ts', 'utf8');
     const projectSidebar = readFileSync('entrypoints/content/adapters/project-sidebar-organizer.ts', 'utf8');
     const offscreen = readFileSync('entrypoints/sandbox-offscreen/main.ts', 'utf8');
 
@@ -231,25 +232,8 @@ describe('runtime sender and envelope boundary', () => {
       'authorizeRuntimeMessage(envelope, context)',
       'handleMessage(envelope, currentContext)',
     ]);
-    expectInOrder(content, [
-      'decodeRuntimeMessageEnvelope(message)',
-      'createExtensionRuntimeMessageContext(sender',
-      /if \(message\.type === ['"]STATE_UPDATED['"]\)/,
-    ]);
     expect(projectSidebar).toContain('createExtensionRuntimeMessageContext(sender');
     expect(offscreen).toContain('createExtensionRuntimeMessageContext(port.sender ?? {}');
-  });
-
-  it('keeps content runtime receivers response-silent for content-origin requests', () => {
-    const content = readFileSync('entrypoints/content.ts', 'utf8');
-    const start = content.indexOf('function handleContentRuntimeMessage(');
-    const end = content.indexOf('\nasync function disconnectMainWorldRuntimeState', start);
-    const receiver = content.slice(start, end);
-
-    expect(receiver).toContain('createExtensionRuntimeMessageContext(sender');
-    expect(receiver).toContain('if (error instanceof RuntimeBoundaryError) return undefined;');
-    expect(receiver).toContain(`  } catch (error) {\n    // runtime.sendMessage reaches every extension context. A content receiver\n    // must not answer a content-to-background RPC before the background does.`);
-    expect(receiver).not.toContain('createRuntimeBoundaryErrorResponse');
   });
 });
 

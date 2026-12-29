@@ -88,10 +88,7 @@ export async function initializeMcpServer(
   );
   const result = unwrapMcpResponse(response, 'mcp_initialize_failed');
   const rawResult = result as unknown as Record<string, unknown>;
-  const hasAdvertisedProtocolVersion = Object.prototype.hasOwnProperty.call(
-    rawResult,
-    'protocolVersion',
-  );
+  const hasAdvertisedProtocolVersion = Object.hasOwn(rawResult, 'protocolVersion');
   const advertisedProtocolVersion = rawResult.protocolVersion;
   const protocolVersion = hasAdvertisedProtocolVersion
     ? advertisedProtocolVersion

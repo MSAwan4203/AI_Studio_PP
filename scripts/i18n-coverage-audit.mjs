@@ -68,11 +68,6 @@ const lineAllowlist = [
     reason: 'unused legacy DSML summary renderer retained for compatibility',
   },
   {
-    path: 'entrypoints/content.ts',
-    includes: '已(?:深度)?思考|深度思考|思考过程|思考中|正在思考',
-    reason: 'DeepSeek host reasoning-label detection across locales',
-  },
-  {
     path: 'scripts/automation-contract-smoke.mjs',
     includes: "['Agent', '任务']",
     reason: 'negative assertion checks README public-doc leakage fragments',
