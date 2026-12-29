@@ -30,12 +30,14 @@ afterEach(() => {
 });
 
 async function seedRun(run: AutomationRun): Promise<void> {
-  const data = await chrome.storage.local.get(STORAGE_KEY) as Record<string, unknown>;
-  const current = data[STORAGE_KEY] as {
-    version: 1;
-    automations: unknown[];
-    runs: AutomationRun[];
-  } | undefined;
+  const data = (await chrome.storage.local.get(STORAGE_KEY)) as Record<string, unknown>;
+  const current = data[STORAGE_KEY] as
+    | {
+        version: 1;
+        automations: unknown[];
+        runs: AutomationRun[];
+      }
+    | undefined;
   await chrome.storage.local.set({
     [STORAGE_KEY]: {
       version: 1,
@@ -73,8 +75,19 @@ describe('reconcileStaleRuns', () => {
     await createAutomation({
       name: 'A',
       prompt: 'p',
-      schedule: { kind: 'cron', expression: '* * * * *', timezone: 'UTC', enabled: true, minimumIntervalMinutes: 0 },
-      promptOptions: { modelType: null, searchEnabled: false, thinkingEnabled: false, refFileIds: [] },
+      schedule: {
+        kind: 'cron',
+        expression: '* * * * *',
+        timezone: 'UTC',
+        enabled: true,
+        minimumIntervalMinutes: 0,
+      },
+      promptOptions: {
+        modelType: null,
+        searchEnabled: false,
+        thinkingEnabled: false,
+        refFileIds: [],
+      },
     });
     const startedAt = 1_000_000;
     await seedRun(makeRun({ id: 'run-stale', startedAt }));
@@ -115,7 +128,14 @@ describe('reconcileStaleRuns', () => {
     const { chromeStub } = createChromeStub();
     vi.stubGlobal('chrome', chromeStub);
     const oldStartedAt = 1_000_000;
-    await seedRun(makeRun({ id: 'run-done', status: 'succeeded', startedAt: oldStartedAt, completedAt: oldStartedAt + 1000 }));
+    await seedRun(
+      makeRun({
+        id: 'run-done',
+        status: 'succeeded',
+        startedAt: oldStartedAt,
+        completedAt: oldStartedAt + 1000,
+      }),
+    );
     await seedRun(makeRun({ id: 'run-failed', status: 'failed', startedAt: oldStartedAt }));
 
     const reconciled = await reconcileStaleRuns(180_000, oldStartedAt + 1_000_000);
@@ -142,9 +162,11 @@ describe('reconcileStaleRuns', () => {
     const freshStartedAt = Date.now();
     await seedRun(makeRun({ id: 'run-fresh2', startedAt: freshStartedAt }));
 
-    const setCallsBefore = (chromeStub.storage.local.set as ReturnType<typeof vi.fn>).mock.calls.length;
+    const setCallsBefore = (chromeStub.storage.local.set as ReturnType<typeof vi.fn>).mock.calls
+      .length;
     await reconcileStaleRuns(180_000, freshStartedAt + 1_000);
-    const setCallsAfter = (chromeStub.storage.local.set as ReturnType<typeof vi.fn>).mock.calls.length;
+    const setCallsAfter = (chromeStub.storage.local.set as ReturnType<typeof vi.fn>).mock.calls
+      .length;
     expect(setCallsAfter).toBe(setCallsBefore); // reconcile wrote nothing
   });
 });

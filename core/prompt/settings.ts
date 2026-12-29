@@ -21,7 +21,7 @@ export const DEFAULT_PROMPT_INJECTION_SETTINGS: PromptInjectionSettings = {
 const STORAGE_KEY = 'deepseek_pp_prompt_injection_settings';
 
 export async function getPromptInjectionSettings(): Promise<PromptInjectionSettings> {
-  const data = await chrome.storage.local.get(STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(STORAGE_KEY)) as Record<string, unknown>;
   return normalizePromptInjectionSettings(data[STORAGE_KEY]);
 }
 
@@ -35,9 +35,10 @@ export async function savePromptInjectionSettings(
 }
 
 export function normalizePromptInjectionSettings(value: unknown): PromptInjectionSettings {
-  const object = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Partial<PromptInjectionSettings>
-    : {};
+  const object =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Partial<PromptInjectionSettings>)
+      : {};
   return {
     memoryEnabled: object.memoryEnabled !== false,
     systemPromptEnabled: object.systemPromptEnabled !== false,

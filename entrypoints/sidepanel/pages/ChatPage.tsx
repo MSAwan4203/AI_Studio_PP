@@ -146,33 +146,42 @@ export default function ChatPage() {
     }
   }, []);
 
-  function updateLastAssistant(update: (message: ChatMessageType) => ChatMessageType) {
-    setMessages((prev) => {
-      const last = prev[prev.length - 1];
-      if (last?.role === 'assistant') {
-        const next = [...prev.slice(0, -1), update(last)];
+  const updateLastAssistant = useCallback(
+    (update: (message: ChatMessageType) => ChatMessageType) => {
+      setMessages((prev) => {
+        const last = prev[prev.length - 1];
+        if (last?.role === 'assistant') {
+          const next = [...prev.slice(0, -1), update(last)];
+          messagesRef.current = next;
+          return next;
+        }
+        const next = [...prev, update({ role: 'assistant', text: '' })];
         messagesRef.current = next;
         return next;
-      }
-      const next = [...prev, update({ role: 'assistant', text: '' })];
-      messagesRef.current = next;
-      return next;
-    });
-  }
+      });
+    },
+    [],
+  );
 
-  function appendAssistantText(text: string) {
-    updateLastAssistant((message) => ({
-      ...message,
-      text: message.text + text,
-    }));
-  }
+  const appendAssistantText = useCallback(
+    (text: string) => {
+      updateLastAssistant((message) => ({
+        ...message,
+        text: message.text + text,
+      }));
+    },
+    [updateLastAssistant],
+  );
 
-  function appendAssistantReasoning(reasoningText: string) {
-    updateLastAssistant((message) => ({
-      ...message,
-      reasoningText: `${message.reasoningText ?? ''}${reasoningText}`,
-    }));
-  }
+  const appendAssistantReasoning = useCallback(
+    (reasoningText: string) => {
+      updateLastAssistant((message) => ({
+        ...message,
+        reasoningText: `${message.reasoningText ?? ''}${reasoningText}`,
+      }));
+    },
+    [updateLastAssistant],
+  );
 
   useEffect(() => {
     const text = consumePendingText();
@@ -280,17 +289,17 @@ export default function ChatPage() {
                 },
               ];
             }
-            return prev.map((item) => (
+            return prev.map((item) =>
               item.callId === ev.callId
                 ? {
-                  ...item,
-                  status: ev.ok ? 'completed' : 'error',
-                  summary: ev.summary,
-                  detail: ev.detail,
-                  durationMs: ev.durationMs,
-                }
-                : item
-            ));
+                    ...item,
+                    status: ev.ok ? 'completed' : 'error',
+                    summary: ev.summary,
+                    detail: ev.detail,
+                    durationMs: ev.durationMs,
+                  }
+                : item,
+            );
           });
         }
       }
@@ -315,9 +324,12 @@ export default function ChatPage() {
 
     chrome.runtime.onMessage.addListener(handler);
     return () => chrome.runtime.onMessage.removeListener(handler);
-  }, []);
+  }, [appendAssistantReasoning, appendAssistantText, voiceCapabilities.speechSynthesis]);
 
   useEffect(() => {
+    void messages;
+    void toolActivities;
+    void pendingApprovals;
     scrollMessagesToBottom();
   }, [messages, toolActivities, pendingApprovals, scrollMessagesToBottom]);
 
@@ -349,15 +361,17 @@ export default function ChatPage() {
     setError(null);
     setStatusNotice(null);
 
-    void chatController.submitPrompt({
-      text,
-      authStatus,
-      config: { model: 'deepseek-v4-flash', thinking: 'disabled', reasoningEffort: 'high' },
-      refFileIds: [],
-    }).catch((submitError) => {
-      setError(getRuntimeErrorMessage(submitError) || t('sidepanel.chatPage.sendFailed'));
-      setIsStreaming(false);
-    });
+    void chatController
+      .submitPrompt({
+        text,
+        authStatus,
+        config: { model: 'deepseek-v4-flash', thinking: 'disabled', reasoningEffort: 'high' },
+        refFileIds: [],
+      })
+      .catch((submitError) => {
+        setError(getRuntimeErrorMessage(submitError) || t('sidepanel.chatPage.sendFailed'));
+        setIsStreaming(false);
+      });
   };
 
   const handleApproveAll = async () => {
@@ -382,11 +396,13 @@ export default function ChatPage() {
     if (pendingApprovals.length === 0 || isStreaming) return;
     const deniedCallIds = pendingApprovals.map((item) => item.callId);
     setPendingApprovals([]);
-    setToolActivities((prev) => prev.map((item) => (
-      deniedCallIds.includes(item.callId)
-        ? { ...item, status: 'error', summary: 'Denied by user' }
-        : item
-    )));
+    setToolActivities((prev) =>
+      prev.map((item) =>
+        deniedCallIds.includes(item.callId)
+          ? { ...item, status: 'error', summary: 'Denied by user' }
+          : item,
+      ),
+    );
     try {
       await chatController.approveTools({ approvedCalls: [], deniedCallIds });
     } catch (err) {
@@ -486,12 +502,14 @@ export default function ChatPage() {
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (shouldSubmitChatComposer({
-      key: e.key,
-      shiftKey: e.shiftKey,
-      isComposing: e.nativeEvent.isComposing,
-      keyCode: e.keyCode,
-    })) {
+    if (
+      shouldSubmitChatComposer({
+        key: e.key,
+        shiftKey: e.shiftKey,
+        isComposing: e.nativeEvent.isComposing,
+        keyCode: e.keyCode,
+      })
+    ) {
       e.preventDefault();
       sendMessage();
     }
@@ -525,8 +543,8 @@ export default function ChatPage() {
           </div>
 
           <p className="text-xs leading-relaxed" style={{ color: 'var(--ds-text-secondary)' }}>
-            {authStatus.error
-              || 'Start the local AI Studio++ Node server on 127.0.0.1:3456 with your GEMINI_API_KEY in .env, then paste its pairing token in Settings -> Local Backend.'}
+            {authStatus.error ||
+              'Start the local AI Studio++ Node server on 127.0.0.1:3456 with your GEMINI_API_KEY in .env, then paste its pairing token in Settings -> Local Backend.'}
           </p>
 
           <pre
@@ -570,7 +588,8 @@ export default function ChatPage() {
               </span>
             </div>
             <p className="ds-chat-subtitle font-mono">
-              {MODEL_LABELS[backendConfig.model]} · {THINKING_LABELS[backendConfig.thinkingLevel]} · {backendConfig.enableLocalTools ? 'Tools On' : 'Tools Off'}
+              {MODEL_LABELS[backendConfig.model]} · {THINKING_LABELS[backendConfig.thinkingLevel]} ·{' '}
+              {backendConfig.enableLocalTools ? 'Tools On' : 'Tools Off'}
             </p>
           </div>
 
@@ -602,7 +621,9 @@ export default function ChatPage() {
             <select
               value={backendConfig.model}
               disabled={isStreaming}
-              onChange={(e) => void updateBackendConfig({ model: e.target.value as GeminiBackendModel })}
+              onChange={(e) =>
+                void updateBackendConfig({ model: e.target.value as GeminiBackendModel })
+              }
               className="ds-chat-effort-select flex-1"
               aria-label="Gemini Model"
             >
@@ -616,7 +637,9 @@ export default function ChatPage() {
             <select
               value={backendConfig.thinkingLevel}
               disabled={isStreaming}
-              onChange={(e) => void updateBackendConfig({ thinkingLevel: e.target.value as GeminiThinkingLevel })}
+              onChange={(e) =>
+                void updateBackendConfig({ thinkingLevel: e.target.value as GeminiThinkingLevel })
+              }
               className="ds-chat-effort-select"
               aria-label="Thinking Level"
             >
@@ -630,7 +653,9 @@ export default function ChatPage() {
             <button
               type="button"
               disabled={isStreaming}
-              onClick={() => void updateBackendConfig({ enableLocalTools: !backendConfig.enableLocalTools })}
+              onClick={() =>
+                void updateBackendConfig({ enableLocalTools: !backendConfig.enableLocalTools })
+              }
               className={`ds-chat-segment inline-flex items-center gap-1${backendConfig.enableLocalTools ? ' ds-chat-segment-active' : ''}`}
               title="Toggle local workspace shell and MCP tools"
             >
@@ -651,34 +676,41 @@ export default function ChatPage() {
             </div>
             <div className="ds-empty-state-title">Local Gemini + MCP Session</div>
             <div className="ds-empty-state-description">
-              Memories, presets, and /skills are injected automatically. Local shell & MCP tools run via your Node server.
+              Memories, presets, and /skills are injected automatically. Local shell & MCP tools run
+              via your Node server.
             </div>
           </div>
         )}
 
-        {messages.map((msg, index) => (
-          <div key={`${msg.role}-${index}-${msgSeq}`} className="space-y-1">
-            <ChatMessage
-              message={msg}
-              isStreaming={isStreaming && index === messages.length - 1 && msg.role === 'assistant'}
-              onRichContentRendered={scrollMessagesToBottom}
-            />
-            {msg.role === 'assistant' && msg.text.trim() && !(isStreaming && index === messages.length - 1) && (
-              <div className="flex justify-start pl-1">
-                <button
-                  type="button"
-                  onClick={() => void handleInsertIntoAiStudio(msg.text)}
-                  className="inline-flex items-center gap-1 text-[11px] opacity-70 hover:opacity-100 transition-opacity"
-                  style={{ color: 'var(--ds-text-secondary)' }}
-                  title="Insert this response into the active Google AI Studio tab"
-                >
-                  <CornerDownRight className="w-3 h-3" />
-                  Insert to AI Studio
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
+        {messages
+          .map((msg, position) => ({ msg, position, key: `${msg.role}-${position}-${msgSeq}` }))
+          .map(({ msg, position, key }) => (
+            <div key={key} className="space-y-1">
+              <ChatMessage
+                message={msg}
+                isStreaming={
+                  isStreaming && position === messages.length - 1 && msg.role === 'assistant'
+                }
+                onRichContentRendered={scrollMessagesToBottom}
+              />
+              {msg.role === 'assistant' &&
+                msg.text.trim() &&
+                !(isStreaming && position === messages.length - 1) && (
+                  <div className="flex justify-start pl-1">
+                    <button
+                      type="button"
+                      onClick={() => void handleInsertIntoAiStudio(msg.text)}
+                      className="inline-flex items-center gap-1 text-[11px] opacity-70 hover:opacity-100 transition-opacity"
+                      style={{ color: 'var(--ds-text-secondary)' }}
+                      title="Insert this response into the active Google AI Studio tab"
+                    >
+                      <CornerDownRight className="w-3 h-3" />
+                      Insert to AI Studio
+                    </button>
+                  </div>
+                )}
+            </div>
+          ))}
 
         {toolActivities.length > 0 && (
           <div className="space-y-1.5 pt-1">
@@ -695,7 +727,10 @@ export default function ChatPage() {
                   <span className="font-mono font-medium" style={{ color: 'var(--ds-text)' }}>
                     {item.name}
                   </span>
-                  <span className="font-mono text-[10px] tabular-nums" style={{ color: 'var(--ds-text-tertiary)' }}>
+                  <span
+                    className="font-mono text-[10px] tabular-nums"
+                    style={{ color: 'var(--ds-text-tertiary)' }}
+                  >
                     {item.provider} · {item.status}
                     {typeof item.durationMs === 'number' ? ` · ${item.durationMs}ms` : ''}
                   </span>
@@ -707,7 +742,10 @@ export default function ChatPage() {
                 )}
                 {item.detail && (
                   <details className="text-[11px]">
-                    <summary className="cursor-pointer select-none" style={{ color: 'var(--ds-text-tertiary)' }}>
+                    <summary
+                      className="cursor-pointer select-none"
+                      style={{ color: 'var(--ds-text-tertiary)' }}
+                    >
                       Output
                     </summary>
                     <pre
@@ -735,7 +773,10 @@ export default function ChatPage() {
               backgroundColor: 'var(--ds-surface)',
             }}
           >
-            <div className="flex items-center gap-1.5 text-xs font-semibold" style={{ color: 'var(--ds-text)' }}>
+            <div
+              className="flex items-center gap-1.5 text-xs font-semibold"
+              style={{ color: 'var(--ds-text)' }}
+            >
               <ShieldAlert className="w-4 h-4 shrink-0" style={{ color: 'var(--ds-accent)' }} />
               Tool Approval Required ({pendingApprovals.length})
             </div>
@@ -750,10 +791,15 @@ export default function ChatPage() {
                   }}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold" style={{ color: 'var(--ds-text)' }}>{item.name}</span>
+                    <span className="font-semibold" style={{ color: 'var(--ds-text)' }}>
+                      {item.name}
+                    </span>
                     <span style={{ color: 'var(--ds-text-tertiary)' }}>{item.risk}</span>
                   </div>
-                  <pre className="text-[10px] overflow-x-auto whitespace-pre-wrap" style={{ color: 'var(--ds-text-secondary)' }}>
+                  <pre
+                    className="text-[10px] overflow-x-auto whitespace-pre-wrap"
+                    style={{ color: 'var(--ds-text-secondary)' }}
+                  >
                     {JSON.stringify(item.arguments, null, 2)}
                   </pre>
                 </div>
@@ -814,17 +860,23 @@ export default function ChatPage() {
             className="ds-chat-input"
           />
           <div className="ds-chat-composer-actions">
-            <span className="ds-chat-current-config font-mono">
-              {backendConfig.baseUrl}
-            </span>
+            <span className="ds-chat-current-config font-mono">{backendConfig.baseUrl}</span>
             <div className="ds-chat-composer-buttons">
               {voiceSettings.inputEnabled && voiceCapabilities.speechRecognition && (
                 <button
                   type="button"
                   onClick={isListening ? stopVoiceInput : startVoiceInput}
                   className={`ds-chat-mic-button${isListening ? ' ds-chat-mic-button-active' : ''}`}
-                  title={isListening ? t('sidepanel.chatPage.stopListening') : t('sidepanel.chatPage.voiceInput')}
-                  aria-label={isListening ? t('sidepanel.chatPage.stopListening') : t('sidepanel.chatPage.voiceInput')}
+                  title={
+                    isListening
+                      ? t('sidepanel.chatPage.stopListening')
+                      : t('sidepanel.chatPage.voiceInput')
+                  }
+                  aria-label={
+                    isListening
+                      ? t('sidepanel.chatPage.stopListening')
+                      : t('sidepanel.chatPage.voiceInput')
+                  }
                 >
                   <Mic className="w-4 h-4" />
                 </button>
@@ -890,7 +942,10 @@ function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null 
 
 function speakLatestAssistant(messages: ChatMessageType[], settings: VoiceSettings) {
   if (!('speechSynthesis' in window)) return;
-  const text = [...messages].reverse().find((message) => message.role === 'assistant')?.text.trim();
+  const text = [...messages]
+    .reverse()
+    .find((message) => message.role === 'assistant')
+    ?.text.trim();
   if (!text) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);

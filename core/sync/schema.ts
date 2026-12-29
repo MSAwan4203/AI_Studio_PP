@@ -1,9 +1,5 @@
 import type { Memory, NewMemory } from '../types';
-import {
-  decodeImportedMemory,
-  decodeStoredMemory,
-  decodeSyncMemory,
-} from '../memory/codec';
+import { decodeImportedMemory, decodeStoredMemory, decodeSyncMemory } from '../memory/codec';
 export function parseValidatedArray<T>(
   file: string,
   content: string,

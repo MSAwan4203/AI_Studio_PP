@@ -38,28 +38,37 @@ describe('tool provider import boundary', () => {
     const graph = new Map(files.map((file) => [file, resolveImports(file, files)]));
     const cycles = stronglyConnectedComponents(graph)
       .filter((component) => component.length > 1 || graph.get(component[0])?.has(component[0]))
-      .filter((component) => component.some((file) => {
-        const relative = toRelative(file);
-        return TARGET_FILES.has(relative) || TARGET_PREFIXES.some((prefix) => relative.startsWith(prefix));
-      }))
+      .filter((component) =>
+        component.some((file) => {
+          const relative = toRelative(file);
+          return (
+            TARGET_FILES.has(relative) ||
+            TARGET_PREFIXES.some((prefix) => relative.startsWith(prefix))
+          );
+        }),
+      )
       .map((component) => component.map(toRelative).sort());
 
     expect(cycles).toEqual([]);
   });
 
   it('keeps the only production registration array in Background composition', () => {
-    const productionFiles = listSourceFiles(ROOT)
-      .filter((file) => !toRelative(file).startsWith('tests/'));
+    const productionFiles = listSourceFiles(ROOT).filter(
+      (file) => !toRelative(file).startsWith('tests/'),
+    );
     const owners = productionFiles
       .filter((file) => registryConstructionShape(file).count > 0)
       .map(toRelative);
 
     expect(owners).toEqual(['entrypoints/background/tool-provider-composition.ts']);
-    expect(registryConstructionShape(resolve(
-      ROOT,
-      'entrypoints/background/tool-provider-composition.ts',
-    ))).toEqual({ count: 1, inlineProviderArrays: 1 });
-    expect(relativeImports('entrypoints/background.ts')).toContain('./background/tool-provider-composition');
+    expect(
+      registryConstructionShape(
+        resolve(ROOT, 'entrypoints/background/tool-provider-composition.ts'),
+      ),
+    ).toEqual({ count: 1, inlineProviderArrays: 1 });
+    expect(relativeImports('entrypoints/background.ts')).toContain(
+      './background/tool-provider-composition',
+    );
   });
 });
 
@@ -83,9 +92,9 @@ function registryConstructionShape(file: string): { count: number; inlineProvide
   let inlineProviderArrays = 0;
   walkSourceAst(program, (node) => {
     if (
-      t.isNewExpression(node)
-      && t.isIdentifier(node.callee)
-      && localNames.has(node.callee.name)
+      t.isNewExpression(node) &&
+      t.isIdentifier(node.callee) &&
+      localNames.has(node.callee.name)
     ) {
       count += 1;
       if (node.arguments.length === 1 && t.isArrayExpression(node.arguments[0])) {
@@ -97,7 +106,9 @@ function registryConstructionShape(file: string): { count: number; inlineProvide
 }
 
 function relativeImports(path: string): string[] {
-  return parseModuleSpecifiers(resolve(ROOT, path)).filter((specifier) => specifier.startsWith('.'));
+  return parseModuleSpecifiers(resolve(ROOT, path)).filter((specifier) =>
+    specifier.startsWith('.'),
+  );
 }
 
 function resolveImports(file: string, files: readonly string[]): Set<string> {
@@ -126,7 +137,14 @@ function parseModuleSpecifiers(file: string): string[] {
 function listSourceFiles(root: string): string[] {
   const files: string[] = [];
   for (const entry of readdirSync(root)) {
-    if (entry === 'node_modules' || entry === '.git' || entry === '.output' || entry === 'dist' || entry === '.workbuddy') continue;
+    if (
+      entry === 'node_modules' ||
+      entry === '.git' ||
+      entry === '.output' ||
+      entry === 'dist' ||
+      entry === '.workbuddy'
+    )
+      continue;
     const path = join(root, entry);
     if (statSync(path).isDirectory()) {
       files.push(...listSourceFiles(path));

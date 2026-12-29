@@ -1,5 +1,8 @@
 import { withSyncLocalStateLock } from '../persistence/local-state-lock';
-import { createChromeStorageSlot, createVersionedRepository } from '../persistence/versioned-repository';
+import {
+  createChromeStorageSlot,
+  createVersionedRepository,
+} from '../persistence/versioned-repository';
 import { trustedDirectoryCodec } from './codec';
 import type { TrustedDirectoryMeta } from './types';
 

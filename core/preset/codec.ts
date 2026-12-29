@@ -16,12 +16,8 @@ export const presetCollectionCodec: VersionedValueCodec<SystemPromptPreset[]> = 
   },
 };
 
-export function decodePresetCollection(
-  value: unknown,
-  path = 'presets',
-): SystemPromptPreset[] {
-  return releasedArray(value, path)
-    .map((item, index) => decodePreset(item, `${path}[${index}]`));
+export function decodePresetCollection(value: unknown, path = 'presets'): SystemPromptPreset[] {
+  return releasedArray(value, path).map((item, index) => decodePreset(item, `${path}[${index}]`));
 }
 
 export function decodePreset(value: unknown, path = 'preset'): SystemPromptPreset {

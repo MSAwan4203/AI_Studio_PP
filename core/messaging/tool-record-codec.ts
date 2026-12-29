@@ -40,7 +40,12 @@ export function isToolDescriptorRecord(value: unknown): value is Record<string, 
 
 export function isToolCallRecord(value: unknown): value is Record<string, unknown> {
   if (!isPlainRecord(value)) return false;
-  if (!isNonEmptyString(value.name) || !isJsonObject(value.payload) || typeof value.raw !== 'string') return false;
+  if (
+    !isNonEmptyString(value.name) ||
+    !isJsonObject(value.payload) ||
+    typeof value.raw !== 'string'
+  )
+    return false;
   if (value.id !== undefined && !isNonEmptyString(value.id)) return false;
   if (value.descriptorId !== undefined && !isNonEmptyString(value.descriptorId)) return false;
   if (value.invocationName !== undefined && !isNonEmptyString(value.invocationName)) return false;
@@ -53,7 +58,12 @@ export function isToolCallRecord(value: unknown): value is Record<string, unknow
 
 export function isToolResultRecord(value: unknown): value is Record<string, unknown> {
   if (!isToolCardResult(value)) return false;
-  if (!optionalString(value.callId) || !optionalString(value.descriptorId) || !optionalString(value.name)) return false;
+  if (
+    !optionalString(value.callId) ||
+    !optionalString(value.descriptorId) ||
+    !optionalString(value.name)
+  )
+    return false;
   if (value.provider !== undefined && !isToolProviderIdentity(value.provider)) return false;
   if (value.startedAt !== undefined && !isFiniteNumber(value.startedAt)) return false;
   if (value.completedAt !== undefined && !isFiniteNumber(value.completedAt)) return false;
@@ -64,9 +74,15 @@ export function isToolResultRecord(value: unknown): value is Record<string, unkn
 export function isToolExecutionContextRecord(value: unknown): value is Record<string, unknown> {
   if (!isPlainRecord(value) || !TOOL_EXECUTION_TRIGGER_SET.has(String(value.trigger))) return false;
   if (!isNonEmptyString(value.requestId)) return false;
-  if (!optionalNullableString(value.chatSessionId) || !optionalString(value.taskId) || !optionalString(value.runId)) return false;
+  if (
+    !optionalNullableString(value.chatSessionId) ||
+    !optionalString(value.taskId) ||
+    !optionalString(value.runId)
+  )
+    return false;
   if (value.timeoutMs !== undefined && !isPositiveFiniteNumber(value.timeoutMs)) return false;
-  if (value.maxResultBytes !== undefined && !isPositiveFiniteNumber(value.maxResultBytes)) return false;
+  if (value.maxResultBytes !== undefined && !isPositiveFiniteNumber(value.maxResultBytes))
+    return false;
   return true;
 }
 
@@ -93,7 +109,8 @@ export function isToolCallHistoryRecord(value: unknown): value is Record<string,
 }
 
 export function isToolExecutionRecord(value: unknown): value is Record<string, unknown> {
-  if (!isPlainRecord(value) || !isNonEmptyString(value.name) || !isToolCardResult(value.result)) return false;
+  if (!isPlainRecord(value) || !isNonEmptyString(value.name) || !isToolCardResult(value.result))
+    return false;
   if (!optionalString(value.callId) || !optionalString(value.descriptorId)) return false;
   if (value.pending !== undefined && typeof value.pending !== 'boolean') return false;
   if (value.provider !== undefined && !isToolProviderIdentity(value.provider)) return false;
@@ -102,10 +119,19 @@ export function isToolExecutionRecord(value: unknown): value is Record<string, u
 
 export function isToolCallRestoreRecord(value: unknown): value is Record<string, unknown> {
   if (!isPlainRecord(value) || !isNonEmptyString(value.id)) return false;
-  if (value.calls !== undefined && (!Array.isArray(value.calls) || !value.calls.every(isToolCallRecord))) return false;
-  if (value.executions !== undefined && (!Array.isArray(value.executions) || !value.executions.every(isToolExecutionRecord))) return false;
+  if (
+    value.calls !== undefined &&
+    (!Array.isArray(value.calls) || !value.calls.every(isToolCallRecord))
+  )
+    return false;
+  if (
+    value.executions !== undefined &&
+    (!Array.isArray(value.executions) || !value.executions.every(isToolExecutionRecord))
+  )
+    return false;
   if (!optionalString(value.content) || !optionalString(value.url)) return false;
-  if (value.source !== undefined && value.source !== 'history' && value.source !== 'storage') return false;
+  if (value.source !== undefined && value.source !== 'history' && value.source !== 'storage')
+    return false;
   if (value.createdAt !== undefined && !isFiniteNumber(value.createdAt)) return false;
   if (value.metadata !== undefined && !isJsonObject(value.metadata)) return false;
   return true;
@@ -114,39 +140,49 @@ export function isToolCallRestoreRecord(value: unknown): value is Record<string,
 function isToolDescriptorSchema(value: unknown): boolean {
   if (!isPlainRecord(value) || value.type !== 'object') return false;
   if (value.properties !== undefined && !isJsonObject(value.properties)) return false;
-  if (value.required !== undefined && (!Array.isArray(value.required) || !value.required.every(isString))) return false;
+  if (
+    value.required !== undefined &&
+    (!Array.isArray(value.required) || !value.required.every(isString))
+  )
+    return false;
   if (
     value.additionalProperties !== undefined &&
     typeof value.additionalProperties !== 'boolean' &&
     !isJsonObject(value.additionalProperties)
-  ) return false;
+  )
+    return false;
   if (value.description !== undefined && typeof value.description !== 'string') return false;
   return true;
 }
 
 function isToolDescriptorExecution(value: unknown): boolean {
   if (!isPlainRecord(value)) return false;
-  if (!TOOL_EXECUTION_MODE_SET.has(String(value.mode)) || typeof value.enabled !== 'boolean') return false;
+  if (!TOOL_EXECUTION_MODE_SET.has(String(value.mode)) || typeof value.enabled !== 'boolean')
+    return false;
   if (!TOOL_RISK_LEVEL_SET.has(String(value.risk))) return false;
   if (value.timeoutMs !== undefined && !isPositiveFiniteNumber(value.timeoutMs)) return false;
-  if (value.maxResultBytes !== undefined && !isPositiveFiniteNumber(value.maxResultBytes)) return false;
+  if (value.maxResultBytes !== undefined && !isPositiveFiniteNumber(value.maxResultBytes))
+    return false;
   return true;
 }
 
 function isToolCallSource(value: unknown): boolean {
   if (!isPlainRecord(value) || !TOOL_EXECUTION_TRIGGER_SET.has(String(value.trigger))) return false;
-  return optionalString(value.requestId) &&
+  return (
+    optionalString(value.requestId) &&
     optionalNullableString(value.chatSessionId) &&
     optionalNullableNumber(value.parentMessageId) &&
     optionalString(value.taskId) &&
     optionalString(value.runId) &&
     optionalNullableNumber(value.messageId) &&
     optionalString(value.automationId) &&
-    optionalString(value.automationRunId);
+    optionalString(value.automationRunId)
+  );
 }
 
 function isToolCardResult(value: unknown): value is Record<string, unknown> {
-  if (!isPlainRecord(value) || typeof value.ok !== 'boolean' || typeof value.summary !== 'string') return false;
+  if (!isPlainRecord(value) || typeof value.ok !== 'boolean' || typeof value.summary !== 'string')
+    return false;
   if (!optionalString(value.detail) || !optionalBoolean(value.truncated)) return false;
   if (value.output !== undefined && !isJsonValue(value.output)) return false;
   if (value.error !== undefined && !isToolError(value.error)) return false;
