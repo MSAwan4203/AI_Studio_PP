@@ -59,6 +59,33 @@ Clicking "Inject Context" on AI Studio reported "failed to fetch"; the model sai
 - `npx vitest run tests/aistudio-dom-adapter.test.ts`: 7/7 passed.
 - `npx vitest run tests/tool-provider-routing.test.ts tests/tool-authorization.test.ts`: 41/41 passed.
 
+## Security: leaked Google API key in git history — 2026-12-29
+
+### Issue
+GitHub secret scanning flagged a publicly leaked Google API key in `firebase-applet-config.json`:
+`AIzaSyAmJjyKxzH7O55Spblp0j0GPuUg1Pq7W_o`
+
+### What was found
+- The key exists in exactly ONE git commit: `5d6accb` ("chore(repo): add project templates and workflow configuration")
+- `git log --all -S "AIzaSyAmJjyKxzH7O55Spblp0j0GPuUg1Pq7W_o"` returns only that commit — nowhere else in history
+- Commit `5d6accb` is an ancestor of HEAD; local `main` is in sync with `origin/main` (`ef028c7`)
+- Working tree is clean; the file still exists locally on disk
+
+### Plan (pending user approval)
+1. User MUST rotate/revoke the key via Google Cloud Console — removing it from git does NOT revoke an already-public key (I cannot do this; only the account owner can)
+2. Keep `firebase-applet-config.json` on disk (local only, untracked)
+3. `git rm --cached firebase-applet-config.json` to stop tracking it going forward
+4. Add `firebase-applet-config.json` to `.gitignore` so it stays local and ignored
+5. Rewrite history with `git filter-branch --index-filter 'git rm --cached --ignore-unmatch firebase-applet-config.json'` to remove the file/key from every commit (creates `refs/original/` backup refs)
+6. Verify `git log --all -S "AIzaSy..."` returns empty
+7. Force push to origin so GitHub no longer holds the leaked key
+8. Expire/prune `refs/original/` backup refs after verification
+
+### Risks / trade-offs
+- Rewriting history changes commit SHAs from `5d6accb` onward. Anyone else who cloned `main` must rebase or re-clone; a force push is required.
+- The key was already public on GitHub — rotation via Google is mandatory and is the user's action.
+- `refs/original/` backup refs temporarily retain the key locally until expired/pruned.
+
 ### What the user should try now
 
 Reload the extension side panel and the `aistudio.google.com` tab, then click **Inject Context** again. Make sure **Auto-Inject** is ON and the Settings → Prompt **AI Studio++ system prompt** toggle is ON so tool schemas are included. Then start a new chat in AI Studio; the model should no longer say it has no tools.
