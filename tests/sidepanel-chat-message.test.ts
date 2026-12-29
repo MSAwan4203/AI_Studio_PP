@@ -25,9 +25,11 @@ afterEach(() => {
 describe('ChatMessage rich rendering boundary', () => {
   it('keeps user markdown literal', async () => {
     await act(async () => {
-      root?.render(React.createElement(ChatMessage, {
-        message: { role: 'user', text: '**literal**' },
-      }));
+      root?.render(
+        React.createElement(ChatMessage, {
+          message: { role: 'user', text: '**literal**' },
+        }),
+      );
     });
 
     expect(container.textContent).toBe('**literal**');
@@ -37,10 +39,12 @@ describe('ChatMessage rich rendering boundary', () => {
   it('renders assistant markdown after the lazy renderer loads', async () => {
     const onRichContentRendered = vi.fn();
     await act(async () => {
-      root?.render(React.createElement(ChatMessage, {
-        message: { role: 'assistant', text: 'Hello **world**' },
-        onRichContentRendered,
-      }));
+      root?.render(
+        React.createElement(ChatMessage, {
+          message: { role: 'assistant', text: 'Hello **world**' },
+          onRichContentRendered,
+        }),
+      );
     });
 
     await vi.waitFor(() => {
@@ -61,14 +65,12 @@ describe('ChatMessage rich rendering boundary', () => {
           { 'data-testid': 'chat-route' },
           React.createElement(
             RichMessageErrorBoundary,
-            {
-              text: 'Plain fallback',
-              children: React.createElement(
-                Suspense,
-                { fallback: React.createElement('span', null, 'Loading') },
-                React.createElement(RejectingRenderer),
-              ),
-            },
+            { text: 'Plain fallback' },
+            React.createElement(
+              Suspense,
+              { fallback: React.createElement('span', null, 'Loading') },
+              React.createElement(RejectingRenderer),
+            ),
           ),
           React.createElement('span', { 'data-testid': 'route-sibling' }, 'Composer'),
         ),
@@ -76,8 +78,9 @@ describe('ChatMessage rich rendering boundary', () => {
     });
 
     await vi.waitFor(() => {
-      expect(container.querySelector('[data-rich-message-fallback="plain-text"]')?.textContent)
-        .toBe('Plain fallback');
+      expect(
+        container.querySelector('[data-rich-message-fallback="plain-text"]')?.textContent,
+      ).toBe('Plain fallback');
     });
     expect(container.querySelector('[data-testid="chat-route"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="route-sibling"]')?.textContent).toBe('Composer');
@@ -85,10 +88,12 @@ describe('ChatMessage rich rendering boundary', () => {
 
   it('preserves reasoning and streaming state around the lazy renderer', async () => {
     await act(async () => {
-      root?.render(React.createElement(ChatMessage, {
-        message: { role: 'assistant', text: '', reasoningText: 'Thinking' },
-        isStreaming: true,
-      }));
+      root?.render(
+        React.createElement(ChatMessage, {
+          message: { role: 'assistant', text: '', reasoningText: 'Thinking' },
+          isStreaming: true,
+        }),
+      );
     });
 
     expect(container.querySelector('details')?.open).toBe(true);

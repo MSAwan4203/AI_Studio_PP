@@ -27,13 +27,23 @@ function defineLayout(
   layout: { clientWidth?: number; scrollWidth?: number; scrollLeft?: number },
 ): void {
   if (layout.clientWidth !== undefined) {
-    Object.defineProperty(element, 'clientWidth', { configurable: true, value: layout.clientWidth });
+    Object.defineProperty(element, 'clientWidth', {
+      configurable: true,
+      value: layout.clientWidth,
+    });
   }
   if (layout.scrollWidth !== undefined) {
-    Object.defineProperty(element, 'scrollWidth', { configurable: true, value: layout.scrollWidth });
+    Object.defineProperty(element, 'scrollWidth', {
+      configurable: true,
+      value: layout.scrollWidth,
+    });
   }
   if (layout.scrollLeft !== undefined) {
-    Object.defineProperty(element, 'scrollLeft', { configurable: true, value: layout.scrollLeft, writable: true });
+    Object.defineProperty(element, 'scrollLeft', {
+      configurable: true,
+      value: layout.scrollLeft,
+      writable: true,
+    });
   }
 }
 
@@ -51,16 +61,19 @@ beforeEach(() => {
   root = null;
   resizeCallback = null;
 
-  vi.stubGlobal('ResizeObserver', class {
-    constructor(callback: () => void) {
-      resizeCallback = callback;
-    }
-    observe(): void {}
-    disconnect(): void {
-      resizeCallback = null;
-    }
-    unobserve(): void {}
-  });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resizeCallback = callback;
+      }
+      observe(): void {}
+      disconnect(): void {
+        resizeCallback = null;
+      }
+      unobserve(): void {}
+    },
+  );
   Object.defineProperty(window, 'matchMedia', {
     configurable: true,
     value: vi.fn(() => ({ matches: false })),
@@ -82,23 +95,27 @@ async function renderSubTabs(props: {
 }) {
   await act(async () => {
     root = createRoot(container);
-    root.render(React.createElement(SubTabs, {
-      tabs: props.tabs ?? TABS,
-      value: props.value ?? 'general',
-      onChange: props.onChange ?? (() => {}),
-      ariaLabel: 'test sub navigation',
-    }));
+    root.render(
+      React.createElement(SubTabs, {
+        tabs: props.tabs ?? TABS,
+        value: props.value ?? 'general',
+        onChange: props.onChange ?? (() => {}),
+        ariaLabel: 'test sub navigation',
+      }),
+    );
   });
 }
 
 async function rerender(value: string) {
   await act(async () => {
-    root?.render(React.createElement(SubTabs, {
-      tabs: TABS,
-      value,
-      onChange: () => {},
-      ariaLabel: 'test sub navigation',
-    }));
+    root?.render(
+      React.createElement(SubTabs, {
+        tabs: TABS,
+        value,
+        onChange: () => {},
+        ariaLabel: 'test sub navigation',
+      }),
+    );
   });
 }
 
@@ -109,7 +126,9 @@ function nav(): HTMLElement {
 }
 
 function arrow(direction: 'left' | 'right'): HTMLButtonElement {
-  const element = container.querySelector(`.sub-tabs-arrow-${direction}`) as HTMLButtonElement | null;
+  const element = container.querySelector(
+    `.sub-tabs-arrow-${direction}`,
+  ) as HTMLButtonElement | null;
   expect(element).toBeTruthy();
   return element!;
 }
@@ -185,7 +204,11 @@ describe('SubTabs overflow chevrons', () => {
     const list = nav();
     defineLayout(list, { clientWidth: 200, scrollWidth: 800, scrollLeft: 0 });
     const scrollTo = vi.fn((options: { left: number }) => {
-      Object.defineProperty(list, 'scrollLeft', { configurable: true, value: options.left, writable: true });
+      Object.defineProperty(list, 'scrollLeft', {
+        configurable: true,
+        value: options.left,
+        writable: true,
+      });
     });
     list.scrollTo = scrollTo as unknown as typeof list.scrollTo;
     const aboutTab = tabByLabel('About');
@@ -203,7 +226,9 @@ describe('SubTabs overflow chevrons', () => {
     await renderSubTabs({ value: 'general', onChange });
 
     await act(async () => {
-      tabByLabel('General').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      tabByLabel('General').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }),
+      );
     });
     expect(onChange).toHaveBeenCalledWith('api');
   });
@@ -240,11 +265,13 @@ describe('SubTabs reduced motion and CSS contract', () => {
   });
 
   it('keeps the sub-tabs CSS shell and arrow rules in the stylesheet', () => {
-    const css = readFileSync(
-      resolve(__dirname, '../entrypoints/sidepanel/style.css'),
-      'utf8',
-    );
-    for (const selector of ['.sub-tabs-shell', '.sub-tabs-arrow', '.sub-tabs-arrow-left', '.sub-tabs-arrow-right']) {
+    const css = readFileSync(resolve(__dirname, '../entrypoints/sidepanel/style.css'), 'utf8');
+    for (const selector of [
+      '.sub-tabs-shell',
+      '.sub-tabs-arrow',
+      '.sub-tabs-arrow-left',
+      '.sub-tabs-arrow-right',
+    ]) {
       expect(css).toContain(selector);
     }
   });

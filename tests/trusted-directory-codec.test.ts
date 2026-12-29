@@ -6,7 +6,10 @@ import {
   saveTrustedDirectoryMeta,
   TRUSTED_DIRECTORY_STORAGE_KEY,
 } from '../core/trusted-directory/store';
-import { TRUSTED_DIRECTORY_SCHEMA_VERSION, type TrustedDirectoryMeta } from '../core/trusted-directory/types';
+import {
+  TRUSTED_DIRECTORY_SCHEMA_VERSION,
+  type TrustedDirectoryMeta,
+} from '../core/trusted-directory/types';
 
 let storage: Record<string, unknown>;
 
@@ -62,16 +65,24 @@ describe('trusted-directory persistence', () => {
   it('rejects unsupported future schema versions without overwriting', async () => {
     storage[TRUSTED_DIRECTORY_STORAGE_KEY] = { ...META, schemaVersion: 99 };
     await expect(getTrustedDirectoryMeta()).rejects.toThrow(/schemaVersion/);
-    expect((storage[TRUSTED_DIRECTORY_STORAGE_KEY] as { schemaVersion?: unknown }).schemaVersion).toBe(99);
+    expect(
+      (storage[TRUSTED_DIRECTORY_STORAGE_KEY] as { schemaVersion?: unknown }).schemaVersion,
+    ).toBe(99);
   });
 
   it('rejects corrupt persisted values', async () => {
-    storage[TRUSTED_DIRECTORY_STORAGE_KEY] = { schemaVersion: TRUSTED_DIRECTORY_SCHEMA_VERSION, rootName: 42 };
+    storage[TRUSTED_DIRECTORY_STORAGE_KEY] = {
+      schemaVersion: TRUSTED_DIRECTORY_SCHEMA_VERSION,
+      rootName: 42,
+    };
     await expect(getTrustedDirectoryMeta()).rejects.toThrow(/rootName/);
   });
 
   it('refuses to overwrite a corrupt slot when saving new metadata', async () => {
-    storage[TRUSTED_DIRECTORY_STORAGE_KEY] = { schemaVersion: TRUSTED_DIRECTORY_SCHEMA_VERSION, rootName: 42 };
+    storage[TRUSTED_DIRECTORY_STORAGE_KEY] = {
+      schemaVersion: TRUSTED_DIRECTORY_SCHEMA_VERSION,
+      rootName: 42,
+    };
     await expect(saveTrustedDirectoryMeta(META)).rejects.toThrow(/rootName/);
     expect(storage[TRUSTED_DIRECTORY_STORAGE_KEY]).toEqual({
       schemaVersion: TRUSTED_DIRECTORY_SCHEMA_VERSION,
@@ -82,7 +93,9 @@ describe('trusted-directory persistence', () => {
   it('refuses to overwrite an unsupported future slot when saving new metadata', async () => {
     storage[TRUSTED_DIRECTORY_STORAGE_KEY] = { ...META, schemaVersion: 99 };
     await expect(saveTrustedDirectoryMeta(META)).rejects.toThrow(/schemaVersion/);
-    expect((storage[TRUSTED_DIRECTORY_STORAGE_KEY] as { schemaVersion?: unknown }).schemaVersion).toBe(99);
+    expect(
+      (storage[TRUSTED_DIRECTORY_STORAGE_KEY] as { schemaVersion?: unknown }).schemaVersion,
+    ).toBe(99);
   });
 });
 
@@ -94,7 +107,11 @@ describe('decodeTrustedDirectoryMeta', () => {
   it('fails closed on non-object, missing version, or missing fields', () => {
     expect(() => decodeTrustedDirectoryMeta('nope', 'test')).toThrow(/object/);
     expect(() => decodeTrustedDirectoryMeta({}, 'test')).toThrow(/schemaVersion/);
-    expect(() => decodeTrustedDirectoryMeta({ ...META, fileCount: 'x' }, 'test')).toThrow(/fileCount/);
-    expect(() => decodeTrustedDirectoryMeta({ ...META, truncated: 1 }, 'test')).toThrow(/truncated/);
+    expect(() => decodeTrustedDirectoryMeta({ ...META, fileCount: 'x' }, 'test')).toThrow(
+      /fileCount/,
+    );
+    expect(() => decodeTrustedDirectoryMeta({ ...META, truncated: 1 }, 'test')).toThrow(
+      /truncated/,
+    );
   });
 });

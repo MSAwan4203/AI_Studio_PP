@@ -40,18 +40,22 @@ export default function ProjectFilesSubPage() {
   const { t } = useI18n();
   const pickerRef = useRef<HTMLInputElement>(null);
   const [meta, setMeta] = useState<TrustedDirectoryMeta | null | undefined>(undefined);
-  const [session, setSessionState] = useState<TrustedDirectorySession | null>(() => getTrustedDirectorySession());
+  const [session, setSessionState] = useState<TrustedDirectorySession | null>(() =>
+    getTrustedDirectorySession(),
+  );
   const [pickError, setPickError] = useState<string | null>(null);
   const banner = useBanner();
   const { confirm, node: confirmNode } = useConfirm();
 
   useEffect(() => {
     let alive = true;
-    void getTrustedDirectoryMeta().then((value) => {
-      if (alive) setMeta(value);
-    }).catch((err) => {
-      if (alive) setPickError(err instanceof Error ? err.message : String(err));
-    });
+    void getTrustedDirectoryMeta()
+      .then((value) => {
+        if (alive) setMeta(value);
+      })
+      .catch((err) => {
+        if (alive) setPickError(err instanceof Error ? err.message : String(err));
+      });
     return () => {
       alive = false;
     };
@@ -149,7 +153,10 @@ export default function ProjectFilesSubPage() {
               {t('sidepanel.settings.projectFilesAuthorized')}
             </span>
           </div>
-          <div className="text-[11px] leading-relaxed" style={{ color: 'var(--ds-text-secondary)' }}>
+          <div
+            className="text-[11px] leading-relaxed"
+            style={{ color: 'var(--ds-text-secondary)' }}
+          >
             {t('sidepanel.settings.projectFilesFiles', { count: session.files.length })}
             {' · '}
             {formatBytes(meta?.totalBytes ?? 0)}
@@ -163,7 +170,10 @@ export default function ProjectFilesSubPage() {
             )}
           </div>
           {counts && (
-            <div className="text-[11px] leading-relaxed" style={{ color: 'var(--ds-text-tertiary)' }}>
+            <div
+              className="text-[11px] leading-relaxed"
+              style={{ color: 'var(--ds-text-tertiary)' }}
+            >
               {t('sidepanel.settings.projectFilesImagesReady', { count: counts.images })}
               <br />
               {t('sidepanel.settings.projectFilesTextPending', { count: counts.text })}
@@ -173,7 +183,11 @@ export default function ProjectFilesSubPage() {
             </div>
           )}
           <div className="flex gap-2 pt-1">
-            <button type="button" onClick={handlePick} className="ds-btn-secondary px-3 py-2 text-xs rounded-lg font-medium">
+            <button
+              type="button"
+              onClick={handlePick}
+              className="ds-btn-secondary px-3 py-2 text-xs rounded-lg font-medium"
+            >
               {t('sidepanel.settings.projectFilesChooseAgain')}
             </button>
             <button
@@ -194,7 +208,11 @@ export default function ProjectFilesSubPage() {
           <div className="text-[11px]" style={{ color: 'var(--ds-warning)' }}>
             {t('sidepanel.settings.projectFilesSessionExpired')}
           </div>
-          <button type="button" onClick={handlePick} className="ds-btn-secondary px-3 py-2 text-xs rounded-lg font-medium">
+          <button
+            type="button"
+            onClick={handlePick}
+            className="ds-btn-secondary px-3 py-2 text-xs rounded-lg font-medium"
+          >
             {t('sidepanel.settings.projectFilesChooseAgain')}
           </button>
         </div>
@@ -203,7 +221,11 @@ export default function ProjectFilesSubPage() {
           <div className="text-[11px] leading-relaxed" style={{ color: 'var(--ds-text-tertiary)' }}>
             {t('sidepanel.settings.projectFilesSectionDescription')}
           </div>
-          <button type="button" onClick={handlePick} className="ds-btn-secondary px-3 py-2 text-xs rounded-lg font-medium">
+          <button
+            type="button"
+            onClick={handlePick}
+            className="ds-btn-secondary px-3 py-2 text-xs rounded-lg font-medium"
+          >
             {t('sidepanel.settings.projectFilesChoose')}
           </button>
         </div>

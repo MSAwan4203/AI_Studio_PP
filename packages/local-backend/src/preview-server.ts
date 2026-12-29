@@ -2,12 +2,12 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import path from 'node:path';
+import { buildHealthPayload, handleAuthenticatedApiRoute, sendJson } from './api-routes';
 import {
-  buildHealthPayload,
-  handleAuthenticatedApiRoute,
-  sendJson,
-} from './api-routes';
-import { DEFAULT_LOCAL_BACKEND_PORT, loadLocalBackendConfig, type LocalBackendConfig } from './config';
+  DEFAULT_LOCAL_BACKEND_PORT,
+  type LocalBackendConfig,
+  loadLocalBackendConfig,
+} from './config';
 import { LocalMcpManager } from './mcp-manager';
 import { resolveAllowedCorsOrigin, verifyBearerToken } from './security';
 import { isMainModuleUrl } from './server';
@@ -63,9 +63,8 @@ function isAuthorizedRequest(
   if (verifyBearerToken(req.headers.authorization, config.authToken)) {
     return true;
   }
-  const headerToken = typeof req.headers['x-preview-token'] === 'string'
-    ? req.headers['x-preview-token'].trim()
-    : '';
+  const headerToken =
+    typeof req.headers['x-preview-token'] === 'string' ? req.headers['x-preview-token'].trim() : '';
   if (headerToken && isSameOriginRequest(req) && safeEqual(headerToken, previewSessionToken)) {
     return true;
   }
@@ -2595,7 +2594,14 @@ export async function startPreviewServer(
   const activeStreams = new Map<string, AbortController>();
 
   const server = http.createServer((req, res) => {
-    void handleRequest(req, res, { cwd, host, config, mcpManager, previewSessionToken, activeStreams }).catch((error) => {
+    void handleRequest(req, res, {
+      cwd,
+      host,
+      config,
+      mcpManager,
+      previewSessionToken,
+      activeStreams,
+    }).catch((error) => {
       if (!res.headersSent) {
         sendJson(
           res,
@@ -2630,17 +2636,18 @@ export async function startPreviewServer(
     host,
     config,
     previewSessionToken,
-    close: () => new Promise<void>((resolve, reject) => {
-      for (const controller of activeStreams.values()) {
-        controller.abort();
-      }
-      activeStreams.clear();
-      mcpManager.shutdownAll();
-      server.close((err) => {
-        if (err) reject(err);
-        else resolve();
-      });
-    }),
+    close: () =>
+      new Promise<void>((resolve, reject) => {
+        for (const controller of activeStreams.values()) {
+          controller.abort();
+        }
+        activeStreams.clear();
+        mcpManager.shutdownAll();
+        server.close((err) => {
+          if (err) reject(err);
+          else resolve();
+        });
+      }),
   };
 }
 
@@ -2744,13 +2751,20 @@ async function handleRequest(
   });
   if (handled) return;
 
-  sendJson(res, 404, { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` }, PREVIEW_JSON_HEADERS);
+  sendJson(
+    res,
+    404,
+    { ok: false, error: `Unknown endpoint: ${req.method} ${pathname}` },
+    PREVIEW_JSON_HEADERS,
+  );
 }
 
 if (isMainModuleUrl(import.meta.url, process.argv[1])) {
   void startPreviewServer()
     .then((running) => {
-      console.log(`AI Studio++ dev server listening on http://${running.host}:${running.config.port}`);
+      console.log(
+        `AI Studio++ dev server listening on http://${running.host}:${running.config.port}`,
+      );
 
       const handleShutdown = () => {
         void running.close().finally(() => process.exit(0));
