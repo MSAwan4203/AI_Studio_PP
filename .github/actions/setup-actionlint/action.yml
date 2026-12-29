@@ -1,0 +1,117 @@
+name: Setup actionlint
+description: Install a pinned prebuilt actionlint release binary with caching and SHA-256 verification.
+
+inputs:
+  version:
+    description: Pinned actionlint release version (without leading v)
+    required: false
+    default: '1.7.12'
+  sha256:
+    description: Expected SHA-256 hex digest for the linux_amd64 release archive
+    required: false
+    default: '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8'
+  sha256-arm64:
+    description: Expected SHA-256 hex digest for the linux_arm64 release archive
+    required: false
+    default: '325e971b6ba9bfa504672e29be93c24981eeb1c07576d730e9f7c8805afff0c6'
+
+runs:
+  using: composite
+  steps:
+    - name: Resolve actionlint release target
+      id: resolve
+      shell: bash
+      env:
+        RUNNER_OS_NAME: ${{ runner.os }}
+        RUNNER_ARCH_NAME: ${{ runner.arch }}
+        TOOL_CACHE_DIR: ${{ runner.tool_cache }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_SHA256: ${{ inputs.sha256 }}
+        INPUT_SHA256_ARM64: ${{ inputs.sha256-arm64 }}
+      run: |
+        set -euo pipefail
+
+        if [ "${RUNNER_OS_NAME}" != "Linux" ]; then
+          echo "Unsupported runner OS for setup-actionlint: ${RUNNER_OS_NAME} (expected Linux)" >&2
+          exit 1
+        fi
+
+        case "${RUNNER_ARCH_NAME}" in
+          X64)
+            ARCH="amd64"
+            EXPECTED_SHA256="${INPUT_SHA256}"
+            ;;
+          ARM64)
+            ARCH="arm64"
+            EXPECTED_SHA256="${INPUT_SHA256_ARM64}"
+            ;;
+          *)
+            echo "Unsupported runner architecture for setup-actionlint: ${RUNNER_ARCH_NAME} (expected X64 or ARM64)" >&2
+            exit 1
+            ;;
+        esac
+
+        if [[ ! "${INPUT_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "Invalid actionlint version: '${INPUT_VERSION}' (expected semantic version without leading 'v')" >&2
+          exit 1
+        fi
+
+        if [[ ! "${EXPECTED_SHA256}" =~ ^[0-9a-fA-F]{64}$ ]]; then
+          echo "Invalid SHA-256 digest for linux_${ARCH}: '${EXPECTED_SHA256}'" >&2
+          exit 1
+        fi
+
+        CACHE_ROOT="${TOOL_CACHE_DIR:-${HOME}/.cache}"
+        INSTALL_DIR="${CACHE_ROOT}/actionlint/${INPUT_VERSION}/${ARCH}"
+
+        {
+          echo "arch=${ARCH}"
+          echo "sha256=${EXPECTED_SHA256}"
+          echo "install_dir=${INSTALL_DIR}"
+        } >> "${GITHUB_OUTPUT}"
+
+    - name: Restore actionlint binary cache
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ steps.resolve.outputs.install_dir }}
+        key: actionlint-${{ runner.os }}-${{ runner.arch }}-${{ inputs.version }}-${{ steps.resolve.outputs.sha256 }}
+
+    - name: Download and verify actionlint
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        ARCH: ${{ steps.resolve.outputs.arch }}
+        EXPECTED_SHA256: ${{ steps.resolve.outputs.sha256 }}
+        INSTALL_DIR: ${{ steps.resolve.outputs.install_dir }}
+      run: |
+        set -euo pipefail
+
+        TMP_DIR="$(mktemp -d)"
+        trap 'rm -rf "${TMP_DIR}"' EXIT
+
+        ARCHIVE="actionlint_${VERSION}_linux_${ARCH}.tar.gz"
+        URL="https://github.com/rhysd/actionlint/releases/download/v${VERSION}/${ARCHIVE}"
+
+        curl -fsSL --retry 3 --retry-delay 2 -o "${TMP_DIR}/${ARCHIVE}" "${URL}"
+        printf '%s  %s\n' "${EXPECTED_SHA256}" "${TMP_DIR}/${ARCHIVE}" | sha256sum -c -
+
+        tar -xzf "${TMP_DIR}/${ARCHIVE}" -C "${TMP_DIR}" actionlint
+        mkdir -p "${INSTALL_DIR}"
+        install -m 0755 "${TMP_DIR}/actionlint" "${INSTALL_DIR}/actionlint"
+
+    - name: Add actionlint to PATH
+      shell: bash
+      env:
+        INSTALL_DIR: ${{ steps.resolve.outputs.install_dir }}
+      run: |
+        set -euo pipefail
+
+        if [ ! -x "${INSTALL_DIR}/actionlint" ]; then
+          echo "Expected actionlint binary at ${INSTALL_DIR}/actionlint" >&2
+          exit 1
+        fi
+
+        echo "${INSTALL_DIR}" >> "${GITHUB_PATH}"
+        "${INSTALL_DIR}/actionlint" -version
