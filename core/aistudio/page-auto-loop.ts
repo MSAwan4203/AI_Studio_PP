@@ -7,6 +7,20 @@ import {
   isAiStudioGenerating,
   submitAiStudioPrompt,
 } from './dom-adapter';
+import {
+  mutationsAffectSelector,
+  type AiStudioMutationHub,
+} from './mutation-hub';
+
+const DEFAULT_MAX_PROCESSED_SIGNATURES = 200;
+const AUTO_LOOP_MUTATION_SELECTOR = [
+  'ms-chat-turn',
+  '[data-turn-role]',
+  '.chat-turn-container',
+  'ms-text-chunk',
+  'ms-run-button',
+  'button[aria-label*="Stop" i]',
+].join(', ');
 
 export type AutoLoopStatus =
   | 'idle'
@@ -117,22 +131,34 @@ export class AiStudioPageAutoLoop {
   private stepsUsed = 0;
   private readonly maxSteps: number;
   private readonly settleMs: number;
+  private readonly maxProcessedSignatures: number;
   private lastSummary = '';
   private observer: MutationObserver | null = null;
+  private unsubscribeHub: (() => void) | null = null;
   private settleTimer: ReturnType<typeof setTimeout> | null = null;
   private busy = false;
+  private lastScannedResponseText: string | null = null;
   private readonly processedSignatures = new Set<string>();
   private readonly root: ParentNode;
+  private readonly mutationHub: AiStudioMutationHub | null;
   private readonly callbacks: AutoLoopCallbacks;
 
   constructor(
     callbacks: AutoLoopCallbacks,
-    options: { root?: ParentNode; maxSteps?: number; settleMs?: number } = {},
+    options: {
+      root?: ParentNode;
+      maxSteps?: number;
+      settleMs?: number;
+      mutationHub?: AiStudioMutationHub;
+      maxProcessedSignatures?: number;
+    } = {},
   ) {
     this.callbacks = callbacks;
     this.root = options.root ?? document;
     this.maxSteps = options.maxSteps ?? 8;
     this.settleMs = options.settleMs ?? 1200;
+    this.mutationHub = options.mutationHub ?? null;
+    this.maxProcessedSignatures = Math.max(1, options.maxProcessedSignatures ?? DEFAULT_MAX_PROCESSED_SIGNATURES);
   }
 
   getState(): AutoLoopState {
@@ -161,10 +187,21 @@ export class AiStudioPageAutoLoop {
 
   resetSteps(): void {
     this.stepsUsed = 0;
+    this.lastScannedResponseText = null;
     if (this.enabled) {
       this.setStatus('watching', 'Step counter reset');
       this.scheduleScan();
     }
+  }
+
+  resetForRouteChange(): void {
+    this.processedSignatures.clear();
+    this.lastScannedResponseText = null;
+    this.resetSteps();
+  }
+
+  getProcessedSignatureCount(): number {
+    return this.processedSignatures.size;
   }
 
   async submitApprovedResults(
@@ -215,13 +252,15 @@ export class AiStudioPageAutoLoop {
 
     const latest = extractLatestAiStudioModelResponse(this.root);
     if (!latest) return;
+    if (latest === this.lastScannedResponseText) return;
+    this.lastScannedResponseText = latest;
 
     const calls = this.callbacks.parseToolCalls(latest);
     if (calls.length === 0) return;
 
     const signature = `${latest.slice(-240)}::${calls.map((c) => `${c.name}:${JSON.stringify(c.payload ?? {})}`).join('|')}`;
     if (this.processedSignatures.has(signature)) return;
-    this.processedSignatures.add(signature);
+    this.recordProcessedSignature(signature);
 
     const descriptors = this.callbacks.getToolDescriptors();
     const needsApproval = calls.some((call) => !isToolReadOnlyForAutoLoop(call, descriptors));
@@ -254,12 +293,42 @@ export class AiStudioPageAutoLoop {
 
   destroy(): void {
     this.stopObserver();
+    this.processedSignatures.clear();
+    this.lastScannedResponseText = null;
     this.enabled = false;
     this.status = 'idle';
   }
 
+  private recordProcessedSignature(signature: string): void {
+    if (this.processedSignatures.has(signature)) {
+      this.processedSignatures.delete(signature);
+    }
+    this.processedSignatures.add(signature);
+    while (this.processedSignatures.size > this.maxProcessedSignatures) {
+      const oldest = this.processedSignatures.values().next().value;
+      if (oldest === undefined) break;
+      this.processedSignatures.delete(oldest);
+    }
+  }
+
   private startObserver(): void {
     this.stopObserver();
+    if (this.mutationHub) {
+      this.unsubscribeHub = this.mutationHub.subscribe({
+        matches: (mutations) => (
+          this.enabled
+          && !this.busy
+          && mutationsAffectSelector(mutations, AUTO_LOOP_MUTATION_SELECTOR)
+        ),
+        handle: () => {
+          if (this.enabled && !this.busy) {
+            this.scheduleScan();
+          }
+        },
+      });
+      return;
+    }
+
     const target = this.root instanceof Document ? this.root.body : this.root;
     if (!target || typeof MutationObserver === 'undefined') return;
     this.observer = new MutationObserver(() => {
@@ -279,6 +348,8 @@ export class AiStudioPageAutoLoop {
       clearTimeout(this.settleTimer);
       this.settleTimer = null;
     }
+    this.unsubscribeHub?.();
+    this.unsubscribeHub = null;
     this.observer?.disconnect();
     this.observer = null;
   }

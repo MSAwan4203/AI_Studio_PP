@@ -1,3 +1,8 @@
+import {
+  mutationsAddMatchingElement,
+  type AiStudioMutationHub,
+} from '../aistudio/mutation-hub';
+
 export interface SkillPopupItem {
   name: string;
   description: string;
@@ -7,9 +12,15 @@ export interface SkillPopupCopy {
   hint: string;
 }
 
+export interface SkillPopupOptions {
+  mutationHub?: AiStudioMutationHub;
+}
+
 const DEFAULT_COPY: SkillPopupCopy = {
   hint: '↑↓ Navigate · Enter Select · Esc Close',
 };
+
+const SKILL_POPUP_TEXTAREA_SELECTOR = 'textarea, ms-prompt-box';
 
 let popupEl: HTMLElement | null = null;
 let skills: SkillPopupItem[] = [];
@@ -18,17 +29,23 @@ let activeIdx = 0;
 let textarea: HTMLTextAreaElement | null = null;
 let copy: SkillPopupCopy = DEFAULT_COPY;
 let textareaObserver: MutationObserver | null = null;
+let unsubscribeHub: (() => void) | null = null;
+let unsubscribeUrlChange: (() => void) | null = null;
 
 let initialized = false;
 
-export function initSkillPopup(initialSkills: SkillPopupItem[], nextCopy: Partial<SkillPopupCopy> = {}) {
+export function initSkillPopup(
+  initialSkills: SkillPopupItem[],
+  nextCopy: Partial<SkillPopupCopy> = {},
+  options: SkillPopupOptions = {},
+) {
   skills = initialSkills;
   copy = { ...DEFAULT_COPY, ...nextCopy };
   if (isVisible()) buildItems();
   if (initialized) return;
   initialized = true;
   injectStyles();
-  watchTextarea();
+  watchTextarea(options.mutationHub);
   document.addEventListener('keydown', onKeydown, true);
   document.addEventListener('mousedown', onClickOutside);
 }
@@ -36,6 +53,10 @@ export function initSkillPopup(initialSkills: SkillPopupItem[], nextCopy: Partia
 export function stopSkillPopup() {
   if (!initialized) return;
   initialized = false;
+  unsubscribeHub?.();
+  unsubscribeHub = null;
+  unsubscribeUrlChange?.();
+  unsubscribeUrlChange = null;
   textareaObserver?.disconnect();
   textareaObserver = null;
   textarea?.removeEventListener('input', onInput);
@@ -51,15 +72,43 @@ export function stopSkillPopup() {
   copy = DEFAULT_COPY;
 }
 
-function watchTextarea() {
+function recheckTextarea() {
+  if (!textarea || !document.contains(textarea)) {
+    textarea?.removeEventListener('input', onInput);
+    textarea = null;
+    tryAttach();
+  }
+}
+
+function watchTextarea(mutationHub?: AiStudioMutationHub) {
   tryAttach();
+  unsubscribeHub?.();
+  unsubscribeHub = null;
+  unsubscribeUrlChange?.();
+  unsubscribeUrlChange = null;
   textareaObserver?.disconnect();
+  textareaObserver = null;
+
+  if (mutationHub) {
+    unsubscribeHub = mutationHub.subscribe({
+      matches: (mutations) => {
+        if (textarea && document.contains(textarea)) return false;
+        if (textarea && !document.contains(textarea)) return true;
+        return mutationsAddMatchingElement(mutations, SKILL_POPUP_TEXTAREA_SELECTOR);
+      },
+      handle: () => {
+        recheckTextarea();
+      },
+    });
+    unsubscribeUrlChange = mutationHub.onUrlChange(() => {
+      recheckTextarea();
+    });
+    return;
+  }
+
+  if (!document.body || typeof MutationObserver === 'undefined') return;
   textareaObserver = new MutationObserver(() => {
-    if (!textarea || !document.contains(textarea)) {
-      textarea?.removeEventListener('input', onInput);
-      textarea = null;
-      tryAttach();
-    }
+    recheckTextarea();
   });
   textareaObserver.observe(document.body, { childList: true, subtree: true });
 }

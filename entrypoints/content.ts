@@ -8,6 +8,11 @@ import {
   readAiStudioSessionId,
 } from '../core/aistudio/dom-adapter';
 import { AiStudioContextBar } from '../core/aistudio/context-bar';
+import {
+  createAiStudioMutationHub,
+  mutationsAddMatchingElement,
+  type AiStudioMutationHub,
+} from '../core/aistudio/mutation-hub';
 import { AiStudioPageAutoLoop, parseAiStudioToolCalls } from '../core/aistudio/page-auto-loop';
 import type { LocalBackendStatusResponse } from '../core/local-backend/client';
 import type {
@@ -21,6 +26,8 @@ import type {
 import { initSkillPopup, stopSkillPopup } from '../core/ui/skill-popup';
 
 const PAGE_AUTOMATION_STORAGE_KEY = 'aistudio_pp_page_automation';
+const AUTO_INJECT_BACKOFF_MS = [1000, 2500] as const;
+const SYSTEM_INSTRUCTIONS_MUTATION_SELECTOR = 'ms-system-instructions, [data-test-id*="system-instruction"], textarea';
 
 interface PageAutomationPrefs {
   autoInjectEnabled: boolean;
@@ -34,10 +41,13 @@ const DEFAULT_PAGE_AUTOMATION_PREFS: PageAutomationPrefs = {
 
 let activeBar: AiStudioContextBar | null = null;
 let activeAutoLoop: AiStudioPageAutoLoop | null = null;
+let activeMutationHub: AiStudioMutationHub | null = null;
 let themeObserver: MutationObserver | null = null;
-let autoInjectObserver: MutationObserver | null = null;
+let unsubscribeAutoInject: (() => void) | null = null;
+let unsubscribeUrlChange: (() => void) | null = null;
 let autoInjectTimer: ReturnType<typeof setTimeout> | null = null;
-let lastHref = '';
+let autoInjectFailureCount = 0;
+let autoInjectPaused = false;
 let autoInjectEnabled = true;
 let contextSynced = false;
 let runtimeListener: ((
@@ -89,11 +99,23 @@ async function savePageAutomationPrefs(patch: Partial<PageAutomationPrefs>): Pro
   }
 }
 
-async function startAiStudioContent(): Promise<void> {
+export function getActiveAiStudioMutationHub(): AiStudioMutationHub | null {
+  return activeMutationHub;
+}
+
+export async function startAiStudioContent(): Promise<void> {
   const prefs = await loadPageAutomationPrefs();
   autoInjectEnabled = prefs.autoInjectEnabled;
   contextSynced = false;
-  lastHref = window.location.href;
+  resetAutoInjectBackoff();
+
+  activeMutationHub = createAiStudioMutationHub({
+    document,
+    reportError: (error) => {
+      console.error('[AI Studio++] MutationHub subscriber error:', error);
+    },
+  });
+  activeMutationHub.start();
 
   activeAutoLoop = new AiStudioPageAutoLoop({
     getToolDescriptors: () => cachedToolDescriptors,
@@ -106,7 +128,10 @@ async function startAiStudioContent(): Promise<void> {
       activeBar?.recordCompletedToolCall(call, result);
       if (result.ok && (call.name === 'memory_save' || call.name === 'skill_draft_create')) {
         void refreshExtensionState().then(() => {
-          if (autoInjectEnabled) scheduleAutoInject(400);
+          if (autoInjectEnabled) {
+            resetAutoInjectBackoff();
+            scheduleAutoInject(400);
+          }
         });
         activeBar?.showToast(
           call.name === 'memory_save'
@@ -122,6 +147,8 @@ async function startAiStudioContent(): Promise<void> {
     onNotify: (message, tone) => {
       activeBar?.showToast(message, tone);
     },
+  }, {
+    mutationHub: activeMutationHub,
   });
 
   activeBar = new AiStudioContextBar(
@@ -155,6 +182,7 @@ async function startAiStudioContent(): Promise<void> {
         activeBar?.update({ autoInjectEnabled: enabled });
         void savePageAutomationPrefs({ autoInjectEnabled: enabled });
         if (enabled) {
+          resetAutoInjectBackoff();
           scheduleAutoInject(200);
         }
       },
@@ -182,16 +210,22 @@ async function startAiStudioContent(): Promise<void> {
   }
 }
 
-function stopAiStudioContent(): void {
+export function stopAiStudioContent(): void {
   stopSkillPopup();
   if (autoInjectTimer) {
     clearTimeout(autoInjectTimer);
     autoInjectTimer = null;
   }
-  autoInjectObserver?.disconnect();
-  autoInjectObserver = null;
+  unsubscribeAutoInject?.();
+  unsubscribeAutoInject = null;
+  unsubscribeUrlChange?.();
+  unsubscribeUrlChange = null;
   activeAutoLoop?.destroy();
   activeAutoLoop = null;
+  activeMutationHub?.stop();
+  activeMutationHub = null;
+  resetAutoInjectBackoff();
+  contextSynced = false;
   activeBar?.destroy();
   activeBar = null;
   themeObserver?.disconnect();
@@ -202,24 +236,37 @@ function stopAiStudioContent(): void {
   }
 }
 
+function resetAutoInjectBackoff(): void {
+  autoInjectFailureCount = 0;
+  autoInjectPaused = false;
+}
+
 function startAutoInjectWatcher(): void {
-  autoInjectObserver?.disconnect();
-  const target = document.body;
-  if (!target || typeof MutationObserver === 'undefined') return;
-  autoInjectObserver = new MutationObserver(() => {
-    if (window.location.href !== lastHref) {
-      lastHref = window.location.href;
-      contextSynced = false;
-      activeBar?.update({ contextSynced: false });
-      activeAutoLoop?.resetSteps();
-      if (autoInjectEnabled) scheduleAutoInject(700);
-      return;
-    }
-    if (autoInjectEnabled && !contextSynced) {
-      scheduleAutoInject(600);
-    }
+  unsubscribeAutoInject?.();
+  unsubscribeAutoInject = null;
+  unsubscribeUrlChange?.();
+  unsubscribeUrlChange = null;
+  if (!activeMutationHub) return;
+
+  unsubscribeUrlChange = activeMutationHub.onUrlChange(() => {
+    contextSynced = false;
+    resetAutoInjectBackoff();
+    activeBar?.update({ contextSynced: false });
+    activeAutoLoop?.resetForRouteChange();
+    if (autoInjectEnabled) scheduleAutoInject(700);
   });
-  autoInjectObserver.observe(target, { childList: true, subtree: true });
+
+  unsubscribeAutoInject = activeMutationHub.subscribe({
+    matches: (mutations) => (
+      autoInjectEnabled
+      && !contextSynced
+      && mutationsAddMatchingElement(mutations, SYSTEM_INSTRUCTIONS_MUTATION_SELECTOR)
+    ),
+    handle: () => {
+      resetAutoInjectBackoff();
+      scheduleAutoInject(200);
+    },
+  });
 }
 
 function scheduleAutoInject(delayMs: number): void {
@@ -230,8 +277,18 @@ function scheduleAutoInject(delayMs: number): void {
   }, delayMs);
 }
 
+function scheduleAutoInjectBackoff(): void {
+  const retryDelay = AUTO_INJECT_BACKOFF_MS[autoInjectFailureCount];
+  autoInjectFailureCount += 1;
+  if (retryDelay !== undefined) {
+    scheduleAutoInject(retryDelay);
+  } else {
+    autoInjectPaused = true;
+  }
+}
+
 async function runAutoInjectIfReady(): Promise<void> {
-  if (!autoInjectEnabled) return;
+  if (!autoInjectEnabled || autoInjectPaused) return;
   try {
     const composed = await sendRuntime<{ ok: boolean; context?: string; error?: string }>({
       type: 'COMPOSE_AISTUDIO_CONTEXT',
@@ -243,10 +300,13 @@ async function runAutoInjectIfReady(): Promise<void> {
     });
     if (result.ok) {
       contextSynced = true;
+      resetAutoInjectBackoff();
       activeBar?.update({ contextSynced: true });
+    } else if (result.error === 'input_not_found') {
+      scheduleAutoInjectBackoff();
     }
   } catch {
-    // Retry on next DOM mutation if AI Studio is still hydrating.
+    scheduleAutoInjectBackoff();
   }
 }
 
@@ -307,14 +367,20 @@ function registerRuntimeListener(): void {
         skills: cachedSkills,
         activePreset: cachedActivePreset,
       });
-      if (autoInjectEnabled) scheduleAutoInject(400);
+      if (autoInjectEnabled) {
+        resetAutoInjectBackoff();
+        scheduleAutoInject(400);
+      }
       return;
     }
 
     if (message.type === 'TOOL_DESCRIPTORS_UPDATED' && Array.isArray(message.toolDescriptors)) {
       cachedToolDescriptors = message.toolDescriptors as ToolDescriptor[];
       activeBar?.update({ toolDescriptors: cachedToolDescriptors });
-      if (autoInjectEnabled) scheduleAutoInject(400);
+      if (autoInjectEnabled) {
+        resetAutoInjectBackoff();
+        scheduleAutoInject(400);
+      }
       return;
     }
 
@@ -378,7 +444,7 @@ function syncSkillPopup(): void {
       name: skill.name,
       description: skill.description ?? '',
     }));
-  initSkillPopup(summaries);
+  initSkillPopup(summaries, {}, { mutationHub: activeMutationHub ?? undefined });
 }
 
 async function handleInjectSystemContext(): Promise<{ ok: boolean; message: string }> {

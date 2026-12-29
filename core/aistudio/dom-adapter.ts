@@ -181,7 +181,7 @@ export function extractLatestAiStudioModelResponse(root: ParentNode = document):
   for (const selector of MODEL_TURN_SELECTORS) {
     const nodes = Array.from(root.querySelectorAll<HTMLElement>(selector));
     for (let i = nodes.length - 1; i >= 0; i -= 1) {
-      const text = (nodes[i]?.innerText ?? nodes[i]?.textContent ?? '').trim();
+      const text = (nodes[i]?.textContent ?? nodes[i]?.innerText ?? '').trim();
       if (text.length > 0) return text;
     }
   }
