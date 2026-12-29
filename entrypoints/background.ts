@@ -271,6 +271,7 @@ import { refreshDeepSeekAuthFromTabs } from './background/deepseek-auth-refresh'
 import { createSyncRuntimeService } from './background/sync-runtime-service';
 import {
   AI_STUDIO_HOME_URL,
+  AI_STUDIO_ORIGIN,
   AI_STUDIO_TAB_URL_PATTERN,
   isAiStudioUrl,
 } from '../core/aistudio/dom-adapter';
@@ -771,6 +772,7 @@ export default defineBackground(() => {
         runtimeId: chrome.runtime.id,
         extensionOrigin: chrome.runtime.getURL('/'),
         deepSeekOrigin: new URL(DEEPSEEK_HOME_URL).origin,
+        aistudioOrigin: new URL(AI_STUDIO_ORIGIN).origin,
       });
       authorizeRuntimeMessage(envelope, context);
     } catch (error) {
