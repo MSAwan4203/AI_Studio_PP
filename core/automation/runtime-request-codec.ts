@@ -42,7 +42,11 @@ export function decodeAutomationRunsRequest(value: unknown): AutomationRunsReque
 
 export function decodeAutomationCreateInput(value: unknown): AutomationCreateInput {
   const payload = recordValue(value, 'CREATE_AUTOMATION.payload');
-  assertOnlyKeys(payload, ['name', 'prompt', 'schedule', 'promptOptions'], 'CREATE_AUTOMATION.payload');
+  assertOnlyKeys(
+    payload,
+    ['name', 'prompt', 'schedule', 'promptOptions'],
+    'CREATE_AUTOMATION.payload',
+  );
   return {
     name: nonEmptyString(payload.name, 'Automation name'),
     prompt: nonEmptyString(payload.prompt, 'Automation prompt'),
@@ -63,7 +67,8 @@ export function decodeAutomationUpdateRequest(value: unknown): AutomationUpdateR
   );
   const decoded: AutomationUpdateInput = {};
   if (patch.name !== undefined) decoded.name = nonEmptyString(patch.name, 'Automation name');
-  if (patch.prompt !== undefined) decoded.prompt = nonEmptyString(patch.prompt, 'Automation prompt');
+  if (patch.prompt !== undefined)
+    decoded.prompt = nonEmptyString(patch.prompt, 'Automation prompt');
   if (patch.status !== undefined && !isAutomationStatus(patch.status)) {
     throw new Error('Invalid automation status');
   }
@@ -73,16 +78,16 @@ export function decodeAutomationUpdateRequest(value: unknown): AutomationUpdateR
     decoded.promptOptions = decodePromptOptions(patch.promptOptions);
   }
   if (
-    patch.nextRunAt !== undefined
-    && patch.nextRunAt !== null
-    && (typeof patch.nextRunAt !== 'number' || !Number.isFinite(patch.nextRunAt))
+    patch.nextRunAt !== undefined &&
+    patch.nextRunAt !== null &&
+    (typeof patch.nextRunAt !== 'number' || !Number.isFinite(patch.nextRunAt))
   ) {
     throw new Error('Automation nextRunAt must be a finite number or null.');
   }
   if (
-    patch.nextRunAt !== null
-    && patch.nextRunAt !== undefined
-    && (patch.nextRunAt < 0 || patch.nextRunAt > MAX_NEXT_RUN_AT_MS)
+    patch.nextRunAt !== null &&
+    patch.nextRunAt !== undefined &&
+    (patch.nextRunAt < 0 || patch.nextRunAt > MAX_NEXT_RUN_AT_MS)
   ) {
     throw new Error(`Automation nextRunAt must be within [0, ${MAX_NEXT_RUN_AT_MS}].`);
   }
@@ -133,9 +138,9 @@ function decodeSchedule(value: unknown): AutomationSchedule {
     throw new Error('Automation schedule enabled must be a boolean.');
   }
   if (
-    typeof schedule.minimumIntervalMinutes !== 'number'
-    || !Number.isFinite(schedule.minimumIntervalMinutes)
-    || schedule.minimumIntervalMinutes < 0
+    typeof schedule.minimumIntervalMinutes !== 'number' ||
+    !Number.isFinite(schedule.minimumIntervalMinutes) ||
+    schedule.minimumIntervalMinutes < 0
   ) {
     throw new Error('Automation minimum interval must be a non-negative number.');
   }
@@ -169,8 +174,8 @@ function decodePromptOptions(value: unknown): AutomationPromptOptions {
   }
   for (let index = 0; index < options.refFileIds.length; index++) {
     if (
-      !Object.hasOwn(options.refFileIds, index)
-      || typeof options.refFileIds[index] !== 'string'
+      !Object.hasOwn(options.refFileIds, index) ||
+      typeof options.refFileIds[index] !== 'string'
     ) {
       throw new Error('Automation refFileIds must contain only strings.');
     }
@@ -183,15 +188,11 @@ function decodePromptOptions(value: unknown): AutomationPromptOptions {
   };
 }
 
-const {
-  plainRecordValue: recordValue,
-  nonEmptyString,
-} = createCodecPrimitives(undefined, {
-  formatMessage: (kind, path, context) => (
+const { plainRecordValue: recordValue, nonEmptyString } = createCodecPrimitives(undefined, {
+  formatMessage: (kind, path, context) =>
     kind === 'nonEmptyString'
       ? `${path} is required`
-      : `${defaultCodecPrimitiveMessage(kind, path, context)}.`
-  ),
+      : `${defaultCodecPrimitiveMessage(kind, path, context)}.`,
 });
 
 function isAutomationStatus(value: unknown): value is AutomationStatus {

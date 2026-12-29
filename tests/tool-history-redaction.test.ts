@@ -49,7 +49,8 @@ describe('tool history secret and PII redaction', () => {
     const result: ToolResult = {
       ok: false,
       summary: 'Request failed for alice@example.com',
-      detail: 'Authorization: Bearer ghp_1234567890abcdef1234567890abcdef\nSet-Cookie: session=abc123xyz',
+      detail:
+        'Authorization: Bearer ghp_1234567890abcdef1234567890abcdef\nSet-Cookie: session=abc123xyz',
       output: {
         token: 'live-output-token',
         contact: 'bob@example.org',

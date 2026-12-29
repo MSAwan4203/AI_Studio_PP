@@ -1,8 +1,5 @@
 import { REDACTED_VALUE } from '../privacy/redactor';
-import type {
-  BrowserSnapshotNode,
-  BrowserSnapshotResult,
-} from './types';
+import type { BrowserSnapshotNode, BrowserSnapshotResult } from './types';
 
 const SENSITIVE_AUTOCOMPLETE_TOKENS = new Set([
   'current-password',
@@ -15,7 +12,8 @@ const SENSITIVE_AUTOCOMPLETE_TOKENS = new Set([
   'cc-exp-year',
 ]);
 
-const SENSITIVE_LABEL_RE = /\b(?:password|passcode|otp|cvv|cvc|secret|token|api[\s_-]*key|apikey)\b/i;
+const SENSITIVE_LABEL_RE =
+  /\b(?:password|passcode|otp|cvv|cvc|secret|token|api[\s_-]*key|apikey)\b/i;
 
 interface AxNode {
   nodeId?: string;
@@ -56,9 +54,10 @@ export function formatAccessibilitySnapshot(input: SnapshotInput): FormattedSnap
   }
 
   const roots = normalized.filter((node) => node.nodeId && !referenced.has(node.nodeId));
-  const queue: Array<{ node: AxNode; level: number }> = roots.length > 0
-    ? roots.map((node) => ({ node, level: 0 }))
-    : normalized.map((node) => ({ node, level: 0 }));
+  const queue: Array<{ node: AxNode; level: number }> =
+    roots.length > 0
+      ? roots.map((node) => ({ node, level: 0 }))
+      : normalized.map((node) => ({ node, level: 0 }));
 
   const nodes: BrowserSnapshotNode[] = [];
   const seen = new Set<string>();
@@ -120,9 +119,10 @@ function toSnapshotNode(node: AxNode, index: number, level: number): BrowserSnap
   const name = readAxValue(node.name?.value);
   const description = readOptionalAxValue(node.description?.value);
   const rawValue = readOptionalAxValue(node.value?.value);
-  const value = rawValue !== undefined && isSensitiveAccessibilityNode(properties, name, description)
-    ? REDACTED_VALUE
-    : rawValue;
+  const value =
+    rawValue !== undefined && isSensitiveAccessibilityNode(properties, name, description)
+      ? REDACTED_VALUE
+      : rawValue;
 
   return {
     uid: `e${index}`,

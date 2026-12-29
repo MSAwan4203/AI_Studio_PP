@@ -17,7 +17,7 @@ export const WEB_SEARCH_TOOL_PROVIDER: ToolProviderIdentity = {
 
 export const WEB_SEARCH_TOOL_NAMES = ['web_search', 'web_fetch'] as const;
 
-export type WebSearchToolName = typeof WEB_SEARCH_TOOL_NAMES[number];
+export type WebSearchToolName = (typeof WEB_SEARCH_TOOL_NAMES)[number];
 
 export function createWebSearchToolProviderIdentity(
   locale: SupportedLocale = DEFAULT_LOCALE,
@@ -32,56 +32,58 @@ export function createWebSearchToolDescriptors(
   locale: SupportedLocale = DEFAULT_LOCALE,
 ): ToolDescriptor[] {
   const provider = createWebSearchToolProviderIdentity(locale);
-  return [{
-    id: 'local:web:web_search',
-    provider,
-    name: 'web_search',
-    invocationName: 'web_search',
-    title: translate(locale, 'tool.web.searchTitle'),
-    description: translate(locale, 'tool.web.searchDescription'),
-    inputSchema: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: translate(locale, 'tool.web.queryDescription') },
-        topK: { type: 'integer', description: translate(locale, 'tool.web.topKDescription') },
+  return [
+    {
+      id: 'local:web:web_search',
+      provider,
+      name: 'web_search',
+      invocationName: 'web_search',
+      title: translate(locale, 'tool.web.searchTitle'),
+      description: translate(locale, 'tool.web.searchDescription'),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          query: { type: 'string', description: translate(locale, 'tool.web.queryDescription') },
+          topK: { type: 'integer', description: translate(locale, 'tool.web.topKDescription') },
+        },
+        required: ['query'],
+        additionalProperties: false,
       },
-      required: ['query'],
-      additionalProperties: false,
-    },
-    execution: {
-      mode: 'auto',
-      enabled: true,
-      risk: 'low',
-    },
-  },
-  {
-    id: 'local:web:web_fetch',
-    provider,
-    name: 'web_fetch',
-    invocationName: 'web_fetch',
-    title: translate(locale, 'tool.web.fetchTitle'),
-    description: translate(locale, 'tool.web.fetchDescription'),
-    inputSchema: {
-      type: 'object',
-      properties: {
-        url: { type: 'string', description: translate(locale, 'tool.web.urlDescription') },
+      execution: {
+        mode: 'auto',
+        enabled: true,
+        risk: 'low',
       },
-      required: ['url'],
-      additionalProperties: false,
     },
-    execution: {
-      // web_fetch's consent mechanism is the host-permission banner (one-click
-      // grant + retry); the scheme whitelist in performWebFetch bounds what it
-      // can reach.
-      mode: 'auto',
-      enabled: true,
-      risk: 'medium',
+    {
+      id: 'local:web:web_fetch',
+      provider,
+      name: 'web_fetch',
+      invocationName: 'web_fetch',
+      title: translate(locale, 'tool.web.fetchTitle'),
+      description: translate(locale, 'tool.web.fetchDescription'),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          url: { type: 'string', description: translate(locale, 'tool.web.urlDescription') },
+        },
+        required: ['url'],
+        additionalProperties: false,
+      },
+      execution: {
+        // web_fetch's consent mechanism is the host-permission banner (one-click
+        // grant + retry); the scheme whitelist in performWebFetch bounds what it
+        // can reach.
+        mode: 'auto',
+        enabled: true,
+        risk: 'medium',
+      },
     },
-  },
   ];
 }
 
-export const WEB_SEARCH_TOOL_DESCRIPTORS: ToolDescriptor[] = createWebSearchToolDescriptors(DEFAULT_LOCALE);
+export const WEB_SEARCH_TOOL_DESCRIPTORS: ToolDescriptor[] =
+  createWebSearchToolDescriptors(DEFAULT_LOCALE);
 
 export function isWebSearchToolName(name: string): name is WebSearchToolName {
   return (WEB_SEARCH_TOOL_NAMES as readonly string[]).includes(name);
@@ -138,9 +140,10 @@ async function performWebSearch(
     };
   }
 
-  const topK = typeof call.payload.topK === 'number'
-    ? Math.min(Math.max(1, Math.floor(call.payload.topK)), 10)
-    : 5;
+  const topK =
+    typeof call.payload.topK === 'number'
+      ? Math.min(Math.max(1, Math.floor(call.payload.topK)), 10)
+      : 5;
 
   // Try multiple Bing domains as fallback.
   // Each domain times out in 8s; total stays under 20s.
@@ -232,7 +235,8 @@ async function bingSearch(
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept-Language': locale === 'en' ? 'en-US,en;q=0.9,zh-CN;q=0.6' : 'zh-CN,zh;q=0.9,en;q=0.8',
+        'Accept-Language':
+          locale === 'en' ? 'en-US,en;q=0.9,zh-CN;q=0.6' : 'zh-CN,zh;q=0.9,en;q=0.8',
         Accept: 'text/html,application/xhtml+xml',
       },
       signal: abortScope.signal,
@@ -271,19 +275,25 @@ function parseBingResults(html: string, topK: number): SearchResult[] {
   // </li>
   const algoRegex = /<li[^>]*class="[^"]*\bb_algo\b[^"]*"[^>]*>([\s\S]*?)<\/li>/gi;
 
-  let match: RegExpExecArray | null;
-  while ((match = algoRegex.exec(html)) !== null && results.length < topK) {
+  for (
+    let match = algoRegex.exec(html);
+    match !== null && results.length < topK;
+    match = algoRegex.exec(html)
+  ) {
     const block = match[1];
 
     // Extract title link: <h2><a href="URL">Title</a></h2>
-    const titleLink = /<h2[^>]*>[\s\S]*?<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/h2>/i.exec(block);
+    const titleLink =
+      /<h2[^>]*>[\s\S]*?<a[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?<\/h2>/i.exec(block);
     if (!titleLink) continue;
 
     let url = titleLink[1];
     const title = stripHtml(titleLink[2]).replace(/\s+/g, ' ').trim();
 
     // Extract snippet from b_caption
-    const captionBlock = /<div[^>]*class="[^"]*\bb_caption\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(block);
+    const captionBlock = /<div[^>]*class="[^"]*\bb_caption\b[^"]*"[^>]*>([\s\S]*?)<\/div>/i.exec(
+      block,
+    );
     let snippet = '';
     if (captionBlock) {
       // Try <p> inside caption first, otherwise full caption text
@@ -376,7 +386,11 @@ async function performWebFetch(
       const contentType = response.headers.get('content-type') || '';
       let text: string;
 
-      if (contentType.includes('text/html') || contentType.includes('text/plain') || contentType.includes('application/json')) {
+      if (
+        contentType.includes('text/html') ||
+        contentType.includes('text/plain') ||
+        contentType.includes('application/json')
+      ) {
         text = await response.text();
       } else {
         await cancelUnusedWebResponseBody(response);
@@ -404,7 +418,10 @@ async function performWebFetch(
         provider: call.provider ?? createWebSearchToolProviderIdentity(locale),
         summary: translate(locale, 'tool.web.fetchComplete', { url }),
         detail: truncated
-          ? translate(locale, 'tool.web.fetchTruncatedDetail', { length: extracted.length, maxLength })
+          ? translate(locale, 'tool.web.fetchTruncatedDetail', {
+              length: extracted.length,
+              maxLength,
+            })
           : translate(locale, 'tool.web.fetchLengthDetail', { length: extracted.length }),
         output: { url, content: outputText, contentType, truncated } as unknown as JsonValue,
       };

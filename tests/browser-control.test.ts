@@ -81,7 +81,12 @@ describe('browser accessibility snapshot formatter', () => {
       maxNodes: 20,
       maxTextBytes: 4000,
       axNodes: [
-        { nodeId: '1', role: { value: 'RootWebArea' }, name: { value: 'Example' }, childIds: ['2'] },
+        {
+          nodeId: '1',
+          role: { value: 'RootWebArea' },
+          name: { value: 'Example' },
+          childIds: ['2'],
+        },
         { nodeId: '2', role: { value: 'button' }, name: { value: 'Submit' }, backendDOMNodeId: 42 },
       ],
     });
@@ -98,7 +103,12 @@ describe('browser accessibility snapshot formatter', () => {
       maxNodes: 1,
       maxTextBytes: 200,
       axNodes: [
-        { nodeId: '1', role: { value: 'RootWebArea' }, name: { value: 'Example' }, childIds: ['2'] },
+        {
+          nodeId: '1',
+          role: { value: 'RootWebArea' },
+          name: { value: 'Example' },
+          childIds: ['2'],
+        },
         { nodeId: '2', role: { value: 'button' }, name: { value: 'Second' }, backendDOMNodeId: 43 },
       ],
     });
@@ -204,9 +214,11 @@ describe('browser element point calculation', () => {
     button.scrollIntoView = vi.fn(() => {
       scrolled = true;
     });
-    button.getBoundingClientRect = vi.fn(() => scrolled
-      ? createRect({ left: 20, top: 100, width: 80, height: 40 })
-      : createRect({ left: 20, top: 1200, width: 80, height: 40 }));
+    button.getBoundingClientRect = vi.fn(() =>
+      scrolled
+        ? createRect({ left: 20, top: 100, width: 80, height: 40 })
+        : createRect({ left: 20, top: 1200, width: 80, height: 40 }),
+    );
 
     const point = await getBrowserControlElementPoint.call(button);
 
@@ -238,7 +250,9 @@ describe('browser navigation tool', () => {
     });
     vi.stubGlobal('chrome', chromeStub);
 
-    const service = new BrowserControlService({ chromeApi: chromeStub as unknown as typeof chrome });
+    const service = new BrowserControlService({
+      chromeApi: chromeStub as unknown as typeof chrome,
+    });
     const state = await service.getState();
 
     expect(state.supported).toBe(true);
@@ -259,11 +273,18 @@ describe('browser navigation tool', () => {
       includeSnapshotAfterActions: false,
     });
     const chromeStub = createChromeStub(storage, [
-      createTab({ id: 12, active: true, title: 'DeepSeek', url: 'https://chat.deepseek.com/a/chat/s/current' }),
+      createTab({
+        id: 12,
+        active: true,
+        title: 'DeepSeek',
+        url: 'https://chat.deepseek.com/a/chat/s/current',
+      }),
     ]);
     vi.stubGlobal('chrome', chromeStub);
 
-    const service = new BrowserControlService({ chromeApi: chromeStub as unknown as typeof chrome });
+    const service = new BrowserControlService({
+      chromeApi: chromeStub as unknown as typeof chrome,
+    });
     const result = await service.execute('browser_navigate', { url: 'https://example.com/' });
 
     expect(result.ok).toBe(true);
@@ -272,7 +293,10 @@ describe('browser navigation tool', () => {
       url: 'https://example.com/',
       newTab: true,
     });
-    expect(chromeStub.tabs.create).toHaveBeenCalledWith({ url: 'https://example.com/', active: true });
+    expect(chromeStub.tabs.create).toHaveBeenCalledWith({
+      url: 'https://example.com/',
+      active: true,
+    });
     expect(chromeStub.debugger.attach).not.toHaveBeenCalled();
     expect(chromeStub.debugger.sendCommand).not.toHaveBeenCalledWith(
       expect.anything(),
@@ -296,11 +320,18 @@ describe('browser navigation tool', () => {
       includeSnapshotAfterActions: false,
     });
     const chromeStub = createChromeStub(storage, [
-      createTab({ id: 12, active: true, title: 'DeepSeek', url: 'https://chat.deepseek.com/a/chat/s/current' }),
+      createTab({
+        id: 12,
+        active: true,
+        title: 'DeepSeek',
+        url: 'https://chat.deepseek.com/a/chat/s/current',
+      }),
     ]);
     vi.stubGlobal('chrome', chromeStub);
 
-    const service = new BrowserControlService({ chromeApi: chromeStub as unknown as typeof chrome });
+    const service = new BrowserControlService({
+      chromeApi: chromeStub as unknown as typeof chrome,
+    });
     const result = await service.execute('browser_navigate', {
       url: 'https://example.com/',
       newTab: false,
@@ -314,11 +345,9 @@ describe('browser navigation tool', () => {
     });
     expect(chromeStub.tabs.create).not.toHaveBeenCalled();
     expect(chromeStub.debugger.attach).toHaveBeenCalledWith({ tabId: 12 }, '1.3');
-    expect(chromeStub.debugger.sendCommand).toHaveBeenCalledWith(
-      { tabId: 12 },
-      'Page.navigate',
-      { url: 'https://example.com/' },
-    );
+    expect(chromeStub.debugger.sendCommand).toHaveBeenCalledWith({ tabId: 12 }, 'Page.navigate', {
+      url: 'https://example.com/',
+    });
     await expect(chromeStub.tabs.get(12)).resolves.toMatchObject({
       url: 'https://example.com/',
     });
@@ -345,12 +374,7 @@ function createTab(overrides: Partial<chrome.tabs.Tab> & { id: number }): chrome
   };
 }
 
-function createRect(input: {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}): DOMRect {
+function createRect(input: { left: number; top: number; width: number; height: number }): DOMRect {
   const { left, top, width, height } = input;
   return {
     left,
@@ -365,15 +389,10 @@ function createRect(input: {
   } as DOMRect;
 }
 
-function createChromeStub(
-  storage: Map<string, unknown>,
-  initialTabs: chrome.tabs.Tab[] = [],
-) {
+function createChromeStub(storage: Map<string, unknown>, initialTabs: chrome.tabs.Tab[] = []) {
   let nextTabId = 100;
   let attachedTabId: number | null = null;
-  const tabs = new Map<number, chrome.tabs.Tab>(
-    initialTabs.map((tab) => [tab.id!, { ...tab }]),
-  );
+  const tabs = new Map<number, chrome.tabs.Tab>(initialTabs.map((tab) => [tab.id!, { ...tab }]));
 
   return {
     runtime: {
@@ -397,18 +416,20 @@ function createChromeStub(
       detach: vi.fn(async (source: chrome.debugger.Debuggee) => {
         if (source.tabId === attachedTabId) attachedTabId = null;
       }),
-      sendCommand: vi.fn(async (
-        source: chrome.debugger.Debuggee,
-        method: string,
-        params?: Record<string, unknown>,
-      ) => {
-        if (source.tabId !== attachedTabId) throw new Error('No tab is attached.');
-        if (method === 'Page.navigate' && typeof params?.url === 'string') {
-          const tab = tabs.get(source.tabId);
-          if (tab) tab.url = params.url;
-        }
-        return {};
-      }),
+      sendCommand: vi.fn(
+        async (
+          source: chrome.debugger.Debuggee,
+          method: string,
+          params?: Record<string, unknown>,
+        ) => {
+          if (source.tabId !== attachedTabId) throw new Error('No tab is attached.');
+          if (method === 'Page.navigate' && typeof params?.url === 'string') {
+            const tab = tabs.get(source.tabId);
+            if (tab) tab.url = params.url;
+          }
+          return {};
+        },
+      ),
       onDetach: { addListener: vi.fn() },
       onEvent: { addListener: vi.fn() },
     },

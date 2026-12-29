@@ -45,8 +45,10 @@ async function persistToolHistoryBurst(
       source,
       createdAt: Date.now(),
     };
-    history = trimToFit([record, ...history.slice(0, MAX_HISTORY)], budgetBytes)
-      .slice(0, MAX_HISTORY);
+    history = trimToFit([record, ...history.slice(0, MAX_HISTORY)], budgetBytes).slice(
+      0,
+      MAX_HISTORY,
+    );
     results.push(record);
   }
   await chrome.storage.local.set({
@@ -55,7 +57,9 @@ async function persistToolHistoryBurst(
   return results;
 }
 
-export async function getToolCallHistory(limit: number = MAX_HISTORY): Promise<ToolCallHistoryRecord[]> {
+export async function getToolCallHistory(
+  limit: number = MAX_HISTORY,
+): Promise<ToolCallHistoryRecord[]> {
   return toolHistoryOperations.barrier(async () => {
     const history = orderToolCallHistory(await readToolCallHistoryAlreadyOwned());
     return history.slice(0, limit);
@@ -70,13 +74,14 @@ export async function clearToolCallHistory(): Promise<void> {
 }
 
 async function readToolCallHistoryAlreadyOwned(): Promise<ToolCallHistoryRecord[]> {
-  const data = await chrome.storage.local.get(TOOL_HISTORY_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(TOOL_HISTORY_STORAGE_KEY)) as Record<
+    string,
+    unknown
+  >;
   return decodeToolCallHistory(data[TOOL_HISTORY_STORAGE_KEY]);
 }
 
-function orderToolCallHistory(
-  history: readonly ToolCallHistoryRecord[],
-): ToolCallHistoryRecord[] {
+function orderToolCallHistory(history: readonly ToolCallHistoryRecord[]): ToolCallHistoryRecord[] {
   return [...history].sort((a, b) => b.createdAt - a.createdAt);
 }
 
@@ -86,16 +91,16 @@ function sanitizeCall(call: ToolCall): ToolCall {
   return {
     ...call,
     payload: truncateRecord(redactedPayload, 4_000),
-    raw: redactedRaw.length > 4_000 ? `${redactedRaw.slice(0, 4_000)}\n...[truncated]` : redactedRaw,
+    raw:
+      redactedRaw.length > 4_000 ? `${redactedRaw.slice(0, 4_000)}\n...[truncated]` : redactedRaw,
   };
 }
 
 function sanitizeResult(result: ToolResult): ToolResult {
   const redactedSummary = redactText(result.summary);
   const redactedDetail = result.detail === undefined ? undefined : redactText(result.detail);
-  const redactedOutput = result.output === undefined
-    ? undefined
-    : JSON.stringify(redactValue(result.output));
+  const redactedOutput =
+    result.output === undefined ? undefined : JSON.stringify(redactValue(result.output));
   return {
     ...result,
     summary: redactedSummary,
@@ -103,15 +108,20 @@ function sanitizeResult(result: ToolResult): ToolResult {
     output: truncateString(redactedOutput, 8_000),
     error: result.error
       ? {
-        ...result.error,
-        message: truncateString(redactText(result.error.message), 2_000) ?? '',
-        details: result.error.details ? truncateRecord(redactRecord(result.error.details), 2_000) : undefined,
-      }
+          ...result.error,
+          message: truncateString(redactText(result.error.message), 2_000) ?? '',
+          details: result.error.details
+            ? truncateRecord(redactRecord(result.error.details), 2_000)
+            : undefined,
+        }
       : undefined,
   };
 }
 
-function truncateRecord(value: Record<string, unknown>, maxLength: number): Record<string, unknown> {
+function truncateRecord(
+  value: Record<string, unknown>,
+  maxLength: number,
+): Record<string, unknown> {
   const json = JSON.stringify(value);
   if (json.length <= maxLength) return value;
   return { truncated: true, preview: json.slice(0, maxLength) };

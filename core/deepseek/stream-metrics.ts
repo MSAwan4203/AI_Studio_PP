@@ -85,7 +85,8 @@ export function createResponseTokenSpeedTracker(
     onProgress({
       active,
       estimatedTokens,
-      accumulatedTokens: serverAccumulatedTokens === null ? null : Math.round(serverAccumulatedTokens),
+      accumulatedTokens:
+        serverAccumulatedTokens === null ? null : Math.round(serverAccumulatedTokens),
       // DeepSeek's accumulated usage includes prompt/context tokens. Keep it
       // for total-usage reporting, but never use it as decoded output when
       // calculating generation speed.

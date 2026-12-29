@@ -20,6 +20,4 @@ export {
   isShellMcpServer,
 } from './policy';
 
-export type {
-  ShellMcpPresetOptions,
-} from './policy';
+export type { ShellMcpPresetOptions } from './policy';

@@ -8,9 +8,12 @@ const PRIVATE_KEY_END_MARKER = '-----END ';
 
 const BEARER_TOKEN_RE = /\b(Bearer)[ \t]+(?!\[REDACTED_SECRET\])([A-Za-z0-9._~+/=-]{6,512})/gi;
 const BASIC_AUTH_RE = /\b(Basic)[ \t]+(?!\[REDACTED_SECRET\])([A-Za-z0-9+/=]{6,512})/gi;
-const COOKIE_HEADER_LINE_RE = /^([ \t]*(?:set-)?cookie[ \t]*:[ \t]*)(?!\[REDACTED_SECRET\])([^\r\n]{1,2048})$/gim;
-const COOKIE_JSON_RE = /(["'](?:set-)?cookie["'][ \t]*:[ \t]*")(?!\[REDACTED_SECRET\])([^"\r\n]{1,2048})(")/gi;
-const AUTHORIZATION_TEXT_RE = /(["']?authorization["']?[ \t]*[:=][ \t]*["']?)(?!Bearer[ \t]+\[REDACTED_SECRET\]|Basic[ \t]+\[REDACTED_SECRET\]|\[REDACTED_SECRET\])([^\s\r\n"',;][^\r\n"',;]{5,511})/gi;
+const COOKIE_HEADER_LINE_RE =
+  /^([ \t]*(?:set-)?cookie[ \t]*:[ \t]*)(?!\[REDACTED_SECRET\])([^\r\n]{1,2048})$/gim;
+const COOKIE_JSON_RE =
+  /(["'](?:set-)?cookie["'][ \t]*:[ \t]*")(?!\[REDACTED_SECRET\])([^"\r\n]{1,2048})(")/gi;
+const AUTHORIZATION_TEXT_RE =
+  /(["']?authorization["']?[ \t]*[:=][ \t]*["']?)(?!Bearer[ \t]+\[REDACTED_SECRET\]|Basic[ \t]+\[REDACTED_SECRET\]|\[REDACTED_SECRET\])([^\s\r\n"',;][^\r\n"',;]{5,511})/gi;
 const URL_BASIC_AUTH_RE = /\b(https?:\/\/)([^\s/@:?#]{1,128}:[^\s/@?#]{1,256})@/gi;
 const JWT_RE = /\beyJ[A-Za-z0-9_-]{8,512}\.eyJ[A-Za-z0-9_-]{8,512}\.[A-Za-z0-9_-]{8,512}\b/g;
 
@@ -28,19 +31,19 @@ const API_KEY_PATTERNS: readonly RegExp[] = [
   /\bhf_[A-Za-z0-9]{20,255}\b/g,
 ];
 
-const SENSITIVE_KV_RE = /(["']?)\b(api[_-]?key|apikey|client[_-]?secret|access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|bearer[_-]?token|session[_-]?token|csrf[_-]?token|private[_-]?key|password|passwd|passcode|secret|token)\1([ \t]*[:=][ \t]*)(?:"([^"\r\n]{1,512})"|'([^'\r\n]{1,512})'|([^\s,;'"&)}\]]{1,512}))/gi;
+const SENSITIVE_KV_RE =
+  /(["']?)\b(api[_-]?key|apikey|client[_-]?secret|access[_-]?token|refresh[_-]?token|id[_-]?token|auth[_-]?token|bearer[_-]?token|session[_-]?token|csrf[_-]?token|private[_-]?key|password|passwd|passcode|secret|token)\1([ \t]*[:=][ \t]*)(?:"([^"\r\n]{1,512})"|'([^'\r\n]{1,512})'|([^\s,;'"&)}\]]{1,512}))/gi;
 
 const EMAIL_RE = /\b[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}\b/g;
-const FORMATTED_CREDIT_CARD_RE = /(?<![A-Za-z0-9-])(?:\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}|\d{4}[ -]\d{6}[ -]\d{5})(?![A-Za-z0-9-])/g;
+const FORMATTED_CREDIT_CARD_RE =
+  /(?<![A-Za-z0-9-])(?:\d{4}[ -]\d{4}[ -]\d{4}[ -]\d{4}|\d{4}[ -]\d{6}[ -]\d{5})(?![A-Za-z0-9-])/g;
 const COMPACT_CREDIT_CARD_RE = /(?<![A-Za-z0-9])\d{13,19}(?![A-Za-z0-9])/g;
-const PHONE_US_INTL_RE = /(?<![A-Za-z0-9.])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{3}\)[\s.-]?|\d{3}[\s.-])\d{3}[\s.-]\d{4}(?![A-Za-z0-9.])/g;
-const PHONE_E164_GROUPED_RE = /(?<![A-Za-z0-9.])\+\d{1,3}[\s.-]\d{2,4}[\s.-]\d{3,4}[\s.-]\d{3,4}(?![A-Za-z0-9.])/g;
+const PHONE_US_INTL_RE =
+  /(?<![A-Za-z0-9.])(?:\+\d{1,3}[\s.-]?)?(?:\(\d{3}\)[\s.-]?|\d{3}[\s.-])\d{3}[\s.-]\d{4}(?![A-Za-z0-9.])/g;
+const PHONE_E164_GROUPED_RE =
+  /(?<![A-Za-z0-9.])\+\d{1,3}[\s.-]\d{2,4}[\s.-]\d{3,4}[\s.-]\d{3,4}(?![A-Za-z0-9.])/g;
 
-const ALREADY_REDACTED_VALUES = new Set([
-  REDACTED_SECRET,
-  REDACTED_PII,
-  REDACTED_VALUE,
-]);
+const ALREADY_REDACTED_VALUES = new Set([REDACTED_SECRET, REDACTED_PII, REDACTED_VALUE]);
 
 const UNQUOTED_LITERAL_VALUES = new Set(['null', 'true', 'false', 'undefined']);
 
@@ -201,17 +204,17 @@ function classifyObjectKey(key: string): 'secret' | 'pii' | null {
   if (EXACT_PII_KEY_NAMES.has(normalized)) return 'pii';
 
   if (
-    normalized.endsWith('_password')
-    || normalized.endsWith('_passwd')
-    || normalized.endsWith('_passcode')
-    || normalized.endsWith('_secret')
-    || normalized.endsWith('_api_key')
-    || normalized.endsWith('_apikey')
-    || normalized.endsWith('_private_key')
-    || normalized.endsWith('_token')
-    || normalized.endsWith('_cookie')
-    || normalized.endsWith('_credential')
-    || normalized.endsWith('_credentials')
+    normalized.endsWith('_password') ||
+    normalized.endsWith('_passwd') ||
+    normalized.endsWith('_passcode') ||
+    normalized.endsWith('_secret') ||
+    normalized.endsWith('_api_key') ||
+    normalized.endsWith('_apikey') ||
+    normalized.endsWith('_private_key') ||
+    normalized.endsWith('_token') ||
+    normalized.endsWith('_cookie') ||
+    normalized.endsWith('_credential') ||
+    normalized.endsWith('_credentials')
   ) {
     return 'secret';
   }
@@ -288,10 +291,23 @@ export function redactText(input: string): string {
 
   text = text.replace(BEARER_TOKEN_RE, (_match, scheme: string) => `${scheme} ${REDACTED_SECRET}`);
   text = text.replace(BASIC_AUTH_RE, (_match, scheme: string) => `${scheme} ${REDACTED_SECRET}`);
-  text = text.replace(COOKIE_HEADER_LINE_RE, (_match, prefix: string) => `${prefix}${REDACTED_SECRET}`);
-  text = text.replace(COOKIE_JSON_RE, (_match, prefix: string, _val: string, suffix: string) => `${prefix}${REDACTED_SECRET}${suffix}`);
-  text = text.replace(AUTHORIZATION_TEXT_RE, (_match, prefix: string) => `${prefix}${REDACTED_SECRET}`);
-  text = text.replace(URL_BASIC_AUTH_RE, (_match, scheme: string) => `${scheme}${REDACTED_SECRET}@`);
+  text = text.replace(
+    COOKIE_HEADER_LINE_RE,
+    (_match, prefix: string) => `${prefix}${REDACTED_SECRET}`,
+  );
+  text = text.replace(
+    COOKIE_JSON_RE,
+    (_match, prefix: string, _val: string, suffix: string) =>
+      `${prefix}${REDACTED_SECRET}${suffix}`,
+  );
+  text = text.replace(
+    AUTHORIZATION_TEXT_RE,
+    (_match, prefix: string) => `${prefix}${REDACTED_SECRET}`,
+  );
+  text = text.replace(
+    URL_BASIC_AUTH_RE,
+    (_match, scheme: string) => `${scheme}${REDACTED_SECRET}@`,
+  );
   text = text.replace(JWT_RE, REDACTED_SECRET);
 
   for (const pattern of API_KEY_PATTERNS) {
@@ -402,8 +418,8 @@ export function redactUrl(rawUrl: string): string {
   const keys = [...parsed.searchParams.keys()];
   for (const key of keys) {
     const normalized = normalizeKey(key);
-    const isSensitiveKey = SENSITIVE_QUERY_PARAM_KEYS.has(normalized)
-      || classifyObjectKey(key) === 'secret';
+    const isSensitiveKey =
+      SENSITIVE_QUERY_PARAM_KEYS.has(normalized) || classifyObjectKey(key) === 'secret';
     const values = parsed.searchParams.getAll(key);
     if (isSensitiveKey) {
       parsed.searchParams.delete(key);

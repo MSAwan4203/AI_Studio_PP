@@ -26,7 +26,8 @@ describe('shared secret and PII redactor', () => {
   });
 
   it('redacts API keys, JWTs, Basic auth URLs, cookies, and private key blocks', () => {
-    const jwt = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFsaWNlIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
+    const jwt =
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFsaWNlIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c';
     const pem = [
       '-----BEGIN RSA PRIVATE KEY-----',
       'MIIEowIBAAKCAQEAnFakePrivateKeyMaterialLine1',
@@ -62,7 +63,8 @@ describe('shared secret and PII redactor', () => {
   });
 
   it('redacts sensitive key-value pairs in plain text and JSON strings', () => {
-    const input = 'password=my-secret-pass apiKey="my-api-key-val" {"token": "tok_998877", "secret": "s3cr3t"}';
+    const input =
+      'password=my-secret-pass apiKey="my-api-key-val" {"token": "tok_998877", "secret": "s3cr3t"}';
     const redacted = redactText(input);
 
     expect(redacted).not.toContain('my-secret-pass');
@@ -139,7 +141,9 @@ describe('shared secret and PII redactor', () => {
   });
 
   it('redacts URLs and CLI args while preserving non-secret parameters and flags', () => {
-    const redactedUrl = redactUrl('https://user:pass123@api.example.com/mcp?api_key=secret123&mode=readonly&token=tok999');
+    const redactedUrl = redactUrl(
+      'https://user:pass123@api.example.com/mcp?api_key=secret123&mode=readonly&token=tok999',
+    );
     const parsed = new URL(redactedUrl);
     expect(parsed.username).toBe('');
     expect(parsed.password).toBe('');

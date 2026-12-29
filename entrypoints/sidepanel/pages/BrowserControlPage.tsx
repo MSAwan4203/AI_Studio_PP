@@ -26,26 +26,29 @@ import { sidepanelRuntimeClient } from '../runtime-client';
 
 type BusyState = 'idle' | 'loading' | 'saving' | 'targeting' | 'detaching';
 
-const BROWSER_CONTROL_UPDATE_EVENTS = ['BROWSER_CONTROL_UPDATED', 'TOOL_DESCRIPTORS_UPDATED'] as const;
+const BROWSER_CONTROL_UPDATE_EVENTS = [
+  'BROWSER_CONTROL_UPDATED',
+  'TOOL_DESCRIPTORS_UPDATED',
+] as const;
 
 export default function BrowserControlPage() {
   const { t } = useI18n();
-  const [settings, setSettings] = useState<BrowserControlSettings>(DEFAULT_BROWSER_CONTROL_SETTINGS);
+  const [settings, setSettings] = useState<BrowserControlSettings>(
+    DEFAULT_BROWSER_CONTROL_SETTINGS,
+  );
   const [state, setState] = useState<BrowserControlState | null>(null);
   const [busy, setBusy] = useState<BusyState>('loading');
   const banner = useBanner();
   const loadFence = useRef(createRequestGenerationFence());
 
-  const targets = useMemo(
-    () => state?.targets ?? [],
-    [state?.targets],
-  );
+  const targets = useMemo(() => state?.targets ?? [], [state?.targets]);
+  const loadRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => {
-    void load();
+    void loadRef.current();
 
     const handler = (message: unknown) => {
-      if (isSidepanelRuntimeEvent(message, BROWSER_CONTROL_UPDATE_EVENTS)) void load();
+      if (isSidepanelRuntimeEvent(message, BROWSER_CONTROL_UPDATE_EVENTS)) void loadRef.current();
     };
     chrome.runtime.onMessage.addListener(handler);
     return () => {
@@ -56,16 +59,22 @@ export default function BrowserControlPage() {
 
   const load = async () => {
     const generation = loadFence.current.begin();
-    setBusy((current) => current === 'idle' ? 'loading' : current);
+    setBusy((current) => (current === 'idle' ? 'loading' : current));
     try {
       const [nextSettings, nextState] = await Promise.all([
         sidepanelRuntimeClient.request(
           { type: 'GET_BROWSER_CONTROL_SETTINGS' },
-          { decode: (value) => decodeBrowserControlSettings(value, 'GET_BROWSER_CONTROL_SETTINGS response') },
+          {
+            decode: (value) =>
+              decodeBrowserControlSettings(value, 'GET_BROWSER_CONTROL_SETTINGS response'),
+          },
         ),
         sidepanelRuntimeClient.request(
           { type: 'GET_BROWSER_CONTROL_STATE' },
-          { decode: (value) => decodeBrowserControlState(value, 'GET_BROWSER_CONTROL_STATE response') },
+          {
+            decode: (value) =>
+              decodeBrowserControlState(value, 'GET_BROWSER_CONTROL_STATE response'),
+          },
         ),
       ]);
       if (!loadFence.current.isCurrent(generation)) return;
@@ -79,6 +88,7 @@ export default function BrowserControlPage() {
       if (loadFence.current.isCurrent(generation)) setBusy('idle');
     }
   };
+  loadRef.current = load;
 
   const savePatch = async (patch: Partial<BrowserControlSettings>) => {
     setBusy('saving');
@@ -86,7 +96,10 @@ export default function BrowserControlPage() {
     try {
       const next = await sidepanelRuntimeClient.request(
         { type: 'SAVE_BROWSER_CONTROL_SETTINGS', payload: patch },
-        { decode: (value) => decodeBrowserControlSettings(value, 'SAVE_BROWSER_CONTROL_SETTINGS response') },
+        {
+          decode: (value) =>
+            decodeBrowserControlSettings(value, 'SAVE_BROWSER_CONTROL_SETTINGS response'),
+        },
       );
       setSettings(next);
       await load();
@@ -103,12 +116,18 @@ export default function BrowserControlPage() {
     try {
       const next = await sidepanelRuntimeClient.request(
         { type: 'SET_BROWSER_CONTROL_ENABLED', payload: { enabled } },
-        { decode: (value) => decodeBrowserControlSettings(value, 'SET_BROWSER_CONTROL_ENABLED response') },
+        {
+          decode: (value) =>
+            decodeBrowserControlSettings(value, 'SET_BROWSER_CONTROL_ENABLED response'),
+        },
       );
       setSettings(next);
-      banner.show('success', enabled
-        ? t('sidepanel.browserControlPage.messages.enabled')
-        : t('sidepanel.browserControlPage.messages.disabled'));
+      banner.show(
+        'success',
+        enabled
+          ? t('sidepanel.browserControlPage.messages.enabled')
+          : t('sidepanel.browserControlPage.messages.disabled'),
+      );
       await load();
     } catch (error) {
       banner.show('error', error instanceof Error ? error.message : String(error));
@@ -140,7 +159,10 @@ export default function BrowserControlPage() {
           },
         },
       );
-      banner.show('success', t('sidepanel.browserControlPage.messages.targetSelected', { id: target.id }));
+      banner.show(
+        'success',
+        t('sidepanel.browserControlPage.messages.targetSelected', { id: target.id }),
+      );
       await load();
     } catch (error) {
       banner.show('error', error instanceof Error ? error.message : String(error));
@@ -176,18 +198,29 @@ export default function BrowserControlPage() {
       <div className="ds-surface-panel rounded-xl p-4 space-y-3">
         <ToggleRow
           title={t('sidepanel.browserControlPage.enableTitle')}
-          description={supported
-            ? t('sidepanel.browserControlPage.enableDescription')
-            : t('sidepanel.browserControlPage.unsupported')}
+          description={
+            supported
+              ? t('sidepanel.browserControlPage.enableDescription')
+              : t('sidepanel.browserControlPage.unsupported')
+          }
           enabled={settings.enabled && supported}
           disabled={!supported || busy !== 'idle'}
           onToggle={(next) => setEnabled(next)}
         />
 
         <div className="grid grid-cols-3 gap-2">
-          <Meta label={t('sidepanel.browserControlPage.status.enabled')} value={settings.enabled ? t('common.enabled') : t('common.disabled')} />
-          <Meta label={t('sidepanel.browserControlPage.status.attached')} value={state?.attached ? t('common.enabled') : t('common.disabled')} />
-          <Meta label={t('sidepanel.browserControlPage.status.target')} value={activeTarget ? String(activeTarget.id) : t('common.none')} />
+          <Meta
+            label={t('sidepanel.browserControlPage.status.enabled')}
+            value={settings.enabled ? t('common.enabled') : t('common.disabled')}
+          />
+          <Meta
+            label={t('sidepanel.browserControlPage.status.attached')}
+            value={state?.attached ? t('common.enabled') : t('common.disabled')}
+          />
+          <Meta
+            label={t('sidepanel.browserControlPage.status.target')}
+            value={activeTarget ? String(activeTarget.id) : t('common.none')}
+          />
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -205,7 +238,9 @@ export default function BrowserControlPage() {
             disabled={busy !== 'idle' || !state?.attached}
             className="ds-btn-secondary px-3 py-1.5 text-[11px] rounded-lg disabled:opacity-50"
           >
-            {busy === 'detaching' ? t('sidepanel.browserControlPage.detaching') : t('sidepanel.browserControlPage.detach')}
+            {busy === 'detaching'
+              ? t('sidepanel.browserControlPage.detaching')
+              : t('sidepanel.browserControlPage.detach')}
           </button>
         </div>
 
@@ -301,10 +336,13 @@ function TargetRow({
             </div>
           )}
         </div>
-        <span className="text-[10px] shrink-0 px-2 py-1 rounded-md" style={{
-          color: selected ? 'var(--ds-blue)' : 'var(--ds-text-tertiary)',
-          background: selected ? 'var(--ds-blue-soft)' : 'var(--ds-surface)',
-        }}>
+        <span
+          className="text-[10px] shrink-0 px-2 py-1 rounded-md"
+          style={{
+            color: selected ? 'var(--ds-blue)' : 'var(--ds-text-tertiary)',
+            background: selected ? 'var(--ds-blue-soft)' : 'var(--ds-surface)',
+          }}
+        >
           {selected ? t('sidepanel.browserControlPage.selected') : `#${target.id}`}
         </span>
       </div>

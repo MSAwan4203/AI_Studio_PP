@@ -1,21 +1,15 @@
 #!/usr/bin/env node
 import { gzipSync } from 'node:zlib';
-import {
-  existsSync,
-  readFileSync,
-  readdirSync,
-} from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const rootDir = resolve(import.meta.dirname, '..');
-const packagePolicy = JSON.parse(readFileSync(
-  resolve(rootDir, 'scripts/bundled-skill-package-policy.json'),
-  'utf8',
-));
+const packagePolicy = JSON.parse(
+  readFileSync(resolve(rootDir, 'scripts/bundled-skill-package-policy.json'), 'utf8'),
+);
 const requestedTargets = process.argv.slice(2);
-const targets = requestedTargets.length > 0
-  ? requestedTargets
-  : ['chrome-mv3', 'edge-mv3', 'firefox-mv3'];
+const targets =
+  requestedTargets.length > 0 ? requestedTargets : ['chrome-mv3', 'edge-mv3', 'firefox-mv3'];
 const expectedGroups = {
   officecli: collectAssetPaths(
     resolve(rootDir, 'core/skill/officecli-official'),
@@ -85,32 +79,42 @@ for (const target of targets) {
   }
 
   if (assetCount !== packagePolicy.budget.assetCount) {
-    failures.push(`${target}: asset count ${assetCount} exceeds exact budget ${packagePolicy.budget.assetCount}`);
+    failures.push(
+      `${target}: asset count ${assetCount} exceeds exact budget ${packagePolicy.budget.assetCount}`,
+    );
   }
   if (assetRawBytes !== packagePolicy.budget.assetRawBytes) {
-    failures.push(`${target}: asset bytes ${assetRawBytes} differ from exact budget ${packagePolicy.budget.assetRawBytes}`);
+    failures.push(
+      `${target}: asset bytes ${assetRawBytes} differ from exact budget ${packagePolicy.budget.assetRawBytes}`,
+    );
   }
 
   const background = readFileSync(backgroundPath);
   const backgroundText = background.toString('utf8');
   const backgroundGzipBytes = gzipSync(background).length;
   if (background.length > packagePolicy.budget.backgroundRawBytesMax) {
-    failures.push(`${target}: background raw bytes ${background.length} exceed ${packagePolicy.budget.backgroundRawBytesMax}`);
+    failures.push(
+      `${target}: background raw bytes ${background.length} exceed ${packagePolicy.budget.backgroundRawBytesMax}`,
+    );
   }
   if (backgroundGzipBytes > packagePolicy.budget.backgroundGzipBytesMax) {
-    failures.push(`${target}: background gzip bytes ${backgroundGzipBytes} exceed ${packagePolicy.budget.backgroundGzipBytesMax}`);
+    failures.push(
+      `${target}: background gzip bytes ${backgroundGzipBytes} exceed ${packagePolicy.budget.backgroundGzipBytesMax}`,
+    );
   }
   for (const marker of leakedResourceMarkers) {
     if (backgroundText.includes(marker)) {
-      failures.push(`${target}: background still embeds bundled Skill resource marker ${JSON.stringify(marker)}`);
+      failures.push(
+        `${target}: background still embeds bundled Skill resource marker ${JSON.stringify(marker)}`,
+      );
     }
   }
 
   const rawReduction = packagePolicy.baseline.backgroundRawBytes - background.length;
   const gzipReduction = packagePolicy.baseline.backgroundGzipBytes - backgroundGzipBytes;
   console.log(
-    `${target}: ${assetCount} assets / ${assetRawBytes} B; background ${background.length} B raw, `
-    + `${backgroundGzipBytes} B gzip; reductions ${rawReduction} B raw / ${gzipReduction} B gzip`,
+    `${target}: ${assetCount} assets / ${assetRawBytes} B; background ${background.length} B raw, ` +
+      `${backgroundGzipBytes} B gzip; reductions ${rawReduction} B raw / ${gzipReduction} B gzip`,
   );
 }
 

@@ -26,29 +26,35 @@ describe('Usage whole-key mutation authority', () => {
     vi.stubGlobal('chrome', chromeStub);
     const now = Date.now();
 
-    await Promise.all(Array.from({ length: 12 }, (_, index) => recordUsageTurn(
-      makeUsageInput(`request-${index}`, { recordedAt: now + index }),
-    )));
-    await recordUsageTurn(makeUsageInput('shared', {
-      recordedAt: now + 100,
-      source: 'sidepanel-api',
-      chatSessionId: 'new-chat',
-      modelType: 'vision',
-      totalTokens: 900,
-      tokenSource: 'server',
-      tps: 90,
-      speedSource: 'server',
-    }));
-    await recordUsageTurn(makeUsageInput('shared', {
-      recordedAt: now - 100,
-      source: 'deepseek-web',
-      chatSessionId: 'stale-chat',
-      modelType: 'stale-model',
-      totalTokens: 10,
-      tokenSource: 'estimated',
-      tps: 1,
-      speedSource: 'estimated',
-    }));
+    await Promise.all(
+      Array.from({ length: 12 }, (_, index) =>
+        recordUsageTurn(makeUsageInput(`request-${index}`, { recordedAt: now + index })),
+      ),
+    );
+    await recordUsageTurn(
+      makeUsageInput('shared', {
+        recordedAt: now + 100,
+        source: 'sidepanel-api',
+        chatSessionId: 'new-chat',
+        modelType: 'vision',
+        totalTokens: 900,
+        tokenSource: 'server',
+        tps: 90,
+        speedSource: 'server',
+      }),
+    );
+    await recordUsageTurn(
+      makeUsageInput('shared', {
+        recordedAt: now - 100,
+        source: 'deepseek-web',
+        chatSessionId: 'stale-chat',
+        modelType: 'stale-model',
+        totalTokens: 10,
+        tokenSource: 'estimated',
+        tps: 1,
+        speedSource: 'estimated',
+      }),
+    );
 
     const records = await getUsageRecords();
     expect(records).toHaveLength(13);
@@ -78,27 +84,32 @@ describe('Usage whole-key mutation authority', () => {
 
     await recordUsageTurn(makeUsageInput('new-record', { recordedAt: recordedAt + 1 }));
 
-    expect(storage.get(USAGE_STORAGE_KEY)).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        id: 'legacy',
-        source: 'deepseek-web',
-        chatSessionId: null,
-        assistantMessageId: null,
-        modelType: null,
-        tokenSource: 'estimated',
-        tps: 0,
-        speedSource: 'estimated',
-        elapsedMs: 0,
-        messageCount: 2,
-        additiveRecordField: { retained: true },
-      }),
-    ]));
+    expect(storage.get(USAGE_STORAGE_KEY)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'legacy',
+          source: 'deepseek-web',
+          chatSessionId: null,
+          assistantMessageId: null,
+          modelType: null,
+          tokenSource: 'estimated',
+          tps: 0,
+          speedSource: 'estimated',
+          elapsedMs: 0,
+          messageCount: 2,
+          additiveRecordField: { retained: true },
+        }),
+      ]),
+    );
   });
 
   it.each([
     ['future envelope', { version: 2, records: [] }],
     ['corrupt row', [{ id: 'broken' }]],
-    ['invalid day format', [makeUsageRecord('bad-day'), { ...makeUsageRecord('bad-day-2'), day: 'bogus' }]],
+    [
+      'invalid day format',
+      [makeUsageRecord('bad-day'), { ...makeUsageRecord('bad-day-2'), day: 'bogus' }],
+    ],
     ['invalid calendar day', [{ ...makeUsageRecord('bad-calendar-day'), day: '2026-99-99' }]],
     ['duplicate ids', [makeUsageRecord('duplicate'), makeUsageRecord('duplicate')]],
   ])('rejects %s on read, write, and clear without replacing it', async (_label, original) => {
@@ -106,7 +117,9 @@ describe('Usage whole-key mutation authority', () => {
     vi.stubGlobal('chrome', chromeStub);
 
     await expect(getUsageRecords()).rejects.toBeInstanceOf(UsageStorageContractError);
-    await expect(recordUsageTurn(makeUsageInput('new'))).rejects.toBeInstanceOf(UsageStorageContractError);
+    await expect(recordUsageTurn(makeUsageInput('new'))).rejects.toBeInstanceOf(
+      UsageStorageContractError,
+    );
     await expect(clearUsageRecords()).rejects.toBeInstanceOf(UsageStorageContractError);
     expect(chromeStub.storage.local.set).not.toHaveBeenCalled();
     expect(chromeStub.storage.local.remove).not.toHaveBeenCalled();
@@ -117,10 +130,7 @@ describe('Usage whole-key mutation authority', () => {
     const { storage, chromeStub } = createChromeStub();
     vi.stubGlobal('chrome', chromeStub);
 
-    await Promise.all([
-      recordUsageTurn(makeUsageInput('before-clear')),
-      clearUsageRecords(),
-    ]);
+    await Promise.all([recordUsageTurn(makeUsageInput('before-clear')), clearUsageRecords()]);
     expect(storage.has(USAGE_STORAGE_KEY)).toBe(false);
 
     storage.set(USAGE_STORAGE_KEY, { version: 99 });
@@ -143,9 +153,11 @@ describe('Tool History whole-key mutation authority', () => {
     });
     vi.stubGlobal('chrome', chromeStub);
 
-    await Promise.all(Array.from({ length: 12 }, (_, index) => (
-      appendToolCallHistory(makeToolCall(index), makeToolResult(index), 'manual_chat')
-    )));
+    await Promise.all(
+      Array.from({ length: 12 }, (_, index) =>
+        appendToolCallHistory(makeToolCall(index), makeToolResult(index), 'manual_chat'),
+      ),
+    );
 
     const history = await getToolCallHistory();
     expect(history).toHaveLength(13);
@@ -157,9 +169,9 @@ describe('Tool History whole-key mutation authority', () => {
   });
 
   it('keeps the newest released rows when legacy history is not pre-sorted', async () => {
-    const legacy = Array.from({ length: 200 }, (_, index) => (
-      makeToolHistoryRecord(`legacy-${index}`, index + 1)
-    ));
+    const legacy = Array.from({ length: 200 }, (_, index) =>
+      makeToolHistoryRecord(`legacy-${index}`, index + 1),
+    );
     const { storage, chromeStub } = createChromeStub({
       [TOOL_HISTORY_STORAGE_KEY]: legacy,
     });
@@ -182,14 +194,18 @@ describe('Tool History whole-key mutation authority', () => {
   it.each([
     ['future envelope', { version: 2, records: [] }],
     ['corrupt row', [{ id: 'broken' }]],
-    ['duplicate ids', [makeToolHistoryRecord('duplicate', 1), makeToolHistoryRecord('duplicate', 2)]],
+    [
+      'duplicate ids',
+      [makeToolHistoryRecord('duplicate', 1), makeToolHistoryRecord('duplicate', 2)],
+    ],
   ])('rejects %s on read, append, and clear without replacing it', async (_label, original) => {
     const { storage, chromeStub } = createChromeStub({ [TOOL_HISTORY_STORAGE_KEY]: original });
     vi.stubGlobal('chrome', chromeStub);
 
     await expect(getToolCallHistory()).rejects.toBeInstanceOf(ToolHistoryStorageContractError);
-    await expect(appendToolCallHistory(makeToolCall(1), makeToolResult(1), 'manual_chat'))
-      .rejects.toBeInstanceOf(ToolHistoryStorageContractError);
+    await expect(
+      appendToolCallHistory(makeToolCall(1), makeToolResult(1), 'manual_chat'),
+    ).rejects.toBeInstanceOf(ToolHistoryStorageContractError);
     await expect(clearToolCallHistory()).rejects.toBeInstanceOf(ToolHistoryStorageContractError);
     expect(chromeStub.storage.local.set).not.toHaveBeenCalled();
     expect(chromeStub.storage.local.remove).not.toHaveBeenCalled();
@@ -209,8 +225,9 @@ describe('Tool History whole-key mutation authority', () => {
     storage.set(TOOL_HISTORY_STORAGE_KEY, { version: 99 });
     await expect(getToolCallHistory()).rejects.toBeInstanceOf(ToolHistoryStorageContractError);
     storage.delete(TOOL_HISTORY_STORAGE_KEY);
-    await expect(appendToolCallHistory(makeToolCall(2), makeToolResult(2), 'manual_chat'))
-      .resolves.toMatchObject({ source: 'manual_chat' });
+    await expect(
+      appendToolCallHistory(makeToolCall(2), makeToolResult(2), 'manual_chat'),
+    ).resolves.toMatchObject({ source: 'manual_chat' });
   });
 });
 
@@ -236,8 +253,9 @@ describe('whole-key authority isolation and restart', () => {
 
     const blockedUsage = recordUsageTurn(makeUsageInput('blocked'));
     await usageRead;
-    await expect(appendToolCallHistory(makeToolCall(1), makeToolResult(1), 'manual_chat'))
-      .resolves.toMatchObject({ source: 'manual_chat' });
+    await expect(
+      appendToolCallHistory(makeToolCall(1), makeToolResult(1), 'manual_chat'),
+    ).resolves.toMatchObject({ source: 'manual_chat' });
     expect(storage.get(TOOL_HISTORY_STORAGE_KEY)).toHaveLength(1);
 
     releaseUsage();
@@ -259,8 +277,12 @@ describe('whole-key authority isolation and restart', () => {
     const restartedUsage = await import('../core/usage/store');
     const restartedHistory = await import('../core/tool/history');
 
-    await expect(restartedUsage.getUsageRecords()).resolves.toMatchObject([{ id: 'restart-usage' }]);
-    await expect(restartedHistory.getToolCallHistory()).resolves.toMatchObject([{ id: toolRecord.id }]);
+    await expect(restartedUsage.getUsageRecords()).resolves.toMatchObject([
+      { id: 'restart-usage' },
+    ]);
+    await expect(restartedHistory.getToolCallHistory()).resolves.toMatchObject([
+      { id: toolRecord.id },
+    ]);
     expect(chromeStub.storage.local.set).toHaveBeenCalledTimes(writesBeforeRestart);
     expect(storage.get(USAGE_STORAGE_KEY)).toHaveLength(1);
     expect(storage.get(TOOL_HISTORY_STORAGE_KEY)).toHaveLength(1);
