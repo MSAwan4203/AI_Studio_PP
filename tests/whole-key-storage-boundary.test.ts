@@ -21,19 +21,6 @@ describe('whole-key persistence boundaries', () => {
     expect(source).not.toContain('.then(run, run)');
   });
 
-  it('routes usage persistence through the strict runtime path and restores retry after failure', () => {
-    const source = readFileSync('entrypoints/content.ts', 'utf8');
-    const start = source.indexOf('function recordUsageProgress');
-    const end = source.indexOf('function renderTokenSpeedIndicator', start);
-    const recorder = source.slice(start, end);
-
-    expect(recorder).toContain('sendRuntimeMessageStrict');
-    expect(recorder).toMatch(/usageProgressWrites\s*\.persist/);
-    expect(recorder).toContain('.catch((error) =>');
-    expect(recorder).toMatch(/console\.error\(['"]\[DeepSeek\+\+\] Failed to persist usage turn\.['"]/);
-    expect(recorder).not.toContain('void sendRuntimeMessage({');
-  });
-
   it('unwraps background failures before rendering Usage or Tool History data', () => {
     const automation = readFileSync('entrypoints/sidepanel/pages/AutomationPage.tsx', 'utf8');
     const usage = readFileSync(

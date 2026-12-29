@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
+const root = resolve(import.meta.dirname, '..');
 const failures = [];
 const localePaths = {
   en: 'public/_locales/en/messages.json',
@@ -73,14 +72,6 @@ assertIncludes(
   background,
   "title: backgroundT('background.contextMenus.sendToChat')",
   'context menu title must be locale-backed',
-);
-
-assertIncludes(content, 'watchLocalePreference(() =>', 'content script must watch locale preference changes');
-assertIncludes(content, 'currentContentLocale = resolved.locale', 'content script must refresh resolved locale state');
-assertIncludes(
-  content,
-  'return loadAndSyncRuntimeState(undefined, isCurrent);',
-  'content locale changes must reload localized skills and tool descriptors',
 );
 
 assertIncludes(

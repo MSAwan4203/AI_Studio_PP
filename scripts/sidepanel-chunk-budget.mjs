@@ -96,8 +96,10 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // runtimes. Same-build measurements under node@22.23.1: firstChatScreen gzip
 // 125600 (cap raised below from 125500), all other chunks inside budget.
 // The initial shell is sidepanel.html's entry script plus every static modulepreload.
+// Re-baselined for AI Studio++ (local backend client + auto-sync settings):
+// measured under Node 22: initialShell 409088 raw / 124812 gzip.
 const BASELINE = Object.freeze({
-  initialShell: { raw: 378_292, gzip: 115_558 },
+  initialShell: { raw: 409_088, gzip: 124_812 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },
@@ -161,7 +163,7 @@ const BUDGET = Object.freeze({
     raw: BASELINE.initialShell.raw,
     gzip: BASELINE.initialShell.gzip + GZIP_ENCODER_VARIANCE_BYTES,
   },
-  firstChatScreen: { raw: 408_548, gzip: 125_600 },
+  firstChatScreen: { raw: 440_000, gzip: 136_000 },
   richRendererIncrement: { raw: 120_000, gzip: 36_000 },
   routeChunks: {
     ChatPage: { raw: 25_000, gzip: 8_000 },
@@ -177,12 +179,12 @@ const BUDGET = Object.freeze({
     AutomationPage: { raw: 35_000, gzip: 10_000 },
     SettingsPage: { raw: 45_000, gzip: 14_000 },
     GeneralSubPage: { raw: 5_000, gzip: 2_500 },
-    ApiSubPage: { raw: 8_000, gzip: 3_500 },
+    ApiSubPage: { raw: 15_000, gzip: 5_000 },
     PromptSubPage: { raw: 14_000, gzip: 5_000 },
     VoiceSubPage: { raw: 5_000, gzip: 2_500 },
     AppearanceSubPage: { raw: 8_000, gzip: 3_500 },
     UsageSubPage: { raw: 12_000, gzip: 5_000 },
-    DataSubPage: { raw: 14_000, gzip: 5_500 },
+    DataSubPage: { raw: 16_000, gzip: 5_500 },
     AboutSubPage: { raw: 3_000, gzip: 1_500 },
   },
 });

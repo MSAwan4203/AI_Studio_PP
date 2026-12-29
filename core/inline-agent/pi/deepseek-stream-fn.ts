@@ -37,7 +37,7 @@ import {
   submitPromptStreaming,
   type ModelTurn,
   type SubmitPromptInput,
-} from '../../deepseek/adapter';
+} from '../../deepseek/active-client';
 import { extractToolCalls } from '../../interceptor/tool-parser';
 import {
   createInlineStreamingToolCallParser as createStreamingToolCallParser,
