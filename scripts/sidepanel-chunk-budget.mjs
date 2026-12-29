@@ -98,8 +98,11 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // The initial shell is sidepanel.html's entry script plus every static modulepreload.
 // Re-baselined for AI Studio++ (local backend client + auto-sync settings):
 // measured under Node 22: initialShell 409088 raw / 124812 gzip.
+// Refreshed after PR #9 (07847cc, shared codec-primitives.ts refactor):
+// rolldown's shared-module wrapper added +44 raw / +10 gzip to initialShell
+// across chrome/edge/firefox (409132 raw / 124822 gzip under Node 22).
 const BASELINE = Object.freeze({
-  initialShell: { raw: 409_088, gzip: 124_812 },
+  initialShell: { raw: 409_132, gzip: 124_822 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },
