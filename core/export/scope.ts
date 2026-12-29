@@ -28,14 +28,19 @@ export function applyConversationExportContentScope(
     sessions.flatMap((session) => session.messages.map((message) => message.id)),
   );
   const retainedAttachmentIds = new Set(
-    sessions.flatMap((session) => session.messages.flatMap((message) =>
-      message.attachmentRefs.map((attachment) => attachment.id))),
+    sessions.flatMap((session) =>
+      session.messages.flatMap((message) =>
+        message.attachmentRefs.map((attachment) => attachment.id),
+      ),
+    ),
   );
   const attachments = exportData.attachments
     .filter((attachment) => retainedAttachmentIds.has(attachment.id))
     .map((attachment) => ({
       ...attachment,
-      sourceMessageIds: attachment.sourceMessageIds.filter((messageId) => retainedMessageIds.has(messageId)),
+      sourceMessageIds: attachment.sourceMessageIds.filter((messageId) =>
+        retainedMessageIds.has(messageId),
+      ),
     }));
 
   return {
@@ -63,12 +68,17 @@ function projectInputOutputMessages(messages: readonly ExportedMessage[]): Expor
     .filter((message): message is ExportedMessage => message !== null);
 
   const finalOutput = assistantMessages[assistantMessages.length - 1];
-  return [initialInput, finalOutput].filter((message): message is ExportedMessage => message !== undefined);
+  return [initialInput, finalOutput].filter(
+    (message): message is ExportedMessage => message !== undefined,
+  );
 }
 
 function projectTextFragments(message: ExportedMessage): ExportedMessage | null {
   const fragments = message.contentFragments.filter((fragment) => fragment.kind === 'text');
-  const content = fragments.map((fragment) => fragment.text).join('\n\n').trim();
+  const content = fragments
+    .map((fragment) => fragment.text)
+    .join('\n\n')
+    .trim();
   if (!content.trim()) return null;
   return { ...message, content, contentFragments: fragments };
 }

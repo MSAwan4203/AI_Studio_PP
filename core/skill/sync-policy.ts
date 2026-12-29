@@ -9,9 +9,7 @@ export function isLocalOnlySkill(skill: Skill): skill is LocalOnlySkill {
   return skill.source === 'remote' && skill.remote?.provider === 'local';
 }
 
-export function isLocalOnlySkillSource(
-  source: SkillImportSource,
-): source is LocalSkillSource {
+export function isLocalOnlySkillSource(source: SkillImportSource): source is LocalSkillSource {
   return source.provider === 'local';
 }
 

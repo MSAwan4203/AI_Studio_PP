@@ -8,9 +8,7 @@ export {
   MCP_NATIVE_ENVELOPE_VERSION,
 } from './native-contract';
 
-export type {
-  McpNativeEnvelope,
-} from './native-contract';
+export type { McpNativeEnvelope } from './native-contract';
 
 export {
   McpProtocolError,
@@ -104,6 +102,7 @@ export {
 
 export {
   McpTransportError,
+  computeRetryDelayMs,
   createMcpBridgeTransport,
   createMcpHttpTransport,
   createMcpNativeMessagingTransport,
@@ -116,9 +115,13 @@ export {
   getMcpEndpointUrl,
   getMcpOriginPattern,
   hasMcpServerOriginPermission,
+  isRetryableHttpStatus,
   normalizeJsonRpcResponse,
+  parseRetryAfterMs,
+  parseSseEvent,
   readJsonRpcResponse,
   readSseJsonRpcResponse,
+  sleepWithAbort,
 } from './transports';
 
 export type {
@@ -131,9 +134,7 @@ export type {
 
 export type { McpCapabilitySettingsErrorCode } from './capability-settings';
 
-export type {
-  SseEvent,
-} from './transports';
+export type { SseEvent } from './transports';
 
 export type {
   McpCallToolOptions,

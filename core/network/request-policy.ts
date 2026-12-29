@@ -169,7 +169,8 @@ function wrapResponseBody(
     if (settled) return Promise.resolve();
     settled = true;
     cleanup();
-    terminalPromise = reader.cancel(error)
+    terminalPromise = reader
+      .cancel(error)
       .catch(() => undefined)
       .then(() => {
         controllerRef?.error(error);
@@ -204,12 +205,14 @@ function wrapResponseBody(
 
         totalBytes += chunk.value.byteLength;
         if (totalBytes > policy.maxResponseBytes) {
-          await fail(new NetworkPolicyError(
-            'network_response_too_large',
-            policy.operation,
-            `${policy.operation} response exceeded ${policy.maxResponseBytes} bytes.`,
-            { retryable: false, phase: policy.phase },
-          ));
+          await fail(
+            new NetworkPolicyError(
+              'network_response_too_large',
+              policy.operation,
+              `${policy.operation} response exceeded ${policy.maxResponseBytes} bytes.`,
+              { retryable: false, phase: policy.phase },
+            ),
+          );
           return;
         }
         controller.enqueue(chunk.value);

@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  filterRetiredModelFacingTools,
-  isRetiredModelFacingTool,
-} from '../core/tool/model-facing';
+import { filterRetiredModelFacingTools, isRetiredModelFacingTool } from '../core/tool/model-facing';
 import { createArtifactToolDescriptors } from '../core/artifact';
 import { createMemoryToolDescriptors } from '../core/tool/memory';
 import { createWebSearchToolDescriptors } from '../core/tool/web-search';

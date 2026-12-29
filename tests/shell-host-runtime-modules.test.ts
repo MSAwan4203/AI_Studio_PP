@@ -7,7 +7,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { copyHostRuntime } from '../packages/shell-host/lib/installer.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
-import { REQUIRED_HOST_RUNTIME_FILES, getMissingHostRuntimeFiles } from '../packages/shell-host/lib/host-files.mjs';
+import * as hostFiles from '../packages/shell-host/lib/host-files.mjs';
+
+const { REQUIRED_HOST_RUNTIME_FILES, getMissingHostRuntimeFiles } = hostFiles;
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
 import { createNativeMessageChannel, NATIVE_EOF } from '../packages/shell-host/native/framing.mjs';
 // @ts-ignore - Shell Host runtime modules are executable .mjs files.
@@ -31,7 +33,9 @@ describe('Shell Host modular runtime ownership', () => {
       input,
       output,
       logLine: (message: unknown) => logs.push(String(message)),
-      onInvalidFrame: () => { throw new Error('unexpected invalid frame'); },
+      onInvalidFrame: () => {
+        throw new Error('unexpected invalid frame');
+      },
     });
     const first = { sequence: 1, text: '分片' };
     const second = { sequence: 2, text: 'queued' };
@@ -53,18 +57,27 @@ describe('Shell Host modular runtime ownership', () => {
     const definitions = [{ name: 'one' }, { name: 'two' }];
     const handler = () => ({ content: [] });
 
-    expect(() => createToolRegistry(definitions, [[{ name: 'one', handle: handler }]]))
-      .toThrow('Shell tool handlers missing: two');
-    expect(() => createToolRegistry(definitions, [[
-      { name: 'one', handle: handler },
-      { name: 'one', handle: handler },
-      { name: 'two', handle: handler },
-    ]])).toThrow('Shell tool handler registered more than once: one');
-    expect(() => createToolRegistry(definitions, [[
-      { name: 'one', handle: handler },
-      { name: 'two', handle: handler },
-      { name: 'future', handle: handler },
-    ]])).toThrow('Shell tool handler is not declared in the catalog: future');
+    expect(() => createToolRegistry(definitions, [[{ name: 'one', handle: handler }]])).toThrow(
+      'Shell tool handlers missing: two',
+    );
+    expect(() =>
+      createToolRegistry(definitions, [
+        [
+          { name: 'one', handle: handler },
+          { name: 'one', handle: handler },
+          { name: 'two', handle: handler },
+        ],
+      ]),
+    ).toThrow('Shell tool handler registered more than once: one');
+    expect(() =>
+      createToolRegistry(definitions, [
+        [
+          { name: 'one', handle: handler },
+          { name: 'two', handle: handler },
+          { name: 'future', handle: handler },
+        ],
+      ]),
+    ).toThrow('Shell tool handler is not declared in the catalog: future');
   });
 
   it('copies the complete modular runtime and executes the installed entrypoint', async () => {
@@ -77,17 +90,19 @@ describe('Shell Host modular runtime ownership', () => {
       expect(existsSync(join(installDir, moduleName)), moduleName).toBe(true);
     }
 
-    await expect(callHost(hostPath, {
-      protocol: 'deepseek-pp-mcp-native',
-      version: 1,
-      server: { id: 'installed-runtime' },
-      message: {
-        jsonrpc: '2.0',
-        id: 'initialize',
-        method: 'initialize',
-        params: { protocolVersion: '2025-06-18' },
-      },
-    })).resolves.toMatchObject({
+    await expect(
+      callHost(hostPath, {
+        protocol: 'deepseek-pp-mcp-native',
+        version: 1,
+        server: { id: 'installed-runtime' },
+        message: {
+          jsonrpc: '2.0',
+          id: 'initialize',
+          method: 'initialize',
+          params: { protocolVersion: '2025-06-18' },
+        },
+      }),
+    ).resolves.toMatchObject({
       jsonrpc: '2.0',
       id: 'initialize',
       result: { serverInfo: { name: 'deepseek-pp-shell', version: shellPackage.version } },
@@ -103,44 +118,45 @@ describe('Shell Host modular runtime ownership', () => {
     const packDir = tempRoot;
     const installDir = join(tempRoot, 'installed');
     const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const packOutput = execFileSync(npm, [
-      'pack',
-      '--json',
-      '--pack-destination',
-      packDir,
-    ], {
+    const packOutput = execFileSync(npm, ['pack', '--json', '--pack-destination', packDir], {
       cwd: resolve('packages/shell-host'),
       encoding: 'utf8',
     });
     const [{ filename }] = JSON.parse(packOutput) as Array<{ filename: string }>;
     const tarball = resolve(packDir, filename);
-    execFileSync(npm, [
-      'install',
-      '--ignore-scripts',
-      '--no-audit',
-      '--no-fund',
-      '--package-lock=false',
-      '--prefix',
-      installDir,
-      tarball,
-    ], { stdio: 'pipe' });
+    execFileSync(
+      npm,
+      [
+        'install',
+        '--ignore-scripts',
+        '--no-audit',
+        '--no-fund',
+        '--package-lock=false',
+        '--prefix',
+        installDir,
+        tarball,
+      ],
+      { stdio: 'pipe' },
+    );
 
     const installedRoot = join(installDir, 'node_modules', shellPackage.name);
     const installedPackage = readJson(join(installedRoot, 'package.json'));
     const hostPath = join(installedRoot, 'native', 'shell-mcp-host.mjs');
     expect(existsSync(hostPath)).toBe(true);
 
-    await expect(callHost(hostPath, {
-      protocol: 'deepseek-pp-mcp-native',
-      version: 1,
-      server: { id: 'npm-layout' },
-      message: {
-        jsonrpc: '2.0',
-        id: 'initialize',
-        method: 'initialize',
-        params: { protocolVersion: '2025-06-18' },
-      },
-    })).resolves.toMatchObject({
+    await expect(
+      callHost(hostPath, {
+        protocol: 'deepseek-pp-mcp-native',
+        version: 1,
+        server: { id: 'npm-layout' },
+        message: {
+          jsonrpc: '2.0',
+          id: 'initialize',
+          method: 'initialize',
+          params: { protocolVersion: '2025-06-18' },
+        },
+      }),
+    ).resolves.toMatchObject({
       jsonrpc: '2.0',
       id: 'initialize',
       result: { serverInfo: { name: 'deepseek-pp-shell', version: installedPackage.version } },
@@ -190,7 +206,10 @@ describe('Shell Host modular runtime ownership', () => {
               jsonrpc: '2.0',
               id: 'timeout-pgid',
               method: 'tools/call',
-              params: { name: 'shell_exec', arguments: { command, cwd: tempDir, timeout_ms: 1_000 } },
+              params: {
+                name: 'shell_exec',
+                arguments: { command, cwd: tempDir, timeout_ms: 1_000 },
+              },
             },
           },
           8_000,
@@ -211,7 +230,11 @@ describe('Shell Host modular runtime ownership', () => {
         expect(await waitForProcessExit(grandchildPid, 3_000)).toBe(true);
       } finally {
         if (grandchildPid && isProcessAlive(grandchildPid)) {
-          try { process.kill(grandchildPid, 'SIGKILL'); } catch { /* ignore */ }
+          try {
+            process.kill(grandchildPid, 'SIGKILL');
+          } catch {
+            /* ignore */
+          }
         }
       }
     },
@@ -238,7 +261,10 @@ describe('Shell Host modular runtime ownership', () => {
               jsonrpc: '2.0',
               id: 'timeout-sigkill',
               method: 'tools/call',
-              params: { name: 'shell_exec', arguments: { command, cwd: tempDir, timeout_ms: 1_000 } },
+              params: {
+                name: 'shell_exec',
+                arguments: { command, cwd: tempDir, timeout_ms: 1_000 },
+              },
             },
           },
           10_000,
@@ -259,7 +285,11 @@ describe('Shell Host modular runtime ownership', () => {
         expect(await waitForProcessExit(stubbornPid, 3_000)).toBe(true);
       } finally {
         if (stubbornPid && isProcessAlive(stubbornPid)) {
-          try { process.kill(stubbornPid, 'SIGKILL'); } catch { /* ignore */ }
+          try {
+            process.kill(stubbornPid, 'SIGKILL');
+          } catch {
+            /* ignore */
+          }
         }
       }
     },
@@ -312,7 +342,11 @@ describe('Shell Host modular runtime ownership', () => {
         expect(await waitForProcessExit(grandchildPid, 3_000)).toBe(true);
       } finally {
         if (grandchildPid && isProcessAlive(grandchildPid)) {
-          try { process.kill(grandchildPid, 'SIGKILL'); } catch { /* ignore */ }
+          try {
+            process.kill(grandchildPid, 'SIGKILL');
+          } catch {
+            /* ignore */
+          }
         }
       }
     },
@@ -321,25 +355,28 @@ describe('Shell Host modular runtime ownership', () => {
 
   it('serves control requests while a long tool call remains in the tool FIFO', async () => {
     const command = process.platform === 'win32' ? 'Start-Sleep -Milliseconds 1200' : 'sleep 1.2';
-    const responses = await callHostResponses(resolve('packages/shell-host/native/shell-mcp-host.mjs'), [
-      {
-        protocol: 'deepseek-pp-mcp-native',
-        version: 1,
-        server: { id: 'concurrent-runtime' },
-        message: {
-          jsonrpc: '2.0',
-          id: 'slow',
-          method: 'tools/call',
-          params: { name: 'shell_exec', arguments: { command, timeout_ms: 3_000 } },
+    const responses = await callHostResponses(
+      resolve('packages/shell-host/native/shell-mcp-host.mjs'),
+      [
+        {
+          protocol: 'deepseek-pp-mcp-native',
+          version: 1,
+          server: { id: 'concurrent-runtime' },
+          message: {
+            jsonrpc: '2.0',
+            id: 'slow',
+            method: 'tools/call',
+            params: { name: 'shell_exec', arguments: { command, timeout_ms: 3_000 } },
+          },
         },
-      },
-      {
-        protocol: 'deepseek-pp-mcp-native',
-        version: 1,
-        server: { id: 'concurrent-runtime' },
-        message: { jsonrpc: '2.0', id: 'tools', method: 'tools/list' },
-      },
-    ]);
+        {
+          protocol: 'deepseek-pp-mcp-native',
+          version: 1,
+          server: { id: 'concurrent-runtime' },
+          message: { jsonrpc: '2.0', id: 'tools', method: 'tools/list' },
+        },
+      ],
+    );
 
     expect(responses.map((response) => response.id)).toEqual(['tools', 'slow']);
   });
@@ -375,11 +412,7 @@ describe('Shell Host modular runtime ownership', () => {
     await dispatcher.settle();
 
     expect(handled).toEqual(['control', 'tool-1', 'tool-2']);
-    expect(responses).toEqual([
-      { id: 'control' },
-      { id: 'tool-1' },
-      { id: 'tool-2' },
-    ]);
+    expect(responses).toEqual([{ id: 'control' }, { id: 'tool-1' }, { id: 'tool-2' }]);
   });
 });
 
@@ -424,8 +457,10 @@ function callHost(hostPath: string, envelope: unknown, timeoutMs = 5_000): Promi
       child.kill();
       callback();
     };
-    child.stderr.on('data', (chunk: Buffer) => { stderr += chunk.toString('utf8'); });
-    child.on('error', error => finish(() => reject(error)));
+    child.stderr.on('data', (chunk: Buffer) => {
+      stderr += chunk.toString('utf8');
+    });
+    child.on('error', (error) => finish(() => reject(error)));
     child.stdout.on('data', (chunk: Buffer) => {
       stdout = Buffer.concat([stdout, chunk]);
       if (stdout.length < 4) return;

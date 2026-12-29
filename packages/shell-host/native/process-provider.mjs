@@ -69,13 +69,17 @@ function createShellStatusResult() {
 async function executeShellTool(args) {
   const command = args?.command;
   if (typeof command !== 'string' || command.trim().length === 0) {
-    return { isError: true, content: [{ type: 'text', text: 'command is required and must be a non-empty string.' }] };
+    return {
+      isError: true,
+      content: [{ type: 'text', text: 'command is required and must be a non-empty string.' }],
+    };
   }
   const cwd = typeof args?.cwd === 'string' && args.cwd.trim() ? args.cwd.trim() : homedir();
   const env = createChildEnv(args?.env);
-  const timeoutMs = typeof args?.timeout_ms === 'number' && args.timeout_ms >= 1000
-    ? Math.min(args.timeout_ms, 600_000)
-    : DEFAULT_TIMEOUT_MS;
+  const timeoutMs =
+    typeof args?.timeout_ms === 'number' && args.timeout_ms >= 1000
+      ? Math.min(args.timeout_ms, 600_000)
+      : DEFAULT_TIMEOUT_MS;
   try {
     const result = await execCommand(command, { cwd, env, timeoutMs });
     return {
@@ -84,7 +88,10 @@ async function executeShellTool(args) {
       isError: result.exitCode !== 0,
     };
   } catch (error) {
-    return { isError: true, content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }] };
+    return {
+      isError: true,
+      content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
+    };
   }
 }
 const FORCE_KILL_DELAY_MS = 3_000;
@@ -219,9 +226,10 @@ async function executePythonTool(args) {
     };
   }
 
-  const timeoutMs = typeof args.timeout_ms === 'number' && args.timeout_ms >= 1000
-    ? Math.min(Math.floor(args.timeout_ms), MAX_PYTHON_TIMEOUT_MS)
-    : DEFAULT_PYTHON_TIMEOUT_MS;
+  const timeoutMs =
+    typeof args.timeout_ms === 'number' && args.timeout_ms >= 1000
+      ? Math.min(Math.floor(args.timeout_ms), MAX_PYTHON_TIMEOUT_MS)
+      : DEFAULT_PYTHON_TIMEOUT_MS;
   const status = await detectPythonStatus();
 
   if (!status.available || !status.command) {
@@ -321,30 +329,31 @@ async function detectPythonStatus() {
 function getPythonCandidates() {
   const envCandidates = getPythonEnvCandidates();
   const pathCandidates = getPythonPathCandidates();
-  const fallbackCandidates = platform() === 'win32'
-    ? [
-        { command: 'py', args: [], launcherArgs: ['-3'], source: 'command:py -3 --version' },
-        { command: 'py.exe', args: [], launcherArgs: ['-3'], source: 'command:py.exe -3 --version' },
-        { command: 'python', args: [], source: 'command:python --version' },
-        { command: 'python.exe', args: [], source: 'command:python.exe --version' },
-        { command: 'python3', args: [], source: 'command:python3 --version' },
-        { command: 'python3.exe', args: [], source: 'command:python3.exe --version' },
-      ]
-    : [
-        { command: 'python3', args: [], source: 'command:python3 --version' },
-        { command: 'python', args: [], source: 'command:python --version' },
-        { command: 'py', args: [], source: 'command:py --version' },
-      ];
+  const fallbackCandidates =
+    platform() === 'win32'
+      ? [
+          { command: 'py', args: [], launcherArgs: ['-3'], source: 'command:py -3 --version' },
+          {
+            command: 'py.exe',
+            args: [],
+            launcherArgs: ['-3'],
+            source: 'command:py.exe -3 --version',
+          },
+          { command: 'python', args: [], source: 'command:python --version' },
+          { command: 'python.exe', args: [], source: 'command:python.exe --version' },
+          { command: 'python3', args: [], source: 'command:python3 --version' },
+          { command: 'python3.exe', args: [], source: 'command:python3.exe --version' },
+        ]
+      : [
+          { command: 'python3', args: [], source: 'command:python3 --version' },
+          { command: 'python', args: [], source: 'command:python --version' },
+          { command: 'py', args: [], source: 'command:py --version' },
+        ];
   return dedupePythonCandidates([...envCandidates, ...pathCandidates, ...fallbackCandidates]);
 }
 
 function getPythonEnvCandidates() {
-  const names = [
-    'DEEPSEEK_PP_PYTHON',
-    'PYTHON_EXECUTABLE',
-    'PYTHON',
-    'PYTHON3',
-  ];
+  const names = ['DEEPSEEK_PP_PYTHON', 'PYTHON_EXECUTABLE', 'PYTHON', 'PYTHON3'];
   const candidates = [];
   for (const name of names) {
     const value = process.env[name];
@@ -412,9 +421,10 @@ function addWindowsPathPythonCandidates(candidates) {
 function addPythonEnvDirCandidates(candidates, envsDir) {
   for (const entry of readDirectoryEntries(envsDir)) {
     if (!entry.isDirectory()) continue;
-    const pythonPath = platform() === 'win32'
-      ? resolve(envsDir, entry.name, 'python.exe')
-      : resolve(envsDir, entry.name, 'bin', 'python');
+    const pythonPath =
+      platform() === 'win32'
+        ? resolve(envsDir, entry.name, 'python.exe')
+        : resolve(envsDir, entry.name, 'bin', 'python');
     addPythonPathCandidate(candidates, pythonPath, 'path:env');
   }
 }
@@ -427,12 +437,17 @@ function addPythonPathCandidate(candidates, pythonPath, source) {
 
 function isWindowsAppExecutionAliasPath(filePath) {
   const normalized = normalizeWindowsPathForCompare(filePath);
-  const aliasDir = normalizeWindowsPathForCompare(resolve(localAppData, 'Microsoft', 'WindowsApps'));
+  const aliasDir = normalizeWindowsPathForCompare(
+    resolve(localAppData, 'Microsoft', 'WindowsApps'),
+  );
   return normalized === aliasDir || normalized.startsWith(aliasDir + '/');
 }
 
 function normalizeWindowsPathForCompare(filePath) {
-  return resolve(filePath).replace(/[\\/]+/g, '/').replace(/\/+$/, '').toLowerCase();
+  return resolve(filePath)
+    .replace(/[\\/]+/g, '/')
+    .replace(/\/+$/, '')
+    .toLowerCase();
 }
 
 function readDirectoryEntries(dir) {
@@ -446,7 +461,9 @@ function dedupePythonCandidates(candidates) {
   const seen = new Set();
   const result = [];
   for (const candidate of candidates) {
-    const key = [candidate.command, ...(candidate.launcherArgs ?? []), ...candidate.args].join('\0');
+    const key = [candidate.command, ...(candidate.launcherArgs ?? []), ...candidate.args].join(
+      '\0',
+    );
     if (seen.has(key)) continue;
     seen.add(key);
     result.push(candidate);
@@ -577,9 +594,7 @@ function execProcess(command, args, { cwd, env, input, timeoutMs, maxOutputBytes
 
 function normalizePythonPackages(value) {
   const input = value && typeof value === 'object' ? value : {};
-  return Object.fromEntries(
-    PYTHON_PACKAGE_CHECKS.map((name) => [name, input[name] === true]),
-  );
+  return Object.fromEntries(PYTHON_PACKAGE_CHECKS.map((name) => [name, input[name] === true]));
 }
 
 function getPythonPolicy() {
