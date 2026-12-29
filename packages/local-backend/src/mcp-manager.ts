@@ -346,12 +346,12 @@ export class LocalMcpManager {
     return this.getServerStatus(config.id)!;
   }
 
-  removeServer(id: string): boolean {
+  async removeServer(id: string): Promise<boolean> {
     const entry = this.servers.get(id);
     if (!entry) return false;
     this.closeServerSession(entry);
     this.servers.delete(id);
-    void this.persistToFile();
+    await this.persistToFile();
     return true;
   }
 

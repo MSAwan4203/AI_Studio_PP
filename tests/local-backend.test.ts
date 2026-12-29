@@ -425,6 +425,8 @@ describe('AI Studio++ Local Node Backend', () => {
         headers: { Authorization: `Bearer ${token}` },
       });
       expect(delAfterRestore.status).toBe(200);
+      const persistedAfterDelete = JSON.parse(readFileSync(persistedPath, 'utf8')) as { servers: unknown[] };
+      expect(persistedAfterDelete.servers).toEqual([]);
     } finally {
       await new Promise<void>((resolve) => mockMcp.close(() => resolve()));
     }
