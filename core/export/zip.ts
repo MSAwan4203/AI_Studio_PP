@@ -38,7 +38,8 @@ export function createConversationExportArchiveArtifact(
     filename: artifact.filename,
     content: textEncoder.encode(artifact.content),
   }));
-  const firstStem = artifacts[0].filename.replace(/\.[^.]+$/, '') || 'deepseek-conversations-export';
+  const firstStem =
+    artifacts[0].filename.replace(/\.[^.]+$/, '') || 'deepseek-conversations-export';
 
   return {
     filename: `${firstStem}.zip`,
@@ -147,7 +148,7 @@ function createCrc32Table(): Uint32Array {
   for (let index = 0; index < table.length; index += 1) {
     let value = index;
     for (let bit = 0; bit < 8; bit += 1) {
-      value = (value & 1) === 1 ? (0xedb88320 ^ (value >>> 1)) : (value >>> 1);
+      value = (value & 1) === 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
     }
     table[index] = value >>> 0;
   }

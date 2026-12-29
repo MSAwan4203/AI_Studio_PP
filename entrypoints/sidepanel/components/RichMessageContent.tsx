@@ -6,7 +6,10 @@ interface RichMessageContentProps {
   onRendered?: () => void;
 }
 
-const RichMessageContent = memo(function RichMessageContent({ text, onRendered }: RichMessageContentProps) {
+const RichMessageContent = memo(function RichMessageContent({
+  text,
+  onRendered,
+}: RichMessageContentProps) {
   useLayoutEffect(() => {
     onRendered?.();
   }, [onRendered]);

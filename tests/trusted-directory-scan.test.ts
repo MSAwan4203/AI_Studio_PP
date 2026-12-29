@@ -24,7 +24,9 @@ function file(partial: Partial<TrustedFileLike> & { name: string }): TrustedFile
 describe('classifyTrustedFile', () => {
   it('classifies images from mime type or extension', () => {
     expect(classifyTrustedFile(file({ name: 'a.png', type: 'image/png' }))).toBe('image');
-    expect(classifyTrustedFile(file({ name: 'b.JPG', type: 'application/octet-stream' }))).toBe('image');
+    expect(classifyTrustedFile(file({ name: 'b.JPG', type: 'application/octet-stream' }))).toBe(
+      'image',
+    );
     expect(classifyTrustedFile(file({ name: 'c.svg', type: 'image/svg+xml' }))).toBe('image');
   });
 
@@ -36,7 +38,9 @@ describe('classifyTrustedFile', () => {
   });
 
   it('classifies unknown binaries as other', () => {
-    expect(classifyTrustedFile(file({ name: 'a.bin', type: 'application/octet-stream' }))).toBe('other');
+    expect(classifyTrustedFile(file({ name: 'a.bin', type: 'application/octet-stream' }))).toBe(
+      'other',
+    );
     expect(classifyTrustedFile(file({ name: 'b.zip', type: '' }))).toBe('other');
   });
 });
@@ -107,7 +111,11 @@ describe('scanTrustedFiles', () => {
   it('skips oversized files and reports them as skipped', () => {
     const result = scanTrustedFiles([
       file({ name: 'small.ts', webkitRelativePath: 'root/small.ts' }),
-      file({ name: 'huge.bin', webkitRelativePath: 'root/huge.bin', size: MAX_SINGLE_FILE_SIZE_BYTES + 1 }),
+      file({
+        name: 'huge.bin',
+        webkitRelativePath: 'root/huge.bin',
+        size: MAX_SINGLE_FILE_SIZE_BYTES + 1,
+      }),
     ]);
     expect(result.files).toHaveLength(1);
     expect(result.skippedCount).toBe(1);
@@ -116,7 +124,10 @@ describe('scanTrustedFiles', () => {
 
   it('truncates at the file-count budget and keeps deterministic ordering', () => {
     const many = Array.from({ length: MAX_TRUSTED_FILES + 50 }, (_, index) =>
-      file({ name: `f${index}.ts`, webkitRelativePath: `root/f${String(index).padStart(4, '0')}.ts` }),
+      file({
+        name: `f${index}.ts`,
+        webkitRelativePath: `root/f${String(index).padStart(4, '0')}.ts`,
+      }),
     );
     const result = scanTrustedFiles(many);
     expect(result.files).toHaveLength(MAX_TRUSTED_FILES);
@@ -128,7 +139,11 @@ describe('scanTrustedFiles', () => {
     const count = Math.floor(MAX_TOTAL_INDEX_BYTES / perFile) + 1;
     const result = scanTrustedFiles(
       Array.from({ length: count }, (_, index) =>
-        file({ name: `part${index}.bin`, webkitRelativePath: `root/part${index}.bin`, size: perFile }),
+        file({
+          name: `part${index}.bin`,
+          webkitRelativePath: `root/part${index}.bin`,
+          size: perFile,
+        }),
       ),
     );
     expect(result.files).toHaveLength(count - 1);

@@ -19,7 +19,11 @@ describe('AI Studio content script startThemeSync', () => {
     document.body.removeAttribute('style');
     document.body.innerHTML = '';
 
-    (globalThis as unknown as { defineContentScript?: (def: RegisteredContentScript) => RegisteredContentScript }).defineContentScript = (def) => def;
+    (
+      globalThis as unknown as {
+        defineContentScript?: (def: RegisteredContentScript) => RegisteredContentScript;
+      }
+    ).defineContentScript = (def) => def;
     (globalThis as unknown as { chrome: unknown }).chrome = {
       storage: {
         local: {
@@ -34,29 +38,35 @@ describe('AI Studio content script startThemeSync', () => {
       },
       runtime: {
         lastError: undefined,
-        sendMessage: vi.fn((message: Record<string, unknown>, callback?: (res?: unknown) => void) => {
-          sentMessages.push(message);
-          if (message.type === 'GET_MEMORIES' || message.type === 'GET_SKILLS' || message.type === 'GET_TOOL_DESCRIPTORS') {
-            callback?.([]);
-            return;
-          }
-          if (message.type === 'GET_ACTIVE_PRESET') {
-            callback?.(null);
-            return;
-          }
-          if (message.type === 'GET_LOCAL_BACKEND_STATUS') {
-            callback?.({
-              ok: true,
-              reachable: true,
-              authorized: true,
-              geminiApiKeyConfigured: true,
-              mcpServers: [],
-              toolCount: 0,
-            });
-            return;
-          }
-          callback?.({ ok: true });
-        }),
+        sendMessage: vi.fn(
+          (message: Record<string, unknown>, callback?: (res?: unknown) => void) => {
+            sentMessages.push(message);
+            if (
+              message.type === 'GET_MEMORIES' ||
+              message.type === 'GET_SKILLS' ||
+              message.type === 'GET_TOOL_DESCRIPTORS'
+            ) {
+              callback?.([]);
+              return;
+            }
+            if (message.type === 'GET_ACTIVE_PRESET') {
+              callback?.(null);
+              return;
+            }
+            if (message.type === 'GET_LOCAL_BACKEND_STATUS') {
+              callback?.({
+                ok: true,
+                reachable: true,
+                authorized: true,
+                geminiApiKeyConfigured: true,
+                mcpServers: [],
+                toolCount: 0,
+              });
+              return;
+            }
+            callback?.({ ok: true });
+          },
+        ),
         onMessage: {
           addListener: vi.fn((listener: (...args: unknown[]) => unknown) => {
             runtimeListeners.push(listener);
@@ -105,10 +115,7 @@ describe('AI Studio content script startThemeSync', () => {
       { type: 'SET_DEEPSEEK_THEME', payload: { theme: 'dark' } },
       { type: 'SET_DEEPSEEK_THEME', payload: { theme: 'light' } },
     ]);
-    expect(getThemeBarUpdates()).toEqual([
-      [{ theme: 'dark' }],
-      [{ theme: 'light' }],
-    ]);
+    expect(getThemeBarUpdates()).toEqual([[{ theme: 'dark' }], [{ theme: 'light' }]]);
 
     // Duplicate mutation while still light produces zero new updates.
     document.body.setAttribute('style', 'margin: 0');

@@ -13,10 +13,6 @@ import ChatPage from '../entrypoints/sidepanel/pages/ChatPage';
 import SavedPage from '../entrypoints/sidepanel/pages/SavedPage';
 import ProjectFilesSubPage from '../entrypoints/sidepanel/components/settings/ProjectFilesSubPage';
 import { TRUSTED_DIRECTORY_STORAGE_KEY } from '../core/trusted-directory/store';
-import {
-  buildTrustedDirectorySession,
-  setTrustedDirectorySession,
-} from '../entrypoints/sidepanel/trusted-directory';
 
 let container: HTMLDivElement;
 let root: Root | null;
@@ -79,16 +75,18 @@ describe('sidepanel interactions', () => {
   it('requests insertion into the active DeepSeek chat when a saved item is clicked', async () => {
     const sendMessage = vi.fn(async (message: { type: string; payload?: unknown }) => {
       if (message.type === 'GET_SAVED_ITEMS') {
-        return [{
-          id: 'saved-1',
-          syncId: 'sync-1',
-          kind: 'snippet',
-          title: 'Review prompt',
-          content: 'Summarize this thread.',
-          tags: ['prompt'],
-          createdAt: 1,
-          updatedAt: 1,
-        }];
+        return [
+          {
+            id: 'saved-1',
+            syncId: 'sync-1',
+            kind: 'snippet',
+            title: 'Review prompt',
+            content: 'Summarize this thread.',
+            tags: ['prompt'],
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ];
       }
       if (message.type === 'INSERT_SAVED_PROMPT_INTO_CHAT') return { ok: true };
       return null;
@@ -109,16 +107,18 @@ describe('sidepanel interactions', () => {
   it('shows insertion failures from the active DeepSeek chat route', async () => {
     const sendMessage = vi.fn(async (message: { type: string; payload?: unknown }) => {
       if (message.type === 'GET_SAVED_ITEMS') {
-        return [{
-          id: 'saved-1',
-          syncId: 'sync-1',
-          kind: 'snippet',
-          title: 'Review prompt',
-          content: 'Summarize this thread.',
-          tags: [],
-          createdAt: 1,
-          updatedAt: 1,
-        }];
+        return [
+          {
+            id: 'saved-1',
+            syncId: 'sync-1',
+            kind: 'snippet',
+            title: 'Review prompt',
+            content: 'Summarize this thread.',
+            tags: [],
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        ];
       }
       if (message.type === 'INSERT_SAVED_PROMPT_INTO_CHAT') {
         return { ok: false, error: '请先在 chat.deepseek.com 登录，或刷新 DeepSeek 页面后重试。' };
@@ -131,7 +131,9 @@ describe('sidepanel interactions', () => {
     await flushPromises();
     await clickButton('插入到对话');
 
-    expect(container.textContent).toContain('插入到对话失败：请先在 chat.deepseek.com 登录，或刷新 DeepSeek 页面后重试。');
+    expect(container.textContent).toContain(
+      '插入到对话失败：请先在 chat.deepseek.com 登录，或刷新 DeepSeek 页面后重试。',
+    );
   });
 
   it('shows saved-item repository failures instead of rendering a fake empty state', async () => {
@@ -146,8 +148,9 @@ describe('sidepanel interactions', () => {
     await renderElement(React.createElement(SavedPage));
     await flushPromises();
 
-    expect(container.textContent)
-      .toContain('保存项操作失败：savedItems.schemaVersion is not supported');
+    expect(container.textContent).toContain(
+      '保存项操作失败：savedItems.schemaVersion is not supported',
+    );
     expect(container.textContent).not.toContain('暂无保存项');
   });
 
@@ -162,18 +165,20 @@ describe('sidepanel interactions', () => {
       createdAt: 1,
       updatedAt: 1,
     };
-    const sendMessage = vi.fn(async (message: { type: string }) => (
-      message.type === 'GET_SAVED_ITEMS' ? [item] : null
-    ));
+    const sendMessage = vi.fn(async (message: { type: string }) =>
+      message.type === 'GET_SAVED_ITEMS' ? [item] : null,
+    );
     stubChrome(sendMessage);
 
     await renderElement(React.createElement(SavedPage));
     await flushPromises();
     await act(async () => {
-      runtimeListeners.forEach((listener) => listener({
-        type: 'SAVED_ITEMS_UPDATED',
-        savedItems: [{ id: 'corrupt' }],
-      }));
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'SAVED_ITEMS_UPDATED',
+          savedItems: [{ id: 'corrupt' }],
+        });
+      });
     });
 
     expect(container.textContent).toContain('Keep confirmed item');
@@ -186,40 +191,46 @@ describe('sidepanel interactions', () => {
     const initialRead = new Promise<unknown>((resolve) => {
       resolveInitialRead = resolve;
     });
-    const sendMessage = vi.fn((message: { type: string }) => (
-      message.type === 'GET_SAVED_ITEMS' ? initialRead : Promise.resolve(null)
-    ));
+    const sendMessage = vi.fn((message: { type: string }) =>
+      message.type === 'GET_SAVED_ITEMS' ? initialRead : Promise.resolve(null),
+    );
     stubChrome(sendMessage);
     await renderElement(React.createElement(SavedPage));
 
     await act(async () => {
-      runtimeListeners.forEach((listener) => listener({
-        type: 'SAVED_ITEMS_UPDATED',
-        savedItems: [{
-          id: 'saved-new',
-          syncId: 'sync-new',
-          kind: 'snippet',
-          title: 'Newer saved item',
-          content: 'Newer content.',
-          tags: [],
-          createdAt: 2,
-          updatedAt: 2,
-        }],
-      }));
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'SAVED_ITEMS_UPDATED',
+          savedItems: [
+            {
+              id: 'saved-new',
+              syncId: 'sync-new',
+              kind: 'snippet',
+              title: 'Newer saved item',
+              content: 'Newer content.',
+              tags: [],
+              createdAt: 2,
+              updatedAt: 2,
+            },
+          ],
+        });
+      });
     });
     expect(container.textContent).toContain('Newer saved item');
 
     await act(async () => {
-      resolveInitialRead([{
-        id: 'saved-old',
-        syncId: 'sync-old',
-        kind: 'snippet',
-        title: 'Older saved item',
-        content: 'Older content.',
-        tags: [],
-        createdAt: 1,
-        updatedAt: 1,
-      }]);
+      resolveInitialRead([
+        {
+          id: 'saved-old',
+          syncId: 'sync-old',
+          kind: 'snippet',
+          title: 'Older saved item',
+          content: 'Older content.',
+          tags: [],
+          createdAt: 1,
+          updatedAt: 1,
+        },
+      ]);
       await initialRead;
     });
     expect(container.textContent).toContain('Newer saved item');
@@ -266,8 +277,9 @@ describe('sidepanel interactions', () => {
     await renderElement(React.createElement(ScenarioManager));
     await flushPromises();
 
-    expect(container.textContent)
-      .toContain('场景操作失败：scenarios.schemaVersion is not supported');
+    expect(container.textContent).toContain(
+      '场景操作失败：scenarios.schemaVersion is not supported',
+    );
     expect(sendMessage).toHaveBeenCalledWith({
       type: 'SCENARIOS_UPDATED',
       payload: { operation: 'get' },
@@ -275,24 +287,28 @@ describe('sidepanel interactions', () => {
   });
 
   it('reports a committed Scenario separately when background menu refresh fails', async () => {
-    let scenarios = [{
-      id: 'summarize',
-      label: '总结',
-      template: '总结 {text}',
-      builtIn: true,
-      enabled: true,
-    }];
-    const sendMessage = vi.fn(async (message: {
-      type: string;
-      payload?: { operation?: string; scenario?: typeof scenarios[number] };
-    }) => {
-      if (message.payload?.operation === 'get') return { ok: true, scenarios };
-      if (message.payload?.operation === 'save' && message.payload.scenario) {
-        scenarios = [message.payload.scenario];
-        return { ok: false, error: 'menu offline' };
-      }
-      return null;
-    });
+    let scenarios = [
+      {
+        id: 'summarize',
+        label: '总结',
+        template: '总结 {text}',
+        builtIn: true,
+        enabled: true,
+      },
+    ];
+    const sendMessage = vi.fn(
+      async (message: {
+        type: string;
+        payload?: { operation?: string; scenario?: (typeof scenarios)[number] };
+      }) => {
+        if (message.payload?.operation === 'get') return { ok: true, scenarios };
+        if (message.payload?.operation === 'save' && message.payload.scenario) {
+          scenarios = [message.payload.scenario];
+          return { ok: false, error: 'menu offline' };
+        }
+        return null;
+      },
+    );
     stubChrome(sendMessage);
 
     await renderElement(React.createElement(ScenarioManager));
@@ -302,8 +318,7 @@ describe('sidepanel interactions', () => {
     await act(async () => firstToggle?.click());
     await flushPromises();
 
-    expect(scenarios[0])
-      .toMatchObject({ id: 'summarize', enabled: false });
+    expect(scenarios[0]).toMatchObject({ id: 'summarize', enabled: false });
     expect(sendMessage).toHaveBeenCalledWith({
       type: 'SCENARIOS_UPDATED',
       payload: {
@@ -311,17 +326,19 @@ describe('sidepanel interactions', () => {
         scenario: expect.objectContaining({ id: 'summarize', enabled: false }),
       },
     });
-    expect(container.textContent)
-      .toContain('场景已保存，但后台右键菜单刷新失败：menu offline');
+    expect(container.textContent).toContain('场景已保存，但后台右键菜单刷新失败：menu offline');
     expect(container.textContent).not.toContain('场景操作失败：menu offline');
   });
 
   it('persists prompt control select changes instead of reverting to defaults', async () => {
-    const sendMessage = vi.fn(async (message: { type: string; payload?: PromptInjectionSettings }) => {
-      if (message.type === 'GET_PROMPT_INJECTION_SETTINGS') return DEFAULT_PROMPT_INJECTION_SETTINGS;
-      if (message.type === 'SAVE_PROMPT_INJECTION_SETTINGS') return message.payload;
-      return null;
-    });
+    const sendMessage = vi.fn(
+      async (message: { type: string; payload?: PromptInjectionSettings }) => {
+        if (message.type === 'GET_PROMPT_INJECTION_SETTINGS')
+          return DEFAULT_PROMPT_INJECTION_SETTINGS;
+        if (message.type === 'SAVE_PROMPT_INJECTION_SETTINGS') return message.payload;
+        return null;
+      },
+    );
     stubChrome(sendMessage);
 
     await renderElement(React.createElement(PromptControlPanel));
@@ -345,7 +362,8 @@ describe('sidepanel interactions', () => {
 
   it('shows prompt control save failures and restores the previous confirmed state', async () => {
     const sendMessage = vi.fn(async (message: { type: string }) => {
-      if (message.type === 'GET_PROMPT_INJECTION_SETTINGS') return DEFAULT_PROMPT_INJECTION_SETTINGS;
+      if (message.type === 'GET_PROMPT_INJECTION_SETTINGS')
+        return DEFAULT_PROMPT_INJECTION_SETTINGS;
       if (message.type === 'SAVE_PROMPT_INJECTION_SETTINGS') {
         return { ok: false, error: 'tabs permission unavailable' };
       }
@@ -382,29 +400,39 @@ describe('sidepanel interactions', () => {
           updatedAt: 1,
           warnings: [legacyWarning],
         },
-        skills: [{
-          path: 'SKILL.md',
-          name: 'demo',
-          importName: 'demo',
-          description: 'Demo Skill',
-          bytes: 64000,
-          bodyBytes: 6000,
-          includedFiles: Array.from({ length: 16 }, (_, index) => ({ path: `references/${index + 1}.md`, bytes: 100 })),
-          omittedFiles: Array.from({ length: 13 }, (_, index) => ({ path: `references/${index + 17}.md`, bytes: 100 })),
-          scriptFiles: [],
-          warnings: [legacyWarning],
-          nameChanged: false,
-        }],
+        skills: [
+          {
+            path: 'SKILL.md',
+            name: 'demo',
+            importName: 'demo',
+            description: 'Demo Skill',
+            bytes: 64000,
+            bodyBytes: 6000,
+            includedFiles: Array.from({ length: 16 }, (_, index) => ({
+              path: `references/${index + 1}.md`,
+              bytes: 100,
+            })),
+            omittedFiles: Array.from({ length: 13 }, (_, index) => ({
+              path: `references/${index + 17}.md`,
+              bytes: 100,
+            })),
+            scriptFiles: [],
+            warnings: [legacyWarning],
+            nameChanged: false,
+          },
+        ],
         warnings: [legacyWarning],
         truncated: false,
       };
     });
     stubChrome(sendMessage);
 
-    await renderElement(React.createElement(LocalSkillImportPanel, {
-      onImported: vi.fn(),
-      onCancel: vi.fn(),
-    }));
+    await renderElement(
+      React.createElement(LocalSkillImportPanel, {
+        onImported: vi.fn(),
+        onCancel: vi.fn(),
+      }),
+    );
     await enterText('/Users/me/.codex/skills/my-skill', '/Users/me/.codex/skills/demo');
     await clickButton('预览');
     await flushPromises();
@@ -439,7 +467,10 @@ describe('sidepanel interactions', () => {
               description: 'Needs an on-demand reader',
               bytes: 64000,
               bodyBytes: 6000,
-              includedFiles: Array.from({ length: 16 }, (_, index) => ({ path: `blocked/references/${index + 1}.md`, bytes: 100 })),
+              includedFiles: Array.from({ length: 16 }, (_, index) => ({
+                path: `blocked/references/${index + 1}.md`,
+                bytes: 100,
+              })),
               omittedFiles: [{ path: 'blocked/references/17.md', bytes: 100 }],
               scriptFiles: [],
               warnings: [],
@@ -480,22 +511,28 @@ describe('sidepanel interactions', () => {
     });
     stubChrome(sendMessage);
 
-    await renderElement(React.createElement(LocalSkillImportPanel, {
-      onImported: vi.fn(),
-      onCancel: vi.fn(),
-    }));
+    await renderElement(
+      React.createElement(LocalSkillImportPanel, {
+        onImported: vi.fn(),
+        onCancel: vi.fn(),
+      }),
+    );
     await enterText('/Users/me/.codex/skills/my-skill', '/Users/me/.codex/skills/demo');
     await clickButton('预览');
     await flushPromises();
 
-    const checkboxes = Array.from(container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'));
+    const checkboxes = Array.from(
+      container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'),
+    );
     expect(checkboxes).toHaveLength(2);
     expect(checkboxes[0]).toMatchObject({ checked: false, disabled: true });
     expect(checkboxes[1]).toMatchObject({ checked: true, disabled: false });
     expect(container.textContent).toContain('按需读取器不可用');
     expect(container.textContent).toContain('当前无法按需读取');
     expect(container.textContent).toContain('请将 Shell Local 执行模式设为“自动”');
-    expect(container.textContent).not.toContain('Shell MCP on-demand file reading is not available to chat.');
+    expect(container.textContent).not.toContain(
+      'Shell MCP on-demand file reading is not available to chat.',
+    );
     expect(container.textContent).toContain('未内嵌 1');
     expect(container.textContent).not.toContain('按需读取 1');
 
@@ -531,19 +568,21 @@ describe('sidepanel interactions', () => {
       if (message.type === 'PREVIEW_LOCAL_SKILL_SOURCE') {
         return {
           source,
-          skills: [{
-            path: 'SKILL.md',
-            name: 'demo',
-            importName: 'demo',
-            description: 'Reader was available during preview',
-            bytes: 64000,
-            bodyBytes: 6000,
-            includedFiles: [],
-            omittedFiles: [{ path: 'references/large.md', bytes: 58000 }],
-            scriptFiles: [],
-            warnings: [],
-            nameChanged: false,
-          }],
+          skills: [
+            {
+              path: 'SKILL.md',
+              name: 'demo',
+              importName: 'demo',
+              description: 'Reader was available during preview',
+              bytes: 64000,
+              bodyBytes: 6000,
+              includedFiles: [],
+              omittedFiles: [{ path: 'references/large.md', bytes: 58000 }],
+              scriptFiles: [],
+              warnings: [],
+              nameChanged: false,
+            },
+          ],
           warnings: [],
           truncated: false,
         };
@@ -562,10 +601,12 @@ describe('sidepanel interactions', () => {
     const onImported = vi.fn();
     stubChrome(sendMessage);
 
-    await renderElement(React.createElement(LocalSkillImportPanel, {
-      onImported,
-      onCancel: vi.fn(),
-    }));
+    await renderElement(
+      React.createElement(LocalSkillImportPanel, {
+        onImported,
+        onCancel: vi.fn(),
+      }),
+    );
     await enterText('/Users/me/.codex/skills/my-skill', '/Users/me/.codex/skills/demo');
     await clickButton('预览');
     await flushPromises();
@@ -574,7 +615,9 @@ describe('sidepanel interactions', () => {
 
     expect(container.textContent).toContain('按需读取器不可用');
     expect(container.textContent).toContain('请将 Shell Local 执行模式设为“自动”');
-    expect(container.textContent).not.toContain('Shell MCP on-demand file reading is not available to chat.');
+    expect(container.textContent).not.toContain(
+      'Shell MCP on-demand file reading is not available to chat.',
+    );
     expect(onImported).not.toHaveBeenCalled();
   });
 
@@ -597,7 +640,7 @@ describe('sidepanel interactions', () => {
     Object.defineProperties(messageList, {
       scrollHeight: {
         configurable: true,
-        get: () => messageList.querySelector('strong') ? 480 : 240,
+        get: () => (messageList.querySelector('strong') ? 480 : 240),
       },
       scrollTop: {
         configurable: true,
@@ -610,10 +653,12 @@ describe('sidepanel interactions', () => {
     });
 
     await act(async () => {
-      runtimeListeners.forEach((listener) => listener({
-        type: 'CHAT_STREAM_CHUNK',
-        text: 'Hello **world**',
-      }));
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'CHAT_STREAM_CHUNK',
+          text: 'Hello **world**',
+        });
+      });
     });
 
     await vi.waitFor(() => {
@@ -622,14 +667,12 @@ describe('sidepanel interactions', () => {
       expect(scrollTop).toBe(480);
     });
   });
-
 });
 
 function withRelativePath(file: File, relativePath: string): File {
   Object.defineProperty(file, 'webkitRelativePath', { value: relativePath, configurable: true });
   return file;
 }
-
 
 describe('trusted-directory settings subpage', () => {
   it('authorizes a picked directory and persists its summary', async () => {
@@ -666,8 +709,14 @@ describe('trusted-directory settings subpage', () => {
     expect(container.textContent).toContain('选择目录');
 
     const picker = container.querySelector('input[type="file"]') as HTMLInputElement;
-    const image = withRelativePath(new File(['abc'], 'shot.png', { type: 'image/png' }), 'proj/shot.png');
-    const readme = withRelativePath(new File(['readme'], 'README.md', { type: 'text/markdown' }), 'proj/README.md');
+    const image = withRelativePath(
+      new File(['abc'], 'shot.png', { type: 'image/png' }),
+      'proj/shot.png',
+    );
+    const readme = withRelativePath(
+      new File(['readme'], 'README.md', { type: 'text/markdown' }),
+      'proj/README.md',
+    );
     Object.defineProperty(picker, 'files', { value: [image, readme], configurable: true });
 
     await act(async () => {
@@ -741,22 +790,26 @@ async function flushPromises() {
 }
 
 function inputByPlaceholder(placeholder: string): HTMLInputElement | HTMLTextAreaElement {
-  const input = container.querySelector(`input[placeholder="${placeholder}"], textarea[placeholder="${placeholder}"]`);
+  const input = container.querySelector(
+    `input[placeholder="${placeholder}"], textarea[placeholder="${placeholder}"]`,
+  );
   expect(input).toBeTruthy();
   return input as HTMLInputElement | HTMLTextAreaElement;
 }
 
 function buttonByText(label: string): HTMLButtonElement {
-  const button = Array.from(container.querySelectorAll('button'))
-    .find((candidate) => candidate.textContent === label);
+  const button = Array.from(container.querySelectorAll('button')).find(
+    (candidate) => candidate.textContent === label,
+  );
   expect(button).toBeTruthy();
   return button as HTMLButtonElement;
 }
 
 function setTextControlValue(input: HTMLInputElement | HTMLTextAreaElement, value: string) {
-  const prototype = input instanceof HTMLTextAreaElement
-    ? HTMLTextAreaElement.prototype
-    : HTMLInputElement.prototype;
+  const prototype =
+    input instanceof HTMLTextAreaElement
+      ? HTMLTextAreaElement.prototype
+      : HTMLInputElement.prototype;
   const setter = Object.getOwnPropertyDescriptor(prototype, 'value')?.set;
   setter?.call(input, value);
 }
@@ -764,27 +817,4 @@ function setTextControlValue(input: HTMLInputElement | HTMLTextAreaElement, valu
 function setSelectValue(select: HTMLSelectElement, value: string) {
   const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
   setter?.call(select, value);
-}
-
-function stubObjectUrl() {
-  vi.stubGlobal('URL', Object.assign(URL, {
-    createObjectURL: vi.fn(() => 'blob:preview'),
-    revokeObjectURL: vi.fn(),
-  }));
-}
-
-function stubFileReader(dataUrl: string) {
-  class MockFileReader {
-    result: string | ArrayBuffer | null = null;
-    error: DOMException | null = null;
-    onload: (() => void) | null = null;
-    onerror: (() => void) | null = null;
-
-    readAsDataURL() {
-      this.result = dataUrl;
-      this.onload?.();
-    }
-  }
-
-  vi.stubGlobal('FileReader', MockFileReader);
 }

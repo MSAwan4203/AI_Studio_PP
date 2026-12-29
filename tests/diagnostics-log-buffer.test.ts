@@ -5,7 +5,12 @@ describe('diagnostic log buffer', () => {
   it('keeps entries in insertion order and clears on demand', () => {
     const buffer = createDiagnosticLogBuffer(100, 1024 * 1024);
     buffer.record({ level: 'info', source: 'tool-runtime', message: 'tool start: shell_exec' });
-    buffer.record({ level: 'warn', source: 'tool-runtime', message: 'authorization denied', details: 'tool_authorization_missing: ...' });
+    buffer.record({
+      level: 'warn',
+      source: 'tool-runtime',
+      message: 'authorization denied',
+      details: 'tool_authorization_missing: ...',
+    });
 
     const snapshot = buffer.snapshot();
     expect(snapshot).toHaveLength(2);
@@ -39,14 +44,21 @@ describe('diagnostic log buffer', () => {
 
   it('never exposes raw payloads through the message field contract', () => {
     const buffer = createDiagnosticLogBuffer();
-    buffer.record({ level: 'info', source: 'tool-runtime', message: 'tool start: shell_exec', details: 'ok:true | wrote 123 bytes' });
+    buffer.record({
+      level: 'info',
+      source: 'tool-runtime',
+      message: 'tool start: shell_exec',
+      details: 'ok:true | wrote 123 bytes',
+    });
     for (const entry of buffer.snapshot()) {
-      expect(entry).toEqual(expect.objectContaining({
-        ts: expect.any(Number),
-        level: expect.stringMatching(/^(info|warn|error)$/),
-        source: expect.any(String),
-        message: expect.any(String),
-      }));
+      expect(entry).toEqual(
+        expect.objectContaining({
+          ts: expect.any(Number),
+          level: expect.stringMatching(/^(info|warn|error)$/),
+          source: expect.any(String),
+          message: expect.any(String),
+        }),
+      );
       expect(JSON.stringify(entry)).not.toContain('secret');
     }
   });

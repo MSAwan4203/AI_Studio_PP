@@ -3,9 +3,9 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const reactMarkdownSpy = vi.fn(({ children }: { children?: React.ReactNode }) => (
-  React.createElement('div', { 'data-testid': 'mock-markdown' }, children)
-));
+const reactMarkdownSpy = vi.fn(({ children }: { children?: React.ReactNode }) =>
+  React.createElement('div', { 'data-testid': 'mock-markdown' }, children),
+);
 
 vi.mock('react-markdown', () => ({
   default: (props: { children?: React.ReactNode }) => reactMarkdownSpy(props),
@@ -68,11 +68,13 @@ describe('ChatPage row stability, memoization, and rAF scroll throttling', () =>
 
     rafQueue = [];
     nextRafId = 1;
-    rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb: FrameRequestCallback) => {
-      const id = nextRafId++;
-      rafQueue.push({ id, cb });
-      return id;
-    });
+    rafSpy = vi
+      .spyOn(window, 'requestAnimationFrame')
+      .mockImplementation((cb: FrameRequestCallback) => {
+        const id = nextRafId++;
+        rafQueue.push({ id, cb });
+        return id;
+      });
     cancelRafSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id: number) => {
       rafQueue = rafQueue.filter((item) => item.id !== id);
     });

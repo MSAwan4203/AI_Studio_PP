@@ -111,11 +111,15 @@ describe('AiStudioContextBar targeted DOM patching', () => {
     expect(shadow.querySelector('style')).toBe(initialStyle);
     expect(shadow.querySelector('.ais-toast')?.textContent).toBe('Saved!');
 
-    const skillsBtn = Array.from(shadow.querySelectorAll('button')).find((b) => b.textContent === 'Skills');
+    const skillsBtn = Array.from(shadow.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Skills',
+    );
     skillsBtn?.click();
     expect(shadow.querySelector('style')).toBe(initialStyle);
 
-    const memoryBtn = Array.from(shadow.querySelectorAll('button')).find((b) => b.textContent === '+ Memory');
+    const memoryBtn = Array.from(shadow.querySelectorAll('button')).find(
+      (b) => b.textContent === '+ Memory',
+    );
     memoryBtn?.click();
     expect(shadow.querySelector('style')).toBe(initialStyle);
 
@@ -129,7 +133,9 @@ describe('AiStudioContextBar targeted DOM patching', () => {
     bar.mount();
 
     const shadow = getShadowRoot();
-    const skillsBtn = Array.from(shadow.querySelectorAll('button')).find((b) => b.textContent === 'Skills');
+    const skillsBtn = Array.from(shadow.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Skills',
+    );
     skillsBtn?.click();
 
     const searchInput = shadow.querySelector('input.ais-input') as HTMLInputElement;
@@ -163,7 +169,9 @@ describe('AiStudioContextBar targeted DOM patching', () => {
     bar.mount();
 
     const shadow = getShadowRoot();
-    const memoryBtn = Array.from(shadow.querySelectorAll('button')).find((b) => b.textContent === '+ Memory');
+    const memoryBtn = Array.from(shadow.querySelectorAll('button')).find(
+      (b) => b.textContent === '+ Memory',
+    );
     memoryBtn?.click();
 
     const textarea = shadow.querySelector('textarea.ais-textarea') as HTMLTextAreaElement;
@@ -187,9 +195,10 @@ describe('AiStudioContextBar targeted DOM patching', () => {
   it('caps toolCards at MAX_TOOL_CARDS while evicting oldest completed/error cards and preserving pending/running cards', async () => {
     let resolveRunning!: (value: ToolResult) => void;
     const onExecuteToolCall = vi.fn(
-      () => new Promise<ToolResult>((resolve) => {
-        resolveRunning = resolve;
-      }),
+      () =>
+        new Promise<ToolResult>((resolve) => {
+          resolveRunning = resolve;
+        }),
     );
 
     bar = new AiStudioContextBar(createInitialState(), createCallbacks({ onExecuteToolCall }));
@@ -204,8 +213,9 @@ describe('AiStudioContextBar targeted DOM patching', () => {
     ];
     bar.queuePendingToolCalls(pendingCalls, true);
 
-    const approveButtons = Array.from(shadow.querySelectorAll<HTMLButtonElement>('.ais-tool-card button'))
-      .filter((btn) => btn.textContent === 'Approve & Run');
+    const approveButtons = Array.from(
+      shadow.querySelectorAll<HTMLButtonElement>('.ais-tool-card button'),
+    ).filter((btn) => btn.textContent === 'Approve & Run');
     approveButtons[0]?.click();
     expect(shadow.querySelector('.ais-tool-status-running')?.textContent).toBe('Running...');
 
@@ -213,7 +223,12 @@ describe('AiStudioContextBar targeted DOM patching', () => {
     for (let i = 1; i <= 35; i += 1) {
       bar.recordCompletedToolCall(
         { id: `done-${i}`, name: `completed_tool_${i}`, payload: { i }, raw: '' },
-        { ok: i % 2 === 0, name: `completed_tool_${i}`, summary: `summary ${i}`, detail: `detail ${i}` },
+        {
+          ok: i % 2 === 0,
+          name: `completed_tool_${i}`,
+          summary: `summary ${i}`,
+          detail: `detail ${i}`,
+        },
       );
     }
 

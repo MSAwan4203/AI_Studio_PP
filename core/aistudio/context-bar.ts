@@ -46,7 +46,6 @@ const HOST_ID = 'aistudio-pp-context-bar-host';
 
 export class AiStudioContextBar {
   private host: HTMLElement | null = null;
-  private shadow: ShadowRoot | null = null;
   private shellEl: HTMLDivElement | null = null;
   private toastEl: HTMLDivElement | null = null;
   private drawerEl: HTMLDivElement | null = null;
@@ -87,7 +86,8 @@ export class AiStudioContextBar {
     host.style.right = '20px';
     host.style.bottom = '18px';
     host.style.zIndex = '2147483640';
-    host.style.fontFamily = "'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+    host.style.fontFamily =
+      "'Plus Jakarta Sans', 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
 
     const shadow = host.attachShadow({ mode: 'open' });
     const style = document.createElement('style');
@@ -103,7 +103,6 @@ export class AiStudioContextBar {
     shadow.replaceChildren(style, shell);
 
     this.host = host;
-    this.shadow = shadow;
     this.shellEl = shell;
     this.barEl = bar;
     this.toastEl = null;
@@ -187,7 +186,6 @@ export class AiStudioContextBar {
     }
     this.host?.remove();
     this.host = null;
-    this.shadow = null;
     this.shellEl = null;
     this.toastEl = null;
     this.drawerEl = null;
@@ -263,16 +261,20 @@ export class AiStudioContextBar {
     if (!this.collapsed) {
       const enabledSkillCount = this.state.skills.filter((item) => item.enabled !== false).length;
       const backend = this.state.backendStatus;
-      const backendLabel = backend?.ok && backend.authorized
-        ? (backend.geminiApiKeyConfigured ? 'Backend Ready' : 'Keyless Ready')
-        : backend?.reachable
-          ? 'Unpaired'
-          : 'Backend Offline';
-      const backendTone = backend?.ok && backend.authorized
-        ? 'ais-status-ok'
-        : backend?.reachable
-          ? 'ais-status-warn'
-          : 'ais-status-muted';
+      const backendLabel =
+        backend?.ok && backend.authorized
+          ? backend.geminiApiKeyConfigured
+            ? 'Backend Ready'
+            : 'Keyless Ready'
+          : backend?.reachable
+            ? 'Unpaired'
+            : 'Backend Offline';
+      const backendTone =
+        backend?.ok && backend.authorized
+          ? 'ais-status-ok'
+          : backend?.reachable
+            ? 'ais-status-warn'
+            : 'ais-status-muted';
 
       const sep1 = createSep();
       const counts = document.createElement('span');
@@ -296,16 +298,18 @@ export class AiStudioContextBar {
       if (this.state.autoLoop.enabled) {
         const sep3 = createSep();
         const loopText = document.createElement('span');
-        loopText.className = this.state.autoLoop.status === 'awaiting-approval'
-          ? 'ais-loop-status ais-status-warn'
-          : this.state.autoLoop.status === 'error'
-            ? 'ais-loop-status ais-status-err'
-            : 'ais-loop-status ais-status-ok';
-        loopText.textContent = this.state.autoLoop.status === 'awaiting-approval'
-          ? 'Approval needed'
-          : this.state.autoLoop.status === 'paused-limit'
-            ? `Paused (${this.state.autoLoop.stepsUsed}/${this.state.autoLoop.maxSteps})`
-            : `Loop ${this.state.autoLoop.stepsUsed}/${this.state.autoLoop.maxSteps}`;
+        loopText.className =
+          this.state.autoLoop.status === 'awaiting-approval'
+            ? 'ais-loop-status ais-status-warn'
+            : this.state.autoLoop.status === 'error'
+              ? 'ais-loop-status ais-status-err'
+              : 'ais-loop-status ais-status-ok';
+        loopText.textContent =
+          this.state.autoLoop.status === 'awaiting-approval'
+            ? 'Approval needed'
+            : this.state.autoLoop.status === 'paused-limit'
+              ? `Paused (${this.state.autoLoop.stepsUsed}/${this.state.autoLoop.maxSteps})`
+              : `Loop ${this.state.autoLoop.stepsUsed}/${this.state.autoLoop.maxSteps}`;
         left.append(sep3, loopText);
       }
     }
@@ -350,7 +354,8 @@ export class AiStudioContextBar {
           );
         },
       );
-      autoLoopBtn.title = 'Automatically sync context and run read-only local/MCP tools, auto-memory, and skill creation for any model in AI Studio';
+      autoLoopBtn.title =
+        'Automatically sync context and run read-only local/MCP tools, auto-memory, and skill creation for any model in AI Studio';
 
       const skillsBtn = createButton(
         'Skills',
@@ -388,10 +393,12 @@ export class AiStudioContextBar {
       actions.append(injectBtn, autoLoopBtn, skillsBtn, toolsBtn, memoryBtn);
 
       if (this.state.autoLoop.status === 'paused-limit') {
-        actions.appendChild(createButton('Reset Loop', 'ais-btn ais-btn-secondary', () => {
-          this.callbacks.onResetAutoLoopSteps();
-          this.showToast('Auto-Loop step counter reset', 'info');
-        }));
+        actions.appendChild(
+          createButton('Reset Loop', 'ais-btn ais-btn-secondary', () => {
+            this.callbacks.onResetAutoLoopSteps();
+            this.showToast('Auto-Loop step counter reset', 'info');
+          }),
+        );
       }
     }
 
@@ -492,19 +499,21 @@ export class AiStudioContextBar {
     const query = this.skillFilter.trim().toLowerCase();
     const enabledSkills = this.state.skills.filter((item) => item.enabled !== false);
     const matching = query
-      ? enabledSkills.filter((item) => (
-        item.name.toLowerCase().includes(query)
-        || (item.description ?? '').toLowerCase().includes(query)
-      ))
+      ? enabledSkills.filter(
+          (item) =>
+            item.name.toLowerCase().includes(query) ||
+            (item.description ?? '').toLowerCase().includes(query),
+        )
       : enabledSkills;
 
     const nodes: HTMLElement[] = [];
     if (matching.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'ais-empty';
-      empty.textContent = enabledSkills.length === 0
-        ? 'No enabled skills yet. Add or import Skills in the AI Studio++ sidepanel.'
-        : 'No skills match your filter.';
+      empty.textContent =
+        enabledSkills.length === 0
+          ? 'No enabled skills yet. Add or import Skills in the AI Studio++ sidepanel.'
+          : 'No skills match your filter.';
       nodes.push(empty);
     } else {
       for (const skill of matching.slice(0, 20)) {
@@ -609,7 +618,9 @@ export class AiStudioContextBar {
     const rescanBtn = createButton('Scan Page', 'ais-btn ais-btn-secondary', () => {
       const found = this.scanToolsFromPage();
       this.showToast(
-        found > 0 ? `Detected ${found} tool call(s) in latest AI Studio turn` : 'No tool calls detected in latest turn',
+        found > 0
+          ? `Detected ${found} tool call(s) in latest AI Studio turn`
+          : 'No tool calls detected in latest turn',
         'info',
       );
       this.render();
@@ -650,7 +661,8 @@ export class AiStudioContextBar {
     if (this.toolCards.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'ais-empty';
-      empty.textContent = 'No tool calls detected yet. When AI Studio emits a tool call, it appears here for execution or approval.';
+      empty.textContent =
+        'No tool calls detected yet. When AI Studio emits a tool call, it appears here for execution or approval.';
       nodes.push(empty);
     } else {
       for (const card of this.toolCards) {
@@ -664,13 +676,14 @@ export class AiStudioContextBar {
         nameEl.textContent = card.call.name;
         const statusEl = document.createElement('span');
         statusEl.className = `ais-tool-status ais-tool-status-${card.status}`;
-        statusEl.textContent = card.status === 'pending'
-          ? 'Awaiting approval'
-          : card.status === 'running'
-            ? 'Running...'
-            : card.status === 'done'
-              ? 'Completed'
-              : 'Failed';
+        statusEl.textContent =
+          card.status === 'pending'
+            ? 'Awaiting approval'
+            : card.status === 'running'
+              ? 'Running...'
+              : card.status === 'done'
+                ? 'Completed'
+                : 'Failed';
         top.append(nameEl, statusEl);
         cardEl.appendChild(top);
 
@@ -691,44 +704,52 @@ export class AiStudioContextBar {
 
         if (card.status === 'pending') {
           const runLabel = this.state.autoLoop.enabled ? 'Approve & Send Back' : 'Approve & Run';
-          btnRow.appendChild(createButton(runLabel, 'ais-btn ais-btn-primary', async () => {
-            card.status = 'running';
-            this.render();
-            try {
-              const result = await this.callbacks.onExecuteToolCall(card.call);
-              card.result = result;
-              card.status = result.ok ? 'done' : 'error';
-              card.seq = ++this.toolCardSeq;
-              if (this.state.autoLoop.enabled) {
-                await this.callbacks.onApproveAndContinueAutoLoop(card.call, result);
+          btnRow.appendChild(
+            createButton(runLabel, 'ais-btn ais-btn-primary', async () => {
+              card.status = 'running';
+              this.render();
+              try {
+                const result = await this.callbacks.onExecuteToolCall(card.call);
+                card.result = result;
+                card.status = result.ok ? 'done' : 'error';
+                card.seq = ++this.toolCardSeq;
+                if (this.state.autoLoop.enabled) {
+                  await this.callbacks.onApproveAndContinueAutoLoop(card.call, result);
+                }
+              } catch (error) {
+                card.result = {
+                  ok: false,
+                  summary: 'Tool execution failed',
+                  detail: error instanceof Error ? error.message : String(error),
+                };
+                card.status = 'error';
+                card.seq = ++this.toolCardSeq;
               }
-            } catch (error) {
-              card.result = {
-                ok: false,
-                summary: 'Tool execution failed',
-                detail: error instanceof Error ? error.message : String(error),
-              };
-              card.status = 'error';
-              card.seq = ++this.toolCardSeq;
-            }
-            this.pruneToolCards();
-            this.render();
-          }));
-          btnRow.appendChild(createButton('Dismiss', 'ais-btn ais-btn-ghost', () => {
-            this.toolCards = this.toolCards.filter((item) => item.id !== card.id);
-            this.render();
-          }));
+              this.pruneToolCards();
+              this.render();
+            }),
+          );
+          btnRow.appendChild(
+            createButton('Dismiss', 'ais-btn ais-btn-ghost', () => {
+              this.toolCards = this.toolCards.filter((item) => item.id !== card.id);
+              this.render();
+            }),
+          );
         } else if (card.result) {
-          btnRow.appendChild(createButton('Insert into AI Studio', 'ais-btn ais-btn-primary', () => {
-            const res = this.callbacks.onInsertToolResult(card.call, card.result!);
-            this.showToast(res.message, res.ok ? 'success' : 'error');
-          }));
-          btnRow.appendChild(createButton('Copy Output', 'ais-btn ais-btn-secondary', () => {
-            const text = card.result?.detail || card.result?.summary || '';
-            void navigator.clipboard.writeText(text).then(() => {
-              this.showToast('Copied tool output', 'success');
-            });
-          }));
+          btnRow.appendChild(
+            createButton('Insert into AI Studio', 'ais-btn ais-btn-primary', () => {
+              const res = this.callbacks.onInsertToolResult(card.call, card.result!);
+              this.showToast(res.message, res.ok ? 'success' : 'error');
+            }),
+          );
+          btnRow.appendChild(
+            createButton('Copy Output', 'ais-btn ais-btn-secondary', () => {
+              const text = card.result?.detail || card.result?.summary || '';
+              void navigator.clipboard.writeText(text).then(() => {
+                this.showToast('Copied tool output', 'success');
+              });
+            }),
+          );
         }
 
         cardEl.appendChild(btnRow);

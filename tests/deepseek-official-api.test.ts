@@ -7,27 +7,31 @@ import {
 
 describe('DeepSeek official API adapter', () => {
   it('builds current official model and thinking request bodies', () => {
-    expect(createOfficialDeepSeekRequestBody({
-      config: {
-        model: 'deepseek-v4-flash',
-        thinking: 'disabled',
-        reasoningEffort: 'high',
-      },
-      messages: [{ role: 'user', content: 'hello' }],
-    })).toMatchObject({
+    expect(
+      createOfficialDeepSeekRequestBody({
+        config: {
+          model: 'deepseek-v4-flash',
+          thinking: 'disabled',
+          reasoningEffort: 'high',
+        },
+        messages: [{ role: 'user', content: 'hello' }],
+      }),
+    ).toMatchObject({
       model: 'deepseek-v4-flash',
       thinking: { type: 'disabled' },
       stream: true,
     });
 
-    expect(createOfficialDeepSeekRequestBody({
-      config: {
-        model: 'deepseek-v4-pro',
-        thinking: 'enabled',
-        reasoningEffort: 'max',
-      },
-      messages: [{ role: 'user', content: 'hello' }],
-    })).toMatchObject({
+    expect(
+      createOfficialDeepSeekRequestBody({
+        config: {
+          model: 'deepseek-v4-pro',
+          thinking: 'enabled',
+          reasoningEffort: 'max',
+        },
+        messages: [{ role: 'user', content: 'hello' }],
+      }),
+    ).toMatchObject({
       model: 'deepseek-v4-pro',
       thinking: { type: 'enabled' },
       reasoning_effort: 'max',
@@ -36,43 +40,53 @@ describe('DeepSeek official API adapter', () => {
   });
 
   it('streams OpenAI-compatible reasoning and answer deltas with the configured API key', async () => {
-    const fetchImpl = vi.fn<typeof fetch>(async () => createSseResponse([
-      'data: {"choices":[{"delta":{"reasoning_content":"Think"},"finish_reason":null}]}',
-      'data: {"choices":[{"delta":{"content":"Hel"},"finish_reason":null}]}',
-      'data: {"choices":[{"delta":{"content":"lo"},"finish_reason":null}]}',
-      'data: {"choices":[{"delta":{"content":""},"finish_reason":"stop"}]}',
-      'data: [DONE]',
-    ].join('\n\n')));
+    const fetchImpl = vi.fn<typeof fetch>(async () =>
+      createSseResponse(
+        [
+          'data: {"choices":[{"delta":{"reasoning_content":"Think"},"finish_reason":null}]}',
+          'data: {"choices":[{"delta":{"content":"Hel"},"finish_reason":null}]}',
+          'data: {"choices":[{"delta":{"content":"lo"},"finish_reason":null}]}',
+          'data: {"choices":[{"delta":{"content":""},"finish_reason":"stop"}]}',
+          'data: [DONE]',
+        ].join('\n\n'),
+      ),
+    );
     const chunks: string[] = [];
     const reasoningChunks: string[] = [];
 
-    const turn = await submitOfficialDeepSeekStreaming({
-      apiKey: 'sk-test',
-      config: {
-        model: 'deepseek-v4-flash',
-        thinking: 'enabled',
-        reasoningEffort: 'high',
+    const turn = await submitOfficialDeepSeekStreaming(
+      {
+        apiKey: 'sk-test',
+        config: {
+          model: 'deepseek-v4-flash',
+          thinking: 'enabled',
+          reasoningEffort: 'high',
+        },
+        messages: [{ role: 'user', content: 'hello' }],
+        fetchImpl,
       },
-      messages: [{ role: 'user', content: 'hello' }],
-      fetchImpl,
-    }, {
-      onTextChunk(chunk) {
-        chunks.push(chunk);
+      {
+        onTextChunk(chunk) {
+          chunks.push(chunk);
+        },
+        onReasoningChunk(chunk) {
+          reasoningChunks.push(chunk);
+        },
       },
-      onReasoningChunk(chunk) {
-        reasoningChunks.push(chunk);
-      },
-    });
+    );
 
     expect(turn).toEqual({ assistantText: 'Hello', reasoningText: 'Think', finished: true });
     expect(chunks).toEqual(['Hel', 'lo']);
     expect(reasoningChunks).toEqual(['Think']);
-    expect(fetchImpl).toHaveBeenCalledWith(DEEPSEEK_OFFICIAL_API_URL, expect.objectContaining({
-      method: 'POST',
-      headers: expect.objectContaining({
-        authorization: 'Bearer sk-test',
+    expect(fetchImpl).toHaveBeenCalledWith(
+      DEEPSEEK_OFFICIAL_API_URL,
+      expect.objectContaining({
+        method: 'POST',
+        headers: expect.objectContaining({
+          authorization: 'Bearer sk-test',
+        }),
       }),
-    }));
+    );
 
     const init = fetchImpl.mock.calls[0][1] as RequestInit;
     expect(JSON.parse(init.body as string)).toMatchObject({
@@ -83,30 +97,37 @@ describe('DeepSeek official API adapter', () => {
   });
 
   it('surfaces official API error messages', async () => {
-    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(
-      JSON.stringify({ error: { message: 'invalid api key' } }),
-      { status: 401 },
-    ));
+    const fetchImpl = vi.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify({ error: { message: 'invalid api key' } }), { status: 401 }),
+    );
 
-    await expect(submitOfficialDeepSeekStreaming({
-      apiKey: 'bad-key',
-      messages: [{ role: 'user', content: 'hello' }],
-      fetchImpl,
-    }, {})).rejects.toThrow('invalid api key');
+    await expect(
+      submitOfficialDeepSeekStreaming(
+        {
+          apiKey: 'bad-key',
+          messages: [{ role: 'user', content: 'hello' }],
+          fetchImpl,
+        },
+        {},
+      ),
+    ).rejects.toThrow('invalid api key');
   });
 
   it('passes reasoning content back for thinking tool loops', () => {
-    expect(createOfficialDeepSeekRequestBody({
-      config: {
-        model: 'deepseek-v4-pro',
-        thinking: 'enabled',
-        reasoningEffort: 'high',
-      },
-      messages: [
-        { role: 'assistant', content: 'final', reasoningContent: 'private trace' },
-        { role: 'user', content: 'next' },
-      ],
-    }).messages[0]).toMatchObject({
+    expect(
+      createOfficialDeepSeekRequestBody({
+        config: {
+          model: 'deepseek-v4-pro',
+          thinking: 'enabled',
+          reasoningEffort: 'high',
+        },
+        messages: [
+          { role: 'assistant', content: 'final', reasoningContent: 'private trace' },
+          { role: 'user', content: 'next' },
+        ],
+      }).messages[0],
+    ).toMatchObject({
       role: 'assistant',
       content: 'final',
       reasoning_content: 'private trace',
@@ -114,16 +135,16 @@ describe('DeepSeek official API adapter', () => {
   });
 
   it('omits reasoning content when thinking is disabled', () => {
-    expect(createOfficialDeepSeekRequestBody({
-      config: {
-        model: 'deepseek-v4-flash',
-        thinking: 'disabled',
-        reasoningEffort: 'high',
-      },
-      messages: [
-        { role: 'assistant', content: 'final', reasoningContent: 'private trace' },
-      ],
-    }).messages[0]).toEqual({
+    expect(
+      createOfficialDeepSeekRequestBody({
+        config: {
+          model: 'deepseek-v4-flash',
+          thinking: 'disabled',
+          reasoningEffort: 'high',
+        },
+        messages: [{ role: 'assistant', content: 'final', reasoningContent: 'private trace' }],
+      }).messages[0],
+    ).toEqual({
       role: 'assistant',
       content: 'final',
     });
@@ -132,12 +153,15 @@ describe('DeepSeek official API adapter', () => {
 
 function createSseResponse(text: string): Response {
   const encoder = new TextEncoder();
-  return new Response(new ReadableStream({
-    start(controller) {
-      controller.enqueue(encoder.encode(text));
-      controller.close();
+  return new Response(
+    new ReadableStream({
+      start(controller) {
+        controller.enqueue(encoder.encode(text));
+        controller.close();
+      },
+    }),
+    {
+      headers: { 'content-type': 'text/event-stream' },
     },
-  }), {
-    headers: { 'content-type': 'text/event-stream' },
-  });
+  );
 }
