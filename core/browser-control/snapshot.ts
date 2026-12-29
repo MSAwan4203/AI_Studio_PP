@@ -1,7 +1,4 @@
-import type {
-  BrowserSnapshotNode,
-  BrowserSnapshotResult,
-} from './types';
+import type { BrowserSnapshotNode, BrowserSnapshotResult } from './types';
 
 interface AxNode {
   nodeId?: string;
@@ -42,9 +39,10 @@ export function formatAccessibilitySnapshot(input: SnapshotInput): FormattedSnap
   }
 
   const roots = normalized.filter((node) => node.nodeId && !referenced.has(node.nodeId));
-  const queue: Array<{ node: AxNode; level: number }> = roots.length > 0
-    ? roots.map((node) => ({ node, level: 0 }))
-    : normalized.map((node) => ({ node, level: 0 }));
+  const queue: Array<{ node: AxNode; level: number }> =
+    roots.length > 0
+      ? roots.map((node) => ({ node, level: 0 }))
+      : normalized.map((node) => ({ node, level: 0 }));
 
   const nodes: BrowserSnapshotNode[] = [];
   const seen = new Set<string>();

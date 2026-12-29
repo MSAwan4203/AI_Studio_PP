@@ -42,9 +42,8 @@ export function sanitizeRedactedMcpServerConfig(
 
   const enabled = raw.enabled !== false;
   const readOnly = raw.readOnly !== false;
-  const requireApproval = typeof raw.requireApproval === 'boolean'
-    ? raw.requireApproval
-    : !readOnly;
+  const requireApproval =
+    typeof raw.requireApproval === 'boolean' ? raw.requireApproval : !readOnly;
 
   if (transport === 'stdio') {
     const command = typeof raw.command === 'string' ? raw.command.trim() : '';
@@ -52,7 +51,8 @@ export function sanitizeRedactedMcpServerConfig(
     const args = Array.isArray(raw.args)
       ? raw.args.filter((item): item is string => typeof item === 'string')
       : [];
-    const cwd = typeof raw.cwd === 'string' && raw.cwd.trim().length > 0 ? raw.cwd.trim() : undefined;
+    const cwd =
+      typeof raw.cwd === 'string' && raw.cwd.trim().length > 0 ? raw.cwd.trim() : undefined;
     return {
       id,
       name,
@@ -96,9 +96,10 @@ export function decodeMcpServersSyncPayload(
   if (raw.mcpServers.length > MAX_SYNCED_MCP_SERVERS) {
     throw new Error(`${path}.mcpServers exceeds maximum of ${MAX_SYNCED_MCP_SERVERS} entries`);
   }
-  const updatedAt = typeof raw.updatedAt === 'string' && raw.updatedAt.trim().length > 0
-    ? raw.updatedAt.trim()
-    : new Date(0).toISOString();
+  const updatedAt =
+    typeof raw.updatedAt === 'string' && raw.updatedAt.trim().length > 0
+      ? raw.updatedAt.trim()
+      : new Date(0).toISOString();
 
   const seenIds = new Set<string>();
   const mcpServers = raw.mcpServers.map((entry, index) => {

@@ -128,7 +128,8 @@ describe('sync runtime service <-> local backend MCP bridge', () => {
         beginLocalApply: async (stage) => stage(),
         localBackendBridge: {
           fetchWorkspaceSnapshot: () => fetchLocalBackendWorkspaceSnapshot(clientConfig),
-          restoreWorkspaceSnapshot: (servers) => restoreLocalBackendWorkspaceSnapshot(clientConfig, servers),
+          restoreWorkspaceSnapshot: (servers) =>
+            restoreLocalBackendWorkspaceSnapshot(clientConfig, servers),
         },
       });
 

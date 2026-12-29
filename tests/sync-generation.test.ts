@@ -49,10 +49,12 @@ describe('sync generation publication', () => {
       },
       { key: 'saved-items.json', content: '{"schemaVersion":1,"items":[]}' },
     ]);
-    expect(() => serializeSyncDataSnapshot({ ...snapshot, projectContext: null }))
-      .toThrow('Project context is required');
-    expect(() => serializeSyncDataSnapshot({ ...snapshot, savedItems: null }))
-      .toThrow('Saved items are required');
+    expect(() => serializeSyncDataSnapshot({ ...snapshot, projectContext: null })).toThrow(
+      'Project context is required',
+    );
+    expect(() => serializeSyncDataSnapshot({ ...snapshot, savedItems: null })).toThrow(
+      'Saved items are required',
+    );
 
     const withMcp = serializeSyncDataSnapshot({
       ...snapshot,
@@ -115,30 +117,38 @@ describe('sync generation publication', () => {
     // Tampering with mcp-servers.json breaks checksum verification
     const mcpRemoteKey = getSyncGenerationFileKey('generation-with-mcp', SYNC_FILE_KEYS.mcpServers);
     backend.store.set(mcpRemoteKey, mcpContent.replace('github', 'tamper'));
-    await expect(readCurrentSyncGeneration(backend))
-      .rejects.toThrow('Sync generation file mcp-servers.json checksum does not match');
+    await expect(readCurrentSyncGeneration(backend)).rejects.toThrow(
+      'Sync generation file mcp-servers.json checksum does not match',
+    );
   });
 
   it('publishes complete data before the manifest and current pointer', async () => {
     const backend = new MemoryStorageBackend();
     const files = sourceFiles('新一代 🚀');
     const manifest = await upload(backend, files, GENERATION_ID);
-    const dataKeys = SYNC_GENERATION_FILE_KEYS.map((key) => getSyncGenerationFileKey(GENERATION_ID, key));
+    const dataKeys = SYNC_GENERATION_FILE_KEYS.map((key) =>
+      getSyncGenerationFileKey(GENERATION_ID, key),
+    );
     const manifestKey = getSyncGenerationManifestKey(GENERATION_ID);
 
     expect(backend.putCalls).toEqual([...dataKeys, manifestKey, SYNC_CURRENT_POINTER_KEY]);
     for (const key of dataKeys) {
-      expect(backend.events.indexOf(`complete:${key}`))
-        .toBeLessThan(backend.events.indexOf(`start:${manifestKey}`));
+      expect(backend.events.indexOf(`complete:${key}`)).toBeLessThan(
+        backend.events.indexOf(`start:${manifestKey}`),
+      );
     }
-    expect(backend.events.indexOf(`complete:${manifestKey}`))
-      .toBeLessThan(backend.events.indexOf(`start:${SYNC_CURRENT_POINTER_KEY}`));
+    expect(backend.events.indexOf(`complete:${manifestKey}`)).toBeLessThan(
+      backend.events.indexOf(`start:${SYNC_CURRENT_POINTER_KEY}`),
+    );
     expect(manifest.files.map((file) => file.key)).toEqual(SYNC_GENERATION_FILE_KEYS);
     expect(manifest.files.every((file) => file.checksum.algorithm === 'sha256')).toBe(true);
     expect(manifest.files.every((file) => /^[a-f0-9]{64}$/.test(file.checksum.value))).toBe(true);
-    expect(manifest.files[0].byteLength).toBe(new TextEncoder().encode(files[0].content).byteLength);
-    expect(Object.fromEntries(await readCurrentSyncGeneration(backend) ?? []))
-      .toEqual(sourceFileRecord(files));
+    expect(manifest.files[0].byteLength).toBe(
+      new TextEncoder().encode(files[0].content).byteLength,
+    );
+    expect(Object.fromEntries((await readCurrentSyncGeneration(backend)) ?? [])).toEqual(
+      sourceFileRecord(files),
+    );
     expect(SYNC_GENERATION_FILE_KEYS.some((key) => backend.store.has(key))).toBe(false);
   });
 
@@ -152,10 +162,13 @@ describe('sync generation publication', () => {
       backend.resetTrace();
       backend.failBeforePutAt = failureIndex;
 
-      await expect(upload(backend, sourceFiles('candidate'), 'generation-candidate')).rejects.toThrow();
+      await expect(
+        upload(backend, sourceFiles('candidate'), 'generation-candidate'),
+      ).rejects.toThrow();
       expect(backend.store.get(SYNC_CURRENT_POINTER_KEY)).toBe(previousPointer);
-      expect(Object.fromEntries(await readCurrentSyncGeneration(backend) ?? []))
-        .toEqual(sourceFileRecord(previousFiles));
+      expect(Object.fromEntries((await readCurrentSyncGeneration(backend)) ?? [])).toEqual(
+        sourceFileRecord(previousFiles),
+      );
       expect(SYNC_GENERATION_FILE_KEYS.some((key) => backend.store.has(key))).toBe(false);
     },
   );
@@ -170,10 +183,13 @@ describe('sync generation publication', () => {
       backend.resetTrace();
       backend.commitThenFailAt = failureIndex;
 
-      await expect(upload(backend, sourceFiles('candidate'), 'generation-candidate')).rejects.toThrow();
+      await expect(
+        upload(backend, sourceFiles('candidate'), 'generation-candidate'),
+      ).rejects.toThrow();
       expect(backend.store.get(SYNC_CURRENT_POINTER_KEY)).toBe(previousPointer);
-      expect(Object.fromEntries(await readCurrentSyncGeneration(backend) ?? []))
-        .toEqual(sourceFileRecord(previousFiles));
+      expect(Object.fromEntries((await readCurrentSyncGeneration(backend)) ?? [])).toEqual(
+        sourceFileRecord(previousFiles),
+      );
     },
   );
 
@@ -194,7 +210,9 @@ describe('sync generation publication', () => {
     const backend: StorageBackend = {
       async test() {},
       async ensureStore() {},
-      async get() { return null; },
+      async get() {
+        return null;
+      },
       async put() {
         activeWrites += 1;
         maximumActiveWrites = Math.max(maximumActiveWrites, activeWrites);
@@ -203,10 +221,12 @@ describe('sync generation publication', () => {
       },
     };
 
-    await expect(uploadSyncGeneration(backend, sourceFiles('serialized'), {
-      now: () => CREATED_AT,
-      createGenerationId: () => GENERATION_ID,
-    })).resolves.toBeDefined();
+    await expect(
+      uploadSyncGeneration(backend, sourceFiles('serialized'), {
+        now: () => CREATED_AT,
+        createGenerationId: () => GENERATION_ID,
+      }),
+    ).resolves.toBeDefined();
     expect(maximumActiveWrites).toBe(1);
   });
 
@@ -215,7 +235,9 @@ describe('sync generation publication', () => {
     const backend: StorageBackend = {
       async test() {},
       async ensureStore() {},
-      async get() { return null; },
+      async get() {
+        return null;
+      },
       put(key) {
         putCalls.push(key);
         if (putCalls.length === 1) throw new Error('Injected synchronous failure');
@@ -223,10 +245,12 @@ describe('sync generation publication', () => {
       },
     };
 
-    await expect(uploadSyncGeneration(backend, sourceFiles('candidate'), {
-      now: () => CREATED_AT,
-      createGenerationId: () => GENERATION_ID,
-    })).rejects.toThrow('memories.json: Injected synchronous failure');
+    await expect(
+      uploadSyncGeneration(backend, sourceFiles('candidate'), {
+        now: () => CREATED_AT,
+        createGenerationId: () => GENERATION_ID,
+      }),
+    ).rejects.toThrow('memories.json: Injected synchronous failure');
     expect(putCalls).toHaveLength(SYNC_GENERATION_FILE_KEYS.length);
   });
 
@@ -235,8 +259,9 @@ describe('sync generation publication', () => {
     backend.commitThenFailAt = SYNC_GENERATION_FILE_KEYS.length + 1;
 
     await expect(upload(backend, sourceFiles('committed'), GENERATION_ID)).resolves.toBeDefined();
-    expect(Object.fromEntries(await readCurrentSyncGeneration(backend) ?? []))
-      .toEqual(sourceFileRecord(sourceFiles('committed')));
+    expect(Object.fromEntries((await readCurrentSyncGeneration(backend)) ?? [])).toEqual(
+      sourceFileRecord(sourceFiles('committed')),
+    );
   });
 
   it('reports an indeterminate pointer commit when publish and read-back fail', async () => {
@@ -244,8 +269,9 @@ describe('sync generation publication', () => {
     backend.failBeforePutAt = SYNC_GENERATION_FILE_KEYS.length + 1;
     backend.failGets.add(SYNC_CURRENT_POINTER_KEY);
 
-    await expect(upload(backend, sourceFiles('unknown'), GENERATION_ID))
-      .rejects.toThrow('Sync generation pointer commit outcome is unknown');
+    await expect(upload(backend, sourceFiles('unknown'), GENERATION_ID)).rejects.toThrow(
+      'Sync generation pointer commit outcome is unknown',
+    );
   });
 
   it('allows concurrent publishers to expose only one complete generation', async () => {
@@ -257,7 +283,7 @@ describe('sync generation publication', () => {
       upload(backend, second, 'generation-second'),
     ]);
 
-    const downloaded = Object.fromEntries(await readCurrentSyncGeneration(backend) ?? []);
+    const downloaded = Object.fromEntries((await readCurrentSyncGeneration(backend)) ?? []);
     expect([sourceFileRecord(first), sourceFileRecord(second)]).toContainEqual(downloaded);
   });
 });
@@ -289,11 +315,16 @@ describe('sync generation reader', () => {
       backend.store.set(file.remoteKey, file.content);
     }
     backend.store.set(SYNC_GENERATION_V1_FIXTURE.manifestKey, SYNC_GENERATION_V1_FIXTURE.manifest);
-    backend.store.set(SYNC_GENERATION_V1_FIXTURE.currentPointerKey, SYNC_GENERATION_V1_FIXTURE.pointer);
+    backend.store.set(
+      SYNC_GENERATION_V1_FIXTURE.currentPointerKey,
+      SYNC_GENERATION_V1_FIXTURE.pointer,
+    );
 
     expect(SYNC_GENERATION_V1_FIXTURE.currentPointerKey).toBe(SYNC_CURRENT_POINTER_KEY);
-    expect(Object.fromEntries(await readCurrentSyncGeneration(backend) ?? [])).toEqual(
-      Object.fromEntries(SYNC_GENERATION_V1_FIXTURE.files.map((file) => [file.logicalKey, file.content])),
+    expect(Object.fromEntries((await readCurrentSyncGeneration(backend)) ?? [])).toEqual(
+      Object.fromEntries(
+        SYNC_GENERATION_V1_FIXTURE.files.map((file) => [file.logicalKey, file.content]),
+      ),
     );
   });
 
@@ -313,11 +344,16 @@ describe('sync generation reader', () => {
     expect(corrupt.getCalls).toEqual([SYNC_CURRENT_POINTER_KEY]);
 
     const future = await publishedBackend();
-    const pointer = JSON.parse(requiredStored(future, SYNC_CURRENT_POINTER_KEY)) as Record<string, unknown>;
+    const pointer = JSON.parse(requiredStored(future, SYNC_CURRENT_POINTER_KEY)) as Record<
+      string,
+      unknown
+    >;
     pointer.schemaVersion = 2;
     future.store.set(SYNC_CURRENT_POINTER_KEY, JSON.stringify(pointer));
     future.resetTrace();
-    await expect(readCurrentSyncGeneration(future)).rejects.toThrow('pointer schema is not supported');
+    await expect(readCurrentSyncGeneration(future)).rejects.toThrow(
+      'pointer schema is not supported',
+    );
     expect(future.getCalls).toEqual([SYNC_CURRENT_POINTER_KEY]);
   });
 
@@ -326,15 +362,40 @@ describe('sync generation reader', () => {
     const manifestKey = getSyncGenerationManifestKey(GENERATION_ID);
     backend.store.set(manifestKey, `${requiredStored(backend, manifestKey)}\n`);
 
-    await expect(readCurrentSyncGeneration(backend))
-      .rejects.toThrow('Sync generation manifest checksum does not match');
+    await expect(readCurrentSyncGeneration(backend)).rejects.toThrow(
+      'Sync generation manifest checksum does not match',
+    );
   });
 
   it.each([
-    ['a missing file', (manifest: ManifestFixture) => { manifest.files.pop(); }, 'must contain 6 files'],
-    ['a duplicate file', (manifest: ManifestFixture) => { manifest.files[1].key = manifest.files[0].key; }, 'Duplicate sync file key'],
-    ['an unknown file', (manifest: ManifestFixture) => { manifest.files[0].key = '../escape.json'; }, 'key is not supported'],
-    ['a mismatched ID', (manifest: ManifestFixture) => { manifest.generationId = 'generation-other'; }, 'pointer and manifest IDs do not match'],
+    [
+      'a missing file',
+      (manifest: ManifestFixture) => {
+        manifest.files.pop();
+      },
+      'must contain 6 files',
+    ],
+    [
+      'a duplicate file',
+      (manifest: ManifestFixture) => {
+        manifest.files[1].key = manifest.files[0].key;
+      },
+      'Duplicate sync file key',
+    ],
+    [
+      'an unknown file',
+      (manifest: ManifestFixture) => {
+        manifest.files[0].key = '../escape.json';
+      },
+      'key is not supported',
+    ],
+    [
+      'a mismatched ID',
+      (manifest: ManifestFixture) => {
+        manifest.generationId = 'generation-other';
+      },
+      'pointer and manifest IDs do not match',
+    ],
   ] as const)('rejects manifests with %s', async (_name, mutate, error) => {
     const backend = await publishedBackend();
     await mutatePublishedManifest(backend, mutate);

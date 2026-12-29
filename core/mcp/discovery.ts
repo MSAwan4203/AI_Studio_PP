@@ -9,12 +9,7 @@ import {
   saveMcpDiscoveryResult,
 } from './store';
 import { createMcpTransport } from './transports';
-import type {
-  McpServerConfig,
-  McpServerHealth,
-  McpServerId,
-  McpToolCacheEntry,
-} from './types';
+import type { McpServerConfig, McpServerHealth, McpServerId, McpToolCacheEntry } from './types';
 
 const DEFAULT_CACHE_TTL_MS = 5 * 60_000;
 const discoveryTails = new Map<McpServerId, Promise<void>>();
@@ -28,7 +23,10 @@ export async function refreshMcpServerDiscovery(
     () => discoverServerToolsById(serverId, options),
     () => discoverServerToolsById(serverId, options),
   );
-  const tail = operation.then(() => undefined, () => undefined);
+  const tail = operation.then(
+    () => undefined,
+    () => undefined,
+  );
   discoveryTails.set(serverId, tail);
   return operation.finally(() => {
     if (discoveryTails.get(serverId) === tail) discoveryTails.delete(serverId);
@@ -65,9 +63,10 @@ export async function getMcpToolDescriptors(options?: {
     // Expired descriptors are still useful for prompt injection; execution refreshes stale discovery before calling.
     const policyDescriptors = applyMcpToolPolicy(cache.descriptors, server);
     descriptors.push(
-      ...policyDescriptors.filter((descriptor) =>
-        options?.includeDisabled ||
-        (descriptor.execution.enabled && descriptor.execution.mode !== 'disabled'),
+      ...policyDescriptors.filter(
+        (descriptor) =>
+          options?.includeDisabled ||
+          (descriptor.execution.enabled && descriptor.execution.mode !== 'disabled'),
       ),
     );
   }
@@ -102,9 +101,8 @@ export async function executeMcpToolCall(
   authorizedDescriptor: ToolDescriptor,
   options: McpToolExecutionOptions = {},
 ): Promise<ToolResult> {
-  const serverId = authorizedDescriptor.provider.kind === 'mcp'
-    ? authorizedDescriptor.provider.id
-    : null;
+  const serverId =
+    authorizedDescriptor.provider.kind === 'mcp' ? authorizedDescriptor.provider.id : null;
   if (!serverId) {
     return {
       ok: false,
@@ -182,7 +180,7 @@ export async function executeMcpToolCall(
       },
     };
   }
-  if (!await haveEquivalentToolDescriptorSecurity(authorizedDescriptor, descriptor)) {
+  if (!(await haveEquivalentToolDescriptorSecurity(authorizedDescriptor, descriptor))) {
     return {
       ok: false,
       summary: 'MCP 工具授权已过期',
@@ -209,16 +207,20 @@ export async function executeMcpToolCall(
       },
       descriptor,
       timeoutMs: options.timeoutMs ?? descriptor?.execution.timeoutMs ?? server.timeouts.requestMs,
-      maxResultBytes: options.maxResultBytes ?? descriptor?.execution.maxResultBytes ?? server.limits.maxResultBytes,
+      maxResultBytes:
+        options.maxResultBytes ??
+        descriptor?.execution.maxResultBytes ??
+        server.limits.maxResultBytes,
       signal: options.signal,
     });
   } catch (err) {
     throwIfMcpExecutionAborted(options.signal);
     const completedAt = Date.now();
     const message = err instanceof Error ? err.message : String(err);
-    const error = err && typeof err === 'object'
-      ? err as { code?: unknown; retryable?: unknown; details?: unknown }
-      : {};
+    const error =
+      err && typeof err === 'object'
+        ? (err as { code?: unknown; retryable?: unknown; details?: unknown })
+        : {};
     return {
       ok: false,
       summary: 'MCP 服务初始化失败',
@@ -233,9 +235,10 @@ export async function executeMcpToolCall(
         code: typeof error.code === 'string' ? error.code : 'mcp_initialize_failed',
         message,
         retryable: typeof error.retryable === 'boolean' ? error.retryable : true,
-        details: error.details && typeof error.details === 'object'
-          ? error.details as Record<string, unknown>
-          : undefined,
+        details:
+          error.details && typeof error.details === 'object'
+            ? (error.details as Record<string, unknown>)
+            : undefined,
       },
     };
   }
@@ -300,8 +303,9 @@ async function persistMcpDiscoveryFailure(
     serverId: server.id,
     descriptors,
     refreshedAt: previousCache?.refreshedAt ?? completedAt,
-    expiresAt: previousCache?.expiresAt
-      ?? completedAt + Math.min(options?.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS, 30_000),
+    expiresAt:
+      previousCache?.expiresAt ??
+      completedAt + Math.min(options?.cacheTtlMs ?? DEFAULT_CACHE_TTL_MS, 30_000),
     health,
   };
   await saveMcpDiscoveryResult(entry, server);

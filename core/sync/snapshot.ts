@@ -1,17 +1,9 @@
-import type {
-  Memory,
-  Skill,
-  SkillImportSource,
-  SystemPromptPreset,
-} from '../types';
+import type { Memory, Skill, SkillImportSource, SystemPromptPreset } from '../types';
 import type { ProjectContextState } from '../project/types';
 import type { SavedItemsState } from '../saved-items/types';
 import { SYNC_FILE_KEYS } from './contracts';
 import type { SyncGenerationSourceFile } from './generation';
-import {
-  decodeMcpServersSyncPayload,
-  type McpServersSyncPayload,
-} from './mcp-snapshot';
+import { decodeMcpServersSyncPayload, type McpServersSyncPayload } from './mcp-snapshot';
 
 export interface SyncDataSnapshot {
   memories: Omit<Memory, 'id'>[];
@@ -24,7 +16,8 @@ export interface SyncDataSnapshot {
 }
 
 export function serializeSyncDataSnapshot(snapshot: SyncDataSnapshot): SyncGenerationSourceFile[] {
-  if (!snapshot.projectContext) throw new Error('Project context is required for sync generation upload');
+  if (!snapshot.projectContext)
+    throw new Error('Project context is required for sync generation upload');
   if (!snapshot.savedItems) throw new Error('Saved items are required for sync generation upload');
   const files: SyncGenerationSourceFile[] = [
     { key: SYNC_FILE_KEYS.memories, content: JSON.stringify(snapshot.memories) },

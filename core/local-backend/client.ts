@@ -147,7 +147,7 @@ export async function checkLocalBackendHealth(
         error: `Local backend returned HTTP ${response.status}.`,
       };
     }
-    const data = await response.json() as Record<string, unknown>;
+    const data = (await response.json()) as Record<string, unknown>;
     return {
       ok: data.ok === true,
       reachable: true,
@@ -199,7 +199,7 @@ export async function fetchLocalBackendStatus(
         error: `Local backend returned HTTP ${response.status}.`,
       };
     }
-    const data = await response.json() as Record<string, unknown>;
+    const data = (await response.json()) as Record<string, unknown>;
     return {
       ok: data.ok === true,
       reachable: true,
@@ -208,7 +208,9 @@ export async function fetchLocalBackendStatus(
       shellRoot: typeof data.shellRoot === 'string' ? data.shellRoot : undefined,
       defaultModel: typeof data.defaultModel === 'string' ? data.defaultModel : undefined,
       models: Array.isArray(data.models) ? (data.models as string[]) : undefined,
-      mcpServers: Array.isArray(data.mcpServers) ? (data.mcpServers as LocalBackendMcpServerStatus[]) : [],
+      mcpServers: Array.isArray(data.mcpServers)
+        ? (data.mcpServers as LocalBackendMcpServerStatus[])
+        : [],
       toolCount: typeof data.toolCount === 'number' ? data.toolCount : 0,
     };
   } catch (error) {
@@ -236,7 +238,7 @@ export async function listLocalBackendTools(
       signal,
     });
     if (!response.ok) return [];
-    const data = await response.json() as { tools?: LocalBackendToolDefinition[] };
+    const data = (await response.json()) as { tools?: LocalBackendToolDefinition[] };
     return Array.isArray(data.tools) ? data.tools : [];
   } catch {
     return [];
@@ -254,7 +256,11 @@ export async function executeLocalBackendTool(
     body: JSON.stringify(payload),
     signal,
   });
-  const data = await response.json() as { ok?: boolean; result?: LocalBackendToolResultEvent; error?: string };
+  const data = (await response.json()) as {
+    ok?: boolean;
+    result?: LocalBackendToolResultEvent;
+    error?: string;
+  };
   if (!response.ok || !data.result) {
     throw new Error(data.error || `Local backend tool request failed (HTTP ${response.status}).`);
   }
@@ -270,7 +276,11 @@ export async function addLocalBackendMcpServer(
     headers: authHeaders(config),
     body: JSON.stringify(server),
   });
-  const data = await response.json() as { ok?: boolean; server?: LocalBackendMcpServerStatus; error?: string };
+  const data = (await response.json()) as {
+    ok?: boolean;
+    server?: LocalBackendMcpServerStatus;
+    error?: string;
+  };
   if (!response.ok || !data.server) {
     throw new Error(data.error || `Failed to add MCP server (HTTP ${response.status}).`);
   }
@@ -286,7 +296,7 @@ export async function removeLocalBackendMcpServer(
     headers: authHeaders(config),
   });
   if (!response.ok) {
-    const data = await response.json().catch(() => ({})) as { error?: string };
+    const data = (await response.json().catch(() => ({}))) as { error?: string };
     throw new Error(data.error || `Failed to remove MCP server (HTTP ${response.status}).`);
   }
 }
@@ -295,11 +305,18 @@ export async function refreshLocalBackendMcpServer(
   config: LocalBackendClientConfig,
   id: string,
 ): Promise<LocalBackendMcpServerStatus> {
-  const response = await fetch(`${config.baseUrl}/api/mcp/servers/${encodeURIComponent(id)}/refresh`, {
-    method: 'POST',
-    headers: authHeaders(config),
-  });
-  const data = await response.json() as { ok?: boolean; server?: LocalBackendMcpServerStatus; error?: string };
+  const response = await fetch(
+    `${config.baseUrl}/api/mcp/servers/${encodeURIComponent(id)}/refresh`,
+    {
+      method: 'POST',
+      headers: authHeaders(config),
+    },
+  );
+  const data = (await response.json()) as {
+    ok?: boolean;
+    server?: LocalBackendMcpServerStatus;
+    error?: string;
+  };
   if (!response.ok || !data.server) {
     throw new Error(data.error || `Failed to refresh MCP server (HTTP ${response.status}).`);
   }
@@ -329,12 +346,13 @@ export async function fetchLocalBackendWorkspaceSnapshot(
         ok: false,
         reachable: true,
         deferred: true,
-        reason: response.status === 401
-          ? 'Local backend pairing token mismatch.'
-          : `Local backend returned HTTP ${response.status}.`,
+        reason:
+          response.status === 401
+            ? 'Local backend pairing token mismatch.'
+            : `Local backend returned HTTP ${response.status}.`,
       };
     }
-    const data = await response.json() as { ok?: boolean; snapshot?: unknown; error?: string };
+    const data = (await response.json()) as { ok?: boolean; snapshot?: unknown; error?: string };
     if (!data.ok || !data.snapshot) {
       return {
         ok: false,
@@ -373,9 +391,9 @@ export async function restoreLocalBackendWorkspaceSnapshot(
       reason: 'Local backend is not paired.',
     };
   }
-  const safeServers = mcpServers.map((entry, index) => (
-    sanitizeRedactedMcpServerConfig(entry, `mcpServers[${index}]`)
-  ));
+  const safeServers = mcpServers.map((entry, index) =>
+    sanitizeRedactedMcpServerConfig(entry, `mcpServers[${index}]`),
+  );
   try {
     const response = await fetch(`${config.baseUrl}/api/sync/workspace-restore`, {
       method: 'POST',
@@ -383,7 +401,7 @@ export async function restoreLocalBackendWorkspaceSnapshot(
       body: JSON.stringify({ mcpServers: safeServers }),
       signal,
     });
-    const data = await response.json().catch(() => ({})) as {
+    const data = (await response.json().catch(() => ({}))) as {
       ok?: boolean;
       restoredCount?: number;
       removedCount?: number;
@@ -403,7 +421,8 @@ export async function restoreLocalBackendWorkspaceSnapshot(
       ok: true,
       reachable: true,
       deferred: false,
-      restoredCount: typeof data.restoredCount === 'number' ? data.restoredCount : safeServers.length,
+      restoredCount:
+        typeof data.restoredCount === 'number' ? data.restoredCount : safeServers.length,
       removedCount: typeof data.removedCount === 'number' ? data.removedCount : 0,
       preservedSecretServerIds: Array.isArray(data.preservedSecretServerIds)
         ? data.preservedSecretServerIds.filter((id): id is string => typeof id === 'string')
@@ -444,10 +463,10 @@ export async function streamLocalBackendChat(
   });
 
   if (!response.ok || !response.body) {
-    const errPayload = await response.json().catch(() => ({})) as { error?: string };
+    const errPayload = (await response.json().catch(() => ({}))) as { error?: string };
     throw new Error(
-      errPayload.error
-      || `Local backend chat failed with HTTP ${response.status}. Check that the local server is running and paired.`,
+      errPayload.error ||
+        `Local backend chat failed with HTTP ${response.status}. Check that the local server is running and paired.`,
     );
   }
 
@@ -488,9 +507,10 @@ export async function streamLocalBackendChat(
             callId: String(data.callId ?? ''),
             name: String(data.name ?? ''),
             provider: String(data.provider ?? 'local-shell'),
-            arguments: (data.arguments && typeof data.arguments === 'object')
-              ? (data.arguments as Record<string, unknown>)
-              : {},
+            arguments:
+              data.arguments && typeof data.arguments === 'object'
+                ? (data.arguments as Record<string, unknown>)
+                : {},
             risk: String(data.risk ?? 'read'),
           });
         } else if (event === 'tool_approval_required') {
@@ -500,7 +520,9 @@ export async function streamLocalBackendChat(
         } else if (event === 'tool_result') {
           callbacks.onToolResult?.(data as unknown as LocalBackendToolResultEvent);
         } else if (event === 'error') {
-          throw new Error(typeof data.error === 'string' ? data.error : 'Local backend stream failed.');
+          throw new Error(
+            typeof data.error === 'string' ? data.error : 'Local backend stream failed.',
+          );
         } else if (event === 'done') {
           if (typeof data.model === 'string') model = data.model;
           if (Array.isArray(data.pendingApprovals)) {

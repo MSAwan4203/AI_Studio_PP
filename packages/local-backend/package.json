@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Local Node.js backend for AI Studio++ (Gemini Interactions API, Shell Host, and MCP Host)",
   "scripts": {
-    "start": "tsx src/server.ts"
+    "start": "tsx src/server.ts",
+    "compile": "tsc --noEmit"
   }
 }
