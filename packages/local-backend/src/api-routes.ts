@@ -212,7 +212,7 @@ export async function handleAuthenticatedApiRoute(
   const deleteMatch = pathname.match(/^\/api\/mcp\/servers\/([^/]+)$/);
   if (req.method === 'DELETE' && deleteMatch) {
     const serverId = decodeURIComponent(deleteMatch[1]!);
-    const removed = mcpManager.removeServer(serverId);
+    const removed = await mcpManager.removeServer(serverId);
     sendJson(
       res,
       removed ? 200 : 404,

@@ -584,6 +584,7 @@ describe('AI Studio++ Local Node Backend', () => {
         },
       );
       expect(delAfterRestore.status).toBe(200);
+      expect(JSON.parse(readFileSync(persistedPath, 'utf8'))).toEqual({ servers: [] });
     } finally {
       await new Promise<void>((resolve) => mockMcp.close(() => resolve()));
     }
