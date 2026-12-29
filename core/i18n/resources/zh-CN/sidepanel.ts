@@ -226,6 +226,9 @@ export const sidepanel = {
     deleteConfirm: '确定删除这条记忆吗？',
     backendUnavailable: '记忆存储不可用，请重新加载扩展后再试。',
     operationFailed: '记忆操作失败：{error}',
+    scopeFilterLabel: '记忆范围',
+    scopeGlobal: '全局',
+    scopeProject: '项目',
   },
   presetPage: {
     title: '系统提示词预设',

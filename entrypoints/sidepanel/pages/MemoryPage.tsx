@@ -8,8 +8,11 @@ import { MEMORY_TYPE_CONFIG } from '../constants';
 import { useMemoryPageController } from '../controllers/useMemoryPageController';
 import { useI18n } from '../i18n';
 
+type MemoryScopeFilter = 'all' | 'global' | 'project';
+
 export default function MemoryPage() {
   const { t } = useI18n();
+  const [scopeFilter, setScopeFilter] = useState<MemoryScopeFilter>('all');
   const [filter, setFilter] = useState<MemoryType | 'all'>('all');
   const banner = useBanner();
   const { confirm, node: confirmNode } = useConfirm();
@@ -30,7 +33,17 @@ export default function MemoryPage() {
     error: (message) => banner.show('error', message),
   });
 
-  const filtered = filter === 'all' ? memories : memories.filter((m) => m.type === filter);
+  const filtered = memories.filter((m) => {
+    if (scopeFilter === 'global' && m.scope === 'project') return false;
+    if (scopeFilter === 'project' && m.scope !== 'project') return false;
+    if (filter !== 'all' && m.type !== filter) return false;
+    return true;
+  });
+  const scopeOptions: Array<{ key: MemoryScopeFilter; label: string }> = [
+    { key: 'all', label: t('common.all') },
+    { key: 'global', label: t('sidepanel.memoryPage.scopeGlobal') },
+    { key: 'project', label: t('sidepanel.memoryPage.scopeProject') },
+  ];
   const filterTypes = [
     { key: 'all' as const, label: t('common.all') },
     ...MEMORY_TYPE_CONFIG.map((typeConfig) => ({
@@ -49,10 +62,10 @@ export default function MemoryPage() {
 
       <div className="flex items-center justify-between gap-2">
         <SegmentedControl
-          options={filterTypes}
-          value={filter}
-          onChange={(key) => setFilter(key)}
-          ariaLabel={t('sidepanel.memoryPage.title')}
+          options={scopeOptions}
+          value={scopeFilter}
+          onChange={(key) => setScopeFilter(key)}
+          ariaLabel={t('sidepanel.memoryPage.scopeFilterLabel')}
           size="sm"
         />
         <button
@@ -64,6 +77,16 @@ export default function MemoryPage() {
           </svg>
           {t('common.add')}
         </button>
+      </div>
+
+      <div className="flex items-center justify-between gap-2">
+        <SegmentedControl
+          options={filterTypes}
+          value={filter}
+          onChange={(key) => setFilter(key)}
+          ariaLabel={t('sidepanel.memoryPage.title')}
+          size="sm"
+        />
       </div>
 
       {confirmNode}
@@ -103,6 +126,7 @@ export default function MemoryPage() {
             <MemoryCard
               key={m.id}
               memory={m}
+              showScopeBadge
               onDelete={() => remove(m.id!)}
               onEdit={() => edit(m)}
               onTogglePin={() => togglePin(m)}

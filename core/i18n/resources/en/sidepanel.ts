@@ -226,6 +226,9 @@ export const sidepanel = {
     deleteConfirm: 'Delete this memory?',
     backendUnavailable: 'Memory storage is unavailable. Reload the extension and try again.',
     operationFailed: 'Memory operation failed: {error}',
+    scopeFilterLabel: 'Memory scope',
+    scopeGlobal: 'Global',
+    scopeProject: 'Project',
   },
   presetPage: {
     title: 'System prompt presets',

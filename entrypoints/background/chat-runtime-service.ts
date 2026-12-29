@@ -55,6 +55,7 @@ export interface ChatPromptBuildRequest {
   prompt: string;
   isFirstMessage: boolean;
   messageCount: number;
+  chatSessionId?: string | null;
 }
 
 export interface ChatPromptBuildResult {
@@ -215,6 +216,7 @@ export function createChatRuntimeService(
       prompt,
       isFirstMessage: chatSessionId === null && officialApiChatMessages.length === 0,
       messageCount: officialApiChatMessages.length + 1,
+      chatSessionId,
     })
   );
 
@@ -223,7 +225,17 @@ export function createChatRuntimeService(
     call: ToolCall,
   ): Promise<ToolExecutionRecord> => {
     assertTurnActive(turn);
-    const result = await dependencies.executeToolCall(call, {
+    const scopedCall: ToolCall = chatSessionId && !call.source?.chatSessionId
+      ? {
+        ...call,
+        source: {
+          ...call.source,
+          trigger: call.source?.trigger ?? 'sidepanel_chat',
+          chatSessionId,
+        },
+      }
+      : call;
+    const result = await dependencies.executeToolCall(scopedCall, {
       signal: turn.controller.signal,
       assertActive: () => assertTurnActive(turn),
       trustedCapabilityScopeId: turn.capabilityScopeId,
@@ -548,6 +560,7 @@ export function createChatRuntimeService(
       prompt: request.text,
       isFirstMessage: localBackendMessages.length === 0,
       messageCount: localBackendMessages.length + 1,
+      chatSessionId,
     });
     assertTurnActive(turn);
     pausedApprovalState = null;

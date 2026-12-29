@@ -23,7 +23,7 @@ import {
 import type { ToolCall, ToolResult } from '../../core/tool/types';
 
 export interface LocalBackendRuntimeHandlerDependencies {
-  composeAiStudioContext(): Promise<string>;
+  composeAiStudioContext(chatSessionId?: string | null): Promise<string>;
   executeExtensionToolCall(call: ToolCall): Promise<ToolResult>;
   refreshToolDescriptors(): Promise<unknown>;
   broadcastStateUpdate?(excludeTabId?: number): Promise<void>;
@@ -82,7 +82,7 @@ export function createLocalBackendRuntimeHandlers(
           approved: payload.approved === true,
         };
       },
-      async handle(payload) {
+      async handle(payload, context) {
         if (!payload.name) {
           return { ok: false as const, error: 'Tool name is required.' };
         }
@@ -103,7 +103,10 @@ export function createLocalBackendRuntimeHandlers(
             name: payload.name,
             payload: payload.arguments,
             raw: '',
-            source: { trigger: 'manual_chat' },
+            source: {
+              trigger: 'manual_chat',
+              ...(context.chatSessionId ? { chatSessionId: context.chatSessionId } : {}),
+            },
           });
           if (
             extResult.ok
@@ -206,9 +209,9 @@ export function createLocalBackendRuntimeHandlers(
       },
     }),
 
-    definePayloadlessRuntimeCommandHandler('COMPOSE_AISTUDIO_CONTEXT', async () => {
+    definePayloadlessRuntimeCommandHandler('COMPOSE_AISTUDIO_CONTEXT', async (runtimeContext) => {
       try {
-        const context = await dependencies.composeAiStudioContext();
+        const context = await dependencies.composeAiStudioContext(runtimeContext.chatSessionId ?? null);
         return { ok: true as const, context };
       } catch (error) {
         return {

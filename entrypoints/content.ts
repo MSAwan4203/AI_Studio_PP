@@ -8,10 +8,12 @@ import {
   readAiStudioSessionId,
 } from '../core/aistudio/dom-adapter';
 import { AiStudioContextBar } from '../core/aistudio/context-bar';
+import { countEligibleAiStudioMemories } from '../core/aistudio/memory-count';
 import { AiStudioPageAutoLoop, parseAiStudioToolCalls } from '../core/aistudio/page-auto-loop';
 import type { LocalBackendStatusResponse } from '../core/local-backend/client';
 import type {
   Memory,
+  ProjectContextState,
   Skill,
   SystemPromptPreset,
   ToolCall,
@@ -47,10 +49,15 @@ let runtimeListener: ((
 ) => boolean | void) | null = null;
 
 let cachedMemories: Memory[] = [];
+let cachedProjectState: ProjectContextState | null = null;
 let cachedSkills: Skill[] = [];
 let cachedActivePreset: SystemPromptPreset | null = null;
 let cachedToolDescriptors: ToolDescriptor[] = [];
 let cachedBackendStatus: LocalBackendStatusResponse | null = null;
+
+function getEligibleMemoryCount(): number {
+  return countEligibleAiStudioMemories(cachedMemories, cachedProjectState, window.location.href);
+}
 
 export default defineContentScript({
   matches: [AI_STUDIO_TAB_URL_PATTERN],
@@ -127,7 +134,7 @@ async function startAiStudioContent(): Promise<void> {
   activeBar = new AiStudioContextBar(
     {
       theme: detectAiStudioTheme(document),
-      memoryCount: cachedMemories.length,
+      memoryCount: getEligibleMemoryCount(),
       skills: cachedSkills,
       activePreset: cachedActivePreset,
       toolDescriptors: cachedToolDescriptors,
@@ -200,6 +207,7 @@ function stopAiStudioContent(): void {
     chrome.runtime.onMessage.removeListener(runtimeListener);
     runtimeListener = null;
   }
+  cachedProjectState = null;
 }
 
 function startAutoInjectWatcher(): void {
@@ -210,7 +218,10 @@ function startAutoInjectWatcher(): void {
     if (window.location.href !== lastHref) {
       lastHref = window.location.href;
       contextSynced = false;
-      activeBar?.update({ contextSynced: false });
+      activeBar?.update({
+        contextSynced: false,
+        memoryCount: getEligibleMemoryCount(),
+      });
       activeAutoLoop?.resetSteps();
       if (autoInjectEnabled) scheduleAutoInject(700);
       return;
@@ -303,10 +314,17 @@ function registerRuntimeListener(): void {
       if ('activePreset' in message) cachedActivePreset = (message.activePreset as SystemPromptPreset | null) ?? null;
       syncSkillPopup();
       activeBar?.update({
-        memoryCount: cachedMemories.length,
+        memoryCount: getEligibleMemoryCount(),
         skills: cachedSkills,
         activePreset: cachedActivePreset,
       });
+      if (autoInjectEnabled) scheduleAutoInject(400);
+      return;
+    }
+
+    if (message.type === 'PROJECT_CONTEXT_UPDATED' && message.state) {
+      cachedProjectState = message.state as ProjectContextState;
+      activeBar?.update({ memoryCount: getEligibleMemoryCount() });
       if (autoInjectEnabled) scheduleAutoInject(400);
       return;
     }
@@ -328,19 +346,21 @@ function registerRuntimeListener(): void {
 
 async function refreshExtensionState(): Promise<void> {
   try {
-    const [memoriesRes, skillsRes, presetRes, toolsRes] = await Promise.all([
+    const [memoriesRes, skillsRes, presetRes, toolsRes, projectStateRes] = await Promise.all([
       sendRuntime<Memory[]>({ type: 'GET_MEMORIES' }),
       sendRuntime<Skill[]>({ type: 'GET_SKILLS' }),
       sendRuntime<SystemPromptPreset | null>({ type: 'GET_ACTIVE_PRESET' }),
       sendRuntime<ToolDescriptor[]>({ type: 'GET_TOOL_DESCRIPTORS' }),
+      sendRuntime<ProjectContextState | null>({ type: 'GET_PROJECT_CONTEXT_STATE' }).catch(() => null),
     ]);
     cachedMemories = Array.isArray(memoriesRes) ? memoriesRes : [];
     cachedSkills = Array.isArray(skillsRes) ? skillsRes : [];
     cachedActivePreset = presetRes ?? null;
     cachedToolDescriptors = Array.isArray(toolsRes) ? toolsRes : [];
+    cachedProjectState = projectStateRes && typeof projectStateRes === 'object' ? projectStateRes : null;
     syncSkillPopup();
     activeBar?.update({
-      memoryCount: cachedMemories.length,
+      memoryCount: getEligibleMemoryCount(),
       skills: cachedSkills,
       activePreset: cachedActivePreset,
       toolDescriptors: cachedToolDescriptors,

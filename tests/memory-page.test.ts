@@ -73,6 +73,83 @@ describe('MemoryPage', () => {
     expect(container.textContent).toContain('memory database unavailable');
     expect(container.textContent).not.toContain('还没有记忆');
   });
+
+  it('displays global and project memories and filters by All, Global, and Project scope', async () => {
+    const globalMemory = createMemory('Global preference', { id: 1, scope: 'global' });
+    const projectMemory = createMemory('Alpha architecture', {
+      id: 2,
+      scope: 'project',
+      projectId: 'project-alpha',
+    });
+    const sendMessage = vi.fn(async () => [globalMemory, projectMemory]);
+    await renderMemoryPage(sendMessage);
+
+    expect(container.textContent).toContain('Global preference');
+    expect(container.textContent).toContain('Alpha architecture');
+
+    const scopeGroup = container.querySelector('[role="radiogroup"]');
+    expect(scopeGroup).not.toBeNull();
+    const scopeButtons = Array.from(scopeGroup!.querySelectorAll('button'));
+    expect(scopeButtons).toHaveLength(3);
+
+    // Switch to Global scope
+    await act(async () => {
+      scopeButtons[1]!.click();
+    });
+    expect(container.textContent).toContain('Global preference');
+    expect(container.textContent).not.toContain('Alpha architecture');
+
+    // Switch to Project scope
+    await act(async () => {
+      scopeButtons[2]!.click();
+    });
+    expect(container.textContent).not.toContain('Global preference');
+    expect(container.textContent).toContain('Alpha architecture');
+
+    // Switch back to All scope
+    await act(async () => {
+      scopeButtons[0]!.click();
+    });
+    expect(container.textContent).toContain('Global preference');
+    expect(container.textContent).toContain('Alpha architecture');
+  });
+
+  it('preserves project scope and projectId when editing an existing project memory', async () => {
+    const projectMemory = createMemory('Alpha architecture', {
+      id: 2,
+      scope: 'project',
+      projectId: 'project-alpha',
+      content: 'Original project detail',
+    });
+    const sendMessage = vi.fn(async (message: { type?: string }) => {
+      if (message.type === 'GET_MEMORIES') return [projectMemory];
+      if (message.type === 'UPDATE_MEMORY') return { ok: true };
+      return { ok: true };
+    });
+    await renderMemoryPage(sendMessage);
+
+    const editButton = container.querySelector('.ds-action-btn-edit') as HTMLButtonElement | null;
+    expect(editButton).not.toBeNull();
+    await act(async () => {
+      editButton!.click();
+    });
+
+    const form = container.querySelector('form') as HTMLFormElement | null;
+    expect(form).not.toBeNull();
+    await act(async () => {
+      form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+
+    const updateCall = sendMessage.mock.calls.find(
+      ([message]) => (message as { type?: string })?.type === 'UPDATE_MEMORY',
+    );
+    expect(updateCall).toBeDefined();
+    expect((updateCall![0] as { payload: Memory }).payload).toMatchObject({
+      id: 2,
+      scope: 'project',
+      projectId: 'project-alpha',
+    });
+  });
 });
 
 async function renderMemoryPage(sendMessage: ReturnType<typeof vi.fn>) {
@@ -96,7 +173,7 @@ async function renderMemoryPage(sendMessage: ReturnType<typeof vi.fn>) {
   });
 }
 
-function createMemory(name: string): Memory {
+function createMemory(name: string, overrides: Partial<Memory> = {}): Memory {
   return {
     id: 1,
     syncId: 'sync-1',
@@ -111,5 +188,6 @@ function createMemory(name: string): Memory {
     updatedAt: 1,
     accessCount: 0,
     lastAccessedAt: 1,
+    ...overrides,
   };
 }

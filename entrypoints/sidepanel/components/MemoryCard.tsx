@@ -5,12 +5,13 @@ import { useI18n } from '../i18n';
 
 interface Props {
   memory: Memory;
+  showScopeBadge?: boolean;
   onDelete: () => void;
   onEdit: () => void;
   onTogglePin: () => void;
 }
 
-export default function MemoryCard({ memory, onDelete, onEdit, onTogglePin }: Props) {
+export default function MemoryCard({ memory, showScopeBadge = false, onDelete, onEdit, onTogglePin }: Props) {
   const { t } = useI18n();
   const typeInfo = MEMORY_TYPE_MAP[memory.type] ?? MEMORY_TYPE_MAP.topic;
   const age = formatAge(memory.createdAt, t);
@@ -30,6 +31,18 @@ export default function MemoryCard({ memory, onDelete, onEdit, onTogglePin }: Pr
           >
             {t(typeInfo.labelKey)}
           </span>
+          {showScopeBadge && memory.scope === 'project' && (
+            <span
+              className="px-1.5 py-0.5 text-[10px] rounded-md font-medium shrink-0"
+              style={{
+                background: 'var(--ds-surface)',
+                color: 'var(--ds-text-secondary)',
+                border: '1px solid var(--ds-border)',
+              }}
+            >
+              {t('sidepanel.memoryPage.scopeProject')}
+            </span>
+          )}
           <span className="text-[13px] font-medium truncate" style={{ color: 'var(--ds-text)' }}>
             {memory.name}
           </span>
