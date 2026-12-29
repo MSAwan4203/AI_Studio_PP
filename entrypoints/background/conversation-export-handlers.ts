@@ -1,7 +1,5 @@
 import type { RuntimeMessageContext } from '../../core/messaging/runtime-boundary';
-import type {
-  NormalizedConversationExportCommand,
-} from '../../core/messaging/deepseek-runtime-contracts';
+import type { NormalizedConversationExportCommand } from '../../core/messaging/deepseek-runtime-contracts';
 import type { RuntimeCommandHandler } from '../../core/messaging/runtime-command-registry';
 import type {
   ConversationExport,
@@ -38,10 +36,7 @@ export interface ConversationExportRuntimeHandlerDependencies {
     exportData: ConversationExport,
     signal: AbortSignal,
   ): Promise<ConversationExportArtifact[]>;
-  broadcastProgress(
-    progress: ConversationExportProgress,
-    excludeTabId?: number,
-  ): Promise<void>;
+  broadcastProgress(progress: ConversationExportProgress, excludeTabId?: number): Promise<void>;
   missingAuthMessage(): string;
   generatingMessage(): string;
   cancelledMessage(): string;
@@ -77,14 +72,18 @@ export function createConversationExportRuntimeHandlers(
     exportId: string,
     entry: ActiveConversationExport,
   ): Promise<void> => {
-    entry.terminalNotification ??= publishProgress(entry, {
+    entry.terminalNotification ??= publishProgress(
+      entry,
+      {
         exportId,
         phase: 'cancelled',
         status: 'cancelled',
         current: 0,
         total: 0,
         message: dependencies.cancelledMessage(),
-      }, 'cancelling');
+      },
+      'cancelling',
+    );
     await entry.terminalNotification;
   };
 
@@ -138,14 +137,18 @@ export function createConversationExportRuntimeHandlers(
       if (payload.request.sessionIds?.length && exportData.stats.messageCount === 0) {
         const message = dependencies.emptyHistoryMessage();
         entry.state = 'failed';
-        entry.terminalNotification = publishProgress(entry, {
-          exportId,
-          phase: 'failed',
-          status: 'failed',
-          current: 0,
-          total: 0,
-          message,
-        }, 'failed');
+        entry.terminalNotification = publishProgress(
+          entry,
+          {
+            exportId,
+            phase: 'failed',
+            status: 'failed',
+            current: 0,
+            total: 0,
+            message,
+          },
+          'failed',
+        );
         await entry.terminalNotification;
         return { ok: false, exportId, error: message };
       }
@@ -179,14 +182,18 @@ export function createConversationExportRuntimeHandlers(
 
       const message = error instanceof Error ? error.message : String(error);
       entry.state = 'failed';
-      entry.terminalNotification = publishProgress(entry, {
-        exportId,
-        phase: 'failed',
-        status: 'failed',
-        current: 0,
-        total: 0,
-        message,
-      }, 'failed');
+      entry.terminalNotification = publishProgress(
+        entry,
+        {
+          exportId,
+          phase: 'failed',
+          status: 'failed',
+          current: 0,
+          total: 0,
+          message,
+        },
+        'failed',
+      );
       await entry.terminalNotification;
       return { ok: false, exportId, error: message };
     } finally {
@@ -195,29 +202,31 @@ export function createConversationExportRuntimeHandlers(
   };
 
   return Object.freeze([
+    defineDeepSeekPayloadRuntimeCommandHandler('EXPORT_DEEPSEEK_CONVERSATIONS', runExport),
     defineDeepSeekPayloadRuntimeCommandHandler(
-      'EXPORT_DEEPSEEK_CONVERSATIONS',
-      runExport,
-    ),
-    defineDeepSeekPayloadRuntimeCommandHandler('CANCEL_DEEPSEEK_EXPORT', async (payload, context) => {
-      if (!payload.exportId) return { ok: false as const, error: 'missing_export_id' };
-      const entry = activeExports.get(payload.exportId);
-      if (!entry || entry.ownerDocumentSessionId !== context.documentSessionId) {
-        return { ok: false as const, error: 'export_not_running' };
-      }
-      if (entry.state === 'cancelling') {
+      'CANCEL_DEEPSEEK_EXPORT',
+      async (payload, context) => {
+        if (!payload.exportId) return { ok: false as const, error: 'missing_export_id' };
+        const entry = activeExports.get(payload.exportId);
+        if (!entry || entry.ownerDocumentSessionId !== context.documentSessionId) {
+          return { ok: false as const, error: 'export_not_running' };
+        }
+        if (entry.state === 'cancelling') {
+          await notifyCancelled(payload.exportId, entry);
+          return { ok: true as const };
+        }
+        if (entry.state !== 'running') {
+          return { ok: false as const, error: 'export_not_running' };
+        }
+
+        entry.state = 'cancelling';
+        entry.controller.abort(
+          new DOMException('Conversation export was cancelled.', 'AbortError'),
+        );
         await notifyCancelled(payload.exportId, entry);
         return { ok: true as const };
-      }
-      if (entry.state !== 'running') {
-        return { ok: false as const, error: 'export_not_running' };
-      }
-
-      entry.state = 'cancelling';
-      entry.controller.abort(new DOMException('Conversation export was cancelled.', 'AbortError'));
-      await notifyCancelled(payload.exportId, entry);
-      return { ok: true as const };
-    }),
+      },
+    ),
   ]);
 }
 

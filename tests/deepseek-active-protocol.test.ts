@@ -27,16 +27,25 @@ describe('active DeepSeek protocol codecs', () => {
       const route = fixture.name as keyof typeof DEEPSEEK_WEB_ROUTE_POLICY;
       const url = `${DEEPSEEK_ROUTE_CONTRACT.origin}${fixture.path}`;
       expect(matchDeepSeekWebRoute({ url, method: fixture.method }), fixture.name).toBe(route);
-      expect(matchDeepSeekWebRoute({
-        url,
-        method: fixture.method === 'GET' ? 'POST' : 'GET',
-      })).toBeNull();
-      expect(matchDeepSeekWebRoute({ url: `https://example.test${fixture.path}`, method: fixture.method })).toBeNull();
+      expect(
+        matchDeepSeekWebRoute({
+          url,
+          method: fixture.method === 'GET' ? 'POST' : 'GET',
+        }),
+      ).toBeNull();
+      expect(
+        matchDeepSeekWebRoute({
+          url: `https://example.test${fixture.path}`,
+          method: fixture.method,
+        }),
+      ).toBeNull();
       expect(matchDeepSeekWebRoute({ url: `${url}/suffix`, method: fixture.method })).toBeNull();
-      expect(matchDeepSeekWebRoute({
-        url: `https://example.test/?next=${fixture.path}`,
-        method: fixture.method,
-      })).toBeNull();
+      expect(
+        matchDeepSeekWebRoute({
+          url: `https://example.test/?next=${fixture.path}`,
+          method: fixture.method,
+        }),
+      ).toBeNull();
     }
   });
 
@@ -101,18 +110,20 @@ describe('active DeepSeek protocol codecs', () => {
   });
 
   it('preserves every released model alias and default', () => {
-    expect([
-      null,
-      'unknown',
-      'chat',
-      'deepseek_chat',
-      'reasoner',
-      'deepseek_reasoner',
-      'DEFAULT',
-      'default',
-      'expert',
-      'vision',
-    ].map((value) => normalizeDeepSeekModelType(value))).toEqual([
+    expect(
+      [
+        null,
+        'unknown',
+        'chat',
+        'deepseek_chat',
+        'reasoner',
+        'deepseek_reasoner',
+        'DEFAULT',
+        'default',
+        'expert',
+        'vision',
+      ].map((value) => normalizeDeepSeekModelType(value)),
+    ).toEqual([
       'default',
       'default',
       'default',

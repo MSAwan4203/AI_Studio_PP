@@ -4,7 +4,10 @@ import { normalizePetConfig } from './config';
 const STORAGE_KEY = 'deepseek_pp_pet';
 
 export async function getPetConfig(): Promise<PetConfig> {
-  const data = await chrome.storage.local.get(STORAGE_KEY) as Record<string, Partial<PetConfig> | undefined>;
+  const data = (await chrome.storage.local.get(STORAGE_KEY)) as Record<
+    string,
+    Partial<PetConfig> | undefined
+  >;
   return normalizePetConfig(data[STORAGE_KEY]);
 }
 

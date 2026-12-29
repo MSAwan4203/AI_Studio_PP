@@ -15,31 +15,42 @@ import {
 
 describe('multimodal media request helpers', () => {
   it('rejects oversized image and inline video inputs before provider calls', () => {
-    expect(() => assertSupportedMultimodalMedia({
-      kind: 'image',
-      name: 'large.png',
-      mimeType: 'image/png',
-      sizeBytes: MULTIMODAL_MEDIA_IMAGE_MAX_BYTES + 1,
-    })).toThrow(/image limit/);
+    expect(() =>
+      assertSupportedMultimodalMedia({
+        kind: 'image',
+        name: 'large.png',
+        mimeType: 'image/png',
+        sizeBytes: MULTIMODAL_MEDIA_IMAGE_MAX_BYTES + 1,
+      }),
+    ).toThrow(/image limit/);
 
-    expect(() => assertSupportedMultimodalMedia({
-      kind: 'video',
-      name: 'large.mp4',
-      mimeType: 'video/mp4',
-      sizeBytes: MULTIMODAL_MEDIA_VIDEO_INLINE_MAX_BYTES + 1,
-    })).toThrow(/inline video limit/);
+    expect(() =>
+      assertSupportedMultimodalMedia({
+        kind: 'video',
+        name: 'large.mp4',
+        mimeType: 'video/mp4',
+        sizeBytes: MULTIMODAL_MEDIA_VIDEO_INLINE_MAX_BYTES + 1,
+      }),
+    ).toThrow(/inline video limit/);
   });
 
   it('rejects sparse media arrays at the receiving boundary', () => {
-    expect(() => normalizeMultimodalMediaAnalyzeRequest({
-      prompt: 'inspect',
-      media: new Array(1),
-    })).toThrow('media[0] must be provided');
+    expect(() =>
+      normalizeMultimodalMediaAnalyzeRequest({
+        prompt: 'inspect',
+        media: new Array(1),
+      }),
+    ).toThrow('media[0] must be provided');
   });
 
   it('injects MCP media analysis results before the user prompt', () => {
     const prompt = buildMultimodalAnalysisPrompt('Compare the uploaded media.', [
-      createAnalysis('images:a,b', 'image', ['first.png', 'second.png'], 'The two screenshots show different states.'),
+      createAnalysis(
+        'images:a,b',
+        'image',
+        ['first.png', 'second.png'],
+        'The two screenshots show different states.',
+      ),
       createAnalysis('video-1', 'video', ['demo.mp4'], 'The video shows a loading sequence.'),
     ]);
 
@@ -55,7 +66,9 @@ describe('multimodal media request helpers', () => {
   it('preserves first-turn media across the new-chat to session route change', () => {
     expect(hasDeepSeekChatSessionRoute('/a/chat/s/session-1')).toBe(true);
     expect(hasDeepSeekChatSessionRoute('/a/chat/new')).toBe(false);
-    expect(shouldPreserveInitialMultimodalMediaRoute('/a/chat/new', '/a/chat/s/session-1')).toBe(true);
+    expect(shouldPreserveInitialMultimodalMediaRoute('/a/chat/new', '/a/chat/s/session-1')).toBe(
+      true,
+    );
     expect(shouldPreserveInitialMultimodalMediaRoute('/a/chat/s/old', '/a/chat/s/new')).toBe(false);
   });
 
@@ -65,17 +78,17 @@ describe('multimodal media request helpers', () => {
       { id: 'image', routeKey: '/a/chat/new', createdAt: 2 },
     ];
 
-    expect(selectMultimodalMediaRouteKeyForRequest(
-      pending,
-      '/a/chat/s/new-session',
-      { parentMessageId: null },
-    )).toBe('/a/chat/new');
+    expect(
+      selectMultimodalMediaRouteKeyForRequest(pending, '/a/chat/s/new-session', {
+        parentMessageId: null,
+      }),
+    ).toBe('/a/chat/new');
 
-    expect(selectMultimodalMediaRouteKeyForRequest(
-      pending,
-      '/a/chat/s/new-session',
-      { parentMessageId: 42 },
-    )).toBeNull();
+    expect(
+      selectMultimodalMediaRouteKeyForRequest(pending, '/a/chat/s/new-session', {
+        parentMessageId: 42,
+      }),
+    ).toBeNull();
   });
 
   it('prefers media already attached to the current request route', () => {
@@ -84,11 +97,11 @@ describe('multimodal media request helpers', () => {
       { id: 'current', routeKey: '/a/chat/s/current', createdAt: 1 },
     ];
 
-    expect(selectMultimodalMediaRouteKeyForRequest(
-      pending,
-      '/a/chat/s/current',
-      { parentMessageId: null },
-    )).toBe('/a/chat/s/current');
+    expect(
+      selectMultimodalMediaRouteKeyForRequest(pending, '/a/chat/s/current', {
+        parentMessageId: null,
+      }),
+    ).toBe('/a/chat/s/current');
   });
 });
 

@@ -1,0 +1,58 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": false,
+    "includes": [
+      "core/**/*.ts",
+      "core/**/*.tsx",
+      "core/**/*.mjs",
+      "entrypoints/**/*.ts",
+      "entrypoints/**/*.tsx",
+      "entrypoints/**/*.mjs",
+      "tests/**/*.ts",
+      "tests/**/*.tsx",
+      "tests/**/*.mjs",
+      "scripts/**/*.ts",
+      "scripts/**/*.tsx",
+      "scripts/**/*.mjs",
+      "packages/**/*.ts",
+      "packages/**/*.tsx",
+      "packages/**/*.mjs",
+      "vitest.config.ts",
+      "wxt.config.ts",
+      "!**/node_modules",
+      "!**/.wxt",
+      "!**/.output",
+      "!**/dist",
+      "!**/.codegraph",
+      "!**/native-host",
+      "!**/.tmp-deepseek-live",
+      "!**/web-ext.config.ts"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineEnding": "lf",
+    "lineWidth": 100
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended"
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  }
+}

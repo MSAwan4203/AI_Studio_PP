@@ -36,15 +36,11 @@ describe('BrowserControlPage', () => {
     const sendMessage = vi.fn((message: { type: string }) => {
       if (message.type === 'GET_BROWSER_CONTROL_SETTINGS') {
         settingsReads += 1;
-        return settingsReads === 1
-          ? staleSettings.promise
-          : Promise.resolve(settings(9));
+        return settingsReads === 1 ? staleSettings.promise : Promise.resolve(settings(9));
       }
       if (message.type === 'GET_BROWSER_CONTROL_STATE') {
         stateReads += 1;
-        return stateReads === 1
-          ? staleState.promise
-          : Promise.resolve(state(newestTarget));
+        return stateReads === 1 ? staleState.promise : Promise.resolve(state(newestTarget));
       }
       return Promise.resolve({ ok: true });
     });

@@ -37,9 +37,7 @@ export interface ScheduleError {
   message: string;
 }
 
-export type ScheduleResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: ScheduleError };
+export type ScheduleResult<T> = { ok: true; value: T } | { ok: false; error: ScheduleError };
 
 type ScheduleFailure = { ok: false; error: ScheduleError };
 
@@ -270,7 +268,13 @@ function parseCronToken(
   const start = Number.parseInt(startRaw, 10);
   const end = endRaw == null ? start : Number.parseInt(endRaw, 10);
 
-  if (!Number.isInteger(start) || !Number.isInteger(end) || start < min || end > max || start > end) {
+  if (
+    !Number.isInteger(start) ||
+    !Number.isInteger(end) ||
+    start < min ||
+    end > max ||
+    start > end
+  ) {
     return error('invalid_cron_range', `Invalid cron range "${rangePart}".`);
   }
 

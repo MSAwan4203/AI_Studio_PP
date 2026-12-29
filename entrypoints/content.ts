@@ -40,11 +40,13 @@ let autoInjectTimer: ReturnType<typeof setTimeout> | null = null;
 let lastHref = '';
 let autoInjectEnabled = true;
 let contextSynced = false;
-let runtimeListener: ((
-  message: Record<string, unknown>,
-  sender: chrome.runtime.MessageSender,
-  sendResponse: (response?: unknown) => void,
-) => boolean | void) | null = null;
+let runtimeListener:
+  | ((
+      message: Record<string, unknown>,
+      sender: chrome.runtime.MessageSender,
+      sendResponse: (response?: unknown) => void,
+    ) => boolean | void)
+  | null = null;
 
 let cachedMemories: Memory[] = [];
 let cachedSkills: Skill[] = [];
@@ -63,7 +65,10 @@ export default defineContentScript({
 
 async function loadPageAutomationPrefs(): Promise<PageAutomationPrefs> {
   try {
-    const stored = await chrome.storage.local.get(PAGE_AUTOMATION_STORAGE_KEY) as Record<string, unknown>;
+    const stored = (await chrome.storage.local.get(PAGE_AUTOMATION_STORAGE_KEY)) as Record<
+      string,
+      unknown
+    >;
     const raw = stored[PAGE_AUTOMATION_STORAGE_KEY];
     if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
       const obj = raw as Record<string, unknown>;
@@ -143,9 +148,8 @@ async function startAiStudioContent(): Promise<void> {
       onScanLatestToolCalls: handleScanLatestToolCalls,
       onExecuteToolCall: (call) => handleExecuteToolCall(call, true),
       onInsertToolResult: handleInsertToolResult,
-      onApproveAndContinueAutoLoop: async (call, result) => (
-        activeAutoLoop ? activeAutoLoop.submitApprovedResults([{ call, result }]) : false
-      ),
+      onApproveAndContinueAutoLoop: async (call, result) =>
+        activeAutoLoop ? activeAutoLoop.submitApprovedResults([{ call, result }]) : false,
       onToggleAutoLoop: (enabled) => {
         activeAutoLoop?.setEnabled(enabled);
         void savePageAutomationPrefs({ autoLoopEnabled: enabled });
@@ -168,10 +172,7 @@ async function startAiStudioContent(): Promise<void> {
 
   startThemeSync();
   registerRuntimeListener();
-  await Promise.all([
-    refreshExtensionState(),
-    refreshBackendStatus(),
-  ]);
+  await Promise.all([refreshExtensionState(), refreshBackendStatus()]);
 
   if (prefs.autoLoopEnabled) {
     activeAutoLoop.setEnabled(true);
@@ -259,7 +260,10 @@ function startThemeSync(): void {
   syncTheme();
 
   themeObserver = new MutationObserver(syncTheme);
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class', 'style'],
+  });
   if (document.body) {
     themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
   }
@@ -285,13 +289,15 @@ function registerRuntimeListener(): void {
       sendResponse(
         sessionId
           ? {
-            ok: true,
-            conversation: {
-              chatSessionId: sessionId,
-              title: document.title.replace(/\s*[-|]\s*Google AI Studio.*$/i, '').trim() || 'AI Studio Chat',
-              url: window.location.href,
-            },
-          }
+              ok: true,
+              conversation: {
+                chatSessionId: sessionId,
+                title:
+                  document.title.replace(/\s*[-|]\s*Google AI Studio.*$/i, '').trim() ||
+                  'AI Studio Chat',
+                url: window.location.href,
+              },
+            }
           : { ok: false, error: 'no_current_conversation' },
       );
       return;
@@ -300,7 +306,8 @@ function registerRuntimeListener(): void {
     if (message.type === 'STATE_UPDATED') {
       if (Array.isArray(message.memories)) cachedMemories = message.memories as Memory[];
       if (Array.isArray(message.skills)) cachedSkills = message.skills as Skill[];
-      if ('activePreset' in message) cachedActivePreset = (message.activePreset as SystemPromptPreset | null) ?? null;
+      if ('activePreset' in message)
+        cachedActivePreset = (message.activePreset as SystemPromptPreset | null) ?? null;
       syncSkillPopup();
       activeBar?.update({
         memoryCount: cachedMemories.length,
@@ -352,7 +359,9 @@ async function refreshExtensionState(): Promise<void> {
 
 async function refreshBackendStatus(): Promise<void> {
   try {
-    const status = await sendRuntime<LocalBackendStatusResponse>({ type: 'GET_LOCAL_BACKEND_STATUS' });
+    const status = await sendRuntime<LocalBackendStatusResponse>({
+      type: 'GET_LOCAL_BACKEND_STATUS',
+    });
     if (status && typeof status === 'object') {
       cachedBackendStatus = status;
       activeBar?.update({ backendStatus: status });
@@ -405,11 +414,12 @@ async function handleInjectSystemContext(): Promise<{ ok: boolean; message: stri
     }
     return {
       ok: true,
-      message: result.target === 'system-instructions'
-        ? (result.insertedLength > 0
-          ? `Injected ${result.insertedLength} chars into System Instructions`
-          : 'System Instructions already up to date')
-        : `Prepended ${result.insertedLength} chars into Prompt (open System Instructions to inject there)`,
+      message:
+        result.target === 'system-instructions'
+          ? result.insertedLength > 0
+            ? `Injected ${result.insertedLength} chars into System Instructions`
+            : 'System Instructions already up to date'
+          : `Prepended ${result.insertedLength} chars into Prompt (open System Instructions to inject there)`,
     };
   } catch (error) {
     return {
@@ -436,9 +446,13 @@ async function handleSaveQuickMemory(
   category: string,
 ): Promise<{ ok: boolean; message: string }> {
   try {
-    const memoryType = category === 'user' || category === 'feedback' || category === 'topic' || category === 'reference'
-      ? category
-      : 'reference';
+    const memoryType =
+      category === 'user' ||
+      category === 'feedback' ||
+      category === 'topic' ||
+      category === 'reference'
+        ? category
+        : 'reference';
     await sendRuntime({
       type: 'SAVE_MEMORY',
       payload: {
@@ -469,7 +483,10 @@ function handleScanLatestToolCalls(): ToolCall[] {
 
 async function handleExecuteToolCall(call: ToolCall, approved: boolean): Promise<ToolResult> {
   const response = await sendRuntime<
-    { ok: true; result: { ok: boolean; name: string; summary: string; detail: string; durationMs?: number } }
+    | {
+        ok: true;
+        result: { ok: boolean; name: string; summary: string; detail: string; durationMs?: number };
+      }
     | { ok: false; error: string }
   >({
     type: 'LOCAL_BACKEND_EXECUTE_TOOL',
@@ -488,7 +505,8 @@ async function handleExecuteToolCall(call: ToolCall, approved: boolean): Promise
       durationMs: response.result.durationMs,
     };
   }
-  const errMsg = response && 'error' in response ? response.error : 'Local backend tool execution failed.';
+  const errMsg =
+    response && 'error' in response ? response.error : 'Local backend tool execution failed.';
   return {
     ok: false,
     name: call.name,

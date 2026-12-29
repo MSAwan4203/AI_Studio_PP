@@ -17,124 +17,315 @@ const outputs = [
   ['docs/stores/chrome/assets/small-promo.png', promoSvg()],
   ['docs/stores/chrome/assets/screenshot-inline-tools-1280x800.png', storeScreenshotSvg()],
   ['assets/screenshot-inline-tools.png', inlineToolsSvg()],
-  ['assets/screenshot-sidepanel-memory.png', sidepanelSvg({
-    activeTab: '资料',
-    activeSubTab: '记忆',
-    title: '记忆',
-    meta: '共 4 条记忆',
-    description: '长期影响 DeepSeek++ 回复的用户偏好、反馈、话题背景和参考资料。',
-    filters: ['全部', '用户', '反馈', '话题', '参考'],
-    cards: [
-      ['用户', '文档风格偏好', '公开 README 只写用户可感知的功能价值，不暴露内部 API、协议和实现细节。', ['README', '公开文案'], true],
-      ['反馈', '修复严重问题时少问多做', '当 bug 被定性为严重 blocker 时，先沿根因完整追踪、修复、验证，再汇报结果。', ['协作', '质量'], true],
-      ['话题', 'DeepSeek++ 产品主线', '运行在 DeepSeek 网页侧边栏里的工作台，集中管理记忆、项目、Skill、MCP 和自动化。', ['产品', '发布'], false],
-      ['参考', 'Chrome Web Store 发布检查', '商店图、权限说明、隐私政策、zip 资产和更新说明必须同步检查。', ['store', 'release'], false],
-    ],
-  })],
-  ['assets/screenshot-sidepanel-saved.png', sidepanelSvg({
-    activeTab: '资料',
-    activeSubTab: '保存',
-    title: '保存',
-    meta: '共 3 条保存项',
-    description: '收藏常用提示词、参考链接和对话片段，下一次聊天可直接插入。',
-    filters: ['片段', '书签', 'Markdown', 'JSON'],
-    cards: [
-      ['片段', '发布说明骨架', '这次版本的主线是：把 DeepSeek 网页从单次聊天扩展成带记忆、项目、工具和自动化的工作台。', ['release', 'README'], false],
-      ['书签', 'Chrome Web Store 提交流程', 'docs/stores/chrome/submission.md', ['store', 'checklist'], false],
-      ['片段', '宏观日报提示词', '先列事实源和最新日期，再判断风险灯号增强、维持、缓解或失效，最后输出纪律影响。', ['prompt', 'macro'], false],
-    ],
-  })],
-  ['assets/screenshot-sidepanel-projects.png', sidepanelSvg({
-    activeTab: '项目',
-    title: '项目',
-    meta: '2 个项目 · 2 个会话',
-    description: '把会话、项目指令和项目内记忆绑定在一起，让 DeepSeek++ 在同一任务线上持续理解上下文。',
-    filters: ['投资研究', 'DeepSeek++ 发布'],
-    cards: [
-      ['项目', '投资研究', '长期跟踪组合、交易纪律和宏观假设。先确认事实来源，再把结论收束到仓位、风险和下一步动作。', ['1 个会话', '1 条项目记忆'], true],
-      ['会话', '黄仁勋五层金字塔结构', '已绑定到「投资研究」，下一次新对话可继续复用项目指令。', ['2 小时前'], false],
-      ['项目', 'DeepSeek++ 发布', 'README、商店文案、发布验证与用户反馈。公开文案只讲用户可感知能力。', ['release', 'docs'], false],
-    ],
-  })],
-  ['assets/screenshot-sidepanel-skill.png', sidepanelSvg({
-    activeTab: '能力',
-    activeSubTab: '技能',
-    title: '技能',
-    meta: '16 个 Skill · 15 个启用',
-    description: '为固定工作流保存可复用的指令模板，也可以从 GitHub 导入团队共享 Skill。',
-    filters: ['内置', '官方', '自定义', 'GitHub'],
-    cards: [
-      ['内置', 'memory-manager', '提炼稳定偏好、项目背景和长期参考资料，自动写入记忆。', ['启用', '内置'], true],
-      ['官方', 'officecli', '创建、分析和修改 Office 文档，适合报告、表格和演示材料。', ['文档', '工具'], false],
-      ['自定义', 'release-copy', '先提炼 release thesis，再按用户可感知能力组织发布文案。', ['README', 'store'], false],
-      ['GitHub', 'store-listing', '核对商店截图、短描述、权限说明、隐私政策和更新说明。', ['Chrome Web Store'], false],
-    ],
-  })],
-  ['assets/screenshot-sidepanel-mcp.png', sidepanelSvg({
-    activeTab: '能力',
-    activeSubTab: 'MCP',
-    title: 'MCP',
-    meta: '2 个服务 · 5 个工具',
-    description: '连接本地 Shell Host、HTTP/SSE 或 Native MCP 服务，把外部工具纳入 DeepSeek 对话。',
-    filters: ['全部', '已启用', 'Shell Host', 'HTTP'],
-    cards: [
-      ['Native', 'DeepSeek++ Shell Host', 'ready · 3 个工具 · 42 ms。Shell、Python 与状态检查已可用。', ['auto', '本地'], true],
-      ['HTTP', 'Market Data MCP', 'ready · 2 个工具 · 118 ms。仅允许 quote_snapshot 和 macro_calendar。', ['confirm', 'allowlist'], false],
-      ['历史', 'python_exec', 'Python completed in 0.8s · rows=128, anomalies=3, saved=report.csv', ['9 分钟前'], false],
-    ],
-  })],
-  ['assets/screenshot-sidepanel-tools.png', sidepanelSvg({
-    activeTab: '能力',
-    activeSubTab: '工具',
-    title: '工具',
-    meta: 'Web + Python + 运行历史',
-    description: '管理内置 Web 工具、Python 执行能力和最近工具调用记录。',
-    filters: ['Web Search', 'Web Fetch', 'Python', '诊断'],
-    cards: [
-      ['内置', 'web_search', '在聊天中搜索网页并返回可引用摘要。', ['已启用'], true],
-      ['内置', 'web_fetch', '读取指定网页内容，适合补充事实源和上下文。', ['已启用'], false],
-      ['MCP', 'Python 执行', 'Shell Host 已发现 python_exec，可在对话中运行短 Python 片段。', ['ready', 'local'], false],
-      ['历史', 'web_search', '搜索完成 · 已把 5 条结果整理为聊天摘要。', ['24 分钟前'], false],
-    ],
-  })],
-  ['assets/screenshot-sidepanel-browser.png', sidepanelSvg({
-    activeTab: '能力',
-    activeSubTab: '浏览器',
-    title: '浏览器控制',
-    meta: '已启用 · 目标标签 12',
-    description: '把当前浏览器标签页暴露给模型，让它读取页面结构、点击、输入和执行快照动作。',
-    filters: ['目标', '快照', '动作', '安全'],
-    cards: [
-      ['状态', '控制已启用', '目标标签：DeepSeek - 探索未至之境。每次动作后附带页面快照。', ['enabled', 'tab 12'], true],
-      ['快照', '节点与文本预算', '最多 400 个节点，文本上限 24,000 bytes，便于在上下文内保持可读。', ['snapshot'], false],
-      ['动作', '可用浏览器工具', 'navigate、click、fill、key、wait_for、snapshot 等动作可按需暴露。', ['browser tools'], false],
-    ],
-  })],
-  ['assets/screenshot-sidepanel-automation.png', sidepanelSvg({
-    activeTab: '能力',
-    activeSubTab: '自动化',
-    title: '自动化',
-    meta: '2 个任务 · 1 个启用',
-    description: '把固定提示词安排为手动或定时任务，自动打开 DeepSeek 会话并保留运行历史。',
-    filters: ['全部', '启用', '暂停', '定时'],
-    cards: [
-      ['定时', '盘前市场简报', '工作日 08:30 运行。读取美股、美元、长债与宏观事件，输出风险灯号和纪律影响。', ['active', 'Asia/Shanghai'], true],
-      ['运行', '最近一次运行成功', '风险灯号维持中性偏谨慎。会话已回写到 DeepSeek 历史。', ['3 小时前'], false],
-      ['手动', '每周项目复盘', '总结本周项目上下文、关键结论和下周需要跟进的问题。', ['paused'], false],
-    ],
-  })],
-  ['assets/screenshot-sidepanel-settings.png', sidepanelSvg({
-    activeTab: '设置',
-    title: '设置',
-    meta: 'v0.7.4',
-    description: '配置同步、语言、专家模式、背景、小鲸鱼宠物、官方 API 聊天和提示词注入策略。',
-    filters: ['同步', '语言', '外观', '模型'],
-    cards: [
-      ['模式', '专家模式', '启用后 DeepSeek++ 默认使用更强的上下文和工具配置。', ['enabled'], true],
-      ['同步', 'WebDAV 同步', '可把记忆、Skill、项目、保存项和预设同步到自己的 WebDAV 目录。', ['DeepSeekPP'], false],
-      ['外观', '小鲸鱼宠物', '可调整位置、尺寸、透明度和动画，让增强功能有清晰状态反馈。', ['pet', 'theme'], false],
-    ],
-  })],
+  [
+    'assets/screenshot-sidepanel-memory.png',
+    sidepanelSvg({
+      activeTab: '资料',
+      activeSubTab: '记忆',
+      title: '记忆',
+      meta: '共 4 条记忆',
+      description: '长期影响 DeepSeek++ 回复的用户偏好、反馈、话题背景和参考资料。',
+      filters: ['全部', '用户', '反馈', '话题', '参考'],
+      cards: [
+        [
+          '用户',
+          '文档风格偏好',
+          '公开 README 只写用户可感知的功能价值，不暴露内部 API、协议和实现细节。',
+          ['README', '公开文案'],
+          true,
+        ],
+        [
+          '反馈',
+          '修复严重问题时少问多做',
+          '当 bug 被定性为严重 blocker 时，先沿根因完整追踪、修复、验证，再汇报结果。',
+          ['协作', '质量'],
+          true,
+        ],
+        [
+          '话题',
+          'DeepSeek++ 产品主线',
+          '运行在 DeepSeek 网页侧边栏里的工作台，集中管理记忆、项目、Skill、MCP 和自动化。',
+          ['产品', '发布'],
+          false,
+        ],
+        [
+          '参考',
+          'Chrome Web Store 发布检查',
+          '商店图、权限说明、隐私政策、zip 资产和更新说明必须同步检查。',
+          ['store', 'release'],
+          false,
+        ],
+      ],
+    }),
+  ],
+  [
+    'assets/screenshot-sidepanel-saved.png',
+    sidepanelSvg({
+      activeTab: '资料',
+      activeSubTab: '保存',
+      title: '保存',
+      meta: '共 3 条保存项',
+      description: '收藏常用提示词、参考链接和对话片段，下一次聊天可直接插入。',
+      filters: ['片段', '书签', 'Markdown', 'JSON'],
+      cards: [
+        [
+          '片段',
+          '发布说明骨架',
+          '这次版本的主线是：把 DeepSeek 网页从单次聊天扩展成带记忆、项目、工具和自动化的工作台。',
+          ['release', 'README'],
+          false,
+        ],
+        [
+          '书签',
+          'Chrome Web Store 提交流程',
+          'docs/stores/chrome/submission.md',
+          ['store', 'checklist'],
+          false,
+        ],
+        [
+          '片段',
+          '宏观日报提示词',
+          '先列事实源和最新日期，再判断风险灯号增强、维持、缓解或失效，最后输出纪律影响。',
+          ['prompt', 'macro'],
+          false,
+        ],
+      ],
+    }),
+  ],
+  [
+    'assets/screenshot-sidepanel-projects.png',
+    sidepanelSvg({
+      activeTab: '项目',
+      title: '项目',
+      meta: '2 个项目 · 2 个会话',
+      description:
+        '把会话、项目指令和项目内记忆绑定在一起，让 DeepSeek++ 在同一任务线上持续理解上下文。',
+      filters: ['投资研究', 'DeepSeek++ 发布'],
+      cards: [
+        [
+          '项目',
+          '投资研究',
+          '长期跟踪组合、交易纪律和宏观假设。先确认事实来源，再把结论收束到仓位、风险和下一步动作。',
+          ['1 个会话', '1 条项目记忆'],
+          true,
+        ],
+        [
+          '会话',
+          '黄仁勋五层金字塔结构',
+          '已绑定到「投资研究」，下一次新对话可继续复用项目指令。',
+          ['2 小时前'],
+          false,
+        ],
+        [
+          '项目',
+          'DeepSeek++ 发布',
+          'README、商店文案、发布验证与用户反馈。公开文案只讲用户可感知能力。',
+          ['release', 'docs'],
+          false,
+        ],
+      ],
+    }),
+  ],
+  [
+    'assets/screenshot-sidepanel-skill.png',
+    sidepanelSvg({
+      activeTab: '能力',
+      activeSubTab: '技能',
+      title: '技能',
+      meta: '16 个 Skill · 15 个启用',
+      description: '为固定工作流保存可复用的指令模板，也可以从 GitHub 导入团队共享 Skill。',
+      filters: ['内置', '官方', '自定义', 'GitHub'],
+      cards: [
+        [
+          '内置',
+          'memory-manager',
+          '提炼稳定偏好、项目背景和长期参考资料，自动写入记忆。',
+          ['启用', '内置'],
+          true,
+        ],
+        [
+          '官方',
+          'officecli',
+          '创建、分析和修改 Office 文档，适合报告、表格和演示材料。',
+          ['文档', '工具'],
+          false,
+        ],
+        [
+          '自定义',
+          'release-copy',
+          '先提炼 release thesis，再按用户可感知能力组织发布文案。',
+          ['README', 'store'],
+          false,
+        ],
+        [
+          'GitHub',
+          'store-listing',
+          '核对商店截图、短描述、权限说明、隐私政策和更新说明。',
+          ['Chrome Web Store'],
+          false,
+        ],
+      ],
+    }),
+  ],
+  [
+    'assets/screenshot-sidepanel-mcp.png',
+    sidepanelSvg({
+      activeTab: '能力',
+      activeSubTab: 'MCP',
+      title: 'MCP',
+      meta: '2 个服务 · 5 个工具',
+      description:
+        '连接本地 Shell Host、HTTP/SSE 或 Native MCP 服务，把外部工具纳入 DeepSeek 对话。',
+      filters: ['全部', '已启用', 'Shell Host', 'HTTP'],
+      cards: [
+        [
+          'Native',
+          'DeepSeek++ Shell Host',
+          'ready · 3 个工具 · 42 ms。Shell、Python 与状态检查已可用。',
+          ['auto', '本地'],
+          true,
+        ],
+        [
+          'HTTP',
+          'Market Data MCP',
+          'ready · 2 个工具 · 118 ms。仅允许 quote_snapshot 和 macro_calendar。',
+          ['confirm', 'allowlist'],
+          false,
+        ],
+        [
+          '历史',
+          'python_exec',
+          'Python completed in 0.8s · rows=128, anomalies=3, saved=report.csv',
+          ['9 分钟前'],
+          false,
+        ],
+      ],
+    }),
+  ],
+  [
+    'assets/screenshot-sidepanel-tools.png',
+    sidepanelSvg({
+      activeTab: '能力',
+      activeSubTab: '工具',
+      title: '工具',
+      meta: 'Web + Python + 运行历史',
+      description: '管理内置 Web 工具、Python 执行能力和最近工具调用记录。',
+      filters: ['Web Search', 'Web Fetch', 'Python', '诊断'],
+      cards: [
+        ['内置', 'web_search', '在聊天中搜索网页并返回可引用摘要。', ['已启用'], true],
+        ['内置', 'web_fetch', '读取指定网页内容，适合补充事实源和上下文。', ['已启用'], false],
+        [
+          'MCP',
+          'Python 执行',
+          'Shell Host 已发现 python_exec，可在对话中运行短 Python 片段。',
+          ['ready', 'local'],
+          false,
+        ],
+        ['历史', 'web_search', '搜索完成 · 已把 5 条结果整理为聊天摘要。', ['24 分钟前'], false],
+      ],
+    }),
+  ],
+  [
+    'assets/screenshot-sidepanel-browser.png',
+    sidepanelSvg({
+      activeTab: '能力',
+      activeSubTab: '浏览器',
+      title: '浏览器控制',
+      meta: '已启用 · 目标标签 12',
+      description: '把当前浏览器标签页暴露给模型，让它读取页面结构、点击、输入和执行快照动作。',
+      filters: ['目标', '快照', '动作', '安全'],
+      cards: [
+        [
+          '状态',
+          '控制已启用',
+          '目标标签：DeepSeek - 探索未至之境。每次动作后附带页面快照。',
+          ['enabled', 'tab 12'],
+          true,
+        ],
+        [
+          '快照',
+          '节点与文本预算',
+          '最多 400 个节点，文本上限 24,000 bytes，便于在上下文内保持可读。',
+          ['snapshot'],
+          false,
+        ],
+        [
+          '动作',
+          '可用浏览器工具',
+          'navigate、click、fill、key、wait_for、snapshot 等动作可按需暴露。',
+          ['browser tools'],
+          false,
+        ],
+      ],
+    }),
+  ],
+  [
+    'assets/screenshot-sidepanel-automation.png',
+    sidepanelSvg({
+      activeTab: '能力',
+      activeSubTab: '自动化',
+      title: '自动化',
+      meta: '2 个任务 · 1 个启用',
+      description: '把固定提示词安排为手动或定时任务，自动打开 DeepSeek 会话并保留运行历史。',
+      filters: ['全部', '启用', '暂停', '定时'],
+      cards: [
+        [
+          '定时',
+          '盘前市场简报',
+          '工作日 08:30 运行。读取美股、美元、长债与宏观事件，输出风险灯号和纪律影响。',
+          ['active', 'Asia/Shanghai'],
+          true,
+        ],
+        [
+          '运行',
+          '最近一次运行成功',
+          '风险灯号维持中性偏谨慎。会话已回写到 DeepSeek 历史。',
+          ['3 小时前'],
+          false,
+        ],
+        [
+          '手动',
+          '每周项目复盘',
+          '总结本周项目上下文、关键结论和下周需要跟进的问题。',
+          ['paused'],
+          false,
+        ],
+      ],
+    }),
+  ],
+  [
+    'assets/screenshot-sidepanel-settings.png',
+    sidepanelSvg({
+      activeTab: '设置',
+      title: '设置',
+      meta: 'v0.7.4',
+      description: '配置同步、语言、专家模式、背景、小鲸鱼宠物、官方 API 聊天和提示词注入策略。',
+      filters: ['同步', '语言', '外观', '模型'],
+      cards: [
+        [
+          '模式',
+          '专家模式',
+          '启用后 DeepSeek++ 默认使用更强的上下文和工具配置。',
+          ['enabled'],
+          true,
+        ],
+        [
+          '同步',
+          'WebDAV 同步',
+          '可把记忆、Skill、项目、保存项和预设同步到自己的 WebDAV 目录。',
+          ['DeepSeekPP'],
+          false,
+        ],
+        [
+          '外观',
+          '小鲸鱼宠物',
+          '可调整位置、尺寸、透明度和动画，让增强功能有清晰状态反馈。',
+          ['pet', 'theme'],
+          false,
+        ],
+      ],
+    }),
+  ],
   ['assets/screenshot-skill-popup.png', skillPopupSvg()],
 ];
 
@@ -151,7 +342,10 @@ await fs.rm(tempDir, { recursive: true, force: true });
 console.log(`Rendered ${outputs.length} product assets.`);
 
 async function renderPng(relativePath, svg) {
-  const svgPath = path.join(tempDir, relativePath.replace(/[\\/]/g, '__').replace(/\.png$/, '.svg'));
+  const svgPath = path.join(
+    tempDir,
+    relativePath.replace(/[\\/]/g, '__').replace(/\.png$/, '.svg'),
+  );
   const outPath = path.join(root, relativePath);
   await fs.mkdir(path.dirname(outPath), { recursive: true });
   await fs.writeFile(svgPath, svg, 'utf8');
@@ -159,7 +353,10 @@ async function renderPng(relativePath, svg) {
 }
 
 function promoSvg() {
-  return svg(440, 280, `
+  return svg(
+    440,
+    280,
+    `
     ${defs()}
     <rect width="440" height="280" fill="url(#bgPromo)"/>
     <circle cx="374" cy="54" r="72" fill="#dce9ff"/>
@@ -171,11 +368,15 @@ function promoSvg() {
       <text x="0" y="176" class="promoTitle">并连接真实工具</text>
       <text x="0" y="218" class="bodyStrong">记忆 · 项目 · Skill · MCP · 自动化</text>
     </g>
-  `);
+  `,
+  );
 }
 
 function storeScreenshotSvg() {
-  return svg(1280, 800, `
+  return svg(
+    1280,
+    800,
+    `
     ${defs()}
     <rect width="1280" height="800" fill="#f5f8ff"/>
     <path d="M0 0H1280V800H0Z" fill="url(#bgStore)"/>
@@ -197,7 +398,8 @@ function storeScreenshotSvg() {
       ${miniSidepanel(300, 58, 'MCP', ['DeepSeek++ Shell Host', 'Market Data MCP', 'python_exec'], '#16a34a', 330, 520)}
       ${miniSidepanel(250, 430, '自动化', ['盘前市场简报', '最近一次运行成功', '每周项目复盘'], '#7c3aed', 360, 300)}
     </g>
-  `);
+  `,
+  );
 }
 
 function inlineToolsSvg() {
@@ -205,7 +407,10 @@ function inlineToolsSvg() {
 }
 
 function skillPopupSvg() {
-  return svg(1440, 900, `
+  return svg(
+    1440,
+    900,
+    `
     ${defs()}
     <rect width="1440" height="900" fill="#f7f9ff"/>
     <g transform="translate(76 72)">
@@ -230,24 +435,21 @@ function skillPopupSvg() {
     <g transform="translate(1110 106)">
       ${miniSidepanel(0, 0, '技能', ['memory-manager', 'officecli', 'release-copy', 'store-listing'], '#4f6fff', 280, 640)}
     </g>
-  `);
+  `,
+  );
 }
 
-function sidepanelSvg({
-  activeTab,
-  activeSubTab,
-  title,
-  meta,
-  description,
-  filters,
-  cards,
-}) {
-  const subTabs = activeTab === '资料'
-    ? ['记忆', '保存']
-    : activeTab === '能力'
-      ? ['技能', 'MCP', '工具', '浏览器', '预设', '自动化']
-      : [];
-  return svg(760, 1600, `
+function sidepanelSvg({ activeTab, activeSubTab, title, meta, description, filters, cards }) {
+  const subTabs =
+    activeTab === '资料'
+      ? ['记忆', '保存']
+      : activeTab === '能力'
+        ? ['技能', 'MCP', '工具', '浏览器', '预设', '自动化']
+        : [];
+  return svg(
+    760,
+    1600,
+    `
     ${defs()}
     <rect width="760" height="1600" fill="#f7f9ff"/>
     <rect width="760" height="92" fill="#ffffff"/>
@@ -263,21 +465,24 @@ function sidepanelSvg({
       ${filterRow(0, 152, filters)}
       ${cards.map((card, index) => cardSvg(0, 216 + index * 220, ...card)).join('')}
     </g>
-  `);
+  `,
+  );
 }
 
 function topNav(active) {
   const tabs = ['资料', '项目', '能力', '设置'];
   return `<g transform="translate(0 92)">
     <rect width="760" height="78" fill="#ffffff"/>
-    ${tabs.map((tab, index) => {
-      const x = 72 + index * 166;
-      const isActive = tab === active;
-      return `
+    ${tabs
+      .map((tab, index) => {
+        const x = 72 + index * 166;
+        const isActive = tab === active;
+        return `
         <text x="${x}" y="49" class="${isActive ? 'navActive' : 'nav'}">${tab}</text>
         ${isActive ? `<rect x="${x - 18}" y="70" width="76" height="4" rx="2" fill="#4f6fff"/>` : ''}
       `;
-    }).join('')}
+      })
+      .join('')}
     <line x1="0" y1="78" x2="760" y2="78" stroke="#e3e8f3"/>
   </g>`;
 }
@@ -285,27 +490,31 @@ function topNav(active) {
 function subNav(tabs, active) {
   return `<g transform="translate(0 170)">
     <rect width="760" height="50" fill="#f1f5ff"/>
-    ${tabs.map((tab, index) => {
-      const x = 40 + index * (tabs.length > 3 ? 104 : 130);
-      const isActive = tab === active;
-      return `
+    ${tabs
+      .map((tab, index) => {
+        const x = 40 + index * (tabs.length > 3 ? 104 : 130);
+        const isActive = tab === active;
+        return `
         <text x="${x}" y="32" class="${isActive ? 'subActive' : 'sub'}">${tab}</text>
         ${isActive ? `<rect x="${x - 6}" y="46" width="${Math.max(42, tab.length * 24)}" height="4" rx="2" fill="#4f6fff"/>` : ''}
       `;
-    }).join('')}
+      })
+      .join('')}
   </g>`;
 }
 
 function filterRow(x, y, labels) {
   let cursor = x;
   return `<g transform="translate(${x} ${y})">
-    ${labels.map((label, index) => {
-      const width = Math.max(76, label.length * 28 + 30);
-      const markup = `<rect x="${cursor}" y="0" width="${width}" height="46" rx="23" fill="${index === 0 ? '#edf4ff' : '#ffffff'}" stroke="${index === 0 ? '#bfd2ff' : '#dce4f5'}"/>
+    ${labels
+      .map((label, index) => {
+        const width = Math.max(76, label.length * 28 + 30);
+        const markup = `<rect x="${cursor}" y="0" width="${width}" height="46" rx="23" fill="${index === 0 ? '#edf4ff' : '#ffffff'}" stroke="${index === 0 ? '#bfd2ff' : '#dce4f5'}"/>
         <text x="${cursor + 18}" y="31" class="${index === 0 ? 'filterActive' : 'filter'}">${esc(label)}</text>`;
-      cursor += width + 12;
-      return markup;
-    }).join('')}
+        cursor += width + 12;
+        return markup;
+      })
+      .join('')}
   </g>`;
 }
 
@@ -337,11 +546,15 @@ function miniSidepanel(x, y, title, items, color, width = 310, height = 300) {
     <rect width="${width}" height="64" rx="22" fill="#ffffff"/>
     <text x="24" y="42" class="miniTitle">${esc(title)}</text>
     <rect x="24" y="72" width="${width - 48}" height="3" rx="1.5" fill="${color}"/>
-    ${items.map((item, index) => `
+    ${items
+      .map(
+        (item, index) => `
       <rect x="24" y="${itemY + index * 72}" width="${width - 48}" height="52" rx="14" fill="${index === 0 ? '#edf4ff' : '#f7f9ff'}" stroke="${index === 0 ? '#bfd2ff' : '#e3e8f3'}"/>
       <circle cx="48" cy="${itemY + 26 + index * 72}" r="8" fill="${color}"/>
       <text x="66" y="${itemY + 34 + index * 72}" class="miniItem">${esc(item)}</text>
-    `).join('')}
+    `,
+      )
+      .join('')}
   </g>`;
 }
 
@@ -382,15 +595,22 @@ function wrapText(text, x, y, maxChars, lineHeight, className) {
     }
   }
   if (current) lines.push(current);
-  return lines.slice(0, 2).map((line, index) =>
-    `<text x="${x}" y="${y + index * lineHeight}" class="${className}">${esc(line)}</text>`
-  ).join('');
+  return lines
+    .slice(0, 2)
+    .map(
+      (line, index) =>
+        `<text x="${x}" y="${y + index * lineHeight}" class="${className}">${esc(line)}</text>`,
+    )
+    .join('');
 }
 
 function typeColors(type) {
-  if (['反馈', 'HTTP', '官方', '运行'].includes(type)) return { bg: '#fff7ed', border: '#fed7aa', text: '#ea580c' };
-  if (['话题', '项目', 'MCP', '定时'].includes(type)) return { bg: '#f5f3ff', border: '#ddd6fe', text: '#7c3aed' };
-  if (['参考', 'Native', '内置', '状态'].includes(type)) return { bg: '#ecfdf5', border: '#bbf7d0', text: '#16a34a' };
+  if (['反馈', 'HTTP', '官方', '运行'].includes(type))
+    return { bg: '#fff7ed', border: '#fed7aa', text: '#ea580c' };
+  if (['话题', '项目', 'MCP', '定时'].includes(type))
+    return { bg: '#f5f3ff', border: '#ddd6fe', text: '#7c3aed' };
+  if (['参考', 'Native', '内置', '状态'].includes(type))
+    return { bg: '#ecfdf5', border: '#bbf7d0', text: '#16a34a' };
   return { bg: '#edf4ff', border: '#bfd2ff', text: '#2563eb' };
 }
 
