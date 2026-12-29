@@ -43,16 +43,23 @@ function makeUsageSummary(rangeDays: 7 | 30): UsageSummary {
       share: 1,
     },
     days,
-    heatmap: days.map((day) => ({ day: day.day, timestamp: day.timestamp, tokens: day.tokens, level: 1 as const })),
-    modelUsage: [{
-      modelKey: 'vision',
-      modelLabel: 'DeepSeek Vision',
-      totalTokens: days.reduce((sum, day) => sum + day.tokens, 0),
-      turnCount: rangeDays,
-      messageCount: rangeDays * 2,
-      sessionCount: rangeDays,
-      share: 1,
-    }],
+    heatmap: days.map((day) => ({
+      day: day.day,
+      timestamp: day.timestamp,
+      tokens: day.tokens,
+      level: 1 as const,
+    })),
+    modelUsage: [
+      {
+        modelKey: 'vision',
+        modelLabel: 'DeepSeek Vision',
+        totalTokens: days.reduce((sum, day) => sum + day.tokens, 0),
+        turnCount: rangeDays,
+        messageCount: rangeDays * 2,
+        sessionCount: rangeDays,
+        share: 1,
+      },
+    ],
   };
 }
 
@@ -64,9 +71,9 @@ beforeEach(() => {
   usageResponse = makeUsageSummary(30);
   vi.stubGlobal('chrome', {
     runtime: {
-      sendMessage: vi.fn(async (message: { type?: string }) => (
-        message.type === 'CLEAR_USAGE_STATS' ? { ok: true } : usageResponse
-      )),
+      sendMessage: vi.fn(async (message: { type?: string }) =>
+        message.type === 'CLEAR_USAGE_STATS' ? { ok: true } : usageResponse,
+      ),
     },
   });
 });
@@ -137,7 +144,9 @@ describe('usage daily trend X axis', () => {
     expect(visible[visible.length - 1].textContent!.trim()).not.toBe('');
 
     for (const label of all) {
-      expect(label.className).toMatch(/^usage-bar-label(?: usage-bar-label-first| usage-bar-label-last)?$/);
+      expect(label.className).toMatch(
+        /^usage-bar-label(?: usage-bar-label-first| usage-bar-label-last)?$/,
+      );
     }
   });
 

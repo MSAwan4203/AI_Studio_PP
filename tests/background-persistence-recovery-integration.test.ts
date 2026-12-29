@@ -5,9 +5,7 @@ import {
   createRuntimeCommandRegistry,
   type RuntimeCommandHandler,
 } from '../core/messaging/runtime-command-registry';
-import type {
-  LocalStateMutationStage,
-} from '../core/persistence/local-state-mutation';
+import type { LocalStateMutationStage } from '../core/persistence/local-state-mutation';
 import {
   createSyncLocalApplyCoordinator,
   type SyncLocalApplyJournalPort,
@@ -15,12 +13,8 @@ import {
   type SyncUndoPreimageV1,
 } from '../core/sync/local-apply';
 import { createSyncRecoveryBarrier } from '../core/sync/recovery-barrier';
-import {
-  createTrackedLocalStateMutationRunner,
-} from '../entrypoints/background/local-state-mutation-runner';
-import {
-  createPersistenceMutationBindings,
-} from '../entrypoints/background/persistence-mutation-bindings';
+import { createTrackedLocalStateMutationRunner } from '../entrypoints/background/local-state-mutation-runner';
+import { createPersistenceMutationBindings } from '../entrypoints/background/persistence-mutation-bindings';
 import {
   createProjectRuntimeHandlers,
   type ProjectRuntimeHandlerDependencies,
@@ -55,10 +49,15 @@ describe('background persistence recovery composition', () => {
       createProjectDeletionDependencies(state, firstRunner, firstNotifications),
     );
 
-    await expect(firstRegistry.dispatch({
-      type: 'DELETE_PROJECT_CONTEXT',
-      payload: { projectId: 'project-1' },
-    }, context)).rejects.toThrow('Local-state mutation failed and recovery remains pending');
+    await expect(
+      firstRegistry.dispatch(
+        {
+          type: 'DELETE_PROJECT_CONTEXT',
+          payload: { projectId: 'project-1' },
+        },
+        context,
+      ),
+    ).rejects.toThrow('Local-state mutation failed and recovery remains pending');
     await expect(firstBarrier.ensureReady()).rejects.toThrow('journal clear blocked');
 
     expect(state.projectPresent).toBe(true);
@@ -91,10 +90,15 @@ describe('background persistence recovery composition', () => {
     expect(state.currentJournal).toBeNull();
     expect(restartEvents).toEqual(['recovered']);
 
-    await expect(restartRegistry.dispatch({
-      type: 'DELETE_PROJECT_CONTEXT',
-      payload: { projectId: 'project-1' },
-    }, context)).resolves.toEqual({ ok: true, deletedMemories: 2 });
+    await expect(
+      restartRegistry.dispatch(
+        {
+          type: 'DELETE_PROJECT_CONTEXT',
+          payload: { projectId: 'project-1' },
+        },
+        context,
+      ),
+    ).resolves.toEqual({ ok: true, deletedMemories: 2 });
 
     expect(state.projectPresent).toBe(false);
     expect(state.currentJournal).toBeNull();
@@ -102,21 +106,20 @@ describe('background persistence recovery composition', () => {
   });
 });
 
-function createProjectDeletionRegistry(
-  dependencies: ProjectRuntimeHandlerDependencies,
-) {
-  const projectHandler = createProjectRuntimeHandlers(dependencies)
-    .find((handler) => handler.type === 'DELETE_PROJECT_CONTEXT');
+function createProjectDeletionRegistry(dependencies: ProjectRuntimeHandlerDependencies) {
+  const projectHandler = createProjectRuntimeHandlers(dependencies).find(
+    (handler) => handler.type === 'DELETE_PROJECT_CONTEXT',
+  );
   if (!projectHandler) throw new Error('DELETE_PROJECT_CONTEXT handler is missing');
 
-  const typedHandlers = TYPED_RUNTIME_COMMAND_TYPES.map((type) => (
+  const typedHandlers = TYPED_RUNTIME_COMMAND_TYPES.map((type) =>
     type === 'DELETE_PROJECT_CONTEXT'
       ? projectHandler
-      : {
+      : ({
           type,
           handle: async () => null,
-        } as RuntimeCommandHandler
-  ));
+        } as RuntimeCommandHandler),
+  );
   return createRuntimeCommandRegistry({
     typedHandlers,
   });
@@ -172,9 +175,7 @@ function createProjectDeletionDependencies(
   };
 }
 
-function createRunWithRecovery(
-  coordinator: ReturnType<typeof createSyncLocalApplyCoordinator>,
-) {
+function createRunWithRecovery(coordinator: ReturnType<typeof createSyncLocalApplyCoordinator>) {
   return async <T>(stage: LocalStateMutationStage<T>): Promise<T> => {
     await coordinator.recover();
     const operation = await stage();

@@ -81,13 +81,18 @@ describe('runDeepSeekAutomation PoW handling', () => {
         finished: true,
       });
 
-    const executeToolCall = vi.fn(async (): Promise<ToolResult> => ({
-      ok: true,
-      summary: 'MCP tool executed',
-      output: { echoed: 'first' },
-    }));
+    const executeToolCall = vi.fn(
+      async (): Promise<ToolResult> => ({
+        ok: true,
+        summary: 'MCP tool executed',
+        output: { echoed: 'first' },
+      }),
+    );
 
-    const result = await runDeepSeekAutomation(createRequest(), { executeToolCall, deepSeekClient });
+    const result = await runDeepSeekAutomation(createRequest(), {
+      executeToolCall,
+      deepSeekClient,
+    });
 
     expect(result.ok).toBe(true);
     expect(executeToolCall).toHaveBeenCalledTimes(1);

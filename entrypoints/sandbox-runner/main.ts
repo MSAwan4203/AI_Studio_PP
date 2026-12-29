@@ -38,49 +38,59 @@ window.addEventListener('message', (event) => {
 async function runApprovedCode(requestId: string, payload: unknown): Promise<void> {
   try {
     const request = validateRequest(payload);
-    const result = request.language === 'html'
-      ? await runHtmlSandbox(request)
-      : await runWorkerSandbox({
-        language: request.language,
-        code: request.code,
-        userInput: request.input,
-        timeoutMs: request.timeoutMs,
-        pyodideBaseUrl: request.pyodideBaseUrl,
-      });
-    parent.postMessage({
-      type: SANDBOX_MESSAGE_TYPES.frameResult,
-      requestId,
-      result,
-    }, SANDBOX_FRAME_TARGET_ORIGIN);
+    const result =
+      request.language === 'html'
+        ? await runHtmlSandbox(request)
+        : await runWorkerSandbox({
+            language: request.language,
+            code: request.code,
+            userInput: request.input,
+            timeoutMs: request.timeoutMs,
+            pyodideBaseUrl: request.pyodideBaseUrl,
+          });
+    parent.postMessage(
+      {
+        type: SANDBOX_MESSAGE_TYPES.frameResult,
+        requestId,
+        result,
+      },
+      SANDBOX_FRAME_TARGET_ORIGIN,
+    );
   } catch (error) {
-    parent.postMessage({
+    parent.postMessage(
+      {
+        type: SANDBOX_MESSAGE_TYPES.frameResult,
+        requestId,
+        result: {
+          ok: false,
+          stdout: '',
+          stderr: error instanceof Error ? error.message : String(error),
+          durationMs: 0,
+          truncated: false,
+          error: 'sandbox_request_invalid',
+        },
+      },
+      SANDBOX_FRAME_TARGET_ORIGIN,
+    );
+  }
+}
+
+function postFrameFailure(requestId: string, message: string): void {
+  parent.postMessage(
+    {
       type: SANDBOX_MESSAGE_TYPES.frameResult,
       requestId,
       result: {
         ok: false,
         stdout: '',
-        stderr: error instanceof Error ? error.message : String(error),
+        stderr: message,
         durationMs: 0,
         truncated: false,
         error: 'sandbox_request_invalid',
       },
-    }, SANDBOX_FRAME_TARGET_ORIGIN);
-  }
-}
-
-function postFrameFailure(requestId: string, message: string): void {
-  parent.postMessage({
-    type: SANDBOX_MESSAGE_TYPES.frameResult,
-    requestId,
-    result: {
-      ok: false,
-      stdout: '',
-      stderr: message,
-      durationMs: 0,
-      truncated: false,
-      error: 'sandbox_request_invalid',
     },
-  }, SANDBOX_FRAME_TARGET_ORIGIN);
+    SANDBOX_FRAME_TARGET_ORIGIN,
+  );
 }
 
 function validateRequest(payload: unknown): SandboxRunnerRequest {
@@ -120,7 +130,10 @@ function runHtmlSandbox(request: SandboxRunnerRequest): Promise<SandboxExecution
 
     const timeout = setTimeout(() => {
       const stdout = limitText(logs.join('\n'), HTML_OUTPUT_LIMIT);
-      const stderr = limitText(errors.concat('HTML sandbox execution timed out.').join('\n'), HTML_OUTPUT_LIMIT);
+      const stderr = limitText(
+        errors.concat('HTML sandbox execution timed out.').join('\n'),
+        HTML_OUTPUT_LIMIT,
+      );
       finish({
         ok: false,
         stdout: stdout.text,
@@ -131,19 +144,24 @@ function runHtmlSandbox(request: SandboxRunnerRequest): Promise<SandboxExecution
     }, request.timeoutMs);
 
     const onMessage = (event: MessageEvent) => {
-      if (!isTrustedSandboxMessageEvent(
-        event.source,
-        frame.contentWindow,
-        event.origin,
-        SANDBOX_OPAQUE_EVENT_ORIGIN,
-      )) return;
-      const requestId = readSandboxRequestId(event.data, SANDBOX_MESSAGE_TYPES.htmlLog)
-        ?? readSandboxRequestId(event.data, SANDBOX_MESSAGE_TYPES.htmlError)
-        ?? readSandboxRequestId(event.data, SANDBOX_MESSAGE_TYPES.htmlDone);
+      if (
+        !isTrustedSandboxMessageEvent(
+          event.source,
+          frame.contentWindow,
+          event.origin,
+          SANDBOX_OPAQUE_EVENT_ORIGIN,
+        )
+      )
+        return;
+      const requestId =
+        readSandboxRequestId(event.data, SANDBOX_MESSAGE_TYPES.htmlLog) ??
+        readSandboxRequestId(event.data, SANDBOX_MESSAGE_TYPES.htmlError) ??
+        readSandboxRequestId(event.data, SANDBOX_MESSAGE_TYPES.htmlDone);
       if (requestId !== htmlRequestId) return;
-      const value = parseSandboxEnvelope(event.data, SANDBOX_MESSAGE_TYPES.htmlLog, htmlRequestId)
-        ?? parseSandboxEnvelope(event.data, SANDBOX_MESSAGE_TYPES.htmlError, htmlRequestId)
-        ?? parseSandboxEnvelope(event.data, SANDBOX_MESSAGE_TYPES.htmlDone, htmlRequestId);
+      const value =
+        parseSandboxEnvelope(event.data, SANDBOX_MESSAGE_TYPES.htmlLog, htmlRequestId) ??
+        parseSandboxEnvelope(event.data, SANDBOX_MESSAGE_TYPES.htmlError, htmlRequestId) ??
+        parseSandboxEnvelope(event.data, SANDBOX_MESSAGE_TYPES.htmlDone, htmlRequestId);
       if (!value) return;
       if (value.type === SANDBOX_MESSAGE_TYPES.htmlLog) {
         const level = typeof value.level === 'string' ? value.level : 'log';
@@ -180,7 +198,8 @@ function runHtmlSandbox(request: SandboxRunnerRequest): Promise<SandboxExecution
           stderr: stderr.text,
           result: typeof value.title === 'string' && value.title ? value.title : 'HTML rendered',
           html,
-          previewText: typeof value.text === 'string' ? limitText(value.text, HTML_OUTPUT_LIMIT).text : '',
+          previewText:
+            typeof value.text === 'string' ? limitText(value.text, HTML_OUTPUT_LIMIT).text : '',
           truncated: stdout.truncated || stderr.truncated || html.length > HTML_OUTPUT_LIMIT,
           error: errors.length > 0 ? 'sandbox_html_error' : undefined,
         });
@@ -238,7 +257,11 @@ function createHtmlDocument(source: string, requestId: string): string {
 
 function formatHtmlValue(value: unknown): string {
   if (typeof value === 'string') return value;
-  try { return JSON.stringify(value); } catch { return String(value); }
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return String(value);
+  }
 }
 
 function limitText(text: string, limit: number): { text: string; truncated: boolean } {

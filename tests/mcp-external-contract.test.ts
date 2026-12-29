@@ -6,7 +6,6 @@ import {
   MCP_SUPPORTED_PROTOCOL_VERSIONS,
   callMcpTool,
   createMcpNativeMessagingTransport,
-  createMcpRequest,
   createMcpTransport,
   fetchWithTimeout,
   initializeMcpServer,
@@ -58,9 +57,7 @@ describe('MCP and Native external contract', () => {
     const initializeRequests: Array<McpJsonRpcRequest<Record<string, unknown>>> = [];
     const transport: McpProtocolTransport = {
       async request(request) {
-        initializeRequests.push(
-          request as McpJsonRpcRequest<Record<string, unknown>>,
-        );
+        initializeRequests.push(request as McpJsonRpcRequest<Record<string, unknown>>);
         return {
           jsonrpc: '2.0',
           id: request.id,
@@ -122,8 +119,9 @@ describe('MCP and Native external contract', () => {
         await expect(initialization).rejects.toMatchObject({ code: fixture.errorCode });
         expect(methods).toEqual(['initialize']);
       } else {
-        await expect(initialization)
-          .resolves.toMatchObject({ protocolVersion: fixture.currentOutput });
+        await expect(initialization).resolves.toMatchObject({
+          protocolVersion: fixture.currentOutput,
+        });
         expect(methods).toEqual(MCP_PROTOCOL_CONTRACT.handshakeMethods.slice(0, 2));
       }
     }
@@ -141,9 +139,10 @@ describe('MCP and Native external contract', () => {
         return {
           jsonrpc: '2.0',
           id: request.id,
-          result: request.method === 'initialize'
-            ? { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {} }
-            : { content: [{ type: 'text', text: 'done' }] },
+          result:
+            request.method === 'initialize'
+              ? { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {} }
+              : { content: [{ type: 'text', text: 'done' }] },
         } as McpJsonRpcResponse<any>;
       },
       async notify(_notification, options) {
@@ -157,22 +156,30 @@ describe('MCP and Native external contract', () => {
       signal: controller.signal,
     });
 
-    expect(receivedSignals).toEqual([
-      controller.signal,
-      controller.signal,
-      controller.signal,
-    ]);
+    expect(receivedSignals).toEqual([controller.signal, controller.signal, controller.signal]);
   });
 
   it('preserves the caller abort reason when cancelling an MCP HTTP request', async () => {
-    vi.stubGlobal('fetch', vi.fn((_input, init) => new Promise<Response>((_resolve, reject) => {
-      init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), { once: true });
-    })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input, init) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(init.signal?.reason), {
+              once: true,
+            });
+          }),
+      ),
+    );
     const controller = new AbortController();
     const reason = new Error('automation cancelled');
-    const request = fetchWithTimeout('https://mcp.example.test/rpc', {
-      signal: controller.signal,
-    }, 10_000);
+    const request = fetchWithTimeout(
+      'https://mcp.example.test/rpc',
+      {
+        signal: controller.signal,
+      },
+      10_000,
+    );
 
     controller.abort(reason);
 
@@ -180,18 +187,34 @@ describe('MCP and Native external contract', () => {
   });
 
   it('keeps caller cancellation connected after response headers arrive', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (_input, init) => new Response(new ReadableStream({
-      start(streamController) {
-        init?.signal?.addEventListener('abort', () => {
-          streamController.error(init.signal?.reason);
-        }, { once: true });
-      },
-    }))));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async (_input, init) =>
+          new Response(
+            new ReadableStream({
+              start(streamController) {
+                init?.signal?.addEventListener(
+                  'abort',
+                  () => {
+                    streamController.error(init.signal?.reason);
+                  },
+                  { once: true },
+                );
+              },
+            }),
+          ),
+      ),
+    );
     const controller = new AbortController();
     const reason = new Error('cancel while reading');
-    const response = await fetchWithTimeout('https://mcp.example.test/rpc', {
-      signal: controller.signal,
-    }, 10_000);
+    const response = await fetchWithTimeout(
+      'https://mcp.example.test/rpc',
+      {
+        signal: controller.signal,
+      },
+      10_000,
+    );
     const body = response.text();
 
     controller.abort(reason);
@@ -211,14 +234,19 @@ describe('MCP and Native external contract', () => {
       },
     });
 
-    await createMcpNativeMessagingTransport(mcpServer({
-      kind: 'native_messaging',
-      nativeHost: 'com.example.contract',
-      command: 'node',
-      args: ['server.mjs'],
-      cwd: '/tmp/native-contract',
-      env: { CONTRACT_ENV: 'visible' },
-    }, 'native-contract')).notify!({
+    await createMcpNativeMessagingTransport(
+      mcpServer(
+        {
+          kind: 'native_messaging',
+          nativeHost: 'com.example.contract',
+          command: 'node',
+          args: ['server.mjs'],
+          cwd: '/tmp/native-contract',
+          env: { CONTRACT_ENV: 'visible' },
+        },
+        'native-contract',
+      ),
+    ).notify!({
       jsonrpc: '2.0',
       method: 'notifications/initialized',
     });
@@ -229,11 +257,14 @@ describe('MCP and Native external contract', () => {
   it('rejects an unknown transport before network access', () => {
     const fetchMock = vi.fn<typeof fetch>(async (_input, init) => {
       const request = JSON.parse(String(init?.body));
-      return new Response(JSON.stringify({
-        jsonrpc: '2.0',
-        id: request.id,
-        result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {} },
-      }), { status: 200, headers: { 'content-type': 'application/json' } });
+      return new Response(
+        JSON.stringify({
+          jsonrpc: '2.0',
+          id: request.id,
+          result: { protocolVersion: MCP_PROTOCOL_VERSION, capabilities: {} },
+        }),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      );
     });
     vi.stubGlobal('fetch', fetchMock);
     vi.stubGlobal('chrome', {
@@ -247,9 +278,11 @@ describe('MCP and Native external contract', () => {
       url: 'https://future-mcp.example.test/rpc',
     } as any);
 
-    expect(() => createMcpTransport(server)).toThrowError(expect.objectContaining({
-      code: MCP_UNKNOWN_TRANSPORT_CONTRACT.errorCode,
-    }));
+    expect(() => createMcpTransport(server)).toThrowError(
+      expect.objectContaining({
+        code: MCP_UNKNOWN_TRANSPORT_CONTRACT.errorCode,
+      }),
+    );
     expect(fetchMock).toHaveBeenCalledTimes(MCP_UNKNOWN_TRANSPORT_CONTRACT.networkRequests);
   });
 
@@ -260,20 +293,30 @@ describe('MCP and Native external contract', () => {
       method: 'contract',
     } as const;
 
-    expect(normalizeJsonRpcResponse({
-      jsonrpc: '2.0',
-      id: 'expected-id',
-      result: { value: true },
-    }, request)).toEqual({
+    expect(
+      normalizeJsonRpcResponse(
+        {
+          jsonrpc: '2.0',
+          id: 'expected-id',
+          result: { value: true },
+        },
+        request,
+      ),
+    ).toEqual({
       jsonrpc: '2.0',
       id: 'expected-id',
       result: { value: true },
     });
-    expect(normalizeJsonRpcResponse({
-      jsonrpc: '2.0',
-      id: 'expected-id',
-      error: { code: -32000, message: 'server failed', data: { retryAfterMs: 10 } },
-    }, request)).toEqual({
+    expect(
+      normalizeJsonRpcResponse(
+        {
+          jsonrpc: '2.0',
+          id: 'expected-id',
+          error: { code: -32000, message: 'server failed', data: { retryAfterMs: 10 } },
+        },
+        request,
+      ),
+    ).toEqual({
       jsonrpc: '2.0',
       id: 'expected-id',
       error: { code: -32000, message: 'server failed', data: { retryAfterMs: 10 } },
@@ -281,14 +324,18 @@ describe('MCP and Native external contract', () => {
   });
 
   it.each(MCP_STRICT_RESPONSE_REJECTIONS)('rejects malformed response: $name', ({ response }) => {
-    expect(() => normalizeJsonRpcResponse(response, {
-      jsonrpc: '2.0',
-      id: 'expected-id',
-      method: 'contract',
-    })).toThrowError(expect.objectContaining({
-      code: 'mcp_response_invalid',
-      retryable: false,
-    }));
+    expect(() =>
+      normalizeJsonRpcResponse(response, {
+        jsonrpc: '2.0',
+        id: 'expected-id',
+        method: 'contract',
+      }),
+    ).toThrowError(
+      expect.objectContaining({
+        code: 'mcp_response_invalid',
+        retryable: false,
+      }),
+    );
   });
 
   it('accepts legacy SSE server messages before the correlated response', () => {
@@ -298,18 +345,21 @@ describe('MCP and Native external contract', () => {
       method: 'contract',
     } as const;
 
-    expect(parseJsonRpcSseMessage(
-      '{"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}',
-      request,
-    )).toBeNull();
-    expect(parseJsonRpcSseMessage(
-      '{"jsonrpc":"2.0","id":"server-request","method":"roots/list","params":{}}',
-      request,
-    )).toBeNull();
-    expect(parseJsonRpcSseMessage(
-      '{"jsonrpc":"2.0","id":"expected-id","result":{"ok":true}}',
-      request,
-    )).toEqual({
+    expect(
+      parseJsonRpcSseMessage(
+        '{"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}',
+        request,
+      ),
+    ).toBeNull();
+    expect(
+      parseJsonRpcSseMessage(
+        '{"jsonrpc":"2.0","id":"server-request","method":"roots/list","params":{}}',
+        request,
+      ),
+    ).toBeNull();
+    expect(
+      parseJsonRpcSseMessage('{"jsonrpc":"2.0","id":"expected-id","result":{"ok":true}}', request),
+    ).toEqual({
       jsonrpc: '2.0',
       id: 'expected-id',
       result: { ok: true },
@@ -392,7 +442,8 @@ describe('MCP and Native external contract', () => {
     ];
     const transport: McpProtocolTransport = {
       async request(request) {
-        const cursor = typeof request.params?.cursor === 'string' ? request.params.cursor : undefined;
+        const cursor =
+          typeof request.params?.cursor === 'string' ? request.params.cursor : undefined;
         requestedCursors.push(cursor);
         const result = pages[requestedCursors.length - 1];
         return { jsonrpc: '2.0', id: request.id, result } as McpJsonRpcResponse<any>;

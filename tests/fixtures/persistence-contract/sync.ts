@@ -146,13 +146,13 @@ export const SYNC_GENERATION_V1_FIXTURE = {
     },
   ],
   manifest:
-    '{"kind":"deepseek-pp.sync-generation","schemaVersion":1,"generationId":"fixture-generation-v1","createdAt":1700000000000,"files":['
-    + '{"key":"memories.json","byteLength":2,"checksum":{"algorithm":"sha256","value":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"}},'
-    + '{"key":"skills.json","byteLength":2,"checksum":{"algorithm":"sha256","value":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"}},'
-    + '{"key":"skill-sources.json","byteLength":2,"checksum":{"algorithm":"sha256","value":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"}},'
-    + '{"key":"presets.json","byteLength":2,"checksum":{"algorithm":"sha256","value":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"}},'
-    + '{"key":"project-context.json","byteLength":76,"checksum":{"algorithm":"sha256","value":"b0715642d984a4f006b9eb18cc2b463419ad4122a63b8e42f694de5a44a2c276"}},'
-    + '{"key":"saved-items.json","byteLength":30,"checksum":{"algorithm":"sha256","value":"3fec395cc64c23628f3e5ed6765c32f77628cec39f588c470450dc3c81019a2c"}}]}',
+    '{"kind":"deepseek-pp.sync-generation","schemaVersion":1,"generationId":"fixture-generation-v1","createdAt":1700000000000,"files":[' +
+    '{"key":"memories.json","byteLength":2,"checksum":{"algorithm":"sha256","value":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"}},' +
+    '{"key":"skills.json","byteLength":2,"checksum":{"algorithm":"sha256","value":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"}},' +
+    '{"key":"skill-sources.json","byteLength":2,"checksum":{"algorithm":"sha256","value":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"}},' +
+    '{"key":"presets.json","byteLength":2,"checksum":{"algorithm":"sha256","value":"4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"}},' +
+    '{"key":"project-context.json","byteLength":76,"checksum":{"algorithm":"sha256","value":"b0715642d984a4f006b9eb18cc2b463419ad4122a63b8e42f694de5a44a2c276"}},' +
+    '{"key":"saved-items.json","byteLength":30,"checksum":{"algorithm":"sha256","value":"3fec395cc64c23628f3e5ed6765c32f77628cec39f588c470450dc3c81019a2c"}}]}',
   pointer:
     '{"kind":"deepseek-pp.sync-generation-pointer","schemaVersion":1,"generationId":"fixture-generation-v1","publishedAt":1700000000000,"manifestChecksum":{"algorithm":"sha256","value":"179fbfaa25be9585b73c1e93dbb104ca865d51250136cd4d6ab0b622bc845e37"}}',
 } as const;
@@ -164,11 +164,13 @@ export const SYNC_LOCAL_APPLY_JOURNAL_V1_FIXTURE = {
   operationId: 'fixture-local-apply-v1',
   createdAt: 1_700_000_000_000,
   preimage: {
-    memoryRecords: [{
-      id: 77,
-      syncId: 'sync-before-77',
-      futureField: { preserved: true },
-    }],
+    memoryRecords: [
+      {
+        id: 77,
+        syncId: 'sync-before-77',
+        futureField: { preserved: true },
+      },
+    ],
     storage: {
       skills: { present: true, value: [{ future: 'opaque-skill' }] },
       skillSources: { present: false },

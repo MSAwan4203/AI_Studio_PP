@@ -40,7 +40,9 @@ export async function getProjectContextStateAlreadyLocked(): Promise<ProjectCont
   return projectContextRepository.readAlreadyLocked();
 }
 
-export async function saveProjectContextStateForSyncApply(state: ProjectContextState): Promise<void> {
+export async function saveProjectContextStateForSyncApply(
+  state: ProjectContextState,
+): Promise<void> {
   await projectContextRepository.replaceAlreadyLocked(state);
 }
 
@@ -48,7 +50,9 @@ async function writeProjectContextState(state: ProjectContextState): Promise<voi
   await projectContextRepository.writeAfterReadAlreadyLocked(state);
 }
 
-export async function createProjectContext(input: ProjectContextCreateInput): Promise<ProjectContext> {
+export async function createProjectContext(
+  input: ProjectContextCreateInput,
+): Promise<ProjectContext> {
   return withProjectMutation(async (state) => {
     const now = Date.now();
     const project: ProjectContext = {
@@ -79,13 +83,15 @@ export async function updateProjectContext(
       ...project,
       ...(patch.name === undefined ? {} : { name: requiredTrimmed(patch.name, 'Project name') }),
       ...(patch.description === undefined ? {} : { description: String(patch.description).trim() }),
-      ...(patch.instructions === undefined ? {} : { instructions: String(patch.instructions).trim() }),
+      ...(patch.instructions === undefined
+        ? {}
+        : { instructions: String(patch.instructions).trim() }),
       updatedAt: Date.now(),
     };
 
     await writeProjectContextState({
       ...state,
-      projects: state.projects.map((item) => item.id === projectId ? nextProject : item),
+      projects: state.projects.map((item) => (item.id === projectId ? nextProject : item)),
     });
     return nextProject;
   });
@@ -106,12 +112,19 @@ async function deleteProjectContextState(
   state: ProjectContextState,
   projectId: string,
 ): Promise<void> {
-  await writeProjectContextState(removeProjectFromLegacyFields({
-    ...state,
-    projects: state.projects.filter((project) => project.id !== projectId),
-    conversations: state.conversations.filter((conversation) => conversation.projectId !== projectId),
-    pendingProjectId: state.pendingProjectId === projectId ? null : state.pendingProjectId,
-  }, projectId));
+  await writeProjectContextState(
+    removeProjectFromLegacyFields(
+      {
+        ...state,
+        projects: state.projects.filter((project) => project.id !== projectId),
+        conversations: state.conversations.filter(
+          (conversation) => conversation.projectId !== projectId,
+        ),
+        pendingProjectId: state.pendingProjectId === projectId ? null : state.pendingProjectId,
+      },
+      projectId,
+    ),
+  );
 }
 
 export async function addConversationToProject(
@@ -143,7 +156,9 @@ async function addConversationToProjectState(
 
   await writeProjectContextState({
     ...state,
-    projects: state.projects.map((item) => item.id === projectId ? { ...item, updatedAt: now } : item),
+    projects: state.projects.map((item) =>
+      item.id === projectId ? { ...item, updatedAt: now } : item,
+    ),
     conversations: [
       ...state.conversations.filter((item) => item.conversationId !== conversationId),
       conversation,
@@ -172,8 +187,12 @@ export async function refreshProjectConversation(
 
     await writeProjectContextState({
       ...state,
-      projects: state.projects.map((item) => item.id === existing.projectId ? { ...item, updatedAt: now } : item),
-      conversations: state.conversations.map((item) => item.conversationId === conversationId ? conversation : item),
+      projects: state.projects.map((item) =>
+        item.id === existing.projectId ? { ...item, updatedAt: now } : item,
+      ),
+      conversations: state.conversations.map((item) =>
+        item.conversationId === conversationId ? conversation : item,
+      ),
     });
     return conversation;
   });
@@ -213,13 +232,15 @@ export async function bindPendingProjectConversation(
   });
 }
 
-function withProjectMutation<T>(
-  operation: (state: ProjectContextState) => Promise<T>,
-): Promise<T> {
-  return withSyncLocalStateLock(async () => operation(await projectContextRepository.readAlreadyLocked()));
+function withProjectMutation<T>(operation: (state: ProjectContextState) => Promise<T>): Promise<T> {
+  return withSyncLocalStateLock(async () =>
+    operation(await projectContextRepository.readAlreadyLocked()),
+  );
 }
 
-export async function getProjectForConversation(conversationId: string): Promise<ProjectContext | null> {
+export async function getProjectForConversation(
+  conversationId: string,
+): Promise<ProjectContext | null> {
   const state = await getProjectContextState();
   const membership = state.conversations.find((item) => item.conversationId === conversationId);
   if (!membership) return null;
@@ -250,7 +271,9 @@ export function formatProjectPromptContext(context: ProjectPromptContext): strin
     '',
     '### Project Instructions',
     context.instructions,
-  ].join('\n').trim();
+  ]
+    .join('\n')
+    .trim();
 }
 
 function requiredTrimmed(value: unknown, label: string): string {

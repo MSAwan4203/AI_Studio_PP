@@ -5,8 +5,10 @@ export type MultimodalMediaKind = 'image' | 'video';
 export const MULTIMODAL_MEDIA_IMAGE_MAX_BYTES = 8 * 1024 * 1024;
 export const MULTIMODAL_MEDIA_VIDEO_INLINE_MAX_BYTES = 20 * 1024 * 1024;
 export const MULTIMODAL_MEDIA_MAX_ITEMS_PER_TURN = 8;
-export const MULTIMODAL_MEDIA_PREFLIGHT_PROMPT_START = '[DeepSeek++ automatic multimodal MCP analysis]';
-export const MULTIMODAL_MEDIA_PREFLIGHT_PROMPT_END = '[/DeepSeek++ automatic multimodal MCP analysis]';
+export const MULTIMODAL_MEDIA_PREFLIGHT_PROMPT_START =
+  '[DeepSeek++ automatic multimodal MCP analysis]';
+export const MULTIMODAL_MEDIA_PREFLIGHT_PROMPT_END =
+  '[/DeepSeek++ automatic multimodal MCP analysis]';
 
 export interface MultimodalMediaInput {
   id: string;
@@ -60,9 +62,10 @@ export function normalizeMultimodalMediaAnalyzeRequest(
   value: unknown,
 ): MultimodalMediaAnalyzeRequest {
   const request = recordValue(value, 'ANALYZE_MULTIMODAL_MEDIA.payload');
-  const prompt = typeof request.prompt === 'string' && request.prompt.trim()
-    ? request.prompt.trim()
-    : 'Analyze the attached media.';
+  const prompt =
+    typeof request.prompt === 'string' && request.prompt.trim()
+      ? request.prompt.trim()
+      : 'Analyze the attached media.';
   const media = normalizeMultimodalMediaInputs(request.media);
 
   const chatSessionId = optionalNullableString(
@@ -133,9 +136,8 @@ function normalizeMultimodalMediaInputs(value: unknown): MultimodalMediaInput[] 
       mimeType: nonEmptyString(input.mimeType, `media[${index}].mimeType`),
       sizeBytes: finiteNonNegativeNumber(input.sizeBytes, `media[${index}].sizeBytes`),
       dataUrl: typeof input.dataUrl === 'string' && input.dataUrl ? input.dataUrl : undefined,
-      base64Data: typeof input.base64Data === 'string' && input.base64Data
-        ? input.base64Data
-        : undefined,
+      base64Data:
+        typeof input.base64Data === 'string' && input.base64Data ? input.base64Data : undefined,
     };
     assertSupportedMultimodalMedia(normalizedItem);
     assertMultimodalMediaBody(normalizedItem);
@@ -224,17 +226,17 @@ export function buildMultimodalAnalysisPrompt(
 ): string {
   if (analyses.length === 0) return userPrompt;
 
-  const mediaText = analyses.map((item, index) => {
-    const text = toolResultText(item.result);
-    const subjects = item.media.map((media) =>
-      `- ${media.name} (${media.mimeType}, ${media.sizeBytes} bytes)`,
-    ).join('\n');
-    return [
-      `Media analysis ${index + 1}: ${item.kind}`,
-      subjects,
-      text,
-    ].filter(Boolean).join('\n');
-  }).join('\n\n');
+  const mediaText = analyses
+    .map((item, index) => {
+      const text = toolResultText(item.result);
+      const subjects = item.media
+        .map((media) => `- ${media.name} (${media.mimeType}, ${media.sizeBytes} bytes)`)
+        .join('\n');
+      return [`Media analysis ${index + 1}: ${item.kind}`, subjects, text]
+        .filter(Boolean)
+        .join('\n');
+    })
+    .join('\n\n');
 
   return [
     MULTIMODAL_MEDIA_PREFLIGHT_PROMPT_START,
@@ -254,9 +256,11 @@ export function shouldPreserveInitialMultimodalMediaRoute(
   previousRouteKey: string,
   nextRouteKey: string,
 ): boolean {
-  return previousRouteKey !== nextRouteKey &&
+  return (
+    previousRouteKey !== nextRouteKey &&
     !hasDeepSeekChatSessionRoute(previousRouteKey) &&
-    hasDeepSeekChatSessionRoute(nextRouteKey);
+    hasDeepSeekChatSessionRoute(nextRouteKey)
+  );
 }
 
 export function selectMultimodalMediaRouteKeyForRequest(

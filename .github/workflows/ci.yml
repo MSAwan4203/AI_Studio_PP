@@ -32,15 +32,8 @@ jobs:
           node-version: 22
           cache: npm
 
-      - name: Setup Go for actionlint
-        uses: actions/setup-go@v5
-        with:
-          go-version: '1.23'
-
-      - name: Install actionlint
-        run: |
-          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
-          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+      - name: Setup actionlint
+        uses: ./.github/actions/setup-actionlint
 
       - name: Install dependencies
         run: npm ci
@@ -50,6 +43,12 @@ jobs:
 
       - name: Audit production dependencies
         run: npm run audit:prod
+
+      - name: Lint with Biome
+        run: npm run lint
+
+      - name: Check formatting with Biome
+        run: npm run format:check
 
       - name: Verify prompt freeze
         run: npm run prompt:freeze
