@@ -51,11 +51,14 @@ describe('Python worker lazy loading', () => {
 
 async function dispatchPython(code: string): Promise<void> {
   if (!self.onmessage) throw new Error('Python worker message handler is unavailable');
-  await self.onmessage.call(self, new MessageEvent('message', {
-    data: {
-      code,
-      outputLimit: 12_000,
-      pyodideBaseUrl: 'chrome-extension://contract/pyodide/',
-    },
-  }));
+  await self.onmessage.call(
+    self,
+    new MessageEvent('message', {
+      data: {
+        code,
+        outputLimit: 12_000,
+        pyodideBaseUrl: 'chrome-extension://contract/pyodide/',
+      },
+    }),
+  );
 }

@@ -97,7 +97,9 @@ async function main() {
 
 async function verifyNoSecondaryInstructionFile() {
   if (await pathExists(resolve(REPO_ROOT, 'CLAUDE.md'))) {
-    errors.push('CLAUDE.md: root CLAUDE.md is forbidden; AGENTS.md is the sole project instruction truth source');
+    errors.push(
+      'CLAUDE.md: root CLAUDE.md is forbidden; AGENTS.md is the sole project instruction truth source',
+    );
   }
 }
 
@@ -144,8 +146,7 @@ async function checkMarkdownLinks(relFile, absFile, content) {
     if (inFence) continue;
 
     const regex = /!?\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
-    let match;
-    while ((match = regex.exec(line)) !== null) {
+    for (const match of line.matchAll(regex)) {
       const rawTarget = match[1].trim();
       if (isIgnoredLinkTarget(rawTarget)) continue;
 
@@ -174,22 +175,26 @@ async function checkBacktickedPaths(relFile, absFile, content) {
     if (inFence) continue;
 
     const regex = /`([^`\n]+)`/g;
-    let match;
-    while ((match = regex.exec(line)) !== null) {
+    for (const match of line.matchAll(regex)) {
       const token = match[1].trim();
       if (!looksLikeRepoPath(token)) continue;
 
       const clean = stripUrlSuffixes(token).replace(/:L?\d+(?:-L?\d+)?$/, '');
       if (!clean || /[*<>{}$]/.test(clean)) continue;
-      if (clean === 'docs/analysis/' || clean === 'docs/plan/' || clean === 'docs/progress/MASTER.md') {
+      if (
+        clean === 'docs/analysis/' ||
+        clean === 'docs/plan/' ||
+        clean === 'docs/progress/MASTER.md'
+      ) {
         // Allowed as forward-looking spec-driven template path names in AGENTS.md Spec-Driven Tracking.
         if (relFile === 'AGENTS.md' && line.includes('future spec-driven run')) continue;
       }
 
       inlinePathsChecked += 1;
-      const candidate = clean.startsWith('./') || clean.startsWith('../')
-        ? resolve(dirname(absFile), clean)
-        : resolve(REPO_ROOT, clean);
+      const candidate =
+        clean.startsWith('./') || clean.startsWith('../')
+          ? resolve(dirname(absFile), clean)
+          : resolve(REPO_ROOT, clean);
 
       if (!(await pathExists(candidate))) {
         errors.push(`${relFile}:${i + 1}: missing repository path \`${token}\``);
@@ -224,7 +229,9 @@ async function verifyArchiveIndexCompleteness() {
   for (const dirName of archiveDirs) {
     const expectedLinkPrefix = `${dirName}/`;
     if (!readmeContent.includes(expectedLinkPrefix)) {
-      errors.push(`docs/archives/README.md: existing archive directory "${dirName}/" is not indexed`);
+      errors.push(
+        `docs/archives/README.md: existing archive directory "${dirName}/" is not indexed`,
+      );
     }
   }
 }

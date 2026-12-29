@@ -161,10 +161,12 @@ export async function runAutomation(options: RunAutomationOptions): Promise<Auto
   };
   activeRunLeases.set(options.automationId, lease);
   const timeout = setTimeout(() => {
-    lease.controller.abort(new AutomationExecutionStoppedError(
-      'timeout',
-      `Automation run ${runId} exceeded ${Math.round(timeoutMs / 1000)} seconds.`,
-    ));
+    lease.controller.abort(
+      new AutomationExecutionStoppedError(
+        'timeout',
+        `Automation run ${runId} exceeded ${Math.round(timeoutMs / 1000)} seconds.`,
+      ),
+    );
   }, timeoutMs);
 
   try {
@@ -211,16 +213,15 @@ export function hasActiveAutomationRun(automationId: AutomationId): boolean {
   return activeRunLeases.has(automationId);
 }
 
-export function cancelActiveAutomationRun(
-  automationId: AutomationId,
-  runId?: string,
-): boolean {
+export function cancelActiveAutomationRun(automationId: AutomationId, runId?: string): boolean {
   const lease = activeRunLeases.get(automationId);
   if (!lease || (runId !== undefined && lease.runId !== runId)) return false;
-  lease.controller.abort(new AutomationExecutionStoppedError(
-    'cancelled',
-    `Automation run ${lease.runId} was cancelled.`,
-  ));
+  lease.controller.abort(
+    new AutomationExecutionStoppedError(
+      'cancelled',
+      `Automation run ${lease.runId} was cancelled.`,
+    ),
+  );
   return true;
 }
 
@@ -242,12 +243,8 @@ async function completeRun(
     automationId: automation.id,
     status,
     result,
-    runtimePatch: (latestAutomation) => createAutomationRuntimePatch(
-      latestAutomation,
-      result,
-      trigger,
-      run.scheduledFor,
-    ),
+    runtimePatch: (latestAutomation) =>
+      createAutomationRuntimePatch(latestAutomation, result, trigger, run.scheduledFor),
   });
   if (finalized) return finalized;
 
@@ -278,10 +275,14 @@ async function executeWithRetry(
     }
 
     if (attempt > 1) {
-      const updated = await updateAutomationRun(run.id, {
-        attempt,
-        trigger: 'retry',
-      }, { expectedStatus: 'running' });
+      const updated = await updateAutomationRun(
+        run.id,
+        {
+          attempt,
+          trigger: 'retry',
+        },
+        { expectedStatus: 'running' },
+      );
       if (!updated) {
         abortLeaseForLoss(lease);
         return createStoppedRunFailure(request, lease.controller.signal, timeoutMs);
@@ -340,11 +341,15 @@ async function executeWithRetry(
       return result;
     }
 
-    const updated = await updateAutomationRun(run.id, {
-      attempt,
-      error: result.error,
-      result,
-    }, { expectedStatus: 'running' });
+    const updated = await updateAutomationRun(
+      run.id,
+      {
+        attempt,
+        error: result.error,
+        result,
+      },
+      { expectedStatus: 'running' },
+    );
     if (!updated) {
       abortLeaseForLoss(lease);
       return createStoppedRunFailure(request, lease.controller.signal, timeoutMs);
@@ -355,10 +360,12 @@ async function executeWithRetry(
 }
 
 function isExplicitlySafeToRetry(result: AutomationRunnerResult): boolean {
-  return !result.ok &&
+  return (
+    !result.ok &&
     result.error.retryable &&
     result.error.details?.retrySafe === true &&
-    result.error.details?.externalOutcome === 'not_started';
+    result.error.details?.externalOutcome === 'not_started'
+  );
 }
 
 function createRunTimeoutFailure(
@@ -388,9 +395,10 @@ function createStoppedRunFailure(
   timeoutMs: number,
   error?: unknown,
 ): AutomationRunnerResult {
-  const kind = error instanceof AutomationExecutionStoppedError
-    ? error.kind
-    : readAutomationStopKind(signal) ?? 'lease_lost';
+  const kind =
+    error instanceof AutomationExecutionStoppedError
+      ? error.kind
+      : (readAutomationStopKind(signal) ?? 'lease_lost');
   if (kind === 'timeout') return createRunTimeoutFailure(request, timeoutMs);
 
   const now = Date.now();
@@ -416,17 +424,21 @@ function createStoppedRunFailure(
 }
 
 function abortLeaseForTimeout(lease: ActiveAutomationLease, timeoutMs: number): void {
-  lease.controller.abort(new AutomationExecutionStoppedError(
-    'timeout',
-    `Automation run ${lease.runId} exceeded ${Math.round(timeoutMs / 1000)} seconds.`,
-  ));
+  lease.controller.abort(
+    new AutomationExecutionStoppedError(
+      'timeout',
+      `Automation run ${lease.runId} exceeded ${Math.round(timeoutMs / 1000)} seconds.`,
+    ),
+  );
 }
 
 function abortLeaseForLoss(lease: ActiveAutomationLease): void {
-  lease.controller.abort(new AutomationExecutionStoppedError(
-    'lease_lost',
-    `Automation run ${lease.runId} lost its persisted execution lease.`,
-  ));
+  lease.controller.abort(
+    new AutomationExecutionStoppedError(
+      'lease_lost',
+      `Automation run ${lease.runId} lost its persisted execution lease.`,
+    ),
+  );
 }
 
 function normalizeRunTimeout(timeoutMs: number | undefined): number {
@@ -526,9 +538,10 @@ function createAutomationRuntimePatch(
   scheduledFor: number | null = null,
 ): AutomationRuntimeUpdate {
   const completedAt = result.completedAt;
-  const nextRunAt = trigger === 'schedule' || scheduledFor !== null
-    ? nextRunAfterCompletion(automation, completedAt)
-    : automation.nextRunAt;
+  const nextRunAt =
+    trigger === 'schedule' || scheduledFor !== null
+      ? nextRunAfterCompletion(automation, completedAt)
+      : automation.nextRunAt;
 
   if (result.ok) {
     return {

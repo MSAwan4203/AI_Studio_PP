@@ -1,14 +1,5 @@
-import {
-  normalizeUsageRangeDays,
-  summarizeUsage,
-  toLocalDayKey,
-} from './stats';
-import type {
-  UsageRangeDays,
-  UsageSummary,
-  UsageTurnInput,
-  UsageTurnRecord,
-} from './types';
+import { normalizeUsageRangeDays, summarizeUsage, toLocalDayKey } from './stats';
+import type { UsageRangeDays, UsageSummary, UsageTurnInput, UsageTurnRecord } from './types';
 import { decodeUsageRecords, encodeUsageRecords } from './codec';
 import { createCoalescingMutationQueue } from '../persistence/coalescing-mutation-queue';
 import { normalizeUsageTurnInput } from './input-codec';
@@ -34,13 +25,14 @@ async function persistUsageBurst(
   const results: UsageTurnRecord[] = [];
   for (const incoming of incomingRecords) {
     const existingIndex = records.findIndex((record) => record.id === incoming.id);
-    const nextRecord = existingIndex >= 0
-      ? mergeUsageRecord(records[existingIndex], incoming)
-      : incoming;
+    const nextRecord =
+      existingIndex >= 0 ? mergeUsageRecord(records[existingIndex], incoming) : incoming;
 
-    records = pruneUsageRecords(existingIndex >= 0
-      ? [...records.slice(0, existingIndex), nextRecord, ...records.slice(existingIndex + 1)]
-      : [...records, nextRecord]);
+    records = pruneUsageRecords(
+      existingIndex >= 0
+        ? [...records.slice(0, existingIndex), nextRecord, ...records.slice(existingIndex + 1)]
+        : [...records, nextRecord],
+    );
     results.push(nextRecord);
   }
 
@@ -69,8 +61,18 @@ export async function getUsageRecords(): Promise<UsageTurnRecord[]> {
 }
 
 function mergeUsageRecord(existing: UsageTurnRecord, incoming: UsageTurnRecord): UsageTurnRecord {
-  const preferIncomingTokens = shouldPreferIncomingMetric(existing.tokenSource, incoming.tokenSource, incoming.recordedAt, existing.recordedAt);
-  const preferIncomingSpeed = shouldPreferIncomingMetric(existing.speedSource, incoming.speedSource, incoming.recordedAt, existing.recordedAt);
+  const preferIncomingTokens = shouldPreferIncomingMetric(
+    existing.tokenSource,
+    incoming.tokenSource,
+    incoming.recordedAt,
+    existing.recordedAt,
+  );
+  const preferIncomingSpeed = shouldPreferIncomingMetric(
+    existing.speedSource,
+    incoming.speedSource,
+    incoming.recordedAt,
+    existing.recordedAt,
+  );
   const preferIncomingMetadata = incoming.recordedAt >= existing.recordedAt;
   const recordedAt = Math.max(existing.recordedAt, incoming.recordedAt);
 
@@ -81,14 +83,14 @@ function mergeUsageRecord(existing: UsageTurnRecord, incoming: UsageTurnRecord):
     day: toLocalDayKey(recordedAt),
     source: preferIncomingMetadata ? incoming.source : existing.source,
     chatSessionId: preferIncomingMetadata
-      ? incoming.chatSessionId ?? existing.chatSessionId
-      : existing.chatSessionId ?? incoming.chatSessionId,
+      ? (incoming.chatSessionId ?? existing.chatSessionId)
+      : (existing.chatSessionId ?? incoming.chatSessionId),
     assistantMessageId: preferIncomingMetadata
-      ? incoming.assistantMessageId ?? existing.assistantMessageId
-      : existing.assistantMessageId ?? incoming.assistantMessageId,
+      ? (incoming.assistantMessageId ?? existing.assistantMessageId)
+      : (existing.assistantMessageId ?? incoming.assistantMessageId),
     modelType: preferIncomingMetadata
-      ? incoming.modelType ?? existing.modelType
-      : existing.modelType ?? incoming.modelType,
+      ? (incoming.modelType ?? existing.modelType)
+      : (existing.modelType ?? incoming.modelType),
     totalTokens: preferIncomingTokens ? incoming.totalTokens : existing.totalTokens,
     tokenSource: preferIncomingTokens ? incoming.tokenSource : existing.tokenSource,
     tps: preferIncomingSpeed ? incoming.tps : existing.tps,
@@ -119,7 +121,7 @@ function pruneUsageRecords(records: readonly UsageTurnRecord[]): UsageTurnRecord
 }
 
 async function readUsageRecordsAlreadyOwned(): Promise<UsageTurnRecord[]> {
-  const data = await chrome.storage.local.get(USAGE_STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(USAGE_STORAGE_KEY)) as Record<string, unknown>;
   return decodeUsageRecords(data[USAGE_STORAGE_KEY]);
 }
 
