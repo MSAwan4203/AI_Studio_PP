@@ -9,7 +9,8 @@ import { MULTIMODAL_MEDIA_MAX_ITEMS_PER_TURN, type MultimodalMediaKind } from '.
 export const MULTIMODAL_MCP_CONNECT_TIMEOUT_MS = 5_000;
 export const MULTIMODAL_MCP_REQUEST_TIMEOUT_MS = 180_000;
 export const MULTIMODAL_MCP_DISCOVERY_TIMEOUT_MS = 10_000;
-export const MULTIMODAL_REQUEST_AUGMENTATION_TIMEOUT_MS = MULTIMODAL_MCP_REQUEST_TIMEOUT_MS + 10_000;
+export const MULTIMODAL_REQUEST_AUGMENTATION_TIMEOUT_MS =
+  MULTIMODAL_MCP_REQUEST_TIMEOUT_MS + 10_000;
 export const MULTIMODAL_REQUEST_AUGMENTATION_MAX_TIMEOUT_MS =
   MULTIMODAL_MEDIA_MAX_ITEMS_PER_TURN * MULTIMODAL_REQUEST_AUGMENTATION_TIMEOUT_MS;
 
@@ -22,25 +23,34 @@ export type MultimodalMcpServerAvailability = Pick<
   'displayName' | 'enabled' | 'transport' | 'execution' | 'allowlist'
 >;
 
-const MULTIMODAL_ANALYSIS_TOOL_NAMES: readonly MultimodalToolName[] = ['analyze_images', 'analyze_video'];
+const MULTIMODAL_ANALYSIS_TOOL_NAMES: readonly MultimodalToolName[] = [
+  'analyze_images',
+  'analyze_video',
+];
 
 export function isMultimodalMcpServer(
   server: Pick<McpServerConfig, 'displayName' | 'transport'>,
 ): boolean {
-  return server.displayName === MULTIMODAL_MCP_SERVER_NAME ||
-    server.transport.nativeHost === MULTIMODAL_MCP_NATIVE_HOST;
+  return (
+    server.displayName === MULTIMODAL_MCP_SERVER_NAME ||
+    server.transport.nativeHost === MULTIMODAL_MCP_NATIVE_HOST
+  );
 }
 
 export function canUseMultimodalMediaInput(server: MultimodalMcpServerAvailability): boolean {
-  return isMultimodalMcpServer(server) &&
+  return (
+    isMultimodalMcpServer(server) &&
     server.enabled &&
     server.execution.enabled &&
     server.execution.mode !== 'disabled' &&
-    isMultimodalAnalysisToolAllowed(server.allowlist);
+    isMultimodalAnalysisToolAllowed(server.allowlist)
+  );
 }
 
 export function isMultimodalAnalysisToolAllowed(allowlist: McpToolAllowlist): boolean {
-  return MULTIMODAL_ANALYSIS_TOOL_NAMES.some((toolName) => isToolAllowedByAllowlist(allowlist, toolName));
+  return MULTIMODAL_ANALYSIS_TOOL_NAMES.some((toolName) =>
+    isToolAllowedByAllowlist(allowlist, toolName),
+  );
 }
 
 export function calculateMultimodalRequestAugmentationTimeoutMs(

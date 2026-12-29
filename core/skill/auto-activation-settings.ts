@@ -27,7 +27,7 @@ export const DEFAULT_SKILL_AUTO_ACTIVATION_SETTINGS: SkillAutoActivationSettings
 };
 
 export async function getSkillAutoActivationSettings(): Promise<SkillAutoActivationSettings> {
-  const data = await chrome.storage.local.get(STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(STORAGE_KEY)) as Record<string, unknown>;
   return normalizeSkillAutoActivationSettings(data[STORAGE_KEY]);
 }
 
@@ -41,9 +41,10 @@ export async function saveSkillAutoActivationSettings(
 }
 
 export function normalizeSkillAutoActivationSettings(value: unknown): SkillAutoActivationSettings {
-  const object = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Partial<SkillAutoActivationSettings>
-    : null;
+  const object =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Partial<SkillAutoActivationSettings>)
+      : null;
   if (!object) return { ...DEFAULT_SKILL_AUTO_ACTIVATION_SETTINGS };
   let everyMessage = object.everyMessage === true;
   let firstMessage = object.firstMessage === true;

@@ -6,9 +6,8 @@ export const BUNDLED_SKILL_CATALOG_SCHEMA_VERSION = 1;
 export const BUNDLED_SKILL_GROUP_SPECS = Object.freeze({
   officecli: Object.freeze({
     sourceDir: 'core/skill/officecli-official',
-    include: (relativePath) => (
-      /^skills\/[^/]+\/SKILL\.md$/.test(relativePath) || relativePath === 'styles/INDEX.md'
-    ),
+    include: (relativePath) =>
+      /^skills\/[^/]+\/SKILL\.md$/.test(relativePath) || relativePath === 'styles/INDEX.md',
   }),
   'spec-driven-develop': Object.freeze({
     sourceDir: 'core/skill/spec-driven-develop-official',
@@ -33,10 +32,16 @@ export function collectRelativeFiles(directory, include = () => true, prefix = '
 export function collectBundledSkillInventory(rootDir) {
   const sourceRoots = {
     officecli: resolve(rootDir, BUNDLED_SKILL_GROUP_SPECS.officecli.sourceDir),
-    'spec-driven-develop': resolve(rootDir, BUNDLED_SKILL_GROUP_SPECS['spec-driven-develop'].sourceDir),
+    'spec-driven-develop': resolve(
+      rootDir,
+      BUNDLED_SKILL_GROUP_SPECS['spec-driven-develop'].sourceDir,
+    ),
   };
   const groups = {
-    officecli: collectRelativeFiles(sourceRoots.officecli, BUNDLED_SKILL_GROUP_SPECS.officecli.include),
+    officecli: collectRelativeFiles(
+      sourceRoots.officecli,
+      BUNDLED_SKILL_GROUP_SPECS.officecli.include,
+    ),
     'spec-driven-develop': collectRelativeFiles(
       sourceRoots['spec-driven-develop'],
       BUNDLED_SKILL_GROUP_SPECS['spec-driven-develop'].include,

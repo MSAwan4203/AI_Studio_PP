@@ -3,18 +3,11 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RuntimeMessageContext } from '../core/messaging/runtime-boundary';
-import {
-  SKILLS_STORAGE_KEY,
-  getAllSkills,
-  getSkillLibrary,
-} from '../core/skill/registry';
+import { SKILLS_STORAGE_KEY, getAllSkills, getSkillLibrary } from '../core/skill/registry';
 import type { Skill } from '../core/types';
 import { createLocalBackendRuntimeHandlers } from '../entrypoints/background/local-backend-handlers';
 import { collectBundledSkillInventory } from '../scripts/bundled-skill-inventory.mjs';
-import {
-  fetchBundledSkillAsset,
-  getBundledSkillAssetUrl,
-} from './helpers/bundled-skill-assets';
+import { fetchBundledSkillAsset, getBundledSkillAssetUrl } from './helpers/bundled-skill-assets';
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -93,15 +86,15 @@ describe('bundled Skill fallback and shared inventory', () => {
   });
 
   it('keeps broadcastStateUpdate and COMPOSE_AISTUDIO_CONTEXT resolving when bundled assets reject', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 404 })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 404 })),
+    );
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     // Simulates broadcastStateUpdate's Promise.all aggregation in entrypoints/background.ts
     const broadcastStateUpdate = async () => {
-      const [memories, skills] = await Promise.all([
-        Promise.resolve([]),
-        getAllSkills(),
-      ]);
+      const [memories, skills] = await Promise.all([Promise.resolve([]), getAllSkills()]);
       return { type: 'STATE_UPDATED' as const, memories, skills };
     };
 
@@ -130,19 +123,22 @@ describe('bundled Skill fallback and shared inventory', () => {
     const composeHandler = handlers.find((handler) => handler.type === 'COMPOSE_AISTUDIO_CONTEXT');
     expect(composeHandler).toBeDefined();
 
-    const result = await composeHandler!.handle(
+    const result = (await composeHandler!.handle(
       { type: 'COMPOSE_AISTUDIO_CONTEXT' },
       runtimeContext,
-    ) as { ok: boolean; context?: string };
+    )) as { ok: boolean; context?: string };
     expect(result.ok).toBe(true);
     expect(result.context).toContain('/shell');
     expect(result.context).toContain('/custom-triage');
   });
 
   it('recovers and loads bundled skills on a subsequent call after a transient fetch failure', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => {
-      throw new TypeError('Failed to fetch');
-    }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Failed to fetch');
+      }),
+    );
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 
     const degraded = await getAllSkills();
@@ -170,7 +166,8 @@ describe('bundled Skill fallback and shared inventory', () => {
     ];
     expect(allPaths).toHaveLength(policy.budget.assetCount);
     const totalBytes = allPaths.reduce(
-      (sum, { group, rel }) => sum + readFileSync(resolve(inventory.sourceRoots[group], rel)).byteLength,
+      (sum, { group, rel }) =>
+        sum + readFileSync(resolve(inventory.sourceRoots[group], rel)).byteLength,
       0,
     );
     expect(totalBytes).toBe(policy.budget.assetRawBytes);

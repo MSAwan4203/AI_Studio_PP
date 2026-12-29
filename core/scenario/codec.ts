@@ -23,7 +23,11 @@ export function decodeScenarioState(value: unknown, path = 'scenarios'): Scenari
   }
 
   const scenarios = value.map((item, index) => decodeScenario(item, `${path}[${index}]`));
-  assertUniqueIds(scenarios.map((scenario) => scenario.id), path, 'scenario');
+  assertUniqueIds(
+    scenarios.map((scenario) => scenario.id),
+    path,
+    'scenario',
+  );
   return scenarios;
 }
 

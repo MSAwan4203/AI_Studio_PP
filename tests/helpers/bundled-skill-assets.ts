@@ -30,10 +30,9 @@ export async function fetchBundledSkillAsset(input: string | URL | Request): Pro
     if (!path.startsWith(prefix)) continue;
     const relativePath = path.slice(prefix.length);
     if (!groups[group].includes(relativePath)) return new Response('', { status: 404 });
-    return new Response(
-      readFileSync(resolve(sourceRoots[group], relativePath)),
-      { status: 200 },
-    );
+    return new Response(readFileSync(resolve(sourceRoots[group], relativePath)), {
+      status: 200,
+    });
   }
 
   return new Response('', { status: 404 });

@@ -19,10 +19,7 @@ const LEGACY_PARAMETER_CLOSE_TAG = '</｜DSML｜parameter>';
 
 export function extractToolCalls(text: string, input?: ToolParsingInput): ToolCall[] {
   const catalog = createToolInvocationCatalog(input?.descriptors);
-  return [
-    ...extractXmlToolCalls(text, catalog),
-    ...extractLegacyToolCalls(text, catalog),
-  ];
+  return [...extractXmlToolCalls(text, catalog), ...extractLegacyToolCalls(text, catalog)];
 }
 
 /**
@@ -43,11 +40,10 @@ function extractXmlToolCalls(text: string, catalog: ToolInvocationCatalog): Tool
   while (fromIndex < text.length) {
     const open = findFirstXmlToolTag(text, nameSet, { closing: false, fromIndex });
     if (!open) break;
-    const close = findFirstXmlToolTag(
-      text,
-      new Set([open.name]),
-      { closing: true, fromIndex: open.endIndex },
-    );
+    const close = findFirstXmlToolTag(text, new Set([open.name]), {
+      closing: true,
+      fromIndex: open.endIndex,
+    });
     if (!close) {
       fromIndex = open.endIndex;
       continue;
@@ -60,29 +56,33 @@ function extractXmlToolCalls(text: string, catalog: ToolInvocationCatalog): Tool
     try {
       const parsed = body.length === 0 ? {} : JSON.parse(body);
       if (!isToolPayload(parsed)) {
-        calls.push(createToolCallFromInvocation(invocationName, {}, raw, catalog, {
-          parseError: createToolParseError(
-            'tool_call_payload_invalid',
-            invocationName,
-            'Tool call body must be a JSON object.',
-          ),
-        }));
+        calls.push(
+          createToolCallFromInvocation(invocationName, {}, raw, catalog, {
+            parseError: createToolParseError(
+              'tool_call_payload_invalid',
+              invocationName,
+              'Tool call body must be a JSON object.',
+            ),
+          }),
+        );
         fromIndex = close.endIndex;
         continue;
       }
       payload = parsed;
     } catch (err) {
-      calls.push(createToolCallFromInvocation(invocationName, {}, raw, catalog, {
-        parseError: createToolParseError(
-          'tool_call_json_invalid',
-          invocationName,
-          [
-            'Tool call body is not valid JSON.',
-            'Use double quotes for strings and escape backslashes in local file paths, for example "D:\\\\project\\\\file.txt" or "D:/project/file.txt".',
-            err instanceof Error ? err.message : String(err),
-          ].join(' '),
-        ),
-      }));
+      calls.push(
+        createToolCallFromInvocation(invocationName, {}, raw, catalog, {
+          parseError: createToolParseError(
+            'tool_call_json_invalid',
+            invocationName,
+            [
+              'Tool call body is not valid JSON.',
+              'Use double quotes for strings and escape backslashes in local file paths, for example "D:\\\\project\\\\file.txt" or "D:/project/file.txt".',
+              err instanceof Error ? err.message : String(err),
+            ].join(' '),
+          ),
+        }),
+      );
       fromIndex = close.endIndex;
       continue;
     }
@@ -156,12 +156,14 @@ function extractLegacyInvokes(
     const invokeContent = blockContent.slice(nameEnd + 2, invokeCloseIdx);
     const invokeEnd = invokeCloseIdx + LEGACY_INVOKE_CLOSE_TAG.length;
     const raw = blockContent.slice(invokeOpenStart, invokeEnd);
-    calls.push(createToolCallFromInvocation(
-      invocationName,
-      extractLegacyParameters(invokeContent),
-      raw,
-      catalog,
-    ));
+    calls.push(
+      createToolCallFromInvocation(
+        invocationName,
+        extractLegacyParameters(invokeContent),
+        raw,
+        catalog,
+      ),
+    );
     idx = invokeEnd;
   }
 }
@@ -179,10 +181,7 @@ function extractLegacyParameters(invokeContent: string): Record<string, unknown>
     // otherwise the parameter is malformed and the regex skipped it while
     // continuing the scan.
     const quoteIdx = invokeContent.indexOf('"', nameStart);
-    if (
-      quoteIdx === -1
-      || !invokeContent.startsWith(LEGACY_PARAMETER_TYPE_PREFIX, quoteIdx)
-    ) {
+    if (quoteIdx === -1 || !invokeContent.startsWith(LEGACY_PARAMETER_TYPE_PREFIX, quoteIdx)) {
       idx = openStart + LEGACY_PARAMETER_OPEN_PREFIX.length;
       continue;
     }
@@ -236,7 +235,10 @@ interface ToolCallBlockRange {
  * Collects every complete XML tool-call block in the text (linear scan).
  * A block is the first closing tag of the same name after an opening tag.
  */
-function collectXmlToolCallBlocks(text: string, catalog: ToolInvocationCatalog): ToolCallBlockRange[] {
+function collectXmlToolCallBlocks(
+  text: string,
+  catalog: ToolInvocationCatalog,
+): ToolCallBlockRange[] {
   const blocks: ToolCallBlockRange[] = [];
   const names = catalog.invocationNames;
   if (names.length === 0 || !text) return blocks;
@@ -246,11 +248,10 @@ function collectXmlToolCallBlocks(text: string, catalog: ToolInvocationCatalog):
   while (fromIndex < text.length) {
     const open = findFirstXmlToolTag(text, nameSet, { closing: false, fromIndex });
     if (!open) break;
-    const close = findFirstXmlToolTag(
-      text,
-      new Set([open.name]),
-      { closing: true, fromIndex: open.endIndex },
-    );
+    const close = findFirstXmlToolTag(text, new Set([open.name]), {
+      closing: true,
+      fromIndex: open.endIndex,
+    });
     if (!close) {
       fromIndex = open.endIndex;
       continue;
@@ -332,16 +333,18 @@ export function replaceToolCallsWithSummary(text: string, input?: ToolParsingInp
 function replaceMatchWithSummary(match: string, catalog: ToolInvocationCatalog): string {
   const calls = extractToolCalls(match, { descriptors: catalog.descriptors });
   if (calls.length === 0) return '';
-  const lines = calls.map(call => {
+  const lines = calls.map((call) => {
     const name = call.name;
     if (call.parseError) return `• ${getToolInvocationLabel(name, catalog)}：格式错误`;
-    const detail = (call.payload as any).name || (call.payload as any).content || (call.payload as any).id || '';
+    const detail =
+      (call.payload as any).name || (call.payload as any).content || (call.payload as any).id || '';
     return `• ${getToolInvocationLabel(name, catalog)}${detail ? '：' + detail : ''}`;
   });
-  const executedCount = calls.filter(call => !call.parseError).length;
-  const header = executedCount === calls.length
-    ? `🔧 已调用工具（${calls.length}次）`
-    : `🔧 已调用工具（${executedCount}次，${calls.length - executedCount}次格式错误）`;
+  const executedCount = calls.filter((call) => !call.parseError).length;
+  const header =
+    executedCount === calls.length
+      ? `🔧 已调用工具（${calls.length}次）`
+      : `🔧 已调用工具（${executedCount}次，${calls.length - executedCount}次格式错误）`;
   return '\n\n---\n' + header + '\n' + lines.join('\n') + '\n---';
 }
 

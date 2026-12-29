@@ -6,8 +6,5 @@ export interface ChatComposerKeydown {
 }
 
 export function shouldSubmitChatComposer(event: ChatComposerKeydown): boolean {
-  return event.key === 'Enter' &&
-    !event.shiftKey &&
-    !event.isComposing &&
-    event.keyCode !== 229;
+  return event.key === 'Enter' && !event.shiftKey && !event.isComposing && event.keyCode !== 229;
 }
