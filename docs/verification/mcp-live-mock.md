@@ -34,7 +34,7 @@ OfficeCLI probe through Shell MCP:
 
 Observed result:
 
-- `shell_exec` returned `/Users/zcl/.local/bin/officecli` before the project `node_modules/.bin/officecli`.
+- `shell_exec` returned `~/.local/bin/officecli` before the project `node_modules/.bin/officecli`.
 - The selected OfficeCLI reported `1.0.100` and listed command-based operations including `view`, `get`, `set`, `batch`, and `validate`.
 - The hosted generation path `new --prompt` is not used by the built-in `/officecli` skill.
 
@@ -48,17 +48,19 @@ Observed result:
 
 ### Browser Policy Notes
 
-Full DeepSeek UI verification requires a user browser profile with:
+Full AI Studio++ UI verification requires a user browser profile with:
 
 - the matching unpacked build reloaded in the browser extension manager
-- an active authenticated `https://chat.deepseek.com/` session
-- explicit host permission approval for the MCP server origin from the MCP sidepanel
+- an active authenticated `https://aistudio.google.com/` session
+- the local companion backend running (`npm run backend`, default `http://127.0.0.1:3456`) with its pairing token configured in the AI Studio++ sidepanel when validating local-backend MCP tools
+- explicit host permission approval for any browser-side MCP server origin from the MCP sidepanel
 
-The CLI verification cannot grant browser extension host permissions or assert the user's DeepSeek login state. To reproduce manually:
+The CLI verification cannot grant browser extension host permissions or assert the user's Google AI Studio login state. To reproduce manually:
 
 1. Run `node scripts/mcp-live-mock.mjs --serve` and keep the process running.
-2. Reload the unpacked extension for the target browser: `dist/chrome-mv3/`, `dist/edge-mv3/`, or `dist/firefox-mv3/manifest.json`.
-3. Open the sidepanel MCP tab and add a Streamable HTTP server using the printed loopback URL.
-4. Click `授权`, then `测试`, then `刷新工具`.
-5. Send a DeepSeek prompt that asks it to call `mcp_mock_echo` with `{"text":"manual"}` and confirm the tool result block appears and continuation is sent.
-6. Create an automation task that asks for the same tool call, run it manually, and confirm the run records one MCP execution.
+2. Optionally start the local backend with `npm run backend` and pair it in the AI Studio++ sidepanel (`http://127.0.0.1:3456`).
+3. Reload the unpacked extension for the target browser: `dist/chrome-mv3/`, `dist/edge-mv3/`, or `dist/firefox-mv3/manifest.json`.
+4. Open `https://aistudio.google.com/` (or refresh the tab) and open the AI Studio++ sidepanel.
+5. In the sidepanel MCP tab, add a Streamable HTTP server using the printed loopback URL (or register it via local-backend MCP management), then click `授权`, `测试`, and `刷新工具`.
+6. Send a prompt in Google AI Studio or the AI Studio++ sidepanel asking it to call `mcp_mock_echo` with `{"text":"manual"}` and confirm the tool result block appears and continuation is sent.
+7. Confirm local-backend MCP tools (when paired) are listed, refreshable, and executable through the sidepanel.

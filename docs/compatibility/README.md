@@ -8,14 +8,14 @@ This directory is the compatibility firewall for the `core-refactor-2026-07` run
 |:--|:--|:--|
 | Prompt bytes, tool XML, inline agent, automation execution, runtime messages, MAIN/content bridge, sandbox | [Prompt and Runtime](./prompt-and-runtime.md) and [Runtime Command Inventory](./runtime-command-inventory.md) | T1.2 / [#312](https://github.com/zhu1090093659/deepseek-pp/issues/312), T1.3 / [#313](https://github.com/zhu1090093659/deepseek-pp/issues/313), T2.6 / [#321](https://github.com/zhu1090093659/deepseek-pp/issues/321) |
 | Storage keys, IndexedDB identity, schemas, sync, export | [Persistence and Sync](./persistence-and-sync.md) | T1.4 / [#314](https://github.com/zhu1090093659/deepseek-pp/issues/314) |
-| PC Chrome, Edge, Firefox, DeepSeek, MCP, Native Host, Shell Host | [Platform and Integrations](./platform-and-integrations.md) | T1.5 / [#315](https://github.com/zhu1090093659/deepseek-pp/issues/315); Android rows retired by [#345](https://github.com/zhu1090093659/deepseek-pp/issues/345) |
+| PC Chrome, Edge, Firefox, Google AI Studio, Local Backend, MCP, Native Host, Shell Host | [Platform and Integrations](./platform-and-integrations.md) | T1.5 / [#315](https://github.com/zhu1090093659/deepseek-pp/issues/315); Android rows retired by [#345](https://github.com/zhu1090093659/deepseek-pp/issues/345) |
 
 ## How to Read a Contract
 
 Every registry row has a stable ID and the following fields:
 
 - **Historical input**: data or messages already produced by released versions that must remain readable.
-- **Current output**: the observable shape, ordering, identifier, or behavior emitted by v1.10.0 at baseline commit `165ec46`.
+- **Current output**: the observable shape, ordering, identifier, or behavior emitted by AI Studio++ v1.14.0 (evolved from the v1.10.0 baseline commit `165ec46`).
 - **Unknown/future**: current handling and the invariant required before a changed schema or protocol can ship.
 - **Failure visibility**: how callers or users can distinguish failure from success today; silent behavior is recorded as a gap, not promoted to the target contract.
 - **Recovery/rollback**: the current recovery boundary and the minimum compatibility rule for future changes.
@@ -35,7 +35,7 @@ Every registry row has a stable ID and the following fields:
 
 ## Baseline and Validation
 
-T1.1 is documentation-only and does not change production behavior. The baseline has already passed 63 test files / 359 tests, TypeScript compilation, the current 10-case prompt source freeze, Chrome/Edge/Firefox builds, manifest policy, UTF-8 policy, and production audit.
+This registry is reconciled for AI Studio++ v1.14.0 and validated against the current suite (174 test files / 1,297 tests), TypeScript compilation, the prompt source freeze, Chrome/Edge/Firefox builds, manifest policy, UTF-8 policy, and production audit.
 
 The current repository commands referenced by this registry are:
 

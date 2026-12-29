@@ -23,7 +23,7 @@ After source changes:
 1. Run the build command for the target browser.
 2. Open the browser extension management page.
 3. Reload the matching unpacked extension directory.
-4. Refresh existing `https://chat.deepseek.com/` tabs so the content and main-world scripts pick up the new bundle.
+4. Refresh existing `https://aistudio.google.com/` tabs so the content script picks up the new bundle.
 
 | Browser | Command | Reload target |
 |:--|:--|:--|
@@ -33,13 +33,22 @@ After source changes:
 
 ### MCP Setup Checklist
 
-1. Open the DeepSeek++ sidepanel.
+1. Open the AI Studio++ sidepanel.
 2. Go to `MCP`.
-3. Add a server and choose its transport.
-4. For HTTP/SSE/bridge transports, click `授权` and approve the browser host permission.
+3. Add a server and choose its transport (or pair the local backend via `npm run backend` at `http://127.0.0.1:3456` to manage local-backend MCP servers).
+4. For browser HTTP/SSE/bridge transports, click `授权` and approve the browser host permission.
 5. Click `测试` to verify initialize/list behavior and latency.
 6. Click `刷新工具` to populate the cache.
 7. Confirm each tool's enabled state. Only tools with server `auto` policy and enabled tool state are injected into prompts.
+
+### Local Backend MCP Management
+
+AI Studio++ also supports managing MCP servers through the local Node.js companion backend (`npm run backend`, default loopback `http://127.0.0.1:3456`):
+
+1. Start the backend with `npm run backend` and copy its bearer pairing token into the AI Studio++ sidepanel settings.
+2. Verify backend status in the sidepanel (`GET_LOCAL_BACKEND_STATUS`).
+3. Add, refresh, or remove local-backend MCP servers from the sidepanel (`LOCAL_BACKEND_MCP_ADD`, `LOCAL_BACKEND_MCP_REFRESH`, `LOCAL_BACKEND_MCP_REMOVE`).
+4. Confirm discovered tools appear in the tool list and execute with explicit approval when invoked from `https://aistudio.google.com/` or the AI Studio++ sidepanel.
 
 ### Shell MCP And OfficeCLI
 
@@ -114,11 +123,11 @@ Use the printed URL as a Streamable HTTP MCP server in the sidepanel.
 - Local filesystem MCP returns permission errors: check the MCP server or bridge root allowlist. The browser extension cannot bypass that local policy.
 - Tool call is shown as a format error: verify the XML tag name is available and the body is a JSON object with escaped backslashes.
 - Tool is discovered but not injected: check server enabled state, execution mode, and per-tool allow/deny state.
-- Tool executes once but does not continue: verify the current DeepSeek page has the latest extension content script. Manual chat and automation continuations may continue MCP tool calls for up to 3 rounds when tool schemas are still available.
+- Tool executes once but does not continue: verify the current `https://aistudio.google.com/` page has the latest extension content script and that auto-loop is enabled. Manual chat and automation continuations may continue MCP tool calls for up to 3 rounds when tool schemas are still available.
 - Stdio server does not start: verify the bridge process, command, args, cwd, and env. The extension itself does not launch stdio processes directly.
 - `mcp_native_host_unavailable`: run `npx deepseek-pp-shell-host install ...`, then restart the browser.
 - `Access to the specified native messaging host is forbidden`: the host is installed but the manifest does not allow the current extension ID; rerun `npx deepseek-pp-shell-host install ...` with the ID shown in the MCP sidepanel.
 - `officecli: command not found`: rerun `npx deepseek-pp-shell-host install ...` or place command-based OfficeCLI under `~/.local/bin`, `/opt/homebrew/bin`, `/usr/local/bin`, or `%LOCALAPPDATA%\OfficeCLI`.
 - OfficeCLI help only shows hosted generation commands: the wrong binary is first on `PATH`; remove the npm wrapper from the project or put the command-based binary earlier on `PATH`.
 - `officecli_file_locked`: close the document in other OfficeCLI resident/watch sessions or external editors, then retry.
-- Visible `<shell_exec>` text in the chat with no tool card means the current DeepSeek page did not execute that tag. Refresh the DeepSeek page after reloading the extension or refreshing MCP tools so the content script receives the latest tool descriptor list.
+- Visible `<shell_exec>` text in the chat with no tool card means the current `https://aistudio.google.com/` page did not execute that tag. Refresh the Google AI Studio tab after reloading the extension or refreshing MCP tools so the content script receives the latest tool descriptor list.
