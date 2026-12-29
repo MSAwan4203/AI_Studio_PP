@@ -207,6 +207,7 @@ export class LocalMcpManager {
   private readonly shellRoot: string;
   private readonly onDiagnostic?: (event: LocalMcpDiagnosticEvent) => void;
   private persistencePath: string | null = null;
+  private persistQueue: Promise<void> = Promise.resolve();
 
   constructor(
     shellRoot: string,
@@ -253,21 +254,30 @@ export class LocalMcpManager {
     }
   }
 
-  private async persistToFile(): Promise<void> {
-    if (!this.persistencePath) return;
-    try {
-      const configs = [...this.servers.values()].map((entry) => entry.config);
-      await fs.writeFile(
-        this.persistencePath,
-        `${JSON.stringify({ servers: configs }, null, 2)}\n`,
-        'utf8',
-      );
-    } catch (error) {
-      console.warn(
-        `[AI Studio++ Backend] Could not persist MCP config file (${this.persistencePath}):`,
-        error instanceof Error ? error.message : String(error),
-      );
-    }
+  private persistToFile(): Promise<void> {
+    if (!this.persistencePath) return Promise.resolve();
+    const filePath = this.persistencePath;
+    const run = async () => {
+      try {
+        const configs = [...this.servers.values()].map((entry) => entry.config);
+        await fs.writeFile(
+          filePath,
+          `${JSON.stringify({ servers: configs }, null, 2)}\n`,
+          'utf8',
+        );
+      } catch (error) {
+        console.warn(
+          `[AI Studio++ Backend] Could not persist MCP config file (${filePath}):`,
+          error instanceof Error ? error.message : String(error),
+        );
+      }
+    };
+    this.persistQueue = this.persistQueue.then(run, run);
+    return this.persistQueue;
+  }
+
+  flushPersistence(): Promise<void> {
+    return this.persistQueue;
   }
 
   listServers(): LocalMcpServerStatus[] {
@@ -358,12 +368,12 @@ export class LocalMcpManager {
     return this.getServerStatus(config.id)!;
   }
 
-  removeServer(id: string): boolean {
+  async removeServer(id: string): Promise<boolean> {
     const entry = this.servers.get(id);
     if (!entry) return false;
     this.closeServerSession(entry);
     this.servers.delete(id);
-    void this.persistToFile();
+    await this.persistToFile();
     return true;
   }
 

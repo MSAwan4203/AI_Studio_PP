@@ -62,14 +62,17 @@ export async function startLocalBackendServer(
     });
   });
 
-  const close = () => new Promise<void>((resolve) => {
+  const close = async () => {
     for (const controller of activeStreams.values()) {
       controller.abort();
     }
     activeStreams.clear();
     mcpManager.shutdownAll();
-    server.close(() => resolve());
-  });
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
+    await mcpManager.flushPersistence();
+  };
 
   return { server, config, mcpManager, diagnostics, close };
 }

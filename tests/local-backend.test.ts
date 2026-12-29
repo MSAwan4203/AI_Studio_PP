@@ -633,5 +633,27 @@ describe('shared local backend api-routes helpers and router', () => {
       rmSync(tempDir, { recursive: true, force: true });
     }
   });
+
+  it('LocalMcpManager.removeServer awaits persistence before resolving so workspace teardown does not race', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-mcp-remove-persist-'));
+    const serversFile = join(tempDir, 'mcp-servers.json');
+    const mcpManager = new LocalMcpManager(tempDir);
+    await mcpManager.loadFromFile(serversFile);
+    const added = await mcpManager.addServer({
+      name: 'temp-http',
+      transport: 'http',
+      url: 'http://127.0.0.1:1/mcp',
+      enabled: false,
+    });
+    expect(JSON.parse(readFileSync(serversFile, 'utf8')).servers).toHaveLength(1);
+
+    const removed = await mcpManager.removeServer(added.id);
+    expect(removed).toBe(true);
+    expect(JSON.parse(readFileSync(serversFile, 'utf8')).servers).toEqual([]);
+
+    mcpManager.shutdownAll();
+    rmSync(tempDir, { recursive: true, force: true });
+    expect(existsSync(tempDir)).toBe(false);
+  });
 });
 
