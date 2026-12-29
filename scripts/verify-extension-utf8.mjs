@@ -15,9 +15,14 @@ let checked = 0;
 const errors = [];
 
 for (const dir of DIST_DIRS) {
-  if (!await exists(dir)) continue;
+  if (!await isDirectory(dir)) {
+    errors.push(`${dir}: missing browser build directory. Run npm run build:all before npm run verify:extension-utf8.`);
+    continue;
+  }
+  let dirChecked = 0;
   for await (const file of walk(dir)) {
     if (!TEXT_EXTENSIONS.has(getExtension(file))) continue;
+    dirChecked += 1;
     checked += 1;
     const bytes = await readFile(file);
     let text;
@@ -35,10 +40,9 @@ for (const dir of DIST_DIRS) {
       }
     }
   }
-}
-
-if (checked === 0) {
-  throw new Error('No built extension text assets found. Run a browser build first.');
+  if (dirChecked === 0) {
+    errors.push(`${dir}: no built extension text assets found. Run npm run build:all before npm run verify:extension-utf8.`);
+  }
 }
 
 if (errors.length > 0) {
@@ -47,12 +51,11 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`Extension UTF-8/ASCII asset check passed (${checked} files scanned)`);
+console.log(`Extension UTF-8/ASCII asset check passed (${checked} files scanned across ${DIST_DIRS.length} browser targets)`);
 
-async function exists(path) {
+async function isDirectory(path) {
   try {
-    await stat(path);
-    return true;
+    return (await stat(path)).isDirectory();
   } catch {
     return false;
   }

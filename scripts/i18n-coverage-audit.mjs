@@ -9,6 +9,7 @@ const scannableExtensions = new Set(['.js', '.jsx', '.json', '.mjs', '.ts', '.ts
 const scanTargets = [
   'core',
   'entrypoints',
+  'packages',
   'scripts',
   'public/_locales/en',
   'package.json',
@@ -34,6 +35,7 @@ const pathAllowlist = new Map([
   ['core/shell/contracts.ts', 'Shell MCP tool metadata mirrors the native-host contract; sidepanel Shell UI is locale-backed'],
   ['core/sync/schema.ts', 'WebDAV sync schema errors protect persisted user data and are not translated during sync validation'],
   ['core/sync/webdav-client.ts', 'WebDAV transport errors are low-level connection diagnostics; sidepanel sync actions have locale-backed status copy'],
+  ['packages/shell-host/native/file-provider.mjs', 'native shell-host file streaming implementation contains internal Chinese comments; no user-facing UI copy'],
   ['scripts/i18n-coverage-audit.mjs', 'audit allowlist contains Chinese fragments that it is designed to detect elsewhere'],
   ['scripts/mcp-live-mock.mjs', 'mock explicitly validates zh-CN continuation prompt behavior'],
   ['scripts/render-product-assets.mjs', 'offline README and Chrome Web Store image generator intentionally contains fixed zh-CN marketing fixture copy; runtime UI remains locale-backed'],
@@ -61,11 +63,6 @@ const lineAllowlist = [
     path: 'core/interceptor/tool-parser.ts',
     includes: '已调用工具',
     reason: 'unused legacy DSML summary renderer retained for compatibility',
-  },
-  {
-    path: 'scripts/automation-contract-smoke.mjs',
-    includes: "['Agent', '任务']",
-    reason: 'negative assertion checks README public-doc leakage fragments',
   },
   {
     path: 'scripts/automation-contract-smoke.mjs',

@@ -46,7 +46,6 @@ if (locales.length > 1) {
 
 const wxtConfig = readText('wxt.config.ts');
 const background = readText('entrypoints/background.ts');
-const content = readText('entrypoints/content.ts');
 const releaseAssetsCheck = readText('scripts/release-assets-check.mjs');
 for (const key of requiredKeys) {
   assertIncludes(wxtConfig, `__MSG_${key}__`, `wxt.config.ts must reference __MSG_${key}__`);
