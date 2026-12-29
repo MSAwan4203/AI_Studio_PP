@@ -77,7 +77,7 @@ export function createBrowserSyncConfigStoragePort(): SyncConfigStoragePort {
     async read() {
       const data = await chrome.storage.local.get(SYNC_CONFIG_STORAGE_KEY) as Record<string, unknown>;
       return {
-        present: Object.prototype.hasOwnProperty.call(data, SYNC_CONFIG_STORAGE_KEY),
+        present: Object.hasOwn(data, SYNC_CONFIG_STORAGE_KEY),
         value: data[SYNC_CONFIG_STORAGE_KEY],
       };
     },
@@ -177,8 +177,8 @@ export function createSyncConfigStore(
  */
 export function decodeStoredSyncConfig(value: unknown): SyncConfigRecord {
   const object = clonePlainJsonRecord(value, 'Sync configuration');
-  const hasSchemaVersion = Object.prototype.hasOwnProperty.call(object, 'schemaVersion');
-  const hasRevision = Object.prototype.hasOwnProperty.call(object, 'revision');
+  const hasSchemaVersion = Object.hasOwn(object, 'schemaVersion');
+  const hasRevision = Object.hasOwn(object, 'revision');
 
   let revision: number;
   if (!hasSchemaVersion) {
@@ -204,10 +204,10 @@ export function decodeSyncCommandTarget(value: unknown): SyncCommandTarget {
       throw new Error(`Sync command target contains an unsupported field: ${key}`);
     }
   }
-  if (!Object.prototype.hasOwnProperty.call(object, 'config')) {
+  if (!Object.hasOwn(object, 'config')) {
     throw new Error('Sync command target config is required');
   }
-  if (!Object.prototype.hasOwnProperty.call(object, 'expectedRevision')) {
+  if (!Object.hasOwn(object, 'expectedRevision')) {
     throw new Error('Sync command target expectedRevision is required');
   }
 
@@ -218,12 +218,12 @@ export function decodeSyncCommandTarget(value: unknown): SyncCommandTarget {
   );
   const configObject = clonePlainJsonRecord(object.config, 'Sync command config');
   if (
-    Object.prototype.hasOwnProperty.call(configObject, 'schemaVersion')
+    Object.hasOwn(configObject, 'schemaVersion')
     && configObject.schemaVersion !== SYNC_CONFIG_SCHEMA_VERSION
   ) {
     throw new Error('Sync command config schema is not supported');
   }
-  if (Object.prototype.hasOwnProperty.call(configObject, 'revision')) {
+  if (Object.hasOwn(configObject, 'revision')) {
     const declaredRevision = assertRevision(configObject.revision, 'Sync command config revision', true);
     const projectedExpected = expectedRevision ?? 0;
     if (declaredRevision !== projectedExpected) {
@@ -312,7 +312,7 @@ function decodeProvider(
 
 function hasLegacyWebdavShape(object: Record<string, unknown>): boolean {
   return ['url', 'username', 'password', 'remotePath'].every((key) => (
-    Object.prototype.hasOwnProperty.call(object, key)
+    Object.hasOwn(object, key)
   ));
 }
 

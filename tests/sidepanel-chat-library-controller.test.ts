@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_OFFICIAL_API_CHAT_CONFIG } from '../core/chat/official-api-config';
+import { DEFAULT_LOCAL_BACKEND_CONFIG } from '../core/local-backend/config';
 import { DEFAULT_VOICE_SETTINGS } from '../core/voice/settings';
 import { createChatController } from '../entrypoints/sidepanel/controllers/chat-controller';
 import { createLibraryController } from '../entrypoints/sidepanel/controllers/library-controller';
@@ -48,6 +49,7 @@ describe('sidepanel chat controller', () => {
       if (request.type === 'GET_AUTH_STATUS') {
         return { available: true, provider: 'deepseek-web', hasToken: true, hasApiKey: false };
       }
+      if (request.type === 'GET_LOCAL_BACKEND_CONFIG') return DEFAULT_LOCAL_BACKEND_CONFIG;
       if (request.type === 'GET_OFFICIAL_API_CHAT_CONFIG') return DEFAULT_OFFICIAL_API_CHAT_CONFIG;
       if (request.type === 'GET_MODEL_TYPE') return 'vision';
       if (request.type === 'GET_VOICE_SETTINGS') return DEFAULT_VOICE_SETTINGS;
@@ -68,6 +70,7 @@ describe('sidepanel chat controller', () => {
       if (request.type === 'GET_AUTH_STATUS') {
         return { available: true, provider: 'deepseek-web', hasToken: true, hasApiKey: false };
       }
+      if (request.type === 'GET_LOCAL_BACKEND_CONFIG') return DEFAULT_LOCAL_BACKEND_CONFIG;
       if (request.type === 'GET_OFFICIAL_API_CHAT_CONFIG') return DEFAULT_OFFICIAL_API_CHAT_CONFIG;
       if (request.type === 'GET_MODEL_TYPE') return 'vision';
       if (request.type === 'GET_VOICE_SETTINGS') throw new Error('voice settings unavailable');

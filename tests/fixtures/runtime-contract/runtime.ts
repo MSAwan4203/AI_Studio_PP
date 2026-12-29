@@ -1,13 +1,13 @@
 export const RUNTIME_TOPOLOGY = {
-  liveCommands: 131,
+  liveCommands: 141,
   declaredActions: 100,
   shared: 98,
-  liveOnly: 33,
+  liveOnly: 43,
   declaredOnly: 2,
-  readsPayload: 86,
-  ignoresPayload: 45,
+  readsPayload: 92,
+  ignoresPayload: 49,
   directPayloadCasts: 0,
-  decodedPayloads: 86,
+  decodedPayloads: 92,
   delegatedPayloads: 0,
 } as const;
 
@@ -206,6 +206,7 @@ export const RUNTIME_NOTIFICATION_TYPES = [
   'AUTOMATION_RUNS_UPDATED',
   'AUTH_STATUS_CHANGED',
   'DEEPSEEK_EXPORT_PROGRESS',
+  'LOCAL_BACKEND_STATUS_UPDATED',
   'CHAT_STREAM_CHUNK',
   'OPEN_CHAT_WITH_TEXT',
 ] as const;

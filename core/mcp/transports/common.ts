@@ -324,8 +324,8 @@ export function normalizeJsonRpcResponse<TResult>(
     throw invalidMcpResponse('MCP response id did not match the active request.');
   }
 
-  const hasResult = Object.prototype.hasOwnProperty.call(raw, 'result');
-  const hasError = Object.prototype.hasOwnProperty.call(raw, 'error');
+  const hasResult = Object.hasOwn(raw, 'result');
+  const hasError = Object.hasOwn(raw, 'error');
   if (hasResult === hasError) {
     throw invalidMcpResponse('MCP response must contain exactly one of result or error.');
   }
@@ -361,7 +361,7 @@ export function parseJsonRpcSseMessage<TResult>(
     throw invalidMcpResponse('MCP SSE message was not a plain JSON object.');
   }
 
-  if (Object.prototype.hasOwnProperty.call(parsed, 'method')) {
+  if (Object.hasOwn(parsed, 'method')) {
     assertJsonRpcServerMessage(parsed);
     return null;
   }
@@ -391,14 +391,14 @@ function assertJsonRpcServerMessage(raw: Record<string, unknown>): void {
   if (typeof raw.method !== 'string') {
     throw invalidMcpResponse('MCP server message method must be a string.');
   }
-  if (Object.prototype.hasOwnProperty.call(raw, 'result') ||
-      Object.prototype.hasOwnProperty.call(raw, 'error')) {
+  if (Object.hasOwn(raw, 'result') ||
+      Object.hasOwn(raw, 'error')) {
     throw invalidMcpResponse('MCP server request or notification cannot contain result or error.');
   }
-  if (Object.prototype.hasOwnProperty.call(raw, 'id') && !isMcpResponseId(raw.id)) {
+  if (Object.hasOwn(raw, 'id') && !isMcpResponseId(raw.id)) {
     throw invalidMcpResponse('MCP server request id must be a string, finite number, or null.');
   }
-  if (Object.prototype.hasOwnProperty.call(raw, 'params') && !isStructuredJsonRpcParams(raw.params)) {
+  if (Object.hasOwn(raw, 'params') && !isStructuredJsonRpcParams(raw.params)) {
     throw invalidMcpResponse('MCP server message params must be an object or array.');
   }
 }

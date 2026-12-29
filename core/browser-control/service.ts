@@ -954,7 +954,7 @@ function readOptionalBoolean(
   key: string,
   fallback: boolean,
 ): boolean {
-  if (!Object.prototype.hasOwnProperty.call(payload, key)) return fallback;
+  if (!Object.hasOwn(payload, key)) return fallback;
   const value = payload[key];
   if (typeof value !== 'boolean') {
     throw new BrowserControlError('browser_invalid_payload', `${key} must be a boolean.`);
@@ -1031,7 +1031,7 @@ function waitExpression(payload: Record<string, unknown>): string {
 
 function remoteObjectValue(object: RuntimeRemoteObject | undefined): unknown {
   if (!object) return null;
-  if (Object.prototype.hasOwnProperty.call(object, 'value')) return object.value;
+  if (Object.hasOwn(object, 'value')) return object.value;
   if (typeof object.unserializableValue === 'string') return object.unserializableValue;
   if (object.subtype === 'null') return null;
   return object.description ?? object.type ?? null;

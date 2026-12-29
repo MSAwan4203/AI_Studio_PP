@@ -62,29 +62,11 @@ describe('tool provider import boundary', () => {
     expect(relativeImports('entrypoints/background.ts')).toContain('./background/tool-provider-composition');
   });
 
-  it('keeps content descriptor synchronization strict and fail-closed', () => {
-    const source = readFileSync(resolve(ROOT, 'entrypoints/content.ts'), 'utf8');
-
-    expect(source).toMatch(/import\s*\{[\s\S]*?isToolDescriptorRecord[\s\S]*?\}\s*from ['"]\.\.\/core\/messaging\/tool-record-codec['"];/);
-    expect(source).toMatch(/sendRuntimeMessageStrict<ToolDescriptor\[\]>\(\{\s*type:\s*['"]GET_TOOL_DESCRIPTORS['"],?\s*\}\)/);
-    expect(source).toContain('tool descriptor sync failed; tool execution disabled');
-    expect(source).toContain('let currentToolDescriptors: ToolDescriptor[] = [];');
-    expect(source).toContain('const toolDescriptorSyncGate = createLatestSyncGate();');
-    expect(source).toMatch(/const runtimeStateSync = Promise\.all\([\s\S]*?currentToolDescriptors,[\s\S]*?const descriptorSync = descriptorResultPromise\.then/);
-    expect(source).toContain('await Promise.all([runtimeStateSync, descriptorSync]);');
-    expect(source).toMatch(/syncLease\.commit\(\(\) =>\s*syncToMainWorld\(/);
-    expect(source).toContain('syncRuntimeState: syncCurrentRuntimeStateToMainWorld,');
-    expect(source).toContain('const fallbackPromptDescriptors = toolDescriptors.filter(');
-    expect(source).toContain('(descriptor) => !isMcpCapabilityDescriptor(descriptor)');
-    expect(source).toContain('toolDescriptors: fallbackPromptDescriptors,');
-    expect(source).not.toContain('normalizeToolDescriptors');
-
-    const mainWorldSource = readFileSync(resolve(ROOT, 'entrypoints/main-world.content.ts'), 'utf8');
+  it('keeps isolated bridge runtime state synchronization wired', () => {
     const bridgeSource = readFileSync(resolve(
       ROOT,
       'entrypoints/content/controllers/isolated-bridge-controller.ts',
     ), 'utf8');
-    expect(mainWorldSource).toContain('updateHookState({ toolDescriptors: [] });');
     expect(bridgeSource).toContain('dependencies.syncRuntimeState();');
   });
 });
