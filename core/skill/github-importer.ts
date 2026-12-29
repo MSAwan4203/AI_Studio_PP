@@ -10,13 +10,22 @@ import type {
 } from '../types';
 import type { LocalStateMutationRunner } from '../persistence/local-state-mutation';
 import {
-  getAllSkillSources,
   getGitHubSkillSourceById,
-  getSkillCollisionCandidates,
   stageUpsertGitHubSkillSourceAlreadyLocked,
   updateGitHubSkillSourceLastCheckedAt,
-  type SkillCollisionCandidate,
 } from './registry';
+import {
+  commitImportedSkillSource,
+  createExistingSkillContext,
+  createUniqueSkillName as createSharedUniqueSkillName,
+  normalizeSkillSlug,
+  type ExistingSkillContext,
+} from './import-shared';
+import {
+  parentDirectory,
+  parseSkillDoc,
+  type ParsedSkillDoc,
+} from './skill-doc-parser';
 
 const GITHUB_API_BASE = 'https://api.github.com';
 const GITHUB_RAW_BASE = 'https://raw.githubusercontent.com';
@@ -87,14 +96,6 @@ interface LoadedGitHubSource {
   skills: LoadedGitHubSkill[];
 }
 
-interface ParsedSkillDoc {
-  name: string;
-  description: string;
-  body: string;
-  version?: string;
-  lastUpdated?: string;
-}
-
 interface ResourceBundle {
   included: Array<RemoteSkillFile & { content: string }>;
   omitted: RemoteSkillFile[];
@@ -115,52 +116,24 @@ export async function importGitHubSkillSource(
   }
 
   const loaded = await loadGitHubSkillSource(request.url, new Set(request.selectedPaths));
-  const selected = loaded.skills.filter((skill) => request.selectedPaths.includes(skill.item.path));
-  const importedPaths = new Set(selected.map((skill) => skill.item.path));
-  const missingPaths = request.selectedPaths.filter((path) => !importedPaths.has(path));
-  if (missingPaths.length > 0) {
-    throw new Error(`选中的 Skill 路径在 GitHub 源中不存在: ${missingPaths.join(', ')}`);
-  }
-  if (selected.length === 0) {
-    throw new Error('选中的 Skill 路径在 GitHub 源中不存在');
-  }
-
-  const now = Date.now();
-  const source: GitHubSkillSource = {
-    ...loaded.preview.source,
-    skillPaths: selected.map((skill) => skill.item.path),
-    importedSkillNames: selected.map((skill) => skill.skill.name),
-    updatedAt: now,
-    lastCheckedAt: now,
-  };
-  const incomingSkills = selected.map((loadedSkill) => ({
-    ...loadedSkill.skill,
-    remote: loadedSkill.skill.remote ? {
-      ...loadedSkill.skill.remote,
-      importedAt: loadedSkill.skill.remote.importedAt || now,
-      updatedAt: now,
-      lastCheckedAt: now,
-    } : undefined,
-  }));
-  const result = await deps.runLocalStateMutation(() => (
-    stageUpsertGitHubSkillSourceAlreadyLocked(
-      source,
-      incomingSkills,
-      options.expectedSkillPaths,
-    )
-  ));
-
-  return {
-    ok: true,
-    source: {
-      ...source,
-      importedSkillNames: result.imported.map((skill) => skill.name),
-    },
-    imported: result.imported,
-    replaced: result.replaced,
-    renamed: result.renamed,
+  return commitImportedSkillSource({
+    baseSource: loaded.preview.source,
+    loadedSkills: loaded.skills,
+    selectedPaths: request.selectedPaths,
     warnings: loaded.preview.warnings,
-  };
+    messages: {
+      missingPaths: (missing) => `选中的 Skill 路径在 GitHub 源中不存在: ${missing.join(', ')}`,
+      emptySelection: '选中的 Skill 路径在 GitHub 源中不存在',
+    },
+    deps,
+    stageUpsert: (source, incomingSkills) => (
+      stageUpsertGitHubSkillSourceAlreadyLocked(
+        source,
+        incomingSkills,
+        options.expectedSkillPaths,
+      )
+    ),
+  });
 }
 
 export async function checkGitHubSkillSourceUpdates(sourceId: string): Promise<GitHubSkillUpdatePreview> {
@@ -301,7 +274,10 @@ async function loadGitHubSkill(
     throw new Error(`${skillPath} 过大，已停止导入 (${content.length} bytes)`);
   }
 
-  const parsed = parseSkillDoc(content, skillPath);
+  const parsed = parseSkillDoc(content, skillPath, {
+    normalizeName: normalizeSkillName,
+    defaultDescription: (path) => `Imported GitHub Skill from ${path}`,
+  });
   const resourceBundle = await fetchResourceBundle(owner, repo, ref, tree, skillPath, parsed.body);
   warnings.push(...resourceBundle.warnings);
 
@@ -377,34 +353,6 @@ async function loadGitHubSkill(
   };
 
   return { item, skill };
-}
-
-interface ExistingSkillContext {
-  occupiedNames: Set<string>;
-  byName: Map<string, SkillCollisionCandidate>;
-  bySourcePath: Map<string, SkillCollisionCandidate>;
-}
-
-async function createExistingSkillContext(sourceId: string): Promise<ExistingSkillContext> {
-  const [skills, sources] = await Promise.all([
-    getSkillCollisionCandidates(),
-    getAllSkillSources(),
-  ]);
-  const validSourceIds = new Set(sources.map((source) => source.id));
-  validSourceIds.add(sourceId);
-  const byName = new Map(skills.map((skill) => [skill.name, skill]));
-  const bySourcePath = new Map<string, SkillCollisionCandidate>();
-  for (const skill of skills) {
-    if (skill.source === 'remote' && skill.remote && validSourceIds.has(skill.remote.sourceId)) {
-      bySourcePath.set(`${skill.remote.sourceId}:${skill.remote.path}`, skill);
-    }
-  }
-
-  return {
-    occupiedNames: new Set(skills.map((skill) => skill.name)),
-    byName,
-    bySourcePath,
-  };
 }
 
 function parseGitHubUrl(input: string): ParsedGitHubUrl {
@@ -658,70 +606,6 @@ function buildImportedInstructions(input: {
   return [header, body, resourceDocs, omitted].filter(Boolean).join('\n\n---\n\n');
 }
 
-function parseSkillDoc(raw: string, path: string): ParsedSkillDoc {
-  const frontmatter = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
-  const meta = frontmatter ? parseYamlSubset(frontmatter[1]) : {};
-  const body = frontmatter ? raw.slice(frontmatter[0].length).trim() : raw.trim();
-  const name = normalizeSkillName(readString(meta, 'name') ?? parentDirectory(path).split('/').pop() ?? path.replace(/\/?SKILL\.md$/, ''));
-  const description = readString(meta, 'description') ?? firstParagraph(body) ?? `Imported GitHub Skill from ${path}`;
-  const metadata = readObject(meta, 'metadata');
-  const version = readString(metadata, 'version') ?? readString(meta, 'version');
-  const lastUpdated = readString(metadata, 'last_updated') ?? readString(metadata, 'lastUpdated') ?? readString(meta, 'last_updated');
-
-  return { name, description, body, version, lastUpdated };
-}
-
-function parseYamlSubset(raw: string): Record<string, unknown> {
-  const lines = raw.replace(/\r\n/g, '\n').split('\n');
-  const result: Record<string, unknown> = {};
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    const match = line.match(/^([A-Za-z0-9_-]+):(?:\s*(.*))?$/);
-    if (!match) continue;
-    const key = match[1];
-    const value = match[2] ?? '';
-    if (value === '|' || value === '|-' || value === '>' || value === '>-') {
-      const block: string[] = [];
-      while (i + 1 < lines.length && /^(\s+|$)/.test(lines[i + 1])) {
-        i += 1;
-        block.push(lines[i].replace(/^\s{2,}/, ''));
-      }
-      result[key] = value.startsWith('>') ? block.join(' ').replace(/\s+/g, ' ').trim() : block.join('\n').trim();
-      continue;
-    }
-    if (value === '') {
-      const nested: Record<string, string> = {};
-      while (i + 1 < lines.length && /^\s+/.test(lines[i + 1])) {
-        i += 1;
-        const nestedMatch = lines[i].match(/^\s+([A-Za-z0-9_-]+):\s*(.*)$/);
-        if (nestedMatch) nested[nestedMatch[1]] = cleanYamlScalar(nestedMatch[2]);
-      }
-      result[key] = nested;
-      continue;
-    }
-    result[key] = cleanYamlScalar(value);
-  }
-  return result;
-}
-
-function cleanYamlScalar(value: string): string {
-  const trimmed = value.trim();
-  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
-    return trimmed.slice(1, -1);
-  }
-  return trimmed;
-}
-
-function readString(record: Record<string, unknown> | undefined, key: string): string | undefined {
-  const value = record?.[key];
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
-
-function readObject(record: Record<string, unknown>, key: string): Record<string, unknown> | undefined {
-  const value = record[key];
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
-}
-
 async function fetchPackageInfo(owner: string, repo: string, ref: string): Promise<{ version?: string; description?: string }> {
   for (const path of ['.codex-plugin/plugin.json', '.claude-plugin/plugin.json', 'package.json']) {
     const raw = await fetchOptionalGitHubContent(owner, repo, ref, path);
@@ -855,15 +739,6 @@ function pathExtension(path: string): string {
   return index >= 0 ? name.slice(index).toLowerCase() : '';
 }
 
-function firstParagraph(body: string): string | undefined {
-  const paragraph = body
-    .replace(/^# .+$/m, '')
-    .split(/\n\s*\n/)
-    .map((part) => part.replace(/\s+/g, ' ').trim())
-    .find((part) => part.length > 0 && !part.startsWith('```'));
-  return paragraph ? paragraph.slice(0, 240) : undefined;
-}
-
 function createSourceId(owner: string, repo: string, ref: string, rootPath: string): string {
   return `github:${owner}/${repo}:${ref}:${rootPath || '.'}`;
 }
@@ -880,24 +755,19 @@ function trimSlashes(value: string): string {
   return value.replace(/^\/+|\/+$/g, '');
 }
 
-function parentDirectory(path: string): string {
-  const parts = path.split('/');
-  parts.pop();
-  return parts.join('/');
-}
-
 function normalizeSkillName(name: string): string {
-  const normalized = name.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-  if (!normalized) throw new Error('GitHub Skill 缺少有效名称');
-  return normalized;
+  return normalizeSkillSlug(name, {
+    onEmpty: () => {
+      throw new Error('GitHub Skill 缺少有效名称');
+    },
+  });
 }
 
 function createUniqueSkillName(preferred: string, occupiedNames: Set<string>): string {
-  const normalized = normalizeSkillName(preferred);
-  if (!occupiedNames.has(normalized)) return normalized;
-  for (let suffix = 2; suffix < 1000; suffix += 1) {
-    const candidate = `${normalized}-${suffix}`;
-    if (!occupiedNames.has(candidate)) return candidate;
-  }
-  throw new Error(`无法为远程 Skill 生成唯一名称: ${preferred}`);
+  return createSharedUniqueSkillName(preferred, occupiedNames, {
+    normalizeName: normalizeSkillName,
+    onExhausted: (name) => {
+      throw new Error(`无法为远程 Skill 生成唯一名称: ${name}`);
+    },
+  });
 }

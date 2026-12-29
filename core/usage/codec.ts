@@ -1,4 +1,5 @@
 import { toLocalDayKey } from './stats';
+import { createCodecPrimitives } from '../persistence/codec-primitives';
 import type {
   UsageRecordSource,
   UsageTurnRecord,
@@ -30,7 +31,7 @@ export function decodeUsageRecords(
   if (!Array.isArray(raw)) fail(path, 'Expected the released usage record array.');
 
   const records = raw.map((value, index) => decodeUsageRecord(value, `${path}[${index}]`));
-  assertUniqueIds(records, path);
+  assertUniqueIds(records.map((record) => record.id), path, 'usage record id');
   return records;
 }
 
@@ -77,23 +78,27 @@ function decodeUsageRecord(raw: unknown, path: string): UsageTurnRecord {
   } as UsageTurnRecord;
 }
 
-function recordValue(value: unknown, path: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    fail(path, 'Expected an object.');
-  }
-  const prototype = Object.getPrototypeOf(value);
-  if (prototype !== Object.prototype && prototype !== null) {
-    fail(path, 'Expected a plain object.');
-  }
-  return value as Record<string, unknown>;
-}
-
-function nonEmptyString(value: unknown, path: string): string {
-  if (typeof value !== 'string' || !value.trim()) {
-    fail(path, 'Expected a non-empty string.');
-  }
-  return value;
-}
+const {
+  plainRecordValue: recordValue,
+  nonEmptyString,
+  assertUniqueIds,
+} = createCodecPrimitives(fail, {
+  separateNonObjectError: true,
+  formatMessage(kind, _path, context) {
+    switch (kind) {
+      case 'object':
+        return 'Expected an object.';
+      case 'plainObject':
+        return 'Expected a plain object.';
+      case 'nonEmptyString':
+        return 'Expected a non-empty string.';
+      case 'duplicateId':
+        return `Duplicate ${context?.label ?? 'id'}: ${context?.id ?? ''}.`;
+      default:
+        return `Expected ${kind}.`;
+    }
+  },
+});
 
 function calendarDay(value: unknown, path: string): string {
   const day = nonEmptyString(value, path);
@@ -156,14 +161,6 @@ function enumValue<T extends string>(value: unknown, allowed: ReadonlySet<T>, pa
     fail(path, `Expected one of: ${[...allowed].join(', ')}.`);
   }
   return value as T;
-}
-
-function assertUniqueIds(records: readonly UsageTurnRecord[], path: string): void {
-  const ids = new Set<string>();
-  for (const record of records) {
-    if (ids.has(record.id)) fail(path, `Duplicate usage record id: ${record.id}.`);
-    ids.add(record.id);
-  }
 }
 
 function fail(path: string, message: string): never {

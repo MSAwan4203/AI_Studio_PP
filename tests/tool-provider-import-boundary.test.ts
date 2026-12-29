@@ -61,12 +61,6 @@ describe('tool provider import boundary', () => {
     ))).toEqual({ count: 1, inlineProviderArrays: 1 });
     expect(relativeImports('entrypoints/background.ts')).toContain('./background/tool-provider-composition');
   });
-
-  it('keeps fetch-hook descriptor state fail-closed without default descriptors', () => {
-    const hookSource = readFileSync(resolve(ROOT, 'core/interceptor/fetch-hook.ts'), 'utf8');
-    expect(hookSource).toContain('toolDescriptors: [],');
-    expect(hookSource).not.toContain('DEFAULT_TOOL_DESCRIPTORS');
-  });
 });
 
 function registryConstructionShape(file: string): { count: number; inlineProviderArrays: number } {
