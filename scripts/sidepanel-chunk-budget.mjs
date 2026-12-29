@@ -101,9 +101,10 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // rolldown's shared-module wrapper added +44 raw / +10 gzip to initialShell
 // across chrome/edge/firefox (409132 raw / 124822 gzip under Node 22).
 // Refreshed for layered ErrorBoundary + 6-runtime crash capture + errorBoundary
-// i18n copy (en/zh-CN): measured under Node 22: 424112 raw / 129432 gzip.
+// i18n copy (en/zh-CN) and post-merge with main (PR #88 Biome/strict-TS):
+// measured under Node 22: 424128 raw / 129426 gzip (baseline gzip kept at 129432).
 const BASELINE = Object.freeze({
-  initialShell: { raw: 424_112, gzip: 129_432 },
+  initialShell: { raw: 424_128, gzip: 129_432 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },
