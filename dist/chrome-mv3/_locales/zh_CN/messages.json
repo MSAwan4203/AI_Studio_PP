@@ -1,0 +1,14 @@
+{
+  "extension_name": {
+    "message": "AI Studio++",
+    "description": "浏览器界面中显示的扩展名称"
+  },
+  "extension_description": {
+    "message": "面向 Google AI Studio 与本地 Node.js 后端的记忆、Skill、提示词预设、Shell 工具与 MCP 扩展",
+    "description": "浏览器界面中显示的扩展描述"
+  },
+  "extension_action_title": {
+    "message": "AI Studio++",
+    "description": "工具栏按钮标题"
+  }
+}

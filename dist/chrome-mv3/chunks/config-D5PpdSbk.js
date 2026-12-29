@@ -1,0 +1,1 @@
+var e=12e4,t=`deepseek_pp_mcp_request_timeout_ms`;function n(t){return Math.min(6e5,Math.max(1e4,Math.round(typeof t==`number`&&Number.isFinite(t)?t:e)))}async function r(){return globalThis.chrome?.storage?.local?n((await globalThis.chrome.storage.local.get(t))[t]):e}export{n,r,e as t};
