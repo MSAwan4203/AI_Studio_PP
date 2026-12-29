@@ -7,8 +7,10 @@ import {
   shouldShowWhatsNew,
 } from '../core/whats-new';
 
-const LAST_SEEN_VERSION_KEY = 'deepseek_pp_whats_new_dismissed_version';
-const PENDING_UPDATE_VERSION_KEY = 'deepseek_pp_whats_new_pending_version';
+const LAST_SEEN_VERSION_KEY = 'aistudio_pp_whats_new_dismissed_version';
+const PENDING_UPDATE_VERSION_KEY = 'aistudio_pp_whats_new_pending_version';
+const LEGACY_LAST_SEEN_VERSION_KEY = 'deepseek_pp_whats_new_dismissed_version';
+const LEGACY_PENDING_UPDATE_VERSION_KEY = 'deepseek_pp_whats_new_pending_version';
 
 let storage: Record<string, unknown>;
 
@@ -91,5 +93,58 @@ describe('whats-new state', () => {
 
     expect(storage[PENDING_UPDATE_VERSION_KEY]).toBeUndefined();
     expect(await hasPendingWhatsNew()).toBe(false);
+  });
+
+  it('migrates legacy dismissed version and suppresses the panel for the current version', async () => {
+    storage[LEGACY_LAST_SEEN_VERSION_KEY] = '0.7.0';
+
+    expect(await getWhatsNewState()).toEqual({
+      version: '0.7.0',
+      visible: false,
+      pendingUpdate: false,
+    });
+    expect(storage[LAST_SEEN_VERSION_KEY]).toBe('0.7.0');
+    expect(storage[LEGACY_LAST_SEEN_VERSION_KEY]).toBeUndefined();
+  });
+
+  it('migrates legacy pending version and keeps the panel pending until dismissed', async () => {
+    storage[LEGACY_PENDING_UPDATE_VERSION_KEY] = '0.7.0';
+
+    expect(await getWhatsNewState()).toEqual({
+      version: '0.7.0',
+      visible: true,
+      pendingUpdate: true,
+    });
+    expect(storage[PENDING_UPDATE_VERSION_KEY]).toBe('0.7.0');
+    expect(storage[LEGACY_PENDING_UPDATE_VERSION_KEY]).toBeUndefined();
+  });
+
+  it('prefers new storage keys over legacy keys and removes stale legacy keys', async () => {
+    storage[LAST_SEEN_VERSION_KEY] = '0.7.0';
+    storage[LEGACY_LAST_SEEN_VERSION_KEY] = '0.6.5';
+    storage[PENDING_UPDATE_VERSION_KEY] = '0.6.5';
+    storage[LEGACY_PENDING_UPDATE_VERSION_KEY] = '0.7.0';
+
+    expect(await getWhatsNewState()).toEqual({
+      version: '0.7.0',
+      visible: false,
+      pendingUpdate: false,
+    });
+    expect(storage[LAST_SEEN_VERSION_KEY]).toBe('0.7.0');
+    expect(storage[PENDING_UPDATE_VERSION_KEY]).toBe('0.6.5');
+    expect(storage[LEGACY_LAST_SEEN_VERSION_KEY]).toBeUndefined();
+    expect(storage[LEGACY_PENDING_UPDATE_VERSION_KEY]).toBeUndefined();
+  });
+
+  it('removes legacy keys when dismissing directly', async () => {
+    storage[LEGACY_LAST_SEEN_VERSION_KEY] = '0.6.5';
+    storage[LEGACY_PENDING_UPDATE_VERSION_KEY] = '0.7.0';
+
+    await dismissWhatsNew();
+
+    expect(storage[LAST_SEEN_VERSION_KEY]).toBe('0.7.0');
+    expect(storage[PENDING_UPDATE_VERSION_KEY]).toBeUndefined();
+    expect(storage[LEGACY_LAST_SEEN_VERSION_KEY]).toBeUndefined();
+    expect(storage[LEGACY_PENDING_UPDATE_VERSION_KEY]).toBeUndefined();
   });
 });

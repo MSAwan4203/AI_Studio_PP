@@ -206,14 +206,14 @@ export const sidepanel = {
   },
   whatsNew: {
     title: "What's new",
-    subtitle: 'This release adds Browser Control and tightens side-panel feedback, third-party Skill management, and permission copy.',
+    subtitle: 'AI Studio++ pairs Google AI Studio with a local companion backend, read-only MCP presets, auto-saved memories, and reusable skills.',
     versionBadge: 'v{version}',
     dismiss: 'Got it',
     items: {
-      browserControl: 'Browser Control can select a target tab from the side panel and perform visible web actions for AI Studio++.',
-      browserControlBoundary: 'Browser Control stays off by default and only adds text snapshots and browser action tools to new conversations after it is enabled.',
-      sidepanelFeedback: 'Saved items, projects, and prompt controls now show clearer success, failure, and unavailable-state feedback.',
-      thirdPartySkills: 'Third-party Skills are grouped by source and can be enabled, disabled, checked for updates, or synced independently.',
+      zeroClickSync: 'Zero-click Google AI Studio sync automatically injects your memories, active preset, skills, and tools into System Instructions with Auto-Loop enabled for any model.',
+      localCompanionBackend: 'Connect the local Node.js companion backend to work inside a confined local workspace, run approved shell commands, and manage tools from the side panel.',
+      readonlyMcpPresets: 'Add hosted or local MCP servers with Strict Read-Only presets enabled by default so safe queries run hands-free while write and deploy actions stay blocked.',
+      memoriesAndSkills: 'Memories are saved automatically across conversations, and repeatable workflows can be captured as reusable skills and triggered anytime with /skill-name.',
     },
   },
   memoryPage: {

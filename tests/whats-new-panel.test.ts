@@ -5,8 +5,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import WhatsNewPanel from '../entrypoints/sidepanel/components/WhatsNewPanel';
 
-const LAST_SEEN_VERSION_KEY = 'deepseek_pp_whats_new_dismissed_version';
-const PENDING_UPDATE_VERSION_KEY = 'deepseek_pp_whats_new_pending_version';
+const LAST_SEEN_VERSION_KEY = 'aistudio_pp_whats_new_dismissed_version';
+const PENDING_UPDATE_VERSION_KEY = 'aistudio_pp_whats_new_pending_version';
 
 let container: HTMLDivElement;
 let root: Root | null;
@@ -71,8 +71,10 @@ describe('WhatsNewPanel', () => {
 
     expect(container.textContent).toContain('版本更新内容');
     expect(container.textContent).toContain('v0.7.2');
-    expect(container.textContent).toContain('浏览器控制可在侧边栏选择目标标签页');
-    expect(container.textContent).toContain('第三方 Skill 会按来源分组展示');
+    expect(container.textContent).toContain('零点击同步 Google AI Studio');
+    expect(container.textContent).toContain('连接本地 Node.js 伴随后端');
+    expect(container.textContent).toContain('内置严格只读 MCP 预设');
+    expect(container.textContent).toContain('随时通过 /skill-name 调用');
 
     const button = container.querySelector('button');
     expect(button?.textContent).toBe('知道了');

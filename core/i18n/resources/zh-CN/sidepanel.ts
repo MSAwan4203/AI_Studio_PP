@@ -206,14 +206,14 @@ export const sidepanel = {
   },
   whatsNew: {
     title: '版本更新内容',
-    subtitle: '本次重点新增浏览器控制，并继续收紧侧边栏反馈、第三方 Skill 管理和权限说明。',
+    subtitle: 'AI Studio++ 将 Google AI Studio 与本地伴随后端、只读 MCP 预设、自动记忆和可复用 Skill 结合在一起。',
     versionBadge: 'v{version}',
     dismiss: '知道了',
     items: {
-      browserControl: '浏览器控制可在侧边栏选择目标标签页，让 AI Studio++ 执行可见网页操作。',
-      browserControlBoundary: '浏览器控制默认关闭，启用后只向新会话提供文本快照和浏览器动作工具。',
-      sidepanelFeedback: '保存项、项目和提示词控制增加更明确的成功、失败和不可用状态反馈。',
-      thirdPartySkills: '第三方 Skill 会按来源分组展示，可单独启用、停用、检查更新或同步。',
+      zeroClickSync: '零点击同步 Google AI Studio：打开或新建对话时自动将记忆、当前预设、Skill 和可用工具同步到 System Instructions，并为任意模型启用 Auto-Loop。',
+      localCompanionBackend: '连接本地 Node.js 伴随后端，在受限本地工作区中检查文件、运行经批准的 Shell 命令，并在侧边栏统一管理本地工具。',
+      readonlyMcpPresets: '内置严格只读 MCP 预设，默认拦截写入、修改、删除和部署操作，让安全的只读查询在对话中自动运行。',
+      memoriesAndSkills: '对话中会自动保存长期偏好与项目记忆，并可将可复用工作流沉淀为 Skill，随时通过 /skill-name 调用。',
     },
   },
   memoryPage: {
