@@ -16,9 +16,9 @@ function createChromeStorageMock(initial: Record<string, unknown> = {}) {
       store[key] = structuredClone(value);
     }
   });
-  const getSpy = vi.fn(async (key: string) => (
-    Object.hasOwn(store, key) ? { [key]: structuredClone(store[key]) } : {}
-  ));
+  const getSpy = vi.fn(async (key: string) =>
+    Object.hasOwn(store, key) ? { [key]: structuredClone(store[key]) } : {},
+  );
   const removeSpy = vi.fn(async (key: string) => {
     delete store[key];
   });
@@ -69,7 +69,9 @@ describe('aistudio_pp_page_automation versioned store', () => {
       customFlag: 'keep-additive',
     });
     expect(mock.setSpy).not.toHaveBeenCalled();
-    expect((mock.store[PAGE_AUTOMATION_STORAGE_KEY] as Record<string, unknown>).schemaVersion).toBeUndefined();
+    expect(
+      (mock.store[PAGE_AUTOMATION_STORAGE_KEY] as Record<string, unknown>).schemaVersion,
+    ).toBeUndefined();
 
     const updated = await updatePageAutomationPrefs({ autoLoopEnabled: false });
     expect(updated).toEqual({
@@ -158,10 +160,12 @@ describe('aistudio_pp_page_automation versioned store', () => {
     expect(raw).toEqual({ schemaVersion: 1, autoInjectEnabled: false, autoLoopEnabled: false });
 
     shouldFailNextWrite = true;
-    await expect(store.update((current) => ({ ...current, autoInjectEnabled: true }))).rejects.toThrow(
-      'transient storage write failure',
-    );
-    await expect(store.update((current) => ({ ...current, autoLoopEnabled: true }))).resolves.toEqual({
+    await expect(
+      store.update((current) => ({ ...current, autoInjectEnabled: true })),
+    ).rejects.toThrow('transient storage write failure');
+    await expect(
+      store.update((current) => ({ ...current, autoLoopEnabled: true })),
+    ).resolves.toEqual({
       schemaVersion: 1,
       autoInjectEnabled: false,
       autoLoopEnabled: true,

@@ -31,14 +31,8 @@ export function mergeLocalSkillImportsIntoSyncSnapshot(
     }));
 
   return {
-    skills: [
-      ...snapshot.skills,
-      ...mergedLocalSkills,
-    ],
-    skillSources: [
-      ...snapshot.skillSources,
-      ...mergedLocalSources,
-    ],
+    skills: [...snapshot.skills, ...mergedLocalSkills],
+    skillSources: [...snapshot.skillSources, ...mergedLocalSources],
   };
 }
 

@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { withSyncLocalStateLock } from '../core/persistence/local-state-lock';
 import { plainRecordValue, booleanValue } from '../core/persistence/codec-primitives';
-import type { StorageSlotPort, VersionedValueCodec } from '../core/persistence/versioned-repository';
+import type {
+  StorageSlotPort,
+  VersionedValueCodec,
+} from '../core/persistence/versioned-repository';
 import { createVersionedSettingsStore } from '../core/persistence/versioned-settings-store';
 
 interface SampleSettings {

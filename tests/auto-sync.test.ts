@@ -16,7 +16,9 @@ import type { SettingsState } from '../entrypoints/sidepanel/controllers/useSett
 
 function createChromeStorageMock(initial: Record<string, unknown> = {}) {
   const store: Record<string, unknown> = { ...initial };
-  let changeListener: ((changes: Record<string, chrome.storage.StorageChange>, areaName: string) => void) | null = null;
+  let changeListener:
+    | ((changes: Record<string, chrome.storage.StorageChange>, areaName: string) => void)
+    | null = null;
   let readDelayMs = 0;
 
   const getSpy = vi.fn(async (key: string) => {
@@ -74,14 +76,16 @@ describe('Google Drive & Cloud Auto-Sync', () => {
   });
 
   it('decodes legacy v0 settings with safe bounds and preserves additive fields', () => {
-    expect(decodeAutoSyncSettings({
-      enabled: false,
-      intervalMinutes: 1,
-      debounceMs: 500_000,
-      lastAutoSyncAt: 1700000000000,
-      lastAutoSyncError: '  network timeout  ',
-      additiveNote: 'keep-me',
-    })).toEqual({
+    expect(
+      decodeAutoSyncSettings({
+        enabled: false,
+        intervalMinutes: 1,
+        debounceMs: 500_000,
+        lastAutoSyncAt: 1700000000000,
+        lastAutoSyncError: '  network timeout  ',
+        additiveNote: 'keep-me',
+      }),
+    ).toEqual({
       schemaVersion: 1,
       enabled: false,
       intervalMinutes: 5,
@@ -93,9 +97,13 @@ describe('Google Drive & Cloud Auto-Sync', () => {
 
     expect(() => decodeAutoSyncSettings(null)).toThrow();
     expect(() => decodeAutoSyncSettings('invalid')).toThrow();
-    expect(() => decodeAutoSyncSettings({ schemaVersion: 2, enabled: true })).toThrow('schemaVersion is not supported');
+    expect(() => decodeAutoSyncSettings({ schemaVersion: 2, enabled: true })).toThrow(
+      'schemaVersion is not supported',
+    );
     expect(() => decodeAutoSyncSettings({ enabled: 'yes' })).toThrow('enabled must be a boolean');
-    expect(() => decodeAutoSyncSettings({ intervalMinutes: '15' })).toThrow('intervalMinutes must be a finite number');
+    expect(() => decodeAutoSyncSettings({ intervalMinutes: '15' })).toThrow(
+      'intervalMinutes must be a finite number',
+    );
   });
 
   it('returns defaults without writing when storage key is missing', async () => {
@@ -128,7 +136,9 @@ describe('Google Drive & Cloud Auto-Sync', () => {
       futureHint: 'preserve-me',
     });
     expect(mock.setSpy).not.toHaveBeenCalled();
-    expect((mock.store[AUTO_SYNC_SETTINGS_STORAGE_KEY] as Record<string, unknown>).schemaVersion).toBeUndefined();
+    expect(
+      (mock.store[AUTO_SYNC_SETTINGS_STORAGE_KEY] as Record<string, unknown>).schemaVersion,
+    ).toBeUndefined();
 
     const updated = await updateAutoSyncSettings({ enabled: true });
     expect(updated).toEqual({
@@ -151,7 +161,9 @@ describe('Google Drive & Cloud Auto-Sync', () => {
     });
 
     await expect(getAutoSyncSettings()).rejects.toThrow('schemaVersion is not supported');
-    await expect(updateAutoSyncSettings({ enabled: false })).rejects.toThrow('schemaVersion is not supported');
+    await expect(updateAutoSyncSettings({ enabled: false })).rejects.toThrow(
+      'schemaVersion is not supported',
+    );
     expect(mock.setSpy).not.toHaveBeenCalled();
     expect(mock.store[AUTO_SYNC_SETTINGS_STORAGE_KEY]).toEqual(futureRecord);
 
@@ -160,7 +172,9 @@ describe('Google Drive & Cloud Auto-Sync', () => {
       [AUTO_SYNC_SETTINGS_STORAGE_KEY]: corruptRecord,
     });
     await expect(getAutoSyncSettings()).rejects.toThrow('enabled must be a boolean');
-    await expect(updateAutoSyncSettings({ intervalMinutes: 20 })).rejects.toThrow('enabled must be a boolean');
+    await expect(updateAutoSyncSettings({ intervalMinutes: 20 })).rejects.toThrow(
+      'enabled must be a boolean',
+    );
     expect(corruptMock.setSpy).not.toHaveBeenCalled();
     expect(corruptMock.store[AUTO_SYNC_SETTINGS_STORAGE_KEY]).toEqual(corruptRecord);
   });
@@ -187,7 +201,9 @@ describe('Google Drive & Cloud Auto-Sync', () => {
     expect(r2.intervalMinutes).toBe(45);
 
     mock.setSpy.mockRejectedValueOnce(new Error('storage quota error'));
-    await expect(updateAutoSyncSettings({ debounceMs: 5_000 })).rejects.toThrow('storage quota error');
+    await expect(updateAutoSyncSettings({ debounceMs: 5_000 })).rejects.toThrow(
+      'storage quota error',
+    );
     await expect(updateAutoSyncSettings({ lastAutoSyncAt: 1700000001000 })).resolves.toMatchObject({
       enabled: false,
       intervalMinutes: 45,
@@ -210,7 +226,9 @@ describe('Google Drive & Cloud Auto-Sync', () => {
 
     expect(shouldRunAutoSync(unauthorizedGdrive, DEFAULT_AUTO_SYNC_SETTINGS)).toBe(false);
     expect(shouldRunAutoSync(authorizedGdrive, DEFAULT_AUTO_SYNC_SETTINGS)).toBe(true);
-    expect(shouldRunAutoSync(authorizedGdrive, { ...DEFAULT_AUTO_SYNC_SETTINGS, enabled: false })).toBe(false);
+    expect(
+      shouldRunAutoSync(authorizedGdrive, { ...DEFAULT_AUTO_SYNC_SETTINGS, enabled: false }),
+    ).toBe(false);
     expect(shouldRunAutoSync(null, DEFAULT_AUTO_SYNC_SETTINGS)).toBe(false);
   });
 

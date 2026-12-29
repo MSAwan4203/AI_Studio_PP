@@ -4,29 +4,34 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
-const policy = JSON.parse(readFileSync(resolve(root, 'scripts/pyodide-package-policy.json'), 'utf8'));
+const policy = JSON.parse(
+  readFileSync(resolve(root, 'scripts/pyodide-package-policy.json'), 'utf8'),
+);
 const targets = ['chrome', 'edge', 'firefox'];
 
 for (const browser of targets) {
   const assetDir = resolve(root, `dist/${browser}-mv3/pyodide`);
-  const result = spawnSync(process.execPath, [
-    '--input-type=module',
-    '--eval',
-    createFirstUseProbe(),
-    assetDir,
-  ], {
-    cwd: root,
-    encoding: 'utf8',
-    timeout: 30_000,
-  });
+  const result = spawnSync(
+    process.execPath,
+    ['--input-type=module', '--eval', createFirstUseProbe(), assetDir],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      timeout: 30_000,
+    },
+  );
 
   if (result.error) throw result.error;
   if (result.status !== 0) {
-    throw new Error([
-      `${browser} Pyodide offline smoke failed with status ${result.status}`,
-      result.stdout.trim(),
-      result.stderr.trim(),
-    ].filter(Boolean).join('\n'));
+    throw new Error(
+      [
+        `${browser} Pyodide offline smoke failed with status ${result.status}`,
+        result.stdout.trim(),
+        result.stderr.trim(),
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    );
   }
 
   const measurement = JSON.parse(result.stdout);
@@ -34,16 +39,20 @@ for (const browser of targets) {
     throw new Error(`${browser} Pyodide first run returned ${JSON.stringify(measurement.result)}`);
   }
   if (measurement.assetCount !== policy.budgets.assetCount) {
-    throw new Error(`${browser} Pyodide loaded ${measurement.assetCount} assets; expected ${policy.budgets.assetCount}`);
+    throw new Error(
+      `${browser} Pyodide loaded ${measurement.assetCount} assets; expected ${policy.budgets.assetCount}`,
+    );
   }
 
-  console.log([
-    `[pyodide:${browser}] offline first-use passed`,
-    `assets=${measurement.assetCount}`,
-    `importMs=${measurement.importMs.toFixed(1)}`,
-    `loadMs=${measurement.loadMs.toFixed(1)}`,
-    `firstRunMs=${measurement.firstRunMs.toFixed(1)}`,
-  ].join(' '));
+  console.log(
+    [
+      `[pyodide:${browser}] offline first-use passed`,
+      `assets=${measurement.assetCount}`,
+      `importMs=${measurement.importMs.toFixed(1)}`,
+      `loadMs=${measurement.loadMs.toFixed(1)}`,
+      `firstRunMs=${measurement.firstRunMs.toFixed(1)}`,
+    ].join(' '),
+  );
 }
 
 function createFirstUseProbe() {

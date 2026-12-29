@@ -4,10 +4,7 @@ import {
   plainRecordValue,
   stringValue,
 } from '../persistence/codec-primitives';
-import type {
-  StorageSlotPort,
-  VersionedValueCodec,
-} from '../persistence/versioned-repository';
+import type { StorageSlotPort, VersionedValueCodec } from '../persistence/versioned-repository';
 import {
   createVersionedSettingsStore,
   type VersionedSettingsStore,
@@ -54,35 +51,35 @@ export function decodeAutoSyncSettings(
   path = AUTO_SYNC_SETTINGS_STORAGE_KEY,
 ): AutoSyncSettings {
   const obj = plainRecordValue(raw, path);
-  if (
-    obj.schemaVersion !== undefined
-    && obj.schemaVersion !== AUTO_SYNC_SETTINGS_SCHEMA_VERSION
-  ) {
+  if (obj.schemaVersion !== undefined && obj.schemaVersion !== AUTO_SYNC_SETTINGS_SCHEMA_VERSION) {
     throw new Error(`${path}.schemaVersion is not supported`);
   }
 
-  const enabled = obj.enabled === undefined
-    ? DEFAULT_AUTO_SYNC_SETTINGS.enabled
-    : booleanValue(obj.enabled, `${path}.enabled`);
+  const enabled =
+    obj.enabled === undefined
+      ? DEFAULT_AUTO_SYNC_SETTINGS.enabled
+      : booleanValue(obj.enabled, `${path}.enabled`);
 
-  const intervalRaw = obj.intervalMinutes === undefined
-    ? DEFAULT_AUTO_SYNC_INTERVAL_MINUTES
-    : Math.round(finiteNumber(obj.intervalMinutes, `${path}.intervalMinutes`));
+  const intervalRaw =
+    obj.intervalMinutes === undefined
+      ? DEFAULT_AUTO_SYNC_INTERVAL_MINUTES
+      : Math.round(finiteNumber(obj.intervalMinutes, `${path}.intervalMinutes`));
 
-  const debounceRaw = obj.debounceMs === undefined
-    ? DEFAULT_AUTO_SYNC_DEBOUNCE_MS
-    : Math.round(finiteNumber(obj.debounceMs, `${path}.debounceMs`));
+  const debounceRaw =
+    obj.debounceMs === undefined
+      ? DEFAULT_AUTO_SYNC_DEBOUNCE_MS
+      : Math.round(finiteNumber(obj.debounceMs, `${path}.debounceMs`));
 
-  const lastAutoSyncAt = obj.lastAutoSyncAt === undefined || obj.lastAutoSyncAt === null
-    ? null
-    : finiteNumber(obj.lastAutoSyncAt, `${path}.lastAutoSyncAt`);
+  const lastAutoSyncAt =
+    obj.lastAutoSyncAt === undefined || obj.lastAutoSyncAt === null
+      ? null
+      : finiteNumber(obj.lastAutoSyncAt, `${path}.lastAutoSyncAt`);
 
   let lastAutoSyncError: string | null = null;
   if (obj.lastAutoSyncError !== undefined && obj.lastAutoSyncError !== null) {
     const trimmed = stringValue(obj.lastAutoSyncError, `${path}.lastAutoSyncError`).trim();
     lastAutoSyncError = trimmed.length > 0 ? trimmed.slice(0, 300) : null;
   }
-
   return {
     ...obj,
     schemaVersion: AUTO_SYNC_SETTINGS_SCHEMA_VERSION,
@@ -142,9 +139,7 @@ export function getAutoSyncSettings(): Promise<AutoSyncSettings> {
   return autoSyncSettingsStore.read();
 }
 
-export function updateAutoSyncSettings(
-  patch: AutoSyncSettingsPatch,
-): Promise<AutoSyncSettings> {
+export function updateAutoSyncSettings(patch: AutoSyncSettingsPatch): Promise<AutoSyncSettings> {
   return autoSyncSettingsStore.update((current) => {
     const next: AutoSyncSettings = {
       ...current,

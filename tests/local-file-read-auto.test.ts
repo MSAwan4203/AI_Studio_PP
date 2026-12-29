@@ -18,12 +18,20 @@ function makeTempFile(content: string | Uint8Array): string {
 // Shell Native Host 身份（displayName 命中 SHELL_MCP_SERVER_NAME），auto 续读仅对其生效。
 function makeServer(overrides: Partial<McpServerConfig> = {}): McpServerConfig {
   return {
-    id: 's', displayName: 'Shell Local', enabled: true,
+    id: 's',
+    displayName: 'Shell Local',
+    enabled: true,
     transport: { kind: 'native_messaging', nativeHost: 'com.deepseek_pp.shell' },
     timeouts: { connectMs: 0, requestMs: 30000, discoveryMs: 0 },
     limits: { maxResultBytes: 64000, maxToolCount: 100 },
-    version: 1, status: 'ready', lastConnectedAt: null, lastError: null,
-    createdAt: 0, updatedAt: 0, headers: [], secrets: [],
+    version: 1,
+    status: 'ready',
+    lastConnectedAt: null,
+    lastError: null,
+    createdAt: 0,
+    updatedAt: 0,
+    headers: [],
+    secrets: [],
     allowlist: { mode: 'all', toolNames: [] },
     execution: { mode: 'local', enabled: true },
     ...overrides,
@@ -44,15 +52,32 @@ function makeTransport(windows: McpCallToolResult[]): McpProtocolTransport {
   const request = async () => {
     const result = windows[i] ?? windows[windows.length - 1];
     i++;
-    return { jsonrpc: '2.0', id: 1, result } as unknown as Awaited<ReturnType<McpProtocolTransport['request']>>;
+    return { jsonrpc: '2.0', id: 1, result } as unknown as Awaited<
+      ReturnType<McpProtocolTransport['request']>
+    >;
   };
   return { request } as unknown as McpProtocolTransport;
 }
 
-function windowResult(content: string, nextStart: number, totalChars: number, truncated: boolean): McpCallToolResult {
+function windowResult(
+  content: string,
+  nextStart: number,
+  totalChars: number,
+  truncated: boolean,
+): McpCallToolResult {
   return {
     content: [{ type: 'text', text: `Read ${content.length} characters` }],
-    structuredContent: { data: { path: '/x', content, start: 0, nextStart, maxChars: content.length, totalChars, truncated } },
+    structuredContent: {
+      data: {
+        path: '/x',
+        content,
+        start: 0,
+        nextStart,
+        maxChars: content.length,
+        totalChars,
+        truncated,
+      },
+    },
   };
 }
 
@@ -64,7 +89,8 @@ function makeBudgetAwareTransport(totalCharsInFile: number): {
   const requestedMaxChars: number[] = [];
   let served = 0;
   const request = async (payload: unknown) => {
-    const args = (payload as { params?: { arguments?: Record<string, unknown> } })?.params?.arguments ?? {};
+    const args =
+      (payload as { params?: { arguments?: Record<string, unknown> } })?.params?.arguments ?? {};
     const want = Number(args.max_chars ?? 0);
     requestedMaxChars.push(want);
     const give = Math.min(want, totalCharsInFile - served);
@@ -137,7 +163,11 @@ describe('readTextFileWindow (宿主防 OOM)', () => {
     const mid = Math.floor(totalChars / 2);
     const { content, totalChars: tc } = readTextFileWindow(path, mid, 100);
     expect(tc).toBe(totalChars);
-    expect(content).toBe(Array.from(big).slice(mid, mid + 100).join(''));
+    expect(content).toBe(
+      Array.from(big)
+        .slice(mid, mid + 100)
+        .join(''),
+    );
   });
 
   // T1：LRC#3 精确边界回归。多字节字符的首字节恰好落在 64KiB 物理读取块的最后一个字节，
@@ -301,7 +331,10 @@ describe('callLocalFileReadAuto (扩展侧 auto 续读)', () => {
   // T5：max_chars 为「本次最多返回字符数」总量语义，而非每窗上限。
   it('T5 max_chars 是总量上限，多窗合计不得超出', async () => {
     const { transport, requestedMaxChars } = makeBudgetAwareTransport(50_000);
-    const budgetedCall = { name: 'local_file_read', payload: { path: '/x', max_chars: 5000 } } as never;
+    const budgetedCall = {
+      name: 'local_file_read',
+      payload: { path: '/x', max_chars: 5000 },
+    } as never;
     const result = await callLocalFileReadAuto(server, transport, { call: budgetedCall } as never);
     expect(result.ok).toBe(true);
     const data = autoReadData(result);
@@ -323,7 +356,10 @@ describe('callLocalFileReadAuto (扩展侧 auto 续读)', () => {
 
   it('T5c max_chars 超过契约硬上限时收敛到 100000', async () => {
     const { transport } = makeBudgetAwareTransport(500_000);
-    const hugeCall = { name: 'local_file_read', payload: { path: '/x', max_chars: 999_999 } } as never;
+    const hugeCall = {
+      name: 'local_file_read',
+      payload: { path: '/x', max_chars: 999_999 },
+    } as never;
     const result = await callLocalFileReadAuto(server, transport, { call: hugeCall } as never);
     expect(result.ok).toBe(true);
     expect(autoReadData(result).charsReturned).toBe(100_000);
@@ -331,7 +367,9 @@ describe('callLocalFileReadAuto (扩展侧 auto 续读)', () => {
 
   // T6：聚合结果仍须经统一 normalization 施加 maxResultBytes 字节上限。
   it('T6 聚合后 detail 受 maxResultBytes 约束并标记 truncated', async () => {
-    const tinyLimitServer = makeServer({ limits: { maxResultBytes: 500, maxToolCount: 100 } } as Partial<McpServerConfig>);
+    const tinyLimitServer = makeServer({
+      limits: { maxResultBytes: 500, maxToolCount: 100 },
+    } as Partial<McpServerConfig>);
     const { transport } = makeBudgetAwareTransport(50_000);
     const result = await callLocalFileReadAuto(tinyLimitServer, transport, { call } as never);
     expect(new TextEncoder().encode(result.detail).byteLength).toBeLessThanOrEqual(500);
@@ -352,7 +390,10 @@ describe('callLocalFileReadAuto (扩展侧 auto 续读)', () => {
         } as unknown as Awaited<ReturnType<McpProtocolTransport['request']>>;
       },
     } as unknown as McpProtocolTransport;
-    const bigBudgetCall = { name: 'local_file_read', payload: { path: '/x', max_chars: 100_000 } } as never;
+    const bigBudgetCall = {
+      name: 'local_file_read',
+      payload: { path: '/x', max_chars: 100_000 },
+    } as never;
     const result = await callLocalFileReadAuto(server, transport, { call: bigBudgetCall } as never);
     expect(result.ok).toBe(false);
     const data = autoReadData(result);

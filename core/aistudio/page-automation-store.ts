@@ -1,11 +1,5 @@
-import {
-  booleanValue,
-  plainRecordValue,
-} from '../persistence/codec-primitives';
-import type {
-  StorageSlotPort,
-  VersionedValueCodec,
-} from '../persistence/versioned-repository';
+import { booleanValue, plainRecordValue } from '../persistence/codec-primitives';
+import type { StorageSlotPort, VersionedValueCodec } from '../persistence/versioned-repository';
 import {
   createVersionedSettingsStore,
   type VersionedSettingsStore,
@@ -40,19 +34,21 @@ export function decodePageAutomationPrefs(
 ): PageAutomationPrefs {
   const object = plainRecordValue(value, path);
   if (
-    object.schemaVersion !== undefined
-    && object.schemaVersion !== PAGE_AUTOMATION_SCHEMA_VERSION
+    object.schemaVersion !== undefined &&
+    object.schemaVersion !== PAGE_AUTOMATION_SCHEMA_VERSION
   ) {
     throw new Error(`${path}.schemaVersion is not supported`);
   }
 
-  const autoInjectEnabled = object.autoInjectEnabled === undefined
-    ? DEFAULT_PAGE_AUTOMATION_PREFS.autoInjectEnabled
-    : booleanValue(object.autoInjectEnabled, `${path}.autoInjectEnabled`);
+  const autoInjectEnabled =
+    object.autoInjectEnabled === undefined
+      ? DEFAULT_PAGE_AUTOMATION_PREFS.autoInjectEnabled
+      : booleanValue(object.autoInjectEnabled, `${path}.autoInjectEnabled`);
 
-  const autoLoopEnabled = object.autoLoopEnabled === undefined
-    ? DEFAULT_PAGE_AUTOMATION_PREFS.autoLoopEnabled
-    : booleanValue(object.autoLoopEnabled, `${path}.autoLoopEnabled`);
+  const autoLoopEnabled =
+    object.autoLoopEnabled === undefined
+      ? DEFAULT_PAGE_AUTOMATION_PREFS.autoLoopEnabled
+      : booleanValue(object.autoLoopEnabled, `${path}.autoLoopEnabled`);
 
   return {
     ...object,

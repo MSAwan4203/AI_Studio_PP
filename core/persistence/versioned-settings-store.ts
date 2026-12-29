@@ -1,7 +1,4 @@
-import {
-  createSerialOperationQueue,
-  type SerialOperationQueue,
-} from './serial-operation-queue';
+import { createSerialOperationQueue, type SerialOperationQueue } from './serial-operation-queue';
 import {
   createChromeStorageSlot,
   type StorageSlotPort,
@@ -43,9 +40,7 @@ export function createVersionedSettingsStore<T>(
 
   const readUnlocked = async (): Promise<T> => {
     const raw = await storage.read();
-    return raw.present
-      ? options.codec.decode(raw.value, label)
-      : options.createDefault();
+    return raw.present ? options.codec.decode(raw.value, label) : options.createDefault();
   };
 
   return Object.freeze<VersionedSettingsStore<T>>({

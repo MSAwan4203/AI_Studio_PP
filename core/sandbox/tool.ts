@@ -10,7 +10,7 @@ export const SANDBOX_TOOL_PROVIDER: ToolProviderIdentity = {
 };
 
 export const SANDBOX_TOOL_NAMES = ['sandbox_run'] as const;
-export type SandboxToolName = typeof SANDBOX_TOOL_NAMES[number];
+export type SandboxToolName = (typeof SANDBOX_TOOL_NAMES)[number];
 
 export interface SandboxToolRuntime {
   runSandbox(request: SandboxRunRequest): Promise<ToolResult>;
@@ -25,31 +25,41 @@ export function isSandboxToolName(name: string): name is SandboxToolName {
   return (SANDBOX_TOOL_NAMES as readonly string[]).includes(name);
 }
 
-export function createSandboxToolDescriptors(locale: SupportedLocale = DEFAULT_LOCALE): ToolDescriptor[] {
-  return [{
-    id: 'local:sandbox:sandbox_run',
-    provider: SANDBOX_TOOL_PROVIDER,
-    name: 'sandbox_run',
-    invocationName: 'sandbox_run',
-    title: translate(locale, 'tool.sandbox.runTitle'),
-    description: translate(locale, 'tool.sandbox.runDescription'),
-    inputSchema: {
-      type: 'object',
-      properties: {
-        language: {
-          type: 'string',
-          enum: ['javascript', 'typescript', 'python', 'html'],
-          description: translate(locale, 'tool.sandbox.languageDescription'),
+export function createSandboxToolDescriptors(
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): ToolDescriptor[] {
+  return [
+    {
+      id: 'local:sandbox:sandbox_run',
+      provider: SANDBOX_TOOL_PROVIDER,
+      name: 'sandbox_run',
+      invocationName: 'sandbox_run',
+      title: translate(locale, 'tool.sandbox.runTitle'),
+      description: translate(locale, 'tool.sandbox.runDescription'),
+      inputSchema: {
+        type: 'object',
+        properties: {
+          language: {
+            type: 'string',
+            enum: ['javascript', 'typescript', 'python', 'html'],
+            description: translate(locale, 'tool.sandbox.languageDescription'),
+          },
+          code: { type: 'string', description: translate(locale, 'tool.sandbox.codeDescription') },
+          input: {
+            type: 'string',
+            description: translate(locale, 'tool.sandbox.inputDescription'),
+          },
+          timeoutMs: {
+            type: 'integer',
+            description: translate(locale, 'tool.sandbox.timeoutDescription'),
+          },
         },
-        code: { type: 'string', description: translate(locale, 'tool.sandbox.codeDescription') },
-        input: { type: 'string', description: translate(locale, 'tool.sandbox.inputDescription') },
-        timeoutMs: { type: 'integer', description: translate(locale, 'tool.sandbox.timeoutDescription') },
+        required: ['language', 'code'],
+        additionalProperties: false,
       },
-      required: ['language', 'code'],
-      additionalProperties: false,
+      execution: { mode: 'auto', enabled: true, risk: 'high', maxResultBytes: 4096 },
     },
-    execution: { mode: 'auto', enabled: true, risk: 'high', maxResultBytes: 4096 },
-  }];
+  ];
 }
 
 export async function executeSandboxToolCall(
@@ -133,7 +143,8 @@ export function normalizeSandboxRunRequest(value: unknown): SandboxRunRequest {
 }
 
 function normalizeLanguage(value: unknown): SandboxLanguage {
-  if (value === 'javascript' || value === 'typescript' || value === 'python' || value === 'html') return value;
+  if (value === 'javascript' || value === 'typescript' || value === 'python' || value === 'html')
+    return value;
   throw new Error('language must be javascript, typescript, python, or html');
 }
 

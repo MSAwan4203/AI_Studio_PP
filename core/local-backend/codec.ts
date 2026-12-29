@@ -35,17 +35,11 @@ export const GEMINI_BACKEND_MODELS = [
   'gemini-4-carbon',
 ] as const;
 
-export type GeminiBackendModel = typeof GEMINI_BACKEND_MODELS[number];
+export type GeminiBackendModel = (typeof GEMINI_BACKEND_MODELS)[number];
 
-export const GEMINI_THINKING_LEVELS = [
-  'minimal',
-  'low',
-  'medium',
-  'high',
-  'xhigh',
-] as const;
+export const GEMINI_THINKING_LEVELS = ['minimal', 'low', 'medium', 'high', 'xhigh'] as const;
 
-export type GeminiThinkingLevel = typeof GEMINI_THINKING_LEVELS[number];
+export type GeminiThinkingLevel = (typeof GEMINI_THINKING_LEVELS)[number];
 
 export interface LocalBackendClientConfig {
   schemaVersion: typeof LOCAL_BACKEND_CONFIG_SCHEMA_VERSION;
@@ -109,31 +103,36 @@ export function decodeLocalBackendConfig(
 ): LocalBackendClientConfig {
   const obj = plainRecordValue(value, path);
   if (
-    obj.schemaVersion !== undefined
-    && obj.schemaVersion !== LOCAL_BACKEND_CONFIG_SCHEMA_VERSION
+    obj.schemaVersion !== undefined &&
+    obj.schemaVersion !== LOCAL_BACKEND_CONFIG_SCHEMA_VERSION
   ) {
     throw new Error(`${path}.schemaVersion is not supported`);
   }
 
-  const baseUrl = obj.baseUrl === undefined
-    ? DEFAULT_LOCAL_BACKEND_CONFIG.baseUrl
-    : validateLoopbackBaseUrl(stringValue(obj.baseUrl, `${path}.baseUrl`));
+  const baseUrl =
+    obj.baseUrl === undefined
+      ? DEFAULT_LOCAL_BACKEND_CONFIG.baseUrl
+      : validateLoopbackBaseUrl(stringValue(obj.baseUrl, `${path}.baseUrl`));
 
-  const pairingToken = obj.pairingToken === undefined
-    ? DEFAULT_LOCAL_BACKEND_CONFIG.pairingToken
-    : decodePairingTokenValue(obj.pairingToken, `${path}.pairingToken`);
+  const pairingToken =
+    obj.pairingToken === undefined
+      ? DEFAULT_LOCAL_BACKEND_CONFIG.pairingToken
+      : decodePairingTokenValue(obj.pairingToken, `${path}.pairingToken`);
 
-  const model = obj.model === undefined
-    ? DEFAULT_LOCAL_BACKEND_CONFIG.model
-    : decodeModelValue(obj.model, `${path}.model`);
+  const model =
+    obj.model === undefined
+      ? DEFAULT_LOCAL_BACKEND_CONFIG.model
+      : decodeModelValue(obj.model, `${path}.model`);
 
-  const thinkingLevel = obj.thinkingLevel === undefined
-    ? DEFAULT_LOCAL_BACKEND_CONFIG.thinkingLevel
-    : decodeThinkingLevelValue(obj.thinkingLevel, `${path}.thinkingLevel`);
+  const thinkingLevel =
+    obj.thinkingLevel === undefined
+      ? DEFAULT_LOCAL_BACKEND_CONFIG.thinkingLevel
+      : decodeThinkingLevelValue(obj.thinkingLevel, `${path}.thinkingLevel`);
 
-  const enableLocalTools = obj.enableLocalTools === undefined
-    ? DEFAULT_LOCAL_BACKEND_CONFIG.enableLocalTools
-    : booleanValue(obj.enableLocalTools, `${path}.enableLocalTools`);
+  const enableLocalTools =
+    obj.enableLocalTools === undefined
+      ? DEFAULT_LOCAL_BACKEND_CONFIG.enableLocalTools
+      : booleanValue(obj.enableLocalTools, `${path}.enableLocalTools`);
 
   return {
     ...obj,
@@ -152,8 +151,8 @@ export function decodeLocalBackendConfigPatch(
 ): Partial<LocalBackendClientConfig> {
   const obj = plainRecordValue(value, path);
   if (
-    obj.schemaVersion !== undefined
-    && obj.schemaVersion !== LOCAL_BACKEND_CONFIG_SCHEMA_VERSION
+    obj.schemaVersion !== undefined &&
+    obj.schemaVersion !== LOCAL_BACKEND_CONFIG_SCHEMA_VERSION
   ) {
     throw new Error(`${path}.schemaVersion is not supported`);
   }

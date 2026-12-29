@@ -14,7 +14,10 @@ export function createSerialOperationQueue(): SerialOperationQueue {
   return Object.freeze({
     run<T>(operation: () => Promise<T>): Promise<T> {
       const result = tail.then(operation, operation);
-      tail = result.then(() => undefined, () => undefined);
+      tail = result.then(
+        () => undefined,
+        () => undefined,
+      );
       return result;
     },
   });
