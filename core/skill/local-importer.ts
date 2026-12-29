@@ -18,11 +18,22 @@ import type { JsonValue, ToolResult } from '../tool/types';
 import type { ToolCall } from '../tool/types';
 import {
   getAllSkillSources,
-  getSkillCollisionCandidates,
   stageUpsertLocalSkillSourceAlreadyLocked,
-  type SkillCollisionCandidate,
 } from './registry';
+import {
+  commitImportedSkillSource,
+  createExistingSkillContext,
+  createUniqueSkillName as createSharedUniqueSkillName,
+  normalizeSkillSlug,
+  type ExistingSkillContext,
+} from './import-shared';
+import {
+  parseSkillDoc as parseSharedSkillDoc,
+  type ParsedSkillDoc,
+} from './skill-doc-parser';
 import { extractScenarioBlock } from './local-skill-scorer';
+
+export type { ParsedSkillDoc };
 
 const MAX_SKILL_BYTES = 120_000;
 const ON_DEMAND_RESOURCE_READER_NAMES = new Set(['local_file_read', 'shell_exec']);
@@ -83,21 +94,6 @@ interface LoadedLocalSource {
   skills: LoadedLocalSkill[];
 }
 
-/** Parsed SKILL.md document shape (B3: exported with the parser). */
-export interface ParsedSkillDoc {
-  name: string;
-  description: string;
-  body: string;
-  version?: string;
-  lastUpdated?: string;
-}
-
-interface ExistingSkillContext {
-  occupiedNames: Set<string>;
-  byName: Map<string, SkillCollisionCandidate>;
-  bySourcePath: Map<string, SkillCollisionCandidate>;
-}
-
 export interface LocalSkillImporterDeps {
   executeToolCall(call: ToolCall): Promise<ToolResult>;
 }
@@ -155,48 +151,18 @@ export async function importLocalSkillSource(
     }
     throw error;
   }
-  const selected = loaded.skills.filter((skill) => request.selectedPaths.includes(skill.item.path));
-  const importedPaths = new Set(selected.map((skill) => skill.item.path));
-  const missingPaths = request.selectedPaths.filter((path) => !importedPaths.has(path));
-  if (missingPaths.length > 0) {
-    throw new Error(`Selected local Skill paths were not found: ${missingPaths.join(', ')}`);
-  }
-  if (selected.length === 0) {
-    throw new Error('Selected local Skill paths were not found.');
-  }
-
-  const now = Date.now();
-  const source: LocalSkillSource = {
-    ...loaded.preview.source,
-    skillPaths: selected.map((skill) => skill.item.path),
-    importedSkillNames: selected.map((skill) => skill.skill.name),
-    updatedAt: now,
-    lastCheckedAt: now,
-  };
-  const incomingSkills = selected.map((loadedSkill) => ({
-    ...loadedSkill.skill,
-    remote: loadedSkill.skill.remote ? {
-      ...loadedSkill.skill.remote,
-      importedAt: loadedSkill.skill.remote.importedAt || now,
-      updatedAt: now,
-      lastCheckedAt: now,
-    } : undefined,
-  }));
-  const result = await deps.runLocalStateMutation(() => (
-    stageUpsertLocalSkillSourceAlreadyLocked(source, incomingSkills)
-  ));
-
-  return {
-    ok: true,
-    source: {
-      ...source,
-      importedSkillNames: result.imported.map((skill) => skill.name),
-    },
-    imported: result.imported,
-    replaced: result.replaced,
-    renamed: result.renamed,
+  return commitImportedSkillSource({
+    baseSource: loaded.preview.source,
+    loadedSkills: loaded.skills,
+    selectedPaths: request.selectedPaths,
     warnings: loaded.preview.warnings,
-  };
+    messages: {
+      missingPaths: (missing) => `Selected local Skill paths were not found: ${missing.join(', ')}`,
+      emptySelection: 'Selected local Skill paths were not found.',
+    },
+    deps,
+    stageUpsert: stageUpsertLocalSkillSourceAlreadyLocked,
+  });
 }
 
 // Update a local skill source: re-scan the same rootPath and store in place.
@@ -267,57 +233,29 @@ export async function relocateLocalSkillSource(
     }
     throw error;
   }
-  const selected = loaded.skills.filter((skill) => localSource.skillPaths.includes(skill.item.path));
-  const importedPaths = new Set(selected.map((skill) => skill.item.path));
-  const missingPaths = localSource.skillPaths.filter((path) => !importedPaths.has(path));
-  if (missingPaths.length > 0) {
-    throw new Error(`Selected local Skill paths were not found: ${missingPaths.join(', ')}`);
-  }
-  if (selected.length === 0) {
-    throw new Error('Selected local Skill paths were not found.');
-  }
-
-  const now = Date.now();
   // Use the old source as the base, keeping id/provider/importedAt, overwriting fields from the new-path load result.
-  const updated: LocalSkillSource = {
+  // Relocation updates in place and keeps the original source.id, so overrideRemoteSourceId aligns the fresh
+  // remote.sourceId with the retained old id before registry validation.
+  const baseSource: LocalSkillSource = {
     ...localSource,
     rootPath: loaded.preview.source.rootPath,
     displayName: loaded.preview.source.displayName,
     directoryName: loaded.preview.source.directoryName,
     warnings: loaded.preview.source.warnings,
-    skillPaths: selected.map((skill) => skill.item.path),
-    importedSkillNames: selected.map((skill) => skill.skill.name),
-    updatedAt: now,
-    lastCheckedAt: now,
   };
-  const incomingSkills = selected.map((loadedSkill) => ({
-    ...loadedSkill.skill,
-    remote: loadedSkill.skill.remote ? {
-      ...loadedSkill.skill.remote,
-      // Relocation updates in place and keeps the original source.id (see the updated construction).
-      // The new-path load yields a fresh remote.sourceId that must be aligned with the retained old id,
-      // otherwise the "remote must match source" assertion (registry.ts:315) rejects the write.
-      sourceId: updated.id,
-      importedAt: loadedSkill.skill.remote.importedAt || now,
-      updatedAt: now,
-      lastCheckedAt: now,
-    } : undefined,
-  }));
-  const result = await deps.runLocalStateMutation(() => (
-    stageUpsertLocalSkillSourceAlreadyLocked(updated, incomingSkills)
-  ));
-
-  return {
-    ok: true,
-    source: {
-      ...updated,
-      importedSkillNames: result.imported.map((skill) => skill.name),
-    },
-    imported: result.imported,
-    replaced: result.replaced,
-    renamed: result.renamed,
+  return commitImportedSkillSource({
+    baseSource,
+    loadedSkills: loaded.skills,
+    selectedPaths: localSource.skillPaths,
     warnings: loaded.preview.warnings,
-  };
+    messages: {
+      missingPaths: (missing) => `Selected local Skill paths were not found: ${missing.join(', ')}`,
+      emptySelection: 'Selected local Skill paths were not found.',
+    },
+    overrideRemoteSourceId: localSource.id,
+    deps,
+    stageUpsert: stageUpsertLocalSkillSourceAlreadyLocked,
+  });
 }
 
 async function loadLocalSkillSource(
@@ -472,28 +410,6 @@ function loadLocalSkill(
   };
 
   return { item, skill };
-}
-
-async function createExistingSkillContext(sourceId: string): Promise<ExistingSkillContext> {
-  const [skills, sources] = await Promise.all([
-    getSkillCollisionCandidates(),
-    getAllSkillSources(),
-  ]);
-  const validSourceIds = new Set(sources.map((source) => source.id));
-  validSourceIds.add(sourceId);
-  const byName = new Map(skills.map((skill) => [skill.name, skill]));
-  const bySourcePath = new Map<string, SkillCollisionCandidate>();
-  for (const skill of skills) {
-    if (skill.source === 'remote' && skill.remote && validSourceIds.has(skill.remote.sourceId)) {
-      bySourcePath.set(`${skill.remote.sourceId}:${skill.remote.path}`, skill);
-    }
-  }
-
-  return {
-    occupiedNames: new Set(skills.map((skill) => skill.name)),
-    byName,
-    bySourcePath,
-  };
 }
 
 async function readLocalSkillBundle(
@@ -804,82 +720,10 @@ function relativeToSkillDirectory(path: string, directory: string): string {
  * its contract tests share the same parser truth; behavior unchanged.
  */
 export function parseSkillDoc(raw: string, path: string): ParsedSkillDoc {
-  // Strip a leading UTF-8/UTF-16 BOM so the `^---` frontmatter fence still
-  // matches. Editors on Windows (notably Notepad/VS Code with BOM presets)
-  // commonly save SKILL.md with a BOM, which previously made the frontmatter
-  // regex miss and dropped `name:` along with it (issue #296).
-  const bomStripped = raw.replace(/^\uFEFF/, '');
-  const frontmatter = bomStripped.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
-  const meta = frontmatter ? parseYamlSubset(frontmatter[1]) : {};
-  const body = frontmatter ? bomStripped.slice(frontmatter[0].length).trim() : bomStripped.trim();
-  const name = normalizeSkillName(
-    readString(meta, 'name')
-    ?? extractH1Title(body)
-    ?? parentDirectory(path).split('/').pop()
-    ?? path.replace(/\/?SKILL\.md$/i, ''),
-  );
-  const description = readString(meta, 'description') ?? firstParagraph(body) ?? `Imported local Skill from ${path}`;
-  const metadata = readObject(meta, 'metadata');
-  const version = readString(metadata, 'version') ?? readString(meta, 'version');
-  const lastUpdated = readString(metadata, 'last_updated') ?? readString(metadata, 'lastUpdated') ?? readString(meta, 'last_updated');
-
-  return { name, description, body, version, lastUpdated };
-}
-
-function extractH1Title(body: string): string | undefined {
-  const match = body.match(/^\s*#\s+(.+?)\s*$/m);
-  return match ? match[1] : undefined;
-}
-
-function parseYamlSubset(raw: string): Record<string, unknown> {
-  const lines = raw.replace(/\r\n/g, '\n').split('\n');
-  const result: Record<string, unknown> = {};
-  for (let i = 0; i < lines.length; i += 1) {
-    const line = lines[i];
-    const match = line.match(/^([A-Za-z0-9_-]+):(?:\s*(.*))?$/);
-    if (!match) continue;
-    const key = match[1];
-    const value = match[2] ?? '';
-    if (value === '|' || value === '|-' || value === '>' || value === '>-') {
-      const block: string[] = [];
-      while (i + 1 < lines.length && /^(\s+|$)/.test(lines[i + 1])) {
-        i += 1;
-        block.push(lines[i].replace(/^\s{2,}/, ''));
-      }
-      result[key] = value.startsWith('>') ? block.join(' ').replace(/\s+/g, ' ').trim() : block.join('\n').trim();
-      continue;
-    }
-    if (value === '') {
-      const nested: Record<string, string> = {};
-      while (i + 1 < lines.length && /^\s+/.test(lines[i + 1])) {
-        i += 1;
-        const nestedMatch = lines[i].match(/^\s+([A-Za-z0-9_-]+):\s*(.*)$/);
-        if (nestedMatch) nested[nestedMatch[1]] = cleanYamlScalar(nestedMatch[2]);
-      }
-      result[key] = nested;
-      continue;
-    }
-    result[key] = cleanYamlScalar(value);
-  }
-  return result;
-}
-
-function cleanYamlScalar(value: string): string {
-  const trimmed = value.trim();
-  if ((trimmed.startsWith('"') && trimmed.endsWith('"')) || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
-    return trimmed.slice(1, -1);
-  }
-  return trimmed;
-}
-
-function readString(record: Record<string, unknown> | undefined, key: string): string | undefined {
-  const value = record?.[key];
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
-
-function readObject(record: Record<string, unknown>, key: string): Record<string, unknown> | undefined {
-  const value = record[key];
-  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+  return parseSharedSkillDoc(raw, path, {
+    normalizeName: normalizeSkillName,
+    defaultDescription: (skillPath) => `Imported local Skill from ${skillPath}`,
+  });
 }
 
 function readRequiredString(record: Record<string, unknown>, key: string): string {
@@ -900,54 +744,23 @@ function readStringArray(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
 }
 
-function firstParagraph(body: string): string | undefined {
-  const paragraph = body
-    .replace(/^# .+$/m, '')
-    .split(/\n\s*\n/)
-    .map((part) => part.replace(/\s+/g, ' ').trim())
-    .find((part) => part.length > 0 && !part.startsWith('```'));
-  return paragraph ? paragraph.slice(0, 240) : undefined;
-}
-
 function createLocalSourceId(rootPath: string): string {
   return `local:${rootPath}`;
 }
 
-function parentDirectory(path: string): string {
-  // Normalize Windows backslashes so D:\foo\bar\SKILL.md resolves correctly.
-  const normalized = path.replace(/\\/g, '/');
-  const parts = normalized.split('/');
-  parts.pop();
-  return parts.join('/');
-}
-
 function normalizeSkillName(name: string): string {
-  const normalized = name.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
-  // Slug collision with non-ASCII names (Chinese titles, etc.) used to throw a
-  // hard error and block local Skill import entirely (issue #296). Fall back to
-  // a stable hash-derived slug so the import always succeeds; the user can
-  // rename it from the Skills UI afterwards.
-  if (!normalized) return `skill-${shortHash(name || 'unnamed')}`;
-  return normalized;
-}
-
-function shortHash(input: string): string {
-  let hash = 0;
-  for (let i = 0; i < input.length; i += 1) {
-    hash = (hash << 5) - hash + input.charCodeAt(i);
-    hash |= 0;
-  }
-  return Math.abs(hash).toString(36).slice(0, 8).padStart(2, '0');
+  // Slug collision with non-ASCII names (Chinese titles, etc.) falls back to a
+  // stable hash-derived slug so local Skill import always succeeds (issue #296).
+  return normalizeSkillSlug(name);
 }
 
 function createUniqueSkillName(preferred: string, occupiedNames: Set<string>): string {
-  const normalized = normalizeSkillName(preferred);
-  if (!occupiedNames.has(normalized)) return normalized;
-  for (let suffix = 2; suffix < 1000; suffix += 1) {
-    const candidate = `${normalized}-${suffix}`;
-    if (!occupiedNames.has(candidate)) return candidate;
-  }
-  throw new Error(`Unable to generate a unique name for local Skill: ${preferred}`);
+  return createSharedUniqueSkillName(preferred, occupiedNames, {
+    normalizeName: normalizeSkillName,
+    onExhausted: (name) => {
+      throw new Error(`Unable to generate a unique name for local Skill: ${name}`);
+    },
+  });
 }
 
 function formatToolFailure(result: ToolResult): string {

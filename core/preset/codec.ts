@@ -1,5 +1,11 @@
 import type { SystemPromptPreset } from '../types';
 import type { VersionedValueCodec } from '../persistence/versioned-repository';
+import {
+  finiteNumber,
+  recordValue,
+  requiredString,
+  stringValue,
+} from '../persistence/codec-primitives';
 
 export const PRESET_RECORD_SCHEMA_VERSION = 1 as const;
 
@@ -54,30 +60,4 @@ function releasedArray(value: unknown, path: string): unknown[] {
     throw new Error(`${path}.schemaVersion is not supported`);
   }
   throw new Error(`${path} must use the released array schema`);
-}
-
-function recordValue(value: unknown, path: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${path} must be an object`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function requiredString(value: unknown, path: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${path} must be a non-empty string`);
-  }
-  return value;
-}
-
-function stringValue(value: unknown, path: string): string {
-  if (typeof value !== 'string') throw new Error(`${path} must be a string`);
-  return value;
-}
-
-function finiteNumber(value: unknown, path: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(`${path} must be a finite number`);
-  }
-  return value;
 }

@@ -9,6 +9,16 @@ import type {
   SkillSource,
 } from '../types';
 import type { VersionedValueCodec } from '../persistence/versioned-repository';
+import {
+  arrayValue,
+  booleanValue,
+  finiteNumber,
+  recordValue,
+  requiredString,
+  stringArray,
+  stringRecord,
+  stringValue,
+} from '../persistence/codec-primitives';
 
 export const SKILL_RECORD_SCHEMA_VERSION = 1 as const;
 export const SKILL_SOURCE_RECORD_SCHEMA_VERSION = 1 as const;
@@ -212,54 +222,6 @@ function releasedArray(value: unknown, path: string): unknown[] {
     throw new Error(`${path}.schemaVersion is not supported`);
   }
   throw new Error(`${path} must use the released array schema`);
-}
-
-function recordValue(value: unknown, path: string): Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    throw new Error(`${path} must be an object`);
-  }
-  return value as Record<string, unknown>;
-}
-
-function arrayValue(value: unknown, path: string): unknown[] {
-  if (!Array.isArray(value)) throw new Error(`${path} must be an array`);
-  return value;
-}
-
-function requiredString(value: unknown, path: string): string {
-  if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new Error(`${path} must be a non-empty string`);
-  }
-  return value;
-}
-
-function stringValue(value: unknown, path: string): string {
-  if (typeof value !== 'string') throw new Error(`${path} must be a string`);
-  return value;
-}
-
-function booleanValue(value: unknown, path: string): boolean {
-  if (typeof value !== 'boolean') throw new Error(`${path} must be a boolean`);
-  return value;
-}
-
-function finiteNumber(value: unknown, path: string): number {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new Error(`${path} must be a finite number`);
-  }
-  return value;
-}
-
-function stringArray(value: unknown, path: string): string[] {
-  return arrayValue(value, path).map((item, index) => stringValue(item, `${path}[${index}]`));
-}
-
-function stringRecord(value: unknown, path: string): Record<string, string> {
-  const object = recordValue(value, path);
-  for (const [key, item] of Object.entries(object)) {
-    if (typeof item !== 'string') throw new Error(`${path}.${key} must be a string`);
-  }
-  return { ...object } as Record<string, string>;
 }
 
 function enumValue<T extends string>(value: unknown, allowed: ReadonlySet<T>, path: string): T {

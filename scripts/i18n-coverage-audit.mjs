@@ -53,11 +53,6 @@ const lineAllowlist = [
     reason: 'default DeepSeek conversation title suffix detection',
   },
   {
-    path: 'core/interceptor/history-cleanup.ts',
-    includes: 'DeepSeek++ 托管 Agent Runner',
-    reason: 'legacy managed-agent prompt marker detection',
-  },
-  {
     path: 'core/interceptor/tool-parser.ts',
     includes: '格式错误',
     reason: 'unused legacy DSML summary renderer retained for compatibility',

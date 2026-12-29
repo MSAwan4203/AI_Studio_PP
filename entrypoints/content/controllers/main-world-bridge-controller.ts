@@ -1,4 +1,3 @@
-import type { RequestBodyModification } from '../../../core/interceptor/fetch-hook';
 import type { DeepSeekAugmentableWebRoute } from '../../../core/deepseek/request-codec';
 import {
   BRIDGE_HANDSHAKE_TYPES,
@@ -21,6 +20,21 @@ import type {
   ContentResourceRelease,
   ContentResourceScope,
 } from '../lifecycle';
+
+export interface RequestBodyModification {
+  body: string;
+  originalPrompt?: string;
+  agentTaskPrompt: string;
+  requestId?: string;
+  toolDescriptors?: ToolDescriptor[];
+  promptOptions?: {
+    modelType: string | null;
+    searchEnabled: boolean;
+    thinkingEnabled: boolean;
+    refFileIds: string[];
+  };
+  activeLocalSkillDir?: string;
+}
 
 export interface MainWorldBridgeController extends ContentCapabilityController {
   post(message: Record<string, unknown>): void;
