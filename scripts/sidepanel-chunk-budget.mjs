@@ -101,8 +101,12 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // Refreshed after PR #9 (07847cc, shared codec-primitives.ts refactor):
 // rolldown's shared-module wrapper added +44 raw / +10 gzip to initialShell
 // across chrome/edge/firefox (409132 raw / 124822 gzip under Node 22).
+// Refreshed for PR #43 (What's New AI Studio++ copy + legacy storage-key
+// migration): updated en/zh-CN whatsNew strings and one-time fallback reads in
+// core/whats-new.ts added +926 raw / +401 gzip (max across chrome/edge/firefox:
+// 410058 raw / 125223 gzip under Node 22).
 const BASELINE = Object.freeze({
-  initialShell: { raw: 409_132, gzip: 124_822 },
+  initialShell: { raw: 410_058, gzip: 125_223 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },
