@@ -148,10 +148,7 @@ export class IndexedDb {
   private db: IDBDatabase | null = null;
   private openPromise: Promise<void> | null = null;
 
-  constructor(
-    name: string,
-    upgrades: readonly IndexedDbUpgradeStep[],
-  ) {
+  constructor(name: string, upgrades: readonly IndexedDbUpgradeStep[]) {
     if (upgrades.length === 0) {
       throw new Error(`IndexedDb ${name} requires at least one upgrade step`);
     }
@@ -407,9 +404,9 @@ export class IndexedDb {
     const store = tx.objectStoreNames.contains(tableName)
       ? tx.objectStore(tableName)
       : db.createObjectStore(tableName, {
-        keyPath: schema.keyPath,
-        autoIncrement: schema.autoIncrement,
-      });
+          keyPath: schema.keyPath,
+          autoIncrement: schema.autoIncrement,
+        });
     if (store.keyPath !== schema.keyPath || store.autoIncrement !== schema.autoIncrement) {
       throw new Error(
         `IndexedDB table ${tableName} primary key does not match the released schema`,
@@ -487,93 +484,121 @@ class IndexedDbTableImpl implements IndexedDbTable {
   }
 
   get(key: IDBValidKey): Promise<unknown> {
-    return this.run('readonly', (store) => new Promise((resolve, reject) => {
-      const request = store.get(key);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    }));
+    return this.run(
+      'readonly',
+      (store) =>
+        new Promise((resolve, reject) => {
+          const request = store.get(key);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        }),
+    );
   }
 
   put(record: unknown): Promise<IDBValidKey> {
-    return this.run('readwrite', (store) => new Promise((resolve, reject) => {
-      const key = primaryKeyOf(record, this.schema);
-      const put = () => {
-        const request = store.put(record);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      };
-      if (key !== undefined) {
-        const probe = store.get(key);
-        probe.onsuccess = () => {
-          if (probe.result === undefined) this.fireCreating(record);
-          put();
-        };
-        probe.onerror = () => reject(probe.error);
-      } else {
-        this.fireCreating(record);
-        put();
-      }
-    }));
+    return this.run(
+      'readwrite',
+      (store) =>
+        new Promise((resolve, reject) => {
+          const key = primaryKeyOf(record, this.schema);
+          const put = () => {
+            const request = store.put(record);
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          };
+          if (key !== undefined) {
+            const probe = store.get(key);
+            probe.onsuccess = () => {
+              if (probe.result === undefined) this.fireCreating(record);
+              put();
+            };
+            probe.onerror = () => reject(probe.error);
+          } else {
+            this.fireCreating(record);
+            put();
+          }
+        }),
+    );
   }
 
   add(record: unknown): Promise<IDBValidKey> {
-    return this.run('readwrite', (store) => new Promise((resolve, reject) => {
-      this.fireCreating(record);
-      const request = store.add(record);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    }));
+    return this.run(
+      'readwrite',
+      (store) =>
+        new Promise((resolve, reject) => {
+          this.fireCreating(record);
+          const request = store.add(record);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        }),
+    );
   }
 
   update(key: IDBValidKey, changes: Record<string, unknown>): Promise<number> {
-    return this.run('readwrite', (store) => new Promise((resolve, reject) => {
-      const request = store.get(key);
-      request.onsuccess = () => {
-        const existing = request.result;
-        if (existing === undefined) {
-          resolve(0);
-          return;
-        }
-        const merged = { ...(existing as Record<string, unknown>), ...changes };
-        const update = store.put(merged);
-        update.onsuccess = () => resolve(1);
-        update.onerror = () => reject(update.error);
-      };
-      request.onerror = () => reject(request.error);
-    }));
+    return this.run(
+      'readwrite',
+      (store) =>
+        new Promise((resolve, reject) => {
+          const request = store.get(key);
+          request.onsuccess = () => {
+            const existing = request.result;
+            if (existing === undefined) {
+              resolve(0);
+              return;
+            }
+            const merged = { ...(existing as Record<string, unknown>), ...changes };
+            const update = store.put(merged);
+            update.onsuccess = () => resolve(1);
+            update.onerror = () => reject(update.error);
+          };
+          request.onerror = () => reject(request.error);
+        }),
+    );
   }
 
   delete(key: IDBValidKey): Promise<void> {
-    return this.run('readwrite', (store) => new Promise((resolve, reject) => {
-      const request = store.delete(key);
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    }));
+    return this.run(
+      'readwrite',
+      (store) =>
+        new Promise((resolve, reject) => {
+          const request = store.delete(key);
+          request.onsuccess = () => resolve();
+          request.onerror = () => reject(request.error);
+        }),
+    );
   }
 
   clear(): Promise<void> {
-    return this.run('readwrite', (store) => new Promise((resolve, reject) => {
-      const request = store.clear();
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
-    }));
+    return this.run(
+      'readwrite',
+      (store) =>
+        new Promise((resolve, reject) => {
+          const request = store.clear();
+          request.onsuccess = () => resolve();
+          request.onerror = () => reject(request.error);
+        }),
+    );
   }
 
   toArray(): Promise<unknown[]> {
-    return this.run('readonly', (store) => new Promise((resolve, reject) => {
-      const records: unknown[] = [];
-      const request = store.openCursor();
-      request.onsuccess = () => {
-        const cursor = request.result;
-        if (!cursor) {
-          resolve(records);
-          return;
-        }
-        records.push(cursor.value);
-        cursor.continue();
-      };
-      request.onerror = () => reject(request.error);
-    }));
+    return this.run(
+      'readonly',
+      (store) =>
+        new Promise((resolve, reject) => {
+          const records: unknown[] = [];
+          const request = store.openCursor();
+          request.onsuccess = () => {
+            const cursor = request.result;
+            if (!cursor) {
+              resolve(records);
+              return;
+            }
+            records.push(cursor.value);
+            cursor.continue();
+          };
+          request.onerror = () => reject(request.error);
+        }),
+    );
   }
 
   bulkPut(records: readonly unknown[]): Promise<void> {
@@ -581,58 +606,75 @@ class IndexedDbTableImpl implements IndexedDbTable {
   }
 
   bulkAdd(records: readonly unknown[]): Promise<void> {
-    return this.run('readwrite', (store) => new Promise((resolve, reject) => {
-      let index = 0;
-      const next = () => {
-        if (index >= records.length) {
-          resolve();
-          return;
-        }
-        const record = records[index];
-        index += 1;
-        this.fireCreating(record);
-        const request = store.add(record);
-        request.onsuccess = () => next();
-        request.onerror = () => reject(request.error);
-      };
-      next();
-    }));
+    return this.run(
+      'readwrite',
+      (store) =>
+        new Promise((resolve, reject) => {
+          let index = 0;
+          const next = () => {
+            if (index >= records.length) {
+              resolve();
+              return;
+            }
+            const record = records[index];
+            index += 1;
+            this.fireCreating(record);
+            const request = store.add(record);
+            request.onsuccess = () => next();
+            request.onerror = () => reject(request.error);
+          };
+          next();
+        }),
+    );
   }
 
   bulkDelete(keys: readonly IDBValidKey[]): Promise<void> {
-    return this.run('readwrite', (store) => new Promise((resolve, reject) => {
-      let index = 0;
-      const next = () => {
-        if (index >= keys.length) {
-          resolve();
-          return;
-        }
-        const key = keys[index];
-        index += 1;
-        const request = store.delete(key);
-        request.onsuccess = () => next();
-        request.onerror = () => reject(request.error);
-      };
-      next();
-    }));
+    return this.run(
+      'readwrite',
+      (store) =>
+        new Promise((resolve, reject) => {
+          let index = 0;
+          const next = () => {
+            if (index >= keys.length) {
+              resolve();
+              return;
+            }
+            const key = keys[index];
+            index += 1;
+            const request = store.delete(key);
+            request.onsuccess = () => next();
+            request.onerror = () => reject(request.error);
+          };
+          next();
+        }),
+    );
   }
 
   count(): Promise<number> {
-    return this.run('readonly', (store) => new Promise((resolve, reject) => {
-      const request = store.count();
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    }));
+    return this.run(
+      'readonly',
+      (store) =>
+        new Promise((resolve, reject) => {
+          const request = store.count();
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        }),
+    );
   }
 
   orderBy(indexName: string): IndexedDbQuery {
     const query = (direction: IDBCursorDirection): IndexedDbQuery => ({
-      toArray: () => this.run('readonly', (store) => (
-        readOrdered(store, indexName, direction, false) as Promise<Record<string, unknown>[]>
-      )),
-      primaryKeys: () => this.run('readonly', (store) => (
-        readOrdered(store, indexName, direction, true) as Promise<IDBValidKey[]>
-      )),
+      toArray: () =>
+        this.run(
+          'readonly',
+          (store) =>
+            readOrdered(store, indexName, direction, false) as Promise<Record<string, unknown>[]>,
+        ),
+      primaryKeys: () =>
+        this.run(
+          'readonly',
+          (store) => readOrdered(store, indexName, direction, true) as Promise<IDBValidKey[]>,
+        ),
       reverse: () => query(direction === 'next' ? 'prev' : 'next'),
     });
     return query('next');
@@ -646,7 +688,10 @@ class IndexedDbTableImpl implements IndexedDbTable {
     };
   }
 
-  hook(event: 'creating', fn?: IndexedDbCreatingHook): { unsubscribe(fn?: IndexedDbCreatingHook): void } {
+  hook(
+    event: 'creating',
+    fn?: IndexedDbCreatingHook,
+  ): { unsubscribe(fn?: IndexedDbCreatingHook): void } {
     if (event !== 'creating') {
       throw new Error(`Unsupported IndexedDb hook: ${event}`);
     }
@@ -720,9 +765,7 @@ function readOrdered(
       }
       // Index cursors expose the index key as `key` and the row's primary
       // key as `primaryKey`; object-store cursors use `key` for both.
-      results.push(keysOnly
-        ? (source === store ? cursor.key : cursor.primaryKey)
-        : cursor.value);
+      results.push(keysOnly ? (source === store ? cursor.key : cursor.primaryKey) : cursor.value);
       cursor.continue();
     };
     request.onerror = () => reject(request.error);

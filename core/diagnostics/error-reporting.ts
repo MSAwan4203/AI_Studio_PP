@@ -22,14 +22,17 @@ const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b(?:gh[pousr]_[A-Za-z0-9_]{10,}|github_pat_[A-Za-z0-9_]{10,})\b/g, '[REDACTED]'],
   [/\b(?:sntrys|sntryu)_[A-Za-z0-9._-]{8,}\b/g, '[REDACTED]'],
   [/\b(?:sk-[A-Za-z0-9_-]{12,}|AIza[0-9A-Za-z_-]{16,})\b/g, '[REDACTED]'],
-  [/\b(authorization|x-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password)\s*([:=])\s*([^\s,;'"&]+)/gi, '$1$2[REDACTED]'],
+  [
+    /\b(authorization|x-api-key|api[_-]?key|access[_-]?token|refresh[_-]?token|token|secret|password)\s*([:=])\s*([^\s,;'"&]+)/gi,
+    '$1$2[REDACTED]',
+  ],
   [/([a-z][a-z0-9+.-]*:\/\/[^/\s:@]+):([^/\s@]+)@/gi, '$1:[REDACTED]@'],
 ];
 
 function extractRawErrorText(input: unknown): string {
   if (input instanceof Error) {
     const name = input.name && input.name !== 'Error' ? `${input.name}: ` : '';
-    return input.message ? `${name}${input.message}` : (input.name || 'Error');
+    return input.message ? `${name}${input.message}` : input.name || 'Error';
   }
   if (typeof input === 'string') return input;
   if (typeof input === 'number' || typeof input === 'boolean' || typeof input === 'bigint') {
@@ -37,7 +40,11 @@ function extractRawErrorText(input: unknown): string {
   }
   if (input === null) return 'null';
   if (input === undefined) return 'unknown error';
-  if (typeof input === 'object' && 'message' in input && typeof (input as { message?: unknown }).message === 'string') {
+  if (
+    typeof input === 'object' &&
+    'message' in input &&
+    typeof (input as { message?: unknown }).message === 'string'
+  ) {
     return (input as { message: string }).message;
   }
   return Object.prototype.toString.call(input);

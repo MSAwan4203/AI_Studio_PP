@@ -3,11 +3,7 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { parse } from '@babel/parser';
 
-const DEFAULT_SCAN_ROOTS = [
-  'core',
-  'entrypoints',
-  'packages/local-backend/src',
-];
+const DEFAULT_SCAN_ROOTS = ['core', 'entrypoints', 'packages/local-backend/src'];
 
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs']);
 
@@ -48,9 +44,9 @@ if (violations.length > 0) {
     console.error(`- ${v.file}:${v.line}:${v.column} [${v.kind}]`);
   }
   console.error(
-    '\nReplace empty catch blocks and no-op .catch(() => {}) / .catch(() => undefined) handlers with '
-    + 'recordCaughtError or ignoreBestEffortError (from core/diagnostics/error-reporting.ts), '
-    + 'or logBackendWarning / logBackendDebug (from packages/local-backend/src/diagnostics.ts).',
+    '\nReplace empty catch blocks and no-op .catch(() => {}) / .catch(() => undefined) handlers with ' +
+      'recordCaughtError or ignoreBestEffortError (from core/diagnostics/error-reporting.ts), ' +
+      'or logBackendWarning / logBackendDebug (from packages/local-backend/src/diagnostics.ts).',
   );
   process.exit(1);
 }
@@ -89,11 +85,11 @@ function isUndefinedExpr(node) {
   if (!node) return true;
   if (node.type === 'Identifier' && node.name === 'undefined') return true;
   if (
-    node.type === 'UnaryExpression'
-    && node.operator === 'void'
-    && (node.argument.type === 'NumericLiteral'
-      || node.argument.type === 'NullLiteral'
-      || node.argument.type === 'Identifier')
+    node.type === 'UnaryExpression' &&
+    node.operator === 'void' &&
+    (node.argument.type === 'NumericLiteral' ||
+      node.argument.type === 'NullLiteral' ||
+      node.argument.type === 'Identifier')
   ) {
     return true;
   }
@@ -108,9 +104,9 @@ function isNoopCatchHandler(fn) {
     const statements = fn.body.body.filter((stmt) => stmt.type !== 'EmptyStatement');
     if (statements.length === 0) return true;
     if (
-      statements.length === 1
-      && statements[0].type === 'ReturnStatement'
-      && isUndefinedExpr(statements[0].argument)
+      statements.length === 1 &&
+      statements[0].type === 'ReturnStatement' &&
+      isUndefinedExpr(statements[0].argument)
     ) {
       return true;
     }
@@ -135,13 +131,14 @@ function findSilentCatches(ast) {
     }
 
     if (
-      (node.type === 'CallExpression' || node.type === 'OptionalCallExpression')
-      && (node.callee.type === 'MemberExpression' || node.callee.type === 'OptionalMemberExpression')
-      && !node.callee.computed
-      && node.callee.property.type === 'Identifier'
-      && node.callee.property.name === 'catch'
-      && node.arguments.length >= 1
-      && isNoopCatchHandler(node.arguments[0])
+      (node.type === 'CallExpression' || node.type === 'OptionalCallExpression') &&
+      (node.callee.type === 'MemberExpression' ||
+        node.callee.type === 'OptionalMemberExpression') &&
+      !node.callee.computed &&
+      node.callee.property.type === 'Identifier' &&
+      node.callee.property.name === 'catch' &&
+      node.arguments.length >= 1 &&
+      isNoopCatchHandler(node.arguments[0])
     ) {
       results.push({
         line: node.loc?.start.line ?? 0,
@@ -158,12 +155,12 @@ function visit(node, callback) {
   callback(node);
   for (const key of Object.keys(node)) {
     if (
-      key === 'loc'
-      || key === 'start'
-      || key === 'end'
-      || key === 'leadingComments'
-      || key === 'trailingComments'
-      || key === 'innerComments'
+      key === 'loc' ||
+      key === 'start' ||
+      key === 'end' ||
+      key === 'leadingComments' ||
+      key === 'trailingComments' ||
+      key === 'innerComments'
     ) {
       continue;
     }

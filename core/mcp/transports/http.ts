@@ -75,18 +75,21 @@ async function sendHttpMessage<TParams extends Record<string, unknown> | undefin
   const maxResponseBytes = options.maxResponseBytes ?? server.limits.maxResultBytes;
   await ensureMcpServerOriginPermission(server);
   const url = getMcpEndpointUrl(server);
-  const response = await fetchWithTimeout(url, {
-    method: 'POST',
-    credentials: 'omit',
-    headers: createRequestHeaders(server, options.session, options.streamableSession ?? false),
-    body: JSON.stringify(message),
-    signal: options.signal,
-  }, timeoutMs);
-  const rpcResponse = await readJsonRpcResponse<TResult>(
-    response,
-    message,
-    { maxBytes: maxResponseBytes, timeoutMs },
+  const response = await fetchWithTimeout(
+    url,
+    {
+      method: 'POST',
+      credentials: 'omit',
+      headers: createRequestHeaders(server, options.session, options.streamableSession ?? false),
+      body: JSON.stringify(message),
+      signal: options.signal,
+    },
+    timeoutMs,
   );
+  const rpcResponse = await readJsonRpcResponse<TResult>(response, message, {
+    maxBytes: maxResponseBytes,
+    timeoutMs,
+  });
   capturePendingStreamableSession(
     options.session,
     response,
@@ -109,13 +112,17 @@ async function sendHttpNotification(
 ): Promise<void> {
   const timeoutMs = options.timeoutMs ?? server.timeouts.requestMs;
   await ensureMcpServerOriginPermission(server);
-  const response = await fetchWithTimeout(getMcpEndpointUrl(server), {
-    method: 'POST',
-    credentials: 'omit',
-    headers: createRequestHeaders(server, options.session, options.streamableSession ?? false),
-    body: JSON.stringify(notification),
-    signal: options.signal,
-  }, timeoutMs);
+  const response = await fetchWithTimeout(
+    getMcpEndpointUrl(server),
+    {
+      method: 'POST',
+      credentials: 'omit',
+      headers: createRequestHeaders(server, options.session, options.streamableSession ?? false),
+      body: JSON.stringify(notification),
+      signal: options.signal,
+    },
+    timeoutMs,
+  );
 
   try {
     if (!response.ok) {
@@ -146,7 +153,9 @@ function createRequestHeaders(
   return {
     ...headers,
     ...(session?.protocolVersion ? { 'MCP-Protocol-Version': session.protocolVersion } : {}),
-    ...(includeStreamableSession && session?.sessionId ? { 'Mcp-Session-Id': session.sessionId } : {}),
+    ...(includeStreamableSession && session?.sessionId
+      ? { 'Mcp-Session-Id': session.sessionId }
+      : {}),
   };
 }
 
@@ -157,6 +166,7 @@ function capturePendingStreamableSession<TResult>(
   rpcResponse: McpJsonRpcResponse<TResult>,
   streamableSession: boolean,
 ): void {
-  if (!session || !streamableSession || message.method !== 'initialize' || rpcResponse.error) return;
+  if (!session || !streamableSession || message.method !== 'initialize' || rpcResponse.error)
+    return;
   session.pendingSessionId = response.headers.get('Mcp-Session-Id') || undefined;
 }

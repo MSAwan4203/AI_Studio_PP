@@ -18,10 +18,14 @@ describe('mergeLocalSkillImportsIntoSyncSnapshot', () => {
 
     expect([isLocalOnlySkill(localSkill), isSyncableSkill(localSkill)]).toEqual([true, false]);
     expect([isLocalOnlySkill(customSkill), isSyncableSkill(customSkill)]).toEqual([false, true]);
-    expect([isLocalOnlySkillSource(localSource), isSyncableSkillSource(localSource)])
-      .toEqual([true, false]);
-    expect([isLocalOnlySkillSource(githubSource), isSyncableSkillSource(githubSource)])
-      .toEqual([false, true]);
+    expect([isLocalOnlySkillSource(localSource), isSyncableSkillSource(localSource)]).toEqual([
+      true,
+      false,
+    ]);
+    expect([isLocalOnlySkillSource(githubSource), isSyncableSkillSource(githubSource)]).toEqual([
+      false,
+      true,
+    ]);
   });
 
   it('renames local imports that collide with remote sync skills', () => {
@@ -30,10 +34,7 @@ describe('mergeLocalSkillImportsIntoSyncSnapshot', () => {
 
     const merged = mergeLocalSkillImportsIntoSyncSnapshot(
       {
-        skills: [
-          createCustomSkill('demo'),
-          createCustomSkill('demo-2'),
-        ],
+        skills: [createCustomSkill('demo'), createCustomSkill('demo-2')],
         skillSources: [],
       },
       {

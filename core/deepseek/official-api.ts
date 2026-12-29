@@ -4,19 +4,9 @@ import {
   normalizeOfficialApiChatConfig,
   type OfficialApiChatConfig,
 } from '../chat/official-api-config';
-import {
-  fetchWithNetworkPolicy,
-  readNetworkResponseText,
-} from '../network/request-policy';
-import {
-  createDeepSeekSseByteDecoder,
-  parseSSEData,
-  type SSEEvent,
-} from './stream-codec';
-import {
-  DEEPSEEK_BODY_BUDGETS,
-  DEEPSEEK_OFFICIAL_API_URL,
-} from './contracts';
+import { fetchWithNetworkPolicy, readNetworkResponseText } from '../network/request-policy';
+import { createDeepSeekSseByteDecoder, parseSSEData, type SSEEvent } from './stream-codec';
+import { DEEPSEEK_BODY_BUDGETS, DEEPSEEK_OFFICIAL_API_URL } from './contracts';
 
 export { DEEPSEEK_OFFICIAL_API_URL } from './contracts';
 
@@ -58,34 +48,42 @@ export async function submitOfficialDeepSeekStreaming(
   callbacks: OfficialDeepSeekCallbacks,
   signal?: AbortSignal,
 ): Promise<OfficialDeepSeekTurn> {
-  const response = await fetchWithNetworkPolicy(input.endpoint ?? DEEPSEEK_OFFICIAL_API_URL, {
-    method: 'POST',
-    signal,
-    headers: {
-      'content-type': 'application/json',
-      authorization: `Bearer ${input.apiKey}`,
+  const response = await fetchWithNetworkPolicy(
+    input.endpoint ?? DEEPSEEK_OFFICIAL_API_URL,
+    {
+      method: 'POST',
+      signal,
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${input.apiKey}`,
+      },
+      body: JSON.stringify(createOfficialDeepSeekRequestBody(input)),
     },
-    body: JSON.stringify(createOfficialDeepSeekRequestBody(input)),
-  }, {
-    operation: 'DeepSeek official API completion',
-    phase: 'completion',
-    maxRequestBytes: DEEPSEEK_BODY_BUDGETS.officialApi,
-    maxResponseBytes: DEEPSEEK_BODY_BUDGETS.officialApi,
-    fetchImpl: input.fetchImpl,
-  });
+    {
+      operation: 'DeepSeek official API completion',
+      phase: 'completion',
+      maxRequestBytes: DEEPSEEK_BODY_BUDGETS.officialApi,
+      maxResponseBytes: DEEPSEEK_BODY_BUDGETS.officialApi,
+      fetchImpl: input.fetchImpl,
+    },
+  );
 
   if (!response.ok) {
     throw new DeepSeekOfficialApiError(await readOfficialApiFailure(response));
   }
 
   if (!response.body) {
-    throw new DeepSeekOfficialApiError('DeepSeek official API response did not include a stream body.');
+    throw new DeepSeekOfficialApiError(
+      'DeepSeek official API response did not include a stream body.',
+    );
   }
 
   return readOfficialApiStream(response, callbacks);
 }
 
-export function createOfficialDeepSeekRequestBody(input: Pick<SubmitOfficialDeepSeekInput, 'config' | 'messages'>) {
+export function createOfficialDeepSeekRequestBody(
+  input: Pick<SubmitOfficialDeepSeekInput, 'config' | 'messages'>,
+) {
   const config = normalizeOfficialApiChatConfig(input.config ?? DEFAULT_OFFICIAL_API_CHAT_CONFIG);
   return {
     model: config.model,
@@ -165,7 +163,8 @@ function extractOfficialApiDeltaReasoningText(parsed: unknown): string {
       if (!choice || typeof choice !== 'object') return '';
       const delta = (choice as { delta?: unknown }).delta;
       if (!delta || typeof delta !== 'object') return '';
-      const content = (delta as { reasoning_content?: unknown; thinking_content?: unknown }).reasoning_content ??
+      const content =
+        (delta as { reasoning_content?: unknown; thinking_content?: unknown }).reasoning_content ??
         (delta as { thinking_content?: unknown }).thinking_content;
       return typeof content === 'string' ? content : '';
     })
@@ -191,10 +190,14 @@ function extractOfficialApiDeltaText(parsed: unknown): string {
 function isOfficialApiFinished(parsed: unknown): boolean {
   if (!parsed || typeof parsed !== 'object') return false;
   const choices = (parsed as { choices?: unknown }).choices;
-  return Array.isArray(choices) && choices.some((choice) =>
-    choice &&
-    typeof choice === 'object' &&
-    typeof (choice as { finish_reason?: unknown }).finish_reason === 'string'
+  return (
+    Array.isArray(choices) &&
+    choices.some(
+      (choice) =>
+        choice &&
+        typeof choice === 'object' &&
+        typeof (choice as { finish_reason?: unknown }).finish_reason === 'string',
+    )
   );
 }
 

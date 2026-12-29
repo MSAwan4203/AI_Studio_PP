@@ -1,7 +1,4 @@
-import {
-  scanTrustedFiles,
-  type TrustedFileLike,
-} from '../../core/trusted-directory/scan';
+import { scanTrustedFiles, type TrustedFileLike } from '../../core/trusted-directory/scan';
 import type { TrustedFileMeta } from '../../core/trusted-directory/types';
 
 /**
@@ -46,7 +43,9 @@ function rootNameOf(files: readonly TrustedFileLike[]): string {
 }
 
 /** Scans a picker FileList and builds the live session (or null when empty). */
-export function buildTrustedDirectorySession(files: readonly File[]): TrustedDirectorySession | null {
+export function buildTrustedDirectorySession(
+  files: readonly File[],
+): TrustedDirectorySession | null {
   if (files.length === 0) return null;
   const scanned = scanTrustedFiles(files);
   const byPath = new Map<string, File>();

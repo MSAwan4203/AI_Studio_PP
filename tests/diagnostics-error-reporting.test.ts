@@ -55,10 +55,10 @@ describe('diagnostic error reporting helpers', () => {
       'local-backend-handlers',
       'SAVE_LOCAL_BACKEND_CONFIG:refreshToolDescriptors',
       new Error(
-        'Request failed with Authorization: Bearer super_secret_token_999 '
-        + 'ghp_1234567890abcdef1234 sntrys_secret987654321 '
-        + 'sk-secretKey1234567890 AIzaSyAbCdEfGhIjKlMnOpQr '
-        + 'https://alice:hunter2@example.com/mcp?api_key=my_api_key_123&token=tok_xyz',
+        'Request failed with Authorization: Bearer super_secret_token_999 ' +
+          'ghp_1234567890abcdef1234 sntrys_secret987654321 ' +
+          'sk-secretKey1234567890 AIzaSyAbCdEfGhIjKlMnOpQr ' +
+          'https://alice:hunter2@example.com/mcp?api_key=my_api_key_123&token=tok_xyz',
       ),
       { buffer, details: 'token=detail_secret_456' },
     );
@@ -102,7 +102,11 @@ describe('diagnostic error reporting helpers', () => {
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
 
-    ignoreBestEffortError('mcp-transport', 'readChunkWithDeadline:cancelReader', new Error('already closed'));
+    ignoreBestEffortError(
+      'mcp-transport',
+      'readChunkWithDeadline:cancelReader',
+      new Error('already closed'),
+    );
 
     expect(debugSpy).toHaveBeenCalledTimes(1);
     expect(debugSpy.mock.calls[0]?.[0]).toContain('[mcp-transport]');
@@ -167,9 +171,9 @@ describe('background local-backend handler diagnostics', () => {
       payload: { name: 'memory_save', arguments: { content: 'hello' }, approved: true },
     });
 
-    const exported = await invokeHandler(diagnosticsHandlers, {
+    const exported = (await invokeHandler(diagnosticsHandlers, {
       type: 'EXPORT_DIAGNOSTIC_LOGS',
-    }) as { entries: DiagnosticLogEntry[] };
+    })) as { entries: DiagnosticLogEntry[] };
 
     const messages = exported.entries.map((entry) => entry.message);
     expect(
@@ -194,7 +198,7 @@ describe('local backend MCP manager diagnostics', () => {
 
     try {
       const fetchMock = vi.fn(async (_input: unknown, init?: { body?: string }) => {
-        const body = init?.body ? JSON.parse(init.body) as { method?: string } : {};
+        const body = init?.body ? (JSON.parse(init.body) as { method?: string }) : {};
         if (body.method === 'initialize') {
           return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: {} }), {
             status: 200,
@@ -225,10 +229,11 @@ describe('local backend MCP manager diagnostics', () => {
       });
       expect(added.id).toBe('srv-notify-warn');
       expect(
-        warnSpy.mock.calls.some((args) => (
-          String(args[0]).includes('rpcNotify:sendNotification')
-          && String(args[0]).includes('serverId=srv-notify-warn')
-        )),
+        warnSpy.mock.calls.some(
+          (args) =>
+            String(args[0]).includes('rpcNotify:sendNotification') &&
+            String(args[0]).includes('serverId=srv-notify-warn'),
+        ),
       ).toBe(true);
 
       warnSpy.mockClear();
@@ -245,10 +250,11 @@ describe('local backend MCP manager diagnostics', () => {
       expect(failed.id).toBe('srv-refresh-warn');
       expect(failed.connected).toBe(false);
       expect(
-        warnSpy.mock.calls.some((args) => (
-          String(args[0]).includes('addServer:refreshServer')
-          && String(args[0]).includes('serverId=srv-refresh-warn')
-        )),
+        warnSpy.mock.calls.some(
+          (args) =>
+            String(args[0]).includes('addServer:refreshServer') &&
+            String(args[0]).includes('serverId=srv-refresh-warn'),
+        ),
       ).toBe(true);
     } finally {
       rmSync(tempDir, { recursive: true, force: true });
@@ -258,11 +264,9 @@ describe('local backend MCP manager diagnostics', () => {
 
 describe('verify-no-silent-catches CI guard', () => {
   it('passes on the repository source roots', () => {
-    const output = execFileSync(
-      process.execPath,
-      ['scripts/verify-no-silent-catches.mjs'],
-      { encoding: 'utf8' },
-    );
+    const output = execFileSync(process.execPath, ['scripts/verify-no-silent-catches.mjs'], {
+      encoding: 'utf8',
+    });
     expect(output).toContain('Silent-catch verification passed');
   });
 
@@ -287,11 +291,10 @@ describe('verify-no-silent-catches CI guard', () => {
       let failed = false;
       let stderr = '';
       try {
-        execFileSync(
-          process.execPath,
-          ['scripts/verify-no-silent-catches.mjs', fixtureFile],
-          { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-        );
+        execFileSync(process.execPath, ['scripts/verify-no-silent-catches.mjs', fixtureFile], {
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        });
       } catch (error) {
         failed = true;
         stderr = String((error as { stderr?: string }).stderr ?? '');

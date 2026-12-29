@@ -20,7 +20,7 @@ export const DEFAULT_VOICE_SETTINGS: VoiceSettings = {
 const STORAGE_KEY = 'deepseek_pp_voice_settings';
 
 export async function getVoiceSettings(): Promise<VoiceSettings> {
-  const data = await chrome.storage.local.get(STORAGE_KEY) as Record<string, unknown>;
+  const data = (await chrome.storage.local.get(STORAGE_KEY)) as Record<string, unknown>;
   return normalizeVoiceSettings(data[STORAGE_KEY]);
 }
 
@@ -32,9 +32,10 @@ export async function saveVoiceSettings(settings: Partial<VoiceSettings>): Promi
 }
 
 export function normalizeVoiceSettings(value: unknown): VoiceSettings {
-  const object = value && typeof value === 'object' && !Array.isArray(value)
-    ? value as Partial<VoiceSettings>
-    : {};
+  const object =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Partial<VoiceSettings>)
+      : {};
   return {
     inputEnabled: object.inputEnabled === true,
     readAloudEnabled: object.readAloudEnabled === true,
@@ -44,9 +45,10 @@ export function normalizeVoiceSettings(value: unknown): VoiceSettings {
 }
 
 export function detectVoiceCapabilities(target: unknown = globalThis): VoiceCapabilityState {
-  const value = target && typeof target === 'object' ? target as Record<string, unknown> : {};
+  const value = target && typeof target === 'object' ? (target as Record<string, unknown>) : {};
   return {
-    speechRecognition: typeof value.SpeechRecognition === 'function' ||
+    speechRecognition:
+      typeof value.SpeechRecognition === 'function' ||
       typeof value.webkitSpeechRecognition === 'function',
     speechSynthesis: Boolean(value.speechSynthesis),
   };

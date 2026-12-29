@@ -136,9 +136,10 @@ async function loadDeepSeekPowWasm(
   throwIfPowAborted(signal);
 
   const currentLoad = powWasmLoad;
-  const load = !currentLoad || currentLoad.controller.signal.aborted
-    ? startDeepSeekPowWasmLoad(wasmUrl)
-    : currentLoad;
+  const load =
+    !currentLoad || currentLoad.controller.signal.aborted
+      ? startDeepSeekPowWasmLoad(wasmUrl)
+      : currentLoad;
   return waitForDeepSeekPowWasm(load, signal);
 }
 

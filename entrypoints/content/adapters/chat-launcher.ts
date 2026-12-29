@@ -128,7 +128,10 @@ export function startChatLauncher(): ChatLauncherController {
 
   let disposed = false;
   const themeObserver = new MutationObserver(() => syncWindowTheme(ownerId));
-  const onStorageChanged = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
+  const onStorageChanged = (
+    changes: Record<string, chrome.storage.StorageChange>,
+    areaName: string,
+  ) => {
     if (areaName !== 'local') return;
     if (STORAGE_KEY in changes) void renderFromStorage();
   };
@@ -173,7 +176,10 @@ export function startChatLauncher(): ChatLauncherController {
     stop();
     return { stop };
   }
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'data-dpp-theme'] });
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['class', 'data-dpp-theme'],
+  });
   void renderFromStorage();
 
   activeLauncherStop = stop;
@@ -220,12 +226,14 @@ function toggleFloatingWindow(floatingChatUrl: string, ownerId: string): void {
   applyWindowTheme(panel);
   const frameSrc = `${floatingChatUrl}&hostTheme=${getHostTheme()}`;
   panel.innerHTML =
-    `<div class="dpp-floating-chat__header" data-dpp-drag-handle>`
-    + `<span class="dpp-floating-chat__title">AI Studio++ Chat</span>`
-    + `<button class="dpp-floating-chat__close" type="button" data-dpp-floating-chat-close aria-label="Close">×</button>`
-    + `</div>`
-    + `<iframe class="dpp-floating-chat__frame" title="AI Studio++ Chat" src="${frameSrc}"></iframe>`;
-  panel.querySelector('[data-dpp-floating-chat-close]')?.addEventListener('click', () => panel.remove());
+    `<div class="dpp-floating-chat__header" data-dpp-drag-handle>` +
+    `<span class="dpp-floating-chat__title">AI Studio++ Chat</span>` +
+    `<button class="dpp-floating-chat__close" type="button" data-dpp-floating-chat-close aria-label="Close">×</button>` +
+    `</div>` +
+    `<iframe class="dpp-floating-chat__frame" title="AI Studio++ Chat" src="${frameSrc}"></iframe>`;
+  panel
+    .querySelector('[data-dpp-floating-chat-close]')
+    ?.addEventListener('click', () => panel.remove());
   const dragHandle = panel.querySelector('[data-dpp-drag-handle]') as HTMLElement | null;
   dragHandle?.addEventListener('pointerdown', (e) => startDrag(e, panel, ownerId));
   document.body.appendChild(panel);
@@ -259,8 +267,10 @@ function startDrag(e: PointerEvent, panel: HTMLElement, ownerId: string): void {
 }
 
 function isInteractiveDragTarget(target: EventTarget | null): boolean {
-  return target instanceof Element
-    && target.closest('button, a, input, textarea, select, [role="button"]') !== null;
+  return (
+    target instanceof Element &&
+    target.closest('button, a, input, textarea, select, [role="button"]') !== null
+  );
 }
 
 function onDrag(e: PointerEvent): void {
