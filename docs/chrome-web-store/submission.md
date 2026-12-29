@@ -20,8 +20,7 @@ Official references:
 - Required icon exists at `assets/chrome-web-store-icon-128.png`.
 - Required small promo image exists at `assets/chrome-web-store-promo-small-440x280.png`.
 - Optional top promo image exists at `assets/chrome-web-store-promo-top-1400x560.png`.
-- Required screenshot exists at `docs/chrome-web-store/assets/screenshot-inline-tools-1280x800.png`.
-- Remote worker execution has been removed from the PoW path; the extension now uses packaged local code for PoW solving.
+- Required screenshot exists at `docs/chrome-web-store/assets/screenshot-inline-tools-1280x800.png` (and localized `zh-CN` screenshot at `docs/chrome-web-store/assets/screenshot-inline-tools-zh-cn-1280x800.png`).
 
 ## Manual Dashboard Requirements
 
@@ -165,7 +164,7 @@ Shows an optional AI Studio++ Chat floating launcher on normal web pages so user
 #### Host permission: `http://127.0.0.1/*` and `http://localhost/*`
 
 ```text
-Allows side-panel chat to send user-entered prompts to the official Google AI Studio API when the user configures their own Gemini API Key. The extension stores the API Key locally and does not use this host unless the user enables the API-key path.
+Allows the extension to communicate with the user's locally running AI Studio++ companion backend (default http://127.0.0.1:3456) and local Workspace Console (http://localhost:3000) for confined local workspace tools, Strict Read-Only MCP server execution, and optional side-panel chat forwarding. All traffic remains on the user's loopback interface, requires a user-configured pairing token, and is only used when the user starts and pairs the local companion backend.
 ```
 
 #### Host permissions: `*://cn.bing.com/*`, `*://www.bing.com/*`

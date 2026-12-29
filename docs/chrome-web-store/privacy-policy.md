@@ -89,7 +89,7 @@ AI Studio++ requests these Chrome permissions for the following purposes:
 - `sidePanel`: provide the extension management UI in Chrome's side panel.
 - `<all_urls>` content script match: show the optional AI Studio++ Chat floating launcher on normal web pages. The launcher skips Google AI Studio pages to avoid duplicate UI, can be turned off from Appearance settings, and does not automatically read or send page body content.
 - `*://aistudio.google.com/*`: run on the Google AI Studio web app so the extension can apply user-selected context, render tool results, export user-requested conversation history, support local downloads, and support automation inside Google AI Studio conversations.
-- `http://127.0.0.1/*` and `http://localhost/*`: send side-panel chat requests to the official Google AI Studio API when the user configures an API Key.
+- `http://127.0.0.1/*` and `http://localhost/*`: communicate with the user's locally running AI Studio++ companion backend (default `http://127.0.0.1:3456`) and local Workspace Console (`http://localhost:3000`) for paired local workspace tools, Strict Read-Only MCP server proxying, and optional local side-panel chat forwarding. All requests stay on the user's own machine and require the user's pairing token.
 - `*://cn.bing.com/*` and `*://www.bing.com/*`: run the built-in web search tool only when the user requests a search, then return the resulting titles, links, and snippets to the active Google AI Studio conversation.
 - `https://accounts.google.com/*`, `https://oauth2.googleapis.com/*`, and `https://www.googleapis.com/*`: complete user-approved Google Drive sync sign-in and read/write the extension's sync file in the user's Google Drive app data area.
 - `https://login.microsoftonline.com/*` and `https://graph.microsoft.com/*`: complete user-approved OneDrive sync sign-in and read/write the extension's sync file in the user's OneDrive app folder.
@@ -146,7 +146,7 @@ This Privacy Policy may be updated when extension features, permissions, or data
 
 For privacy or support questions, open an issue at:
 
-`<your-github-repo-url>/issues`
+`https://github.com/MSAwan4203/AI_Studio_PP/issues`
 
 ---
 
@@ -172,7 +172,7 @@ AI Studio++ 只会在提供用户可见功能所需时处理以下数据：
 - 用户配置多模态图片或视频分析时提供的 OpenAI 和 Gemini API Key、模型名称和请求地址。
 - 用户配置同步时提供的同步设置，包括 WebDAV 服务器地址、用户名、密码、远程路径、Google Drive 或 OneDrive OAuth 应用凭据、同步授权令牌、同步提供方选择和同步状态。
 - 用户配置 MCP 工具时提供的 MCP 配置，包括端点地址、请求头、环境变量、本机 host 名称、工具元数据和工具结果。
-- 用户在侧边栏识图模式中明确附加图片时选择的图片文件、文件名、MIME 类型、文件大小、上传状态和 文件引用。
+- 用户在侧边栏识图模式中明确附加图片时选择的图片文件、文件名、MIME 类型、文件大小、上传状态和 Google AI Studio 文件引用。
 - 用户明确附加媒体进行多模态分析时选择的图片或视频文件、文件名、MIME 类型、文件大小和分析结果。
 - 用户启用浏览器控制并选择或使用受控标签页时处理的浏览器标签页标题、URL、Accessibility Tree 快照和浏览器控制工具结果。
 - 普通网页可能会被本地修改以显示 AI Studio++ Chat 悬浮入口；该入口不会自动读取或发送页面正文。
@@ -189,7 +189,7 @@ AI Studio++ 只会将数据用于已经披露的功能：
 - 为 Google AI Studio 提示词选择并使用相关记忆、技能、项目、保存项、预设和工具定义。
 - 识别 Google AI Studio 回复中的工具调用标记，执行已启用的工具，并展示可读的工具结果。
 - 在用户启用工具执行时，将选定工具结果回传到当前 Google AI Studio 对话。
-- 用户配置 Gemini API Key 时，将侧边栏对话消息发送到 本地伴侣后端 / Gemini API。
+- 用户配置 Gemini API Key 时，将侧边栏对话消息发送到本地伴侣后端 / Gemini API。
 - 在普通网页显示用户可控的 AI Studio++ Chat 悬浮入口。该入口可在外观设置中关闭，且不会自动发送页面正文。
 - 用户在侧边栏识图模式中明确选择或粘贴图片并发送该消息时，将用户选择的图片附加到本次 Google AI Studio 对话。
 - 用户附加媒体进行多模态分析时，通过本机多模态 Native Host 和用户配置的 OpenAI/Gemini 兼容端点分析用户选择的图片或视频。
@@ -216,7 +216,7 @@ AI Studio++ 不运营用于收集扩展数据的后台服务。扩展不会出�
 数据只会在用户可见功能需要时传输：
 
 - 当用户发送聊天消息、在侧边栏识图模式附加用户选择的图片、运行自动化任务，或允许扩展将选定上下文/工具结果回传到 Google AI Studio 对话时，传输给 Google AI Studio。
-- 用户配置 Gemini API Key 并发送侧边栏对话时，传输给 本地伴侣后端 / Gemini API。
+- 用户配置 Gemini API Key 并发送侧边栏对话时，传输给本地伴侣后端 / Gemini API。
 - 当用户调用内置联网搜索工具时，将搜索查询发送到 Bing（`cn.bing.com` 或 `www.bing.com`），并把结果标题、链接和摘要返回到当前 Google AI Studio 对话。
 - 用户附加图片或视频进行多模态分析时，传输给本机多模态 Native Host，并由该 host 传输给用户配置的 OpenAI/Gemini 兼容端点。
 - 当用户启用同步时，传输给用户选择并配置的 WebDAV 服务器、Google Drive 应用数据空间或 OneDrive 应用文件夹。
@@ -241,7 +241,7 @@ AI Studio++ 请求以下 Chrome 权限：
 - `sidePanel`：在 Chrome 侧边栏中提供扩展管理界面。
 - `<all_urls>` 内容脚本匹配：在普通网页显示可选 AI Studio++ Chat 悬浮入口。该入口会跳过 Google AI Studio 页面以避免重复界面，可在外观设置中关闭，且不会自动读取或发送页面正文。
 - `*://aistudio.google.com/*`：在 Google AI Studio 网页版中运行，用于应用用户选择的上下文、展示工具结果、导出用户主动请求的对话历史、支持本地下载，并支持 Google AI Studio 对话内的自动化。
-- `http://127.0.0.1/*` and `http://localhost/*`：当用户配置 API Key 时，将侧边栏对话请求发送到 本地伴侣后端 / Gemini API。
+- `http://127.0.0.1/*` 和 `http://localhost/*`：与用户本机运行的 AI Studio++ 本地伴侣后端（默认 `http://127.0.0.1:3456`）及本地工作区控制台（`http://localhost:3000`）通信，用于已配对的本地工作区工具、严格只读 MCP 服务代理及可选的侧边栏对话转发。所有请求仅在本机回环地址内传输，并受用户配对令牌保护。
 - `*://cn.bing.com/*` 和 `*://www.bing.com/*`：仅在用户请求联网搜索时运行内置搜索工具，并把结果标题、链接和摘要返回到当前 Google AI Studio 对话。
 - `https://accounts.google.com/*`、`https://oauth2.googleapis.com/*` 和 `https://www.googleapis.com/*`：完成用户批准的 Google Drive 同步登录，并在用户的 Google Drive 应用数据空间读写扩展同步文件。
 - `https://login.microsoftonline.com/*` 和 `https://graph.microsoft.com/*`：完成用户批准的 OneDrive 同步登录，并在用户的 OneDrive 应用文件夹读写扩展同步文件。
@@ -298,4 +298,4 @@ AI Studio++ 不面向儿童，也不会有意收集儿童个人信息。
 
 如有隐私或支持问题，请在以下地址提交 issue：
 
-`<your-github-repo-url>/issues`
+`https://github.com/MSAwan4203/AI_Studio_PP/issues`

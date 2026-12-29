@@ -71,6 +71,7 @@ if (existsSync(sourceZip)) {
   );
   assertZipContains(sourceZip, 'package.json', 'source zip must contain package.json');
   assertZipContains(sourceZip, 'wxt.config.ts', 'source zip must contain wxt.config.ts');
+  assertZipContains(sourceZip, 'README_ZH.md', 'source zip must contain README_ZH.md');
   assertZipContains(
     sourceZip,
     `docs/releases/${version}.md`,
@@ -93,6 +94,8 @@ if (existsSync(sourceZip)) {
   console.log(`Pyodide source payload count: ${sourcePyodidePayloads.length}`);
 }
 
+validateDocsAndStoreAssets();
+
 if (failures.length > 0) {
   console.error('Release asset check failed:');
   for (const failure of failures) console.error(`- ${failure}`);
@@ -100,6 +103,120 @@ if (failures.length > 0) {
 }
 
 console.log('Release asset check passed');
+
+function validateDocsAndStoreAssets() {
+  const readmePath = resolve(root, 'README.md');
+  const readmeEnPath = resolve(root, 'README_EN.md');
+  const readmeZhPath = resolve(root, 'README_ZH.md');
+
+  assertFile(readmePath, 'README.md');
+  assertFile(readmeEnPath, 'README_EN.md');
+  assertFile(readmeZhPath, 'README_ZH.md');
+
+  if (existsSync(readmePath)) {
+    const readmeText = readFileSync(readmePath, 'utf8');
+    if (!readmeText.includes('README_ZH.md')) {
+      failures.push('README.md must link to README_ZH.md');
+    }
+  }
+  if (existsSync(readmeZhPath)) {
+    const readmeZhText = readFileSync(readmeZhPath, 'utf8');
+    if (!readmeZhText.includes('README.md')) {
+      failures.push('README_ZH.md must link to README.md');
+    }
+  }
+  if (existsSync(readmeEnPath)) {
+    const readmeEnText = readFileSync(readmeEnPath, 'utf8');
+    if (!readmeEnText.includes('README.md') || !readmeEnText.includes('README_ZH.md')) {
+      failures.push('README_EN.md must link to both README.md and README_ZH.md');
+    }
+  }
+
+  const storeDocRelativePaths = [
+    'docs/chrome-web-store/README.md',
+    'docs/chrome-web-store/listing.md',
+    'docs/chrome-web-store/privacy-policy.md',
+    'docs/chrome-web-store/submission.md',
+  ];
+  const forbiddenStorePatterns = [
+    { label: '<your-github-repo-url> placeholder', regex: /<your-github-repo-url>/i },
+    { label: 'legacy DeepSeek++ copy', regex: /DeepSeek\+\+|DeepSeekPP|\u5c0f\u9cb8\u9c7c\u5ba0\u7269|\bPoW\b/ },
+  ];
+
+  const declaredStoreAssets = new Set([
+    'assets/chrome-web-store-icon-128.png',
+    'assets/chrome-web-store-promo-small-440x280.png',
+    'assets/chrome-web-store-promo-top-1400x560.png',
+    'docs/chrome-web-store/assets/small-promo.png',
+    'docs/chrome-web-store/assets/screenshot-inline-tools-1280x800.png',
+  ]);
+
+  for (const relPath of storeDocRelativePaths) {
+    const fullPath = resolve(root, relPath);
+    assertFile(fullPath, relPath);
+    if (!existsSync(fullPath)) continue;
+    const text = readFileSync(fullPath, 'utf8');
+
+    for (const { label, regex } of forbiddenStorePatterns) {
+      if (regex.test(text)) {
+        failures.push(`${relPath} contains forbidden ${label}`);
+      }
+    }
+
+    if (relPath === 'docs/chrome-web-store/submission.md' || relPath === 'docs/chrome-web-store/listing.md') {
+      const assetMatches = text.matchAll(/`((?:docs\/chrome-web-store\/assets|assets)\/[^`\s]+\.png)`/g);
+      for (const match of assetMatches) {
+        declaredStoreAssets.add(match[1]);
+      }
+    }
+
+    if (relPath === 'docs/chrome-web-store/listing.md') {
+      const enBullets = countSectionBullets(text, 'Key features:');
+      const zhBullets = countSectionBullets(text, '\u6838\u5fc3\u529f\u80fd\uff1a');
+      if (enBullets < 10) {
+        failures.push(`${relPath} English feature list has ${enBullets} bullets; expected at least 10`);
+      }
+      if (zhBullets < 10) {
+        failures.push(`${relPath} zh-CN feature list has ${zhBullets} bullets; expected at least 10`);
+      }
+      if (enBullets !== zhBullets) {
+        failures.push(`${relPath} feature bullet count mismatch: en=${enBullets}, zh-CN=${zhBullets}`);
+      }
+    }
+  }
+
+  for (const relAsset of [...declaredStoreAssets].sort(comparePaths)) {
+    assertFile(resolve(root, relAsset), `declared store asset ${relAsset}`);
+  }
+}
+
+function countSectionBullets(markdown, heading) {
+  const start = markdown.indexOf(heading);
+  if (start === -1) return 0;
+  const lines = markdown.slice(start + heading.length).split('\n');
+  let count = 0;
+  let started = false;
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!started) {
+      if (line === '') continue;
+      if (line.startsWith('- ')) {
+        started = true;
+        count += 1;
+        continue;
+      }
+      break;
+    }
+    if (line.startsWith('- ')) {
+      count += 1;
+    } else if (line === '') {
+      break;
+    } else {
+      break;
+    }
+  }
+  return count;
+}
 
 function assertFile(file, label) {
   if (!existsSync(file)) {

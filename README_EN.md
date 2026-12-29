@@ -1,6 +1,8 @@
 # AI Studio++
 
-English documentation is now the primary guide in [README.md](README.md).
+[English (Primary Guide)](README.md) · [简体中文](README_ZH.md)
+
+English documentation is now the primary guide in [README.md](README.md). For Simplified Chinese documentation, see [README_ZH.md](README_ZH.md).
 
 See [README.md](README.md) for:
 

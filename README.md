@@ -2,6 +2,10 @@
   <img src="assets/readme-header.png" alt="AI Studio++ — Memory, Skills, Local Tools & Read-Only MCP for Google AI Studio" width="760" />
 </p>
 
+<p align="center">
+  <strong>English</strong> · <a href="README_ZH.md">简体中文</a>
+</p>
+
 # AI Studio++
 
 **AI Studio++** is a browser extension and local companion workspace for [Google AI Studio](https://aistudio.google.com). Pair it once, then simply open Google AI Studio, pick **any model**, and start chatting — your memories, reusable skills, local workspace tools, and read-only MCP integrations work automatically without needing a Gemini API key.
