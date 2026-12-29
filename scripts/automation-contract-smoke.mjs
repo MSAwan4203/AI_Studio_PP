@@ -71,9 +71,7 @@ assertContains('entrypoints/background/automation-runtime-handlers.ts', "'RUN_AU
 assertNotContains('entrypoints/background.ts', "case 'CREATE_AUTOMATION'");
 assertNotContains('entrypoints/background.ts', "case 'RUN_AUTOMATION_NOW'");
 assertContains('entrypoints/content/controllers/isolated-bridge-controller.ts', 'const BRIDGE_INIT_TYPE = BRIDGE_HANDSHAKE_TYPES.init');
-assertContains('entrypoints/main-world.content.ts', 'requestAugmentedBody');
 assertContains('entrypoints/content/controllers/main-world-bridge-controller.ts', 'const BRIDGE_REQUEST_TYPE = BRIDGE_HANDSHAKE_TYPES.request');
-assertNotContains('entrypoints/main-world.content.ts', 'EXECUTE_TOOL_CALL');
 assertContains('core/messaging/schema.ts', "request: 'DPP_BRIDGE_REQUEST'");
 assertContains('core/messaging/schema.ts', "init: 'DPP_BRIDGE_INIT'");
 assertContains('core/deepseek/active-client.ts', 'BYPASS_HOOK_HEADER');

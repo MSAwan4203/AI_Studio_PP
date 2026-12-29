@@ -117,7 +117,7 @@ function normalizeMultimodalMediaInputs(value: unknown): MultimodalMediaInput[] 
 
   const normalized: MultimodalMediaInput[] = [];
   for (let index = 0; index < value.length; index++) {
-    if (!Object.prototype.hasOwnProperty.call(value, index)) {
+    if (!Object.hasOwn(value, index)) {
       throw new Error(`media[${index}] must be provided.`);
     }
     const item = value[index];
