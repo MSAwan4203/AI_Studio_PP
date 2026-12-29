@@ -39,7 +39,9 @@ function readPyodideAssetAllowlist(policyPath: string): string[] {
   }
 
   if (!policy || !Array.isArray(policy.assets) || policy.assets.length === 0) {
-    throw new Error(`Pyodide package policy at ${policyPath} must define a non-empty assets array.`);
+    throw new Error(
+      `Pyodide package policy at ${policyPath} must define a non-empty assets array.`,
+    );
   }
 
   const files: string[] = [];
@@ -47,14 +49,16 @@ function readPyodideAssetAllowlist(policyPath: string): string[] {
   for (const entry of policy.assets) {
     const file = entry?.file;
     if (
-      typeof file !== 'string'
-      || file.length === 0
-      || file.includes('/')
-      || file.includes('\\')
-      || file === '.'
-      || file === '..'
+      typeof file !== 'string' ||
+      file.length === 0 ||
+      file.includes('/') ||
+      file.includes('\\') ||
+      file === '.' ||
+      file === '..'
     ) {
-      throw new Error(`Invalid flat Pyodide asset filename in ${policyPath}: ${JSON.stringify(file)}`);
+      throw new Error(
+        `Invalid flat Pyodide asset filename in ${policyPath}: ${JSON.stringify(file)}`,
+      );
     }
     if (seen.has(file)) {
       throw new Error(`Duplicate Pyodide asset filename "${file}" in ${policyPath}.`);
@@ -119,9 +123,9 @@ function copyBundledSkillAssets(outDir: string): void {
     officecli: collectRelativeFiles(resolve('core/skill/officecli-official')).filter(
       (filePath) => /^skills\/[^/]+\/SKILL\.md$/.test(filePath) || filePath === 'styles/INDEX.md',
     ),
-    'spec-driven-develop': collectRelativeFiles(resolve('core/skill/spec-driven-develop-official')).filter(
-      (filePath) => /\.(?:md|py|sh|js)$/.test(filePath),
-    ),
+    'spec-driven-develop': collectRelativeFiles(
+      resolve('core/skill/spec-driven-develop-official'),
+    ).filter((filePath) => /\.(?:md|py|sh|js)$/.test(filePath)),
   };
   const sourceRoots: Record<string, string> = {
     officecli: resolve('core/skill/officecli-official'),
@@ -155,13 +159,7 @@ const CHROMIUM_PERMISSIONS = [
   'sidePanel',
 ];
 
-const FIREFOX_PERMISSIONS = [
-  'storage',
-  'alarms',
-  'nativeMessaging',
-  'contextMenus',
-  'identity',
-];
+const FIREFOX_PERMISSIONS = ['storage', 'alarms', 'nativeMessaging', 'contextMenus', 'identity'];
 
 const HOST_PERMISSIONS = [
   '*://aistudio.google.com/*',
@@ -206,24 +204,24 @@ export function createManifest({ browser }: { browser?: string } = {}) {
     },
     ...(isFirefox
       ? {
-        sidebar_action: {
-          default_panel: 'sidepanel.html',
-          default_title: '__MSG_extension_action_title__',
-        },
-        browser_specific_settings: {
-          gecko: {
-            id: 'aistudio-pp@local.extension',
-            data_collection_permissions: {
-              required: ['websiteContent', 'personalCommunications'],
+          sidebar_action: {
+            default_panel: 'sidepanel.html',
+            default_title: '__MSG_extension_action_title__',
+          },
+          browser_specific_settings: {
+            gecko: {
+              id: 'aistudio-pp@local.extension',
+              data_collection_permissions: {
+                required: ['websiteContent', 'personalCommunications'],
+              },
             },
           },
-        },
-      }
+        }
       : {
-        side_panel: {
-          default_path: 'sidepanel.html',
-        },
-      }),
+          side_panel: {
+            default_path: 'sidepanel.html',
+          },
+        }),
     web_accessible_resources: [
       {
         resources: ['sidepanel.html', 'icon/128.png'],
@@ -259,7 +257,7 @@ export default defineConfig({
         generateBundle(_options: unknown, bundle: Record<string, { type: string; code?: string }>) {
           for (const item of Object.values(bundle)) {
             if (item.type === 'chunk' && typeof item.code === 'string') {
-              item.code = item.code.replace(/[^\x00-\x7f]/g, (ch) => {
+              item.code = item.code.replace(/[\u0080-\uffff]/g, (ch) => {
                 return `\\u${ch.charCodeAt(0).toString(16).padStart(4, '0')}`;
               });
             }

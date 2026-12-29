@@ -1,11 +1,5 @@
-import type {
-  McpServerConfig,
-  McpServerHealth,
-  McpToolCacheEntry,
-} from '../mcp/types';
-import type {
-  McpCapabilitySettings,
-} from '../mcp/capability-types';
+import type { McpServerConfig, McpServerHealth, McpToolCacheEntry } from '../mcp/types';
+import type { McpCapabilitySettings } from '../mcp/capability-types';
 import type {
   BrowserControlSettings,
   BrowserControlState,
@@ -56,9 +50,7 @@ export interface WebSearchDiagnostic {
 
 export type WebSearchDiagnostics = Record<string, WebSearchDiagnostic>;
 
-export type McpServerPermissionResponse =
-  | { ok: boolean; origin: string | null }
-  | DomainFailure;
+export type McpServerPermissionResponse = { ok: boolean; origin: string | null } | DomainFailure;
 
 export interface McpServerConnectionResponse {
   ok: boolean;
@@ -66,9 +58,7 @@ export interface McpServerConnectionResponse {
   health: McpServerHealth;
 }
 
-export type HostPermissionResponse =
-  | { ok: boolean; origins: string[] }
-  | DomainFailure;
+export type HostPermissionResponse = { ok: boolean; origins: string[] } | DomainFailure;
 
 export interface ToolRuntimeCommandContracts {
   GET_MCP_SERVERS: {

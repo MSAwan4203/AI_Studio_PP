@@ -42,11 +42,17 @@ describe('runtime incomplete tool call rejection', () => {
     });
 
     try {
-      await expect(runtime.executeToolCall(failure, {
-        kind: 'trusted',
-        trigger: 'agent_run',
-        requestId: 'request-unclosed',
-      }, 'en')).resolves.toMatchObject({
+      await expect(
+        runtime.executeToolCall(
+          failure,
+          {
+            kind: 'trusted',
+            trigger: 'agent_run',
+            requestId: 'request-unclosed',
+          },
+          'en',
+        ),
+      ).resolves.toMatchObject({
         ok: false,
         error: { code: 'tool_call_incomplete' },
       });

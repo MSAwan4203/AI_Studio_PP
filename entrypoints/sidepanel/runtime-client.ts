@@ -3,16 +3,9 @@ import type {
   TypedRuntimeCommandResponse,
   TypedRuntimeCommandType,
 } from '../../core/messaging/runtime-command-registry';
-import {
-  getRuntimeErrorMessage,
-  isRuntimeFailure,
-} from '../../core/messaging/runtime-response';
+import { getRuntimeErrorMessage, isRuntimeFailure } from '../../core/messaging/runtime-response';
 
-export type SidepanelRuntimeErrorKind =
-  | 'transport'
-  | 'unavailable'
-  | 'command'
-  | 'protocol';
+export type SidepanelRuntimeErrorKind = 'transport' | 'unavailable' | 'command' | 'protocol';
 
 export class SidepanelRuntimeError extends Error {
   readonly kind: SidepanelRuntimeErrorKind;
@@ -81,8 +74,9 @@ export interface SidepanelRuntimeClient {
 export function isRetryableChannelError(error: unknown): boolean {
   if (error instanceof SidepanelRuntimeError) return error.kind === 'transport';
   const message = getRuntimeErrorMessage(error).toLowerCase();
-  return message.includes('receiving end does not exist')
-    || message.includes('message port closed');
+  return (
+    message.includes('receiving end does not exist') || message.includes('message port closed')
+  );
 }
 
 export function createSidepanelRuntimeClient(
@@ -98,15 +92,8 @@ export function createSidepanelRuntimeClient(
     async request<
       TRequest extends AnyTypedRuntimeCommandRequest,
       TResult = RuntimeResponseFor<TRequest>,
-    >(
-      request: TRequest,
-      options?: SidepanelRuntimeRequestOptions<TResult>,
-    ): Promise<TResult> {
-      const response = await sendWithRetry(
-        transport,
-        request,
-        retryConfig,
-      );
+    >(request: TRequest, options?: SidepanelRuntimeRequestOptions<TResult>): Promise<TResult> {
+      const response = await sendWithRetry(transport, request, retryConfig);
 
       if (response === undefined) {
         throw new SidepanelRuntimeError({
@@ -119,9 +106,10 @@ export function createSidepanelRuntimeClient(
         throw new SidepanelRuntimeError({
           kind: 'command',
           command: request.type,
-          message: typeof response.error === 'string'
-            ? response.error
-            : options?.unavailableMessage ?? `${request.type} failed.`,
+          message:
+            typeof response.error === 'string'
+              ? response.error
+              : (options?.unavailableMessage ?? `${request.type} failed.`),
         });
       }
 
@@ -193,6 +181,6 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export const sidepanelRuntimeClient = createSidepanelRuntimeClient(
-  (request) => chrome.runtime.sendMessage(request),
+export const sidepanelRuntimeClient = createSidepanelRuntimeClient((request) =>
+  chrome.runtime.sendMessage(request),
 );

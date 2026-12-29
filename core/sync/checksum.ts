@@ -19,7 +19,9 @@ export async function createSha256ChecksumFromBytes(
   const digest = await cryptoApi.subtle.digest('SHA-256', bytes);
   return {
     algorithm: SHA256_ALGORITHM,
-    value: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(''),
+    value: Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join(
+      '',
+    ),
   };
 }
 
@@ -38,9 +40,9 @@ export function parseSha256Checksum(value: unknown, label: string): Sha256Checks
   }
   const object = value as Record<string, unknown>;
   if (
-    object.algorithm !== SHA256_ALGORITHM
-    || typeof object.value !== 'string'
-    || !SHA256_HEX_PATTERN.test(object.value)
+    object.algorithm !== SHA256_ALGORITHM ||
+    typeof object.value !== 'string' ||
+    !SHA256_HEX_PATTERN.test(object.value)
   ) {
     throw new Error(`${label} is invalid`);
   }
