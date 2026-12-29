@@ -101,8 +101,12 @@ if (requestedBrowsers.some((browser) => !browser)) {
 // Refreshed after PR #9 (07847cc, shared codec-primitives.ts refactor):
 // rolldown's shared-module wrapper added +44 raw / +10 gzip to initialShell
 // across chrome/edge/firefox (409132 raw / 124822 gzip under Node 22).
+// Refreshed for PR #73 (remote backup deletion & bounded generation pruning):
+// new sync deletion/pruning i18n keys in core/i18n/resources/{en,zh-CN}/{background,sidepanel}.ts
+// added +2016 raw / +513 gzip to initialShell across chrome/edge/firefox
+// (411148 raw / 125335 gzip under Node 22).
 const BASELINE = Object.freeze({
-  initialShell: { raw: 409_132, gzip: 124_822 },
+  initialShell: { raw: 411_148, gzip: 125_335 },
   routeChunks: {
     ChatPage: { raw: 134_938, gzip: 40_056 },
     CapabilitiesPage: { raw: 160_137, gzip: 35_259 },
@@ -161,12 +165,15 @@ const GZIP_ENCODER_VARIANCE_BYTES = 256;
 // Raised 125500 -> 125600 for 1.14.0: the same-build measurement under the
 // CI Node-22.23.1 runtime is 125600 gzip (local Node-25: 125307), so the cap
 // is set to the CI measurement to stay green on both runtimes.
+// Raised 440000 -> 442016 (gzip 136000 -> 136500) for PR #73: the new sync
+// deletion/pruning i18n strings land in the initial-shell / first-chat-screen
+// graph too (+2016 raw; Node 22 measured 440436 raw / 135896 gzip).
 const BUDGET = Object.freeze({
   initialShell: {
     raw: BASELINE.initialShell.raw,
     gzip: BASELINE.initialShell.gzip + GZIP_ENCODER_VARIANCE_BYTES,
   },
-  firstChatScreen: { raw: 440_000, gzip: 136_000 },
+  firstChatScreen: { raw: 442_016, gzip: 136_500 },
   richRendererIncrement: { raw: 120_000, gzip: 36_000 },
   routeChunks: {
     ChatPage: { raw: 25_000, gzip: 8_000 },
