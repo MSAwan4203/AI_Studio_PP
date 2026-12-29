@@ -72,8 +72,14 @@ Behavior, data, security, schema, routing, permission, persistence, caching, and
 
 Run applicable validation in this order:
 
-1. Targeted tests for changed behavior.
-2. `npm run compile` and applicable static checks.
+0. Local CI prerequisite (`actionlint` v1.7.12, matching `.github/workflows/ci.yml`):
+   Install `actionlint` using Go 1.23+ and ensure `$HOME/go/bin` is in `PATH` before running `npm run verify:workflows` or `npm run ci:quality`:
+   ```bash
+   go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+   export PATH="$HOME/go/bin:$PATH"
+   ```
+1. Targeted tests for changed behavior (`npm test` for the full unit suite).
+2. `npm run compile`, `npm run verify:i18n`, `npm run verify:workflows`, and applicable static checks.
 3. `npm run prompt:freeze` when prompt, tool, Skill, memory, project, or inline-agent behavior may be affected.
    Update prompt goldens only through `npm run prompt:freeze:update`, after the active Issue explicitly authorizes the byte change and the generated diff has been reviewed.
    Keep runtime, bridge, tool-record, and sandbox contract fixtures synchronized with every cross-runtime contract change. Label malformed behavior that is merely accepted today as a `current-gap` with its owning follow-up; never promote it to a legal fixture without an explicit compatibility decision.
@@ -82,6 +88,11 @@ Run applicable validation in this order:
 4. Affected browser builds; use `npm run build:all` for cross-browser or closure tasks.
 5. `npm run verify:manifest-policy` and `npm run verify:extension-utf8` when manifests, assets, permissions, or build output change.
 6. The narrow smoke test for the changed runtime, followed by `npm run ci:quality` at compatibility/release closure.
+
+Git hooks are installed automatically by Husky (`prepare` script) on `npm install` without interfering with `postinstall` (`wxt prepare`):
+- `.husky/pre-commit` runs `lint-staged` for fast, scoped strict checks on staged files (`compile`, `verify:workflows`, `verify:i18n`, and `prompt:freeze`).
+- `.husky/pre-push` runs repository-wide parity checks (`npm run compile`, `npm test`, `npm run prompt:freeze`, `npm run verify:i18n`, and `npm run verify:workflows`) and exits non-zero on any failure.
+- Workflow validation fails strictly with installation instructions when `actionlint` is absent from `PATH`; do not bypass or silently skip hooks.
 
 Backend/unit tests use a hard 60-second timeout. After timeout or interruption, verify the process group exited and no orphaned Vitest/test child remains. Starting a server or host is not smoke evidence; exercise at least one real command or tool call.
 

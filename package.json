@@ -50,6 +50,7 @@
     "smoke:mcp": "node scripts/mcp-smoke.mjs",
     "verify:automation": "node scripts/automation-contract-smoke.mjs",
     "verify:mcp:mock": "node scripts/mcp-live-mock.mjs",
+    "prepare": "husky",
     "postinstall": "wxt prepare"
   },
   "dependencies": {
@@ -71,7 +72,9 @@
     "@types/react-dom": "^19.2.3",
     "@wxt-dev/module-react": "^1.1.5",
     "fake-indexeddb": "^6.2.5",
+    "husky": "^9.1.7",
     "jsdom": "^29.1.1",
+    "lint-staged": "^17.7.1",
     "tailwindcss": "^4.2.4",
     "typescript": "^7.0.2",
     "vitest": "^4.1.8",

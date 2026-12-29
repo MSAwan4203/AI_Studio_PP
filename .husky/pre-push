@@ -1,0 +1,8 @@
+set -e
+
+npm run compile
+npm test
+npm run prompt:freeze
+npm run verify:i18n
+node scripts/check-actionlint.mjs
+npm run verify:workflows
