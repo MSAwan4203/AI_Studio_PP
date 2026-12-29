@@ -44,7 +44,10 @@ export function decodeProjectContextState(
   if (object.schemaVersion === PROJECT_CONTEXT_LEGACY_SCHEMA_VERSION) {
     return migrateProjectContextV1(object, path);
   }
-  if (object.schemaVersion !== undefined && object.schemaVersion !== PROJECT_CONTEXT_SCHEMA_VERSION) {
+  if (
+    object.schemaVersion !== undefined &&
+    object.schemaVersion !== PROJECT_CONTEXT_SCHEMA_VERSION
+  ) {
     throw new Error(`${path}.schemaVersion is not supported`);
   }
   return decodeProjectContextV2(object, path);
@@ -103,9 +106,11 @@ export function removeProjectFromLegacyFields(
     const file = value as Record<string, unknown>;
     return file.projectId !== projectId;
   });
-  const remainingFileIds = new Set(remainingFiles.map((value) => (
-    (value as Record<string, unknown>).id
-  )).filter((id): id is string => typeof id === 'string'));
+  const remainingFileIds = new Set(
+    remainingFiles
+      .map((value) => (value as Record<string, unknown>).id)
+      .filter((id): id is string => typeof id === 'string'),
+  );
 
   return {
     ...state,
@@ -113,9 +118,9 @@ export function removeProjectFromLegacyFields(
     ...(object.activeProjectId === projectId ? { activeProjectId: null } : {}),
     ...(Array.isArray(object.activeFileIds)
       ? {
-          activeFileIds: object.activeFileIds.filter((id): id is string => (
-            typeof id === 'string' && remainingFileIds.has(id)
-          )),
+          activeFileIds: object.activeFileIds.filter(
+            (id): id is string => typeof id === 'string' && remainingFileIds.has(id),
+          ),
         }
       : {}),
   } as ProjectContextState;
@@ -125,27 +130,38 @@ function decodeProjectContextV2(
   object: Record<string, unknown>,
   path: string,
 ): ProjectContextState {
-  const projects = arrayValue(object.projects, `${path}.projects`)
-    .map((item, index) => decodeProjectContext(item, `${path}.projects[${index}]`));
-  assertUniqueIds(projects.map((project) => project.id), `${path}.projects`, 'project');
+  const projects = arrayValue(object.projects, `${path}.projects`).map((item, index) =>
+    decodeProjectContext(item, `${path}.projects[${index}]`),
+  );
+  assertUniqueIds(
+    projects.map((project) => project.id),
+    `${path}.projects`,
+    'project',
+  );
   const projectIds = new Set(projects.map((project) => project.id));
-  const conversations = arrayValue(object.conversations, `${path}.conversations`)
-    .map((item, index) => decodeProjectConversation(item, `${path}.conversations[${index}]`));
+  const conversations = arrayValue(object.conversations, `${path}.conversations`).map(
+    (item, index) => decodeProjectConversation(item, `${path}.conversations[${index}]`),
+  );
   const conversationIds = new Set<string>();
 
   for (const conversation of conversations) {
     if (!projectIds.has(conversation.projectId)) {
-      throw new Error(`${path}.conversations contains conversation for unknown project: ${conversation.projectId}`);
+      throw new Error(
+        `${path}.conversations contains conversation for unknown project: ${conversation.projectId}`,
+      );
     }
     if (conversationIds.has(conversation.conversationId)) {
-      throw new Error(`${path}.conversations contains duplicate conversation: ${conversation.conversationId}`);
+      throw new Error(
+        `${path}.conversations contains duplicate conversation: ${conversation.conversationId}`,
+      );
     }
     conversationIds.add(conversation.conversationId);
   }
 
-  const pendingProjectId = object.pendingProjectId === null
-    ? null
-    : requiredString(object.pendingProjectId, `${path}.pendingProjectId`);
+  const pendingProjectId =
+    object.pendingProjectId === null
+      ? null
+      : requiredString(object.pendingProjectId, `${path}.pendingProjectId`);
   if (pendingProjectId !== null && !projectIds.has(pendingProjectId)) {
     throw new Error(`${path}.pendingProjectId references an unknown project`);
   }
@@ -163,13 +179,23 @@ function migrateProjectContextV1(
   object: Record<string, unknown>,
   path: string,
 ): ProjectContextState {
-  const projects = arrayValue(object.projects, `${path}.projects`)
-    .map((item, index) => decodeProjectContextV1Project(item, `${path}.projects[${index}]`));
-  assertUniqueIds(projects.map((project) => project.id), `${path}.projects`, 'project');
+  const projects = arrayValue(object.projects, `${path}.projects`).map((item, index) =>
+    decodeProjectContextV1Project(item, `${path}.projects[${index}]`),
+  );
+  assertUniqueIds(
+    projects.map((project) => project.id),
+    `${path}.projects`,
+    'project',
+  );
   const projectIds = new Set(projects.map((project) => project.id));
-  const files = arrayValue(object.files, `${path}.files`)
-    .map((item, index) => decodeProjectContextV1File(item, `${path}.files[${index}]`));
-  assertUniqueIds(files.map((file) => file.id), `${path}.files`, 'file');
+  const files = arrayValue(object.files, `${path}.files`).map((item, index) =>
+    decodeProjectContextV1File(item, `${path}.files[${index}]`),
+  );
+  assertUniqueIds(
+    files.map((file) => file.id),
+    `${path}.files`,
+    'file',
+  );
   const fileIds = new Set(files.map((file) => file.id));
 
   for (const file of files) {
@@ -178,9 +204,10 @@ function migrateProjectContextV1(
     }
   }
 
-  const activeProjectId = object.activeProjectId === null
-    ? null
-    : requiredString(object.activeProjectId, `${path}.activeProjectId`);
+  const activeProjectId =
+    object.activeProjectId === null
+      ? null
+      : requiredString(object.activeProjectId, `${path}.activeProjectId`);
   if (activeProjectId !== null && !projectIds.has(activeProjectId)) {
     throw new Error(`${path}.activeProjectId references an unknown project`);
   }
@@ -215,7 +242,9 @@ function decodeProjectContextV1Project(value: unknown, path: string): ProjectCon
     kind,
     label: requiredString(source.label, `${path}.source.label`),
     ...(source.url === undefined ? {} : { url: stringValue(source.url, `${path}.source.url`) }),
-    ...(source.owner === undefined ? {} : { owner: stringValue(source.owner, `${path}.source.owner`) }),
+    ...(source.owner === undefined
+      ? {}
+      : { owner: stringValue(source.owner, `${path}.source.owner`) }),
     ...(source.repo === undefined ? {} : { repo: stringValue(source.repo, `${path}.source.repo`) }),
     ...(source.ref === undefined ? {} : { ref: stringValue(source.ref, `${path}.source.ref`) }),
     importedAt: finiteNumber(source.importedAt, `${path}.source.importedAt`),

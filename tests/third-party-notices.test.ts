@@ -37,7 +37,9 @@ describe('third-party notices generator', () => {
     expect(first.content).toContain('Path: core/skill/spec-driven-develop-official');
 
     // Runtime lockfile packages appear in deterministic alphabetical order
-    const packageHeaders = [...first.content.matchAll(/^Package: (.+)$/gm)].map((match) => match[1]);
+    const packageHeaders = [...first.content.matchAll(/^Package: (.+)$/gm)].map(
+      (match) => match[1],
+    );
     expect(packageHeaders.length).toBe(first.summary.npmRuntimePackageCount);
     const sortedHeaders = [...packageHeaders].sort((a, b) => {
       const [nameA, verA] = a.split(/@(?=[^@]+$)/);

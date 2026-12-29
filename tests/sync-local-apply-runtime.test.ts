@@ -37,10 +37,13 @@ describe('sync local-apply runtime lock integration', () => {
   it('recovers inside the failed apply lock before a queued ordinary write', async () => {
     const events: string[] = [];
     let rejectApply!: (error: Error) => void;
-    coordinator.apply.mockImplementation(() => new Promise<void>((_resolve, reject) => {
-      events.push('apply');
-      rejectApply = reject;
-    }));
+    coordinator.apply.mockImplementation(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          events.push('apply');
+          rejectApply = reject;
+        }),
+    );
     coordinator.recover
       .mockImplementationOnce(async () => {
         events.push('recover:failed');
@@ -76,10 +79,13 @@ describe('sync local-apply runtime lock integration', () => {
     const events: string[] = [];
     let rejectFirstApply!: (error: Error) => void;
     coordinator.apply
-      .mockImplementationOnce(() => new Promise<void>((_resolve, reject) => {
-        events.push('apply:first');
-        rejectFirstApply = reject;
-      }))
+      .mockImplementationOnce(
+        () =>
+          new Promise<void>((_resolve, reject) => {
+            events.push('apply:first');
+            rejectFirstApply = reject;
+          }),
+      )
       .mockImplementationOnce(async () => {
         events.push('apply:second');
       });

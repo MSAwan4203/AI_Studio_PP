@@ -1,12 +1,5 @@
 #!/usr/bin/env node
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TextDecoder } from 'node:util';
@@ -38,7 +31,12 @@ function extractPackageName(lockfilePath, pkg) {
 }
 
 export function collectRuntimeLockfileEntries(lockfile) {
-  if (!lockfile || typeof lockfile !== 'object' || !lockfile.packages || typeof lockfile.packages !== 'object') {
+  if (
+    !lockfile ||
+    typeof lockfile !== 'object' ||
+    !lockfile.packages ||
+    typeof lockfile.packages !== 'object'
+  ) {
     throw new Error('package-lock.json is missing a valid "packages" object');
   }
 
@@ -91,11 +89,12 @@ export function collectRuntimeLockfileEntries(lockfile) {
     );
   }
 
-  npmRuntimePackages.sort((left, right) => (
-    compareCodePoint(left.name, right.name)
-    || compareCodePoint(left.version, right.version)
-    || compareCodePoint(left.lockfilePath, right.lockfilePath)
-  ));
+  npmRuntimePackages.sort(
+    (left, right) =>
+      compareCodePoint(left.name, right.name) ||
+      compareCodePoint(left.version, right.version) ||
+      compareCodePoint(left.lockfilePath, right.lockfilePath),
+  );
 
   return {
     allRuntimeEntries,
@@ -112,15 +111,17 @@ export function validateVendoredSkills(rootDir, manifest) {
   const skillBaseDir = resolve(rootDir, 'core/skill');
   const discoveredDirs = existsSync(skillBaseDir)
     ? readdirSync(skillBaseDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory() && entry.name.endsWith('-official'))
-      .map((entry) => `core/skill/${entry.name}`)
-      .sort(compareCodePoint)
+        .filter((entry) => entry.isDirectory() && entry.name.endsWith('-official'))
+        .map((entry) => `core/skill/${entry.name}`)
+        .sort(compareCodePoint)
     : [];
 
   const manifestByPath = new Map();
   for (const skill of manifest.vendoredSkills) {
     if (!skill || typeof skill.path !== 'string' || !skill.path.trim()) {
-      throw new Error('Every vendoredSkills entry in third-party-attribution-manifest.json must specify a non-empty path');
+      throw new Error(
+        'Every vendoredSkills entry in third-party-attribution-manifest.json must specify a non-empty path',
+      );
     }
     const normalizedPath = skill.path.replace(/\\/g, '/').replace(/\/+$/, '');
     manifestByPath.set(normalizedPath, skill);
@@ -134,9 +135,9 @@ export function validateVendoredSkills(rootDir, manifest) {
   }
 
   const resolvedSkills = [];
-  const sortedSkills = [...manifest.vendoredSkills].sort((left, right) => (
-    compareCodePoint(left.path, right.path)
-  ));
+  const sortedSkills = [...manifest.vendoredSkills].sort((left, right) =>
+    compareCodePoint(left.path, right.path),
+  );
 
   for (const skill of sortedSkills) {
     const skillDir = resolve(rootDir, skill.path);
@@ -255,14 +256,17 @@ export function buildThirdPartyNoticesContent({
     throw new Error('third-party-attribution-manifest.json must use schemaVersion 1');
   }
 
-  const { allRuntimeEntries, npmRuntimePackages, workspaceEntries } = collectRuntimeLockfileEntries(lockfile);
+  const { allRuntimeEntries, npmRuntimePackages, workspaceEntries } =
+    collectRuntimeLockfileEntries(lockfile);
   const vendoredSkills = validateVendoredSkills(rootDir, manifest);
 
   const licenseBreakdown = new Map();
   for (const pkg of npmRuntimePackages) {
     licenseBreakdown.set(pkg.license, (licenseBreakdown.get(pkg.license) || 0) + 1);
   }
-  const sortedLicenseBreakdown = [...licenseBreakdown.entries()].sort(([a], [b]) => compareCodePoint(a, b));
+  const sortedLicenseBreakdown = [...licenseBreakdown.entries()].sort(([a], [b]) =>
+    compareCodePoint(a, b),
+  );
 
   const lines = [];
   const separator = '='.repeat(78);
@@ -297,7 +301,9 @@ export function buildThirdPartyNoticesContent({
     throw new Error('Expected runtime dependency "pyodide" in package-lock.json');
   }
   if (!pyodideOverride) {
-    throw new Error('Expected packageOverrides.pyodide in scripts/third-party-attribution-manifest.json');
+    throw new Error(
+      'Expected packageOverrides.pyodide in scripts/third-party-attribution-manifest.json',
+    );
   }
 
   lines.push(separator);
@@ -330,7 +336,11 @@ export function buildThirdPartyNoticesContent({
     }
   }
 
-  const mpl20Text = loadFullLicenseText(rootDir, manifest, pyodideOverride.includeFullLicenseText || 'MPL-2.0');
+  const mpl20Text = loadFullLicenseText(
+    rootDir,
+    manifest,
+    pyodideOverride.includeFullLicenseText || 'MPL-2.0',
+  );
   lines.push('');
   lines.push(subSeparator);
   lines.push('FULL TEXT OF MOZILLA PUBLIC LICENSE VERSION 2.0 (MPL-2.0)');
@@ -469,7 +479,8 @@ function parseCliArgs(argv) {
   return { out, rootDir };
 }
 
-const isMainModule = process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
+const isMainModule =
+  process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url));
 if (isMainModule) {
   const { out, rootDir } = parseCliArgs(process.argv.slice(2));
   const result = generateThirdPartyNotices({

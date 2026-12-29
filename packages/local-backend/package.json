@@ -15,6 +15,7 @@
     "url": "https://github.com/MSAwan4203/AI_Studio_PP/issues"
   },
   "scripts": {
-    "start": "tsx src/server.ts"
+    "start": "tsx src/server.ts",
+    "compile": "tsc --noEmit"
   }
 }
