@@ -11,6 +11,12 @@ import { LocalMcpManager, MCP_READONLY_PRESETS } from './mcp-manager';
 
 export const MAX_BODY_BYTES = 2 * 1024 * 1024;
 
+function isAbortError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const name = (error as { name?: unknown }).name;
+  return name === 'AbortError' || name === 'APIUserAbortError';
+}
+
 export interface ApiRouteContext {
   config: LocalBackendConfig;
   mcpManager: LocalMcpManager;
@@ -120,15 +126,29 @@ export async function handleAuthenticatedApiRoute(
       return true;
     }
     const controller = new AbortController();
-    req.on('close', () => controller.abort());
-    const result = await executeUnifiedLocalTool(
-      config.shellRoot,
-      mcpManager,
-      name,
-      args,
-      { approved, signal: controller.signal },
-    );
-    sendJson(res, 200, { ok: true, result }, jsonHeaders);
+    const onClose = () => {
+      if (!res.writableEnded) {
+        controller.abort();
+      }
+    };
+    res.on('close', onClose);
+    if (res.destroyed && !res.writableEnded) {
+      controller.abort();
+    }
+    try {
+      const result = await executeUnifiedLocalTool(
+        config.shellRoot,
+        mcpManager,
+        name,
+        args,
+        { approved, signal: controller.signal },
+      );
+      if (!res.writableEnded && !res.destroyed && !controller.signal.aborted) {
+        sendJson(res, 200, { ok: true, result }, jsonHeaders);
+      }
+    } finally {
+      res.off('close', onClose);
+    }
     return true;
   }
 
@@ -223,7 +243,9 @@ export async function handleAuthenticatedApiRoute(
     const controller = activeStreams.get(requestId);
     if (controller) {
       controller.abort();
-      activeStreams.delete(requestId);
+      if (activeStreams.get(requestId) === controller) {
+        activeStreams.delete(requestId);
+      }
     }
     sendJson(res, 200, { ok: true }, jsonHeaders);
     return true;
@@ -258,12 +280,28 @@ export async function handleAuthenticatedApiRoute(
         : undefined,
     };
 
+    const existingController = activeStreams.get(requestId);
+    if (existingController) {
+      existingController.abort();
+    }
     const controller = new AbortController();
     activeStreams.set(requestId, controller);
-    req.on('close', () => {
+    const releaseActiveStream = () => {
+      if (activeStreams.get(requestId) === controller) {
+        activeStreams.delete(requestId);
+      }
+    };
+    const onClose = () => {
+      if (!res.writableEnded) {
+        controller.abort();
+        releaseActiveStream();
+      }
+    };
+    res.on('close', onClose);
+    if (res.destroyed && !res.writableEnded) {
       controller.abort();
-      activeStreams.delete(requestId);
-    });
+      releaseActiveStream();
+    }
 
     res.writeHead(200, {
       'Content-Type': 'text/event-stream; charset=utf-8',
@@ -286,10 +324,13 @@ export async function handleAuthenticatedApiRoute(
         signal: controller.signal,
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      emit('error', { error: message });
+      if (!controller.signal.aborted && !isAbortError(error)) {
+        const message = error instanceof Error ? error.message : String(error);
+        emit('error', { error: message });
+      }
     } finally {
-      activeStreams.delete(requestId);
+      res.off('close', onClose);
+      releaseActiveStream();
       if (!res.writableEnded) {
         res.end();
       }

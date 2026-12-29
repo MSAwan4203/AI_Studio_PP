@@ -121,7 +121,10 @@ export async function executeUnifiedLocalTool(
   if (getLocalShellTool(name)) {
     return executeLocalShellTool(shellRoot, name, args, options);
   }
-  return mcpManager.executeTool(name, args, { approved: options.approved });
+  return mcpManager.executeTool(name, args, {
+    approved: options.approved,
+    signal: options.signal,
+  });
 }
 
 export async function runGeminiInteractionStream(
@@ -131,9 +134,10 @@ export async function runGeminiInteractionStream(
     mcpManager: LocalMcpManager;
     emitter: GeminiStreamEmitter;
     signal: AbortSignal;
+    aiClient?: Pick<GoogleGenAI, 'interactions'>;
   },
 ): Promise<void> {
-  const ai = getGeminiClient();
+  const ai = context.aiClient ?? getGeminiClient();
   const model = normalizeGeminiModel(request.model);
   const thinkingLevel = normalizeThinkingLevel(model, request.thinkingLevel);
   const allLocalTools = request.enableLocalTools === false
@@ -184,6 +188,7 @@ export async function runGeminiInteractionStream(
         approved.arguments,
         { approved: true, signal: context.signal },
       );
+      if (context.signal.aborted) return;
       context.emitter.emit('tool_result', {
         callId: approved.callId,
         ...result,
@@ -242,43 +247,103 @@ export async function runGeminiInteractionStream(
 
     const createInteraction = ai.interactions.create as unknown as (
       params: Record<string, unknown>,
+      options?: { signal?: AbortSignal },
     ) => Promise<AsyncIterable<Record<string, unknown>>>;
-    const stream = await createInteraction(createPayload);
+    let stream: AsyncIterable<Record<string, unknown>>;
+    try {
+      stream = await createInteraction.call(ai.interactions, createPayload, { signal: context.signal });
+    } catch (error) {
+      if (context.signal.aborted) return;
+      throw error;
+    }
 
     let completedSteps: Array<Record<string, unknown>> = [];
     let stepText = '';
 
-    for await (const rawEvent of stream) {
-      if (context.signal.aborted) return;
-      const event = rawEvent as Record<string, unknown>;
-      const eventType = typeof event.event_type === 'string' ? event.event_type : '';
+    const iterator = stream[Symbol.asyncIterator]();
+    let unblockPendingNext: (() => void) | null = null;
+    const closeIterator = () => {
+      if (typeof iterator.return === 'function') {
+        void Promise.resolve(iterator.return()).catch(() => undefined);
+      }
+    };
+    const onAbort = () => {
+      closeIterator();
+      unblockPendingNext?.();
+    };
+    context.signal.addEventListener('abort', onAbort, { once: true });
 
-      if (eventType === 'step.delta' && event.delta && typeof event.delta === 'object') {
-        const delta = event.delta as Record<string, unknown>;
-        if (delta.type === 'text' && typeof delta.text === 'string' && delta.text.length > 0) {
-          stepText += delta.text;
-          fullText += delta.text;
-          context.emitter.emit('text', { text: delta.text });
-        } else if (
-          (delta.type === 'thought' || delta.type === 'thought_summary')
-          && typeof delta.text === 'string'
-          && delta.text.length > 0
-        ) {
-          fullReasoning += delta.text;
-          context.emitter.emit('reasoning', { text: delta.text });
-        } else if (delta.type === 'thought_summary' && delta.content && typeof delta.content === 'object') {
-          const content = delta.content as Record<string, unknown>;
-          if (content.type === 'text' && typeof content.text === 'string' && content.text.length > 0) {
-            fullReasoning += content.text;
-            context.emitter.emit('reasoning', { text: content.text });
+    try {
+      while (true) {
+        if (context.signal.aborted) {
+          closeIterator();
+          return;
+        }
+
+        const nextPromise = iterator.next();
+        const nextResult = await new Promise<IteratorResult<Record<string, unknown>> | null>((resolve, reject) => {
+          if (context.signal.aborted) {
+            resolve(null);
+            return;
+          }
+          unblockPendingNext = () => resolve(null);
+          nextPromise.then(
+            (value) => {
+              unblockPendingNext = null;
+              resolve(value);
+            },
+            (err) => {
+              unblockPendingNext = null;
+              reject(err);
+            },
+          );
+        });
+
+        if (!nextResult || nextResult.done || context.signal.aborted) {
+          if (context.signal.aborted) {
+            nextPromise.catch(() => undefined);
+            closeIterator();
+            return;
+          }
+          break;
+        }
+
+        const event = nextResult.value as Record<string, unknown>;
+        const eventType = typeof event.event_type === 'string' ? event.event_type : '';
+
+        if (eventType === 'step.delta' && event.delta && typeof event.delta === 'object') {
+          const delta = event.delta as Record<string, unknown>;
+          if (delta.type === 'text' && typeof delta.text === 'string' && delta.text.length > 0) {
+            stepText += delta.text;
+            fullText += delta.text;
+            context.emitter.emit('text', { text: delta.text });
+          } else if (
+            (delta.type === 'thought' || delta.type === 'thought_summary')
+            && typeof delta.text === 'string'
+            && delta.text.length > 0
+          ) {
+            fullReasoning += delta.text;
+            context.emitter.emit('reasoning', { text: delta.text });
+          } else if (delta.type === 'thought_summary' && delta.content && typeof delta.content === 'object') {
+            const content = delta.content as Record<string, unknown>;
+            if (content.type === 'text' && typeof content.text === 'string' && content.text.length > 0) {
+              fullReasoning += content.text;
+              context.emitter.emit('reasoning', { text: content.text });
+            }
+          }
+        } else if (eventType === 'interaction.completed' && event.interaction && typeof event.interaction === 'object') {
+          const interaction = event.interaction as { steps?: Array<Record<string, unknown>> };
+          if (Array.isArray(interaction.steps)) {
+            completedSteps = interaction.steps;
           }
         }
-      } else if (eventType === 'interaction.completed' && event.interaction && typeof event.interaction === 'object') {
-        const interaction = event.interaction as { steps?: Array<Record<string, unknown>> };
-        if (Array.isArray(interaction.steps)) {
-          completedSteps = interaction.steps;
-        }
       }
+    } catch (error) {
+      if (context.signal.aborted) return;
+      throw error;
+    } finally {
+      unblockPendingNext = null;
+      context.signal.removeEventListener('abort', onAbort);
     }
 
     const functionCalls = completedSteps.filter(
@@ -302,6 +367,7 @@ export async function runGeminiInteractionStream(
     const autoResults: Array<Record<string, unknown>> = [];
 
     for (const rawCall of functionCalls) {
+      if (context.signal.aborted) return;
       const callId = typeof rawCall.id === 'string' ? rawCall.id : `call_${Date.now()}`;
       const name = String(rawCall.name);
       const args = (rawCall.arguments && typeof rawCall.arguments === 'object' && !Array.isArray(rawCall.arguments))
@@ -358,6 +424,7 @@ export async function runGeminiInteractionStream(
         args,
         { approved: true, signal: context.signal },
       );
+      if (context.signal.aborted) return;
 
       context.emitter.emit('tool_result', {
         callId,

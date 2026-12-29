@@ -289,6 +289,27 @@ async function runShellExec(
     : DEFAULT_EXEC_TIMEOUT_MS;
   const timeoutMs = Math.max(1_000, Math.min(MAX_EXEC_TIMEOUT_MS, requestedTimeout));
 
+  if (signal?.aborted) {
+    return {
+      ok: false,
+      name: 'local_shell_exec',
+      provider: 'local-shell',
+      summary: 'Command cancelled',
+      detail: '(exit code unknown)',
+      output: {
+        command,
+        args,
+        cwd: path.relative(shellRoot, cwd) || '.',
+        exitCode: null,
+        stdout: '',
+        stderr: '',
+        truncated: false,
+      },
+      truncated: false,
+      durationMs: Date.now() - startedAt,
+    };
+  }
+
   return new Promise<LocalToolExecutionResult>((resolve) => {
     const child = spawn(command, args, {
       cwd,

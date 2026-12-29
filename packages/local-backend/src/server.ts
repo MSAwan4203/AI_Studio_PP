@@ -54,6 +54,8 @@ export async function startLocalBackendServer(
     activeStreams.clear();
     mcpManager.shutdownAll();
     server.close(() => resolve());
+    server.closeIdleConnections();
+    server.closeAllConnections();
   });
 
   return { server, config, mcpManager, close };

@@ -195,6 +195,17 @@ interface ManagedServer {
 
 const MCP_REQUEST_TIMEOUT_MS = 20_000;
 
+function createAbortError(message: string): Error {
+  const error = new Error(message);
+  error.name = 'AbortError';
+  return error;
+}
+
+function isAbortError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  return (error as { name?: unknown }).name === 'AbortError';
+}
+
 export class LocalMcpManager {
   private readonly servers = new Map<string, ManagedServer>();
   private readonly shellRoot: string;
@@ -361,7 +372,7 @@ export class LocalMcpManager {
     return this.toServerStatus(entry);
   }
 
-  async refreshServer(id: string): Promise<LocalMcpServerStatus> {
+  async refreshServer(id: string, signal?: AbortSignal): Promise<LocalMcpServerStatus> {
     const entry = this.servers.get(id);
     if (!entry) {
       throw new Error(`MCP server "${id}" was not found.`);
@@ -377,9 +388,9 @@ export class LocalMcpManager {
         protocolVersion: '2025-03-26',
         capabilities: {},
         clientInfo: { name: 'aistudio-plus-local-backend', version: '1.0.0' },
-      });
+      }, signal);
       await this.rpcNotify(entry, 'notifications/initialized', {});
-      const listResult = await this.rpcRequest(entry, 'tools/list', {}) as {
+      const listResult = await this.rpcRequest(entry, 'tools/list', {}, signal) as {
         tools?: Array<{
           name?: string;
           description?: string;
@@ -428,7 +439,7 @@ export class LocalMcpManager {
   async executeTool(
     exposedName: string,
     args: Record<string, unknown>,
-    options: { approved: boolean },
+    options: { approved: boolean; signal?: AbortSignal },
   ): Promise<LocalToolExecutionResult> {
     const startedAt = Date.now();
     for (const entry of this.servers.values()) {
@@ -464,13 +475,16 @@ export class LocalMcpManager {
       }
 
       try {
+        if (options.signal?.aborted) {
+          throw createAbortError(`MCP tool "${found.rawName}" was aborted.`);
+        }
         if (!entry.connected) {
-          await this.refreshServer(entry.config.id);
+          await this.refreshServer(entry.config.id, options.signal);
         }
         const result = await this.rpcRequest(entry, 'tools/call', {
           name: found.rawName,
           arguments: args,
-        }) as { content?: Array<{ type?: string; text?: string }>; isError?: boolean };
+        }, options.signal) as { content?: Array<{ type?: string; text?: string }>; isError?: boolean };
 
         const text = Array.isArray(result?.content)
           ? result.content
@@ -490,11 +504,14 @@ export class LocalMcpManager {
           durationMs: Date.now() - startedAt,
         };
       } catch (error) {
+        const aborted = Boolean(options.signal?.aborted) || isAbortError(error);
         return {
           ok: false,
           name: exposedName,
           provider: 'local-mcp',
-          summary: `MCP tool "${found.rawName}" failed`,
+          summary: aborted
+            ? `MCP tool "${found.rawName}" cancelled`
+            : `MCP tool "${found.rawName}" failed`,
           detail: error instanceof Error ? error.message : String(error),
           durationMs: Date.now() - startedAt,
         };
@@ -584,16 +601,61 @@ export class LocalMcpManager {
     entry: ManagedServer,
     method: string,
     params: Record<string, unknown>,
+    signal?: AbortSignal,
   ): Promise<unknown> {
+    if (signal?.aborted) {
+      throw createAbortError(`MCP request "${method}" was aborted.`);
+    }
+
     if (entry.config.transport === 'stdio') {
       const session = this.ensureStdioSession(entry);
       const id = session.nextId++;
       return new Promise<unknown>((resolve, reject) => {
-        const timer = setTimeout(() => {
+        const cleanup = () => {
+          clearTimeout(timer);
+          signal?.removeEventListener('abort', onAbort);
+        };
+
+        const onAbort = () => {
+          if (!session.pending.has(id)) return;
           session.pending.delete(id);
+          cleanup();
+          if (!session.process.killed && !session.process.stdin.destroyed && session.process.stdin.writable) {
+            try {
+              session.process.stdin.write(
+                `${JSON.stringify({
+                  jsonrpc: '2.0',
+                  method: 'notifications/cancelled',
+                  params: { requestId: id, reason: 'Client cancelled request' },
+                })}\n`,
+              );
+            } catch {
+              // Ignore stdin write error if child already closed.
+            }
+          }
+          reject(createAbortError(`MCP request "${method}" was aborted.`));
+        };
+
+        const timer = setTimeout(() => {
+          if (!session.pending.has(id)) return;
+          session.pending.delete(id);
+          cleanup();
           reject(new Error(`MCP request "${method}" timed out.`));
         }, MCP_REQUEST_TIMEOUT_MS);
-        session.pending.set(id, { resolve, reject, timer });
+
+        session.pending.set(id, {
+          resolve: (value) => {
+            cleanup();
+            resolve(value);
+          },
+          reject: (reason) => {
+            cleanup();
+            reject(reason);
+          },
+          timer,
+        });
+
+        signal?.addEventListener('abort', onAbort, { once: true });
         session.process.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
       });
     }
@@ -603,6 +665,10 @@ export class LocalMcpManager {
     }
     const targetUrl = validateHttpMcpUrl(entry.config.url);
     const controller = new AbortController();
+    const onCallerAbort = () => {
+      controller.abort(signal?.reason ?? createAbortError(`MCP request "${method}" was aborted.`));
+    };
+    signal?.addEventListener('abort', onCallerAbort, { once: true });
     const timer = setTimeout(() => controller.abort(), MCP_REQUEST_TIMEOUT_MS);
     try {
       const response = await fetch(targetUrl, {
@@ -638,6 +704,7 @@ export class LocalMcpManager {
       return rpc.result;
     } finally {
       clearTimeout(timer);
+      signal?.removeEventListener('abort', onCallerAbort);
     }
   }
 

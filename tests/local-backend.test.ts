@@ -12,12 +12,14 @@ import {
   readJsonBody,
   sendJson,
 } from '../packages/local-backend/src/api-routes';
+import { runGeminiInteractionStream } from '../packages/local-backend/src/gemini-service';
 import { isMcpToolReadOnly, LocalMcpManager } from '../packages/local-backend/src/mcp-manager';
 import {
   isMainModuleUrl,
   startLocalBackendServer,
   type RunningLocalBackend,
 } from '../packages/local-backend/src/server';
+import { executeLocalShellTool } from '../packages/local-backend/src/shell-service';
 
 describe('main module detection', () => {
   it('matches a Windows path containing spaces after URL encoding', () => {
@@ -568,6 +570,648 @@ describe('shared local backend api-routes helpers and router', () => {
       expect(unknownMock.getResult().statusCode).toBe(0);
     } finally {
       mcpManager.shutdownAll();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('disconnect handling, AbortSignal propagation, and clean shutdown', () => {
+  it('does not spawn a child process when local_shell_exec receives an already-aborted signal', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-shell-abort-'));
+    try {
+      const markerPath = join(tempDir, 'should-not-exist.txt');
+      const controller = new AbortController();
+      controller.abort();
+
+      const result = await executeLocalShellTool(
+        tempDir,
+        'local_shell_exec',
+        {
+          command: process.execPath,
+          args: ['-e', `require('node:fs').writeFileSync(${JSON.stringify(markerPath)}, 'ran')`],
+        },
+        { approved: true, signal: controller.signal },
+      );
+
+      expect(result.ok).toBe(false);
+      expect(result.summary).toBe('Command cancelled');
+      expect(existsSync(markerPath)).toBe(false);
+    } finally {
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('forwards context.signal to ai.interactions.create and closes the async iterator on abort', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-gemini-abort-'));
+    const mcpManager = new LocalMcpManager(tempDir);
+    const controller = new AbortController();
+    const emitted: Array<{ event: string; data: Record<string, unknown> }> = [];
+    let observedSignal: AbortSignal | undefined;
+    let iteratorReturnCalled = false;
+
+    const mockAiClient = {
+      interactions: {
+        create: async (_params: Record<string, unknown>, options?: { signal?: AbortSignal }) => {
+          observedSignal = options?.signal;
+          let yieldedFirst = false;
+          return {
+            [Symbol.asyncIterator]() {
+              return {
+                async next() {
+                  if (!yieldedFirst) {
+                    yieldedFirst = true;
+                    return {
+                      done: false,
+                      value: {
+                        event_type: 'step.delta',
+                        delta: { type: 'text', text: 'partial-' },
+                      },
+                    };
+                  }
+                  return new Promise<IteratorResult<Record<string, unknown>>>(() => {
+                    // Intentionally pending until aborted
+                  });
+                },
+                async return() {
+                  iteratorReturnCalled = true;
+                  return { done: true, value: undefined };
+                },
+              };
+            },
+          };
+        },
+      },
+    };
+
+    try {
+      const runPromise = runGeminiInteractionStream(
+        {
+          messages: [{ role: 'user', content: 'hello' }],
+          enableLocalTools: false,
+        },
+        {
+          shellRoot: tempDir,
+          mcpManager,
+          emitter: {
+            emit(event, data) {
+              emitted.push({ event, data });
+              if (event === 'text') {
+                controller.abort();
+              }
+            },
+          },
+          signal: controller.signal,
+          aiClient: mockAiClient as unknown as Parameters<typeof runGeminiInteractionStream>[1]['aiClient'],
+        },
+      );
+
+      await runPromise;
+
+      expect(observedSignal).toBe(controller.signal);
+      expect(iteratorReturnCalled).toBe(true);
+      expect(emitted).toEqual([{ event: 'text', data: { text: 'partial-' } }]);
+    } finally {
+      mcpManager.shutdownAll();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('aborts in-flight HTTP MCP tool execution immediately when signal aborts', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-mcp-http-abort-'));
+    const mcpManager = new LocalMcpManager(tempDir);
+    let resolveToolCallStarted!: () => void;
+    const toolCallStarted = new Promise<void>((resolve) => { resolveToolCallStarted = resolve; });
+    let resolveUpstreamClosed!: () => void;
+    const upstreamClosed = new Promise<void>((resolve) => { resolveUpstreamClosed = resolve; });
+
+    const mockMcp = http.createServer(async (req, res) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const rpc = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { id: number; method: string };
+      const reply = (result: unknown) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: rpc.id, result }));
+      };
+      if (rpc.method === 'initialize') {
+        reply({ protocolVersion: '2025-03-26', capabilities: { tools: {} } });
+        return;
+      }
+      if (rpc.method === 'tools/list') {
+        reply({ tools: [{ name: 'get_slow_report', description: 'Slow read' }] });
+        return;
+      }
+      if (rpc.method === 'tools/call') {
+        res.on('close', () => {
+          if (!res.writableEnded) {
+            resolveUpstreamClosed();
+          }
+        });
+        resolveToolCallStarted();
+        return;
+      }
+      reply({});
+    });
+
+    await new Promise<void>((resolve) => mockMcp.listen(0, '127.0.0.1', () => resolve()));
+    const mcpAddr = mockMcp.address() as AddressInfo;
+
+    try {
+      await mcpManager.addServer({
+        name: 'httpcancel',
+        transport: 'http',
+        url: `http://127.0.0.1:${mcpAddr.port}/mcp`,
+        readOnly: true,
+        requireApproval: false,
+      });
+
+      const controller = new AbortController();
+      const startedAt = Date.now();
+      const execPromise = mcpManager.executeTool(
+        'mcp_httpcancel_get_slow_report',
+        {},
+        { approved: true, signal: controller.signal },
+      );
+
+      await toolCallStarted;
+      controller.abort();
+
+      const result = await execPromise;
+      await upstreamClosed;
+
+      expect(result.ok).toBe(false);
+      expect(result.summary).toContain('cancelled');
+      expect(Date.now() - startedAt).toBeLessThan(3_000);
+    } finally {
+      mcpManager.shutdownAll();
+      mockMcp.closeAllConnections();
+      await new Promise<void>((resolve) => mockMcp.close(() => resolve()));
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('aborts in-flight stdio MCP tool execution and sends notifications/cancelled', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-mcp-stdio-abort-'));
+    const mcpManager = new LocalMcpManager(tempDir);
+    const startedFile = join(tempDir, 'started.txt');
+    const cancelledFile = join(tempDir, 'cancelled.json');
+
+    const stdioScript = `
+      const fs = require('node:fs');
+      let buf = '';
+      process.stdin.setEncoding('utf8');
+      process.stdin.on('data', (chunk) => {
+        buf += chunk;
+        let idx = buf.indexOf('\\n');
+        while (idx !== -1) {
+          const line = buf.slice(0, idx).trim();
+          buf = buf.slice(idx + 1);
+          if (line) {
+            const msg = JSON.parse(line);
+            if (msg.method === 'initialize') {
+              process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { protocolVersion: '2025-03-26', capabilities: { tools: {} } } }) + '\\n');
+            } else if (msg.method === 'tools/list') {
+              process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: msg.id, result: { tools: [{ name: 'get_slow_stdio', description: 'Slow stdio read' }] } }) + '\\n');
+            } else if (msg.method === 'tools/call') {
+              fs.writeFileSync(${JSON.stringify(startedFile)}, String(msg.id));
+            } else if (msg.method === 'notifications/cancelled') {
+              fs.writeFileSync(${JSON.stringify(cancelledFile)}, JSON.stringify(msg));
+            }
+          }
+          idx = buf.indexOf('\\n');
+        }
+      });
+    `;
+
+    try {
+      await mcpManager.addServer({
+        name: 'stdiocancel',
+        transport: 'stdio',
+        command: process.execPath,
+        args: ['-e', stdioScript],
+        readOnly: true,
+        requireApproval: false,
+      });
+
+      const controller = new AbortController();
+      const startedAt = Date.now();
+      const execPromise = mcpManager.executeTool(
+        'mcp_stdiocancel_get_slow_stdio',
+        {},
+        { approved: true, signal: controller.signal },
+      );
+
+      // Wait for stdio server to receive tools/call
+      const deadline = Date.now() + 3_000;
+      while (!existsSync(startedFile) && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      expect(existsSync(startedFile)).toBe(true);
+      const expectedRequestId = Number(readFileSync(startedFile, 'utf8'));
+
+      controller.abort();
+      const result = await execPromise;
+      expect(result.ok).toBe(false);
+      expect(result.summary).toContain('cancelled');
+      expect(Date.now() - startedAt).toBeLessThan(3_000);
+
+      const cancelDeadline = Date.now() + 3_000;
+      while (!existsSync(cancelledFile) && Date.now() < cancelDeadline) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      expect(existsSync(cancelledFile)).toBe(true);
+      const cancelledPayload = JSON.parse(readFileSync(cancelledFile, 'utf8')) as {
+        method: string;
+        params: { requestId: number };
+      };
+      expect(cancelledPayload.method).toBe('notifications/cancelled');
+      expect(cancelledPayload.params.requestId).toBe(expectedRequestId);
+    } finally {
+      mcpManager.shutdownAll();
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('aborts /api/tools/execute immediately when the HTTP client disconnects after POST body consumption', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-exec-disconnect-'));
+    let resolveToolStarted!: () => void;
+    const toolStarted = new Promise<void>((resolve) => { resolveToolStarted = resolve; });
+    let resolveUpstreamAborted!: () => void;
+    const upstreamAborted = new Promise<void>((resolve) => { resolveUpstreamAborted = resolve; });
+
+    const mockMcp = http.createServer(async (req, res) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const rpc = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { id: number; method: string };
+      const reply = (result: unknown) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: rpc.id, result }));
+      };
+      if (rpc.method === 'initialize') {
+        reply({ protocolVersion: '2025-03-26', capabilities: { tools: {} } });
+        return;
+      }
+      if (rpc.method === 'tools/list') {
+        reply({ tools: [{ name: 'get_hanging_tool', description: 'Hangs until aborted' }] });
+        return;
+      }
+      if (rpc.method === 'tools/call') {
+        res.on('close', () => {
+          if (!res.writableEnded) resolveUpstreamAborted();
+        });
+        resolveToolStarted();
+        return;
+      }
+      reply({});
+    });
+
+    await new Promise<void>((resolve) => mockMcp.listen(0, '127.0.0.1', () => resolve()));
+    const mcpAddr = mockMcp.address() as AddressInfo;
+    const token = 'disconnect-exec-token';
+    const running = await startLocalBackendServer({
+      host: '127.0.0.1',
+      port: 0,
+      authToken: token,
+      authTokenGenerated: false,
+      shellRoot: tempDir,
+      mcpServersFile: join(tempDir, 'mcp-servers.json'),
+      allowedExtensionIds: new Set<string>(),
+    });
+    const addr = running.server.address() as AddressInfo;
+
+    try {
+      await running.mcpManager.addServer({
+        name: 'disconnecttest',
+        transport: 'http',
+        url: `http://127.0.0.1:${mcpAddr.port}/mcp`,
+        readOnly: true,
+        requireApproval: false,
+      });
+
+      const clientController = new AbortController();
+      const fetchPromise = fetch(`http://127.0.0.1:${addr.port}/api/tools/execute`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name: 'mcp_disconnecttest_get_hanging_tool',
+          arguments: {},
+          approved: true,
+        }),
+        signal: clientController.signal,
+      }).catch(() => undefined);
+
+      await toolStarted;
+      clientController.abort();
+      await upstreamAborted;
+      await fetchPromise;
+    } finally {
+      await running.close();
+      mockMcp.closeAllConnections();
+      await new Promise<void>((resolve) => mockMcp.close(() => resolve()));
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('aborts /api/chat/stream on client disconnect, isolates activeStreams per server, and preserves newer duplicate requestId controllers', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-stream-disconnect-'));
+    const prevApiKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'test-dummy-key-for-disconnect-test';
+
+    let toolCallCount = 0;
+    const toolStartedResolvers: Array<() => void> = [];
+    const mockMcp = http.createServer(async (req, res) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const rpc = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { id: number; method: string };
+      const reply = (result: unknown) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: rpc.id, result }));
+      };
+      if (rpc.method === 'initialize') {
+        reply({ protocolVersion: '2025-03-26', capabilities: { tools: {} } });
+        return;
+      }
+      if (rpc.method === 'tools/list') {
+        reply({ tools: [{ name: 'get_slow_stream_tool', description: 'Slow stream tool' }] });
+        return;
+      }
+      if (rpc.method === 'tools/call') {
+        toolCallCount += 1;
+        const resolver = toolStartedResolvers.shift();
+        resolver?.();
+        return;
+      }
+      reply({});
+    });
+
+    await new Promise<void>((resolve) => mockMcp.listen(0, '127.0.0.1', () => resolve()));
+    const mcpAddr = mockMcp.address() as AddressInfo;
+
+    const activeStreamsA = new Map<string, AbortController>();
+    const activeStreamsB = new Map<string, AbortController>();
+    const mcpManagerA = new LocalMcpManager(tempDir);
+    const mcpManagerB = new LocalMcpManager(tempDir);
+
+    await mcpManagerA.addServer({
+      name: 'streamtest',
+      transport: 'http',
+      url: `http://127.0.0.1:${mcpAddr.port}/mcp`,
+      readOnly: true,
+      requireApproval: false,
+    });
+    await mcpManagerB.addServer({
+      name: 'streamtest',
+      transport: 'http',
+      url: `http://127.0.0.1:${mcpAddr.port}/mcp`,
+      readOnly: true,
+      requireApproval: false,
+    });
+
+    const makeServer = (mcpManager: LocalMcpManager, activeStreams: Map<string, AbortController>) => {
+      const config = {
+        host: '127.0.0.1' as const,
+        port: 0,
+        authToken: 'tok',
+        authTokenGenerated: false,
+        shellRoot: tempDir,
+        mcpServersFile: join(tempDir, 'mcp.json'),
+        allowedExtensionIds: new Set<string>(),
+        geminiApiKeyConfigured: true,
+      };
+      return http.createServer((req, res) => {
+        const pathname = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+        void handleAuthenticatedApiRoute(req, res, pathname, { config, mcpManager, activeStreams });
+      });
+    };
+
+    const serverA = makeServer(mcpManagerA, activeStreamsA);
+    const serverB = makeServer(mcpManagerB, activeStreamsB);
+    await new Promise<void>((resolve) => serverA.listen(0, '127.0.0.1', () => resolve()));
+    await new Promise<void>((resolve) => serverB.listen(0, '127.0.0.1', () => resolve()));
+    const portA = (serverA.address() as AddressInfo).port;
+    const portB = (serverB.address() as AddressInfo).port;
+
+    const streamBody = (requestId: string) => JSON.stringify({
+      requestId,
+      messages: [{ role: 'user', content: 'run slow tool' }],
+      approvedCalls: [{ callId: 'c1', name: 'mcp_streamtest_get_slow_stream_tool', arguments: {} }],
+    });
+
+    try {
+      // 1. Client disconnect on /api/chat/stream aborts controller after POST body consumption
+      const started1 = new Promise<void>((resolve) => { toolStartedResolvers.push(resolve); });
+      const clientAbort1 = new AbortController();
+      const req1 = fetch(`http://127.0.0.1:${portA}/api/chat/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: streamBody('disconnect-req-1'),
+        signal: clientAbort1.signal,
+      }).catch(() => undefined);
+
+      await started1;
+      const controller1 = activeStreamsA.get('disconnect-req-1');
+      expect(controller1).toBeDefined();
+      expect(controller1!.signal.aborted).toBe(false);
+
+      clientAbort1.abort();
+      await req1;
+      const deadline1 = Date.now() + 2_000;
+      while (!controller1!.signal.aborted && Date.now() < deadline1) {
+        await new Promise((r) => setTimeout(r, 20));
+      }
+      expect(controller1!.signal.aborted).toBe(true);
+      expect(activeStreamsA.has('disconnect-req-1')).toBe(false);
+
+      // 2. Concurrent server instances do not share activeStreams
+      const startedA = new Promise<void>((resolve) => { toolStartedResolvers.push(resolve); });
+      const startedB = new Promise<void>((resolve) => { toolStartedResolvers.push(resolve); });
+      const clientA = new AbortController();
+      const clientB = new AbortController();
+      const reqA = fetch(`http://127.0.0.1:${portA}/api/chat/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: streamBody('shared-id'),
+        signal: clientA.signal,
+      }).catch(() => undefined);
+      const reqB = fetch(`http://127.0.0.1:${portB}/api/chat/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: streamBody('shared-id'),
+        signal: clientB.signal,
+      }).catch(() => undefined);
+
+      await Promise.all([startedA, startedB]);
+      const ctrlA = activeStreamsA.get('shared-id');
+      const ctrlB = activeStreamsB.get('shared-id');
+      expect(ctrlA).toBeDefined();
+      expect(ctrlB).toBeDefined();
+      expect(ctrlA).not.toBe(ctrlB);
+
+      // Abort only on serverB
+      await fetch(`http://127.0.0.1:${portB}/api/chat/abort`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ requestId: 'shared-id' }),
+      });
+      expect(ctrlB!.signal.aborted).toBe(true);
+      expect(ctrlA!.signal.aborted).toBe(false);
+
+      // 3. Reusing a requestId on serverA aborts older controller and keeps newer controller registered
+      const startedDup = new Promise<void>((resolve) => { toolStartedResolvers.push(resolve); });
+      const clientDup = new AbortController();
+      const reqDup = fetch(`http://127.0.0.1:${portA}/api/chat/stream`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: streamBody('shared-id'),
+        signal: clientDup.signal,
+      }).catch(() => undefined);
+
+      await startedDup;
+      const ctrlDup = activeStreamsA.get('shared-id');
+      expect(ctrlA!.signal.aborted).toBe(true);
+      expect(ctrlDup).toBeDefined();
+      expect(ctrlDup).not.toBe(ctrlA);
+      expect(ctrlDup!.signal.aborted).toBe(false);
+
+      // Allow older request A's finally block to settle and verify it did not delete ctrlDup
+      clientA.abort();
+      await reqA;
+      await new Promise((r) => setTimeout(r, 50));
+      expect(activeStreamsA.get('shared-id')).toBe(ctrlDup);
+
+      clientB.abort();
+      clientDup.abort();
+      await Promise.all([reqB, reqDup]);
+      expect(toolCallCount).toBe(4);
+    } finally {
+      if (prevApiKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevApiKey;
+      mcpManagerA.shutdownAll();
+      mcpManagerB.shutdownAll();
+      serverA.closeAllConnections();
+      serverB.closeAllConnections();
+      mockMcp.closeAllConnections();
+      await Promise.all([
+        new Promise<void>((resolve) => serverA.close(() => resolve())),
+        new Promise<void>((resolve) => serverB.close(() => resolve())),
+        new Promise<void>((resolve) => mockMcp.close(() => resolve())),
+      ]);
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it('resolves running.close() promptly while keep-alive and active SSE connections are open', async () => {
+    const tempDir = mkdtempSync(join(tmpdir(), 'aistudio-pp-shutdown-test-'));
+    const prevApiKey = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'test-dummy-key-for-shutdown-test';
+    const token = 'shutdown-test-token';
+
+    let resolveSseToolStarted!: () => void;
+    const sseToolStarted = new Promise<void>((resolve) => { resolveSseToolStarted = resolve; });
+
+    const mockMcp = http.createServer(async (req, res) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.from(chunk));
+      const rpc = JSON.parse(Buffer.concat(chunks).toString('utf8')) as { id: number; method: string };
+      const reply = (result: unknown) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ jsonrpc: '2.0', id: rpc.id, result }));
+      };
+      if (rpc.method === 'initialize') {
+        reply({ protocolVersion: '2025-03-26', capabilities: { tools: {} } });
+        return;
+      }
+      if (rpc.method === 'tools/list') {
+        reply({ tools: [{ name: 'get_blocking_sse', description: 'Blocks SSE' }] });
+        return;
+      }
+      if (rpc.method === 'tools/call') {
+        resolveSseToolStarted();
+        return;
+      }
+      reply({});
+    });
+
+    await new Promise<void>((resolve) => mockMcp.listen(0, '127.0.0.1', () => resolve()));
+    const mcpAddr = mockMcp.address() as AddressInfo;
+
+    const running = await startLocalBackendServer({
+      host: '127.0.0.1',
+      port: 0,
+      authToken: token,
+      authTokenGenerated: false,
+      shellRoot: tempDir,
+      mcpServersFile: join(tempDir, 'mcp-servers.json'),
+      allowedExtensionIds: new Set<string>(),
+    });
+    const addr = running.server.address() as AddressInfo;
+    const keepAliveAgent = new http.Agent({ keepAlive: true });
+
+    try {
+      await running.mcpManager.addServer({
+        name: 'shutdowntest',
+        transport: 'http',
+        url: `http://127.0.0.1:${mcpAddr.port}/mcp`,
+        readOnly: true,
+        requireApproval: false,
+      });
+
+      // 1. Open an idle HTTP keep-alive socket
+      await new Promise<void>((resolve, reject) => {
+        const req = http.request(
+          {
+            host: '127.0.0.1',
+            port: addr.port,
+            path: '/api/health',
+            method: 'GET',
+            agent: keepAliveAgent,
+          },
+          (res) => {
+            res.resume();
+            res.on('end', () => resolve());
+          },
+        );
+        req.on('error', reject);
+        req.end();
+      });
+
+      // 2. Open an active SSE stream
+      const sseReq = http.request({
+        host: '127.0.0.1',
+        port: addr.port,
+        path: '/api/chat/stream',
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+      });
+      sseReq.on('error', () => undefined);
+      sseReq.write(JSON.stringify({
+        requestId: 'sse-open-during-shutdown',
+        messages: [{ role: 'user', content: 'hold open' }],
+        approvedCalls: [{ callId: 'c1', name: 'mcp_shutdowntest_get_blocking_sse', arguments: {} }],
+      }));
+      sseReq.end();
+
+      await sseToolStarted;
+
+      // 3. Verify running.close() resolves promptly instead of hanging on open sockets
+      const closeStart = Date.now();
+      await Promise.race([
+        running.close(),
+        new Promise<never>((_, reject) => setTimeout(() => reject(new Error('running.close() hung')), 3_000)),
+      ]);
+      expect(Date.now() - closeStart).toBeLessThan(2_000);
+      sseReq.destroy();
+    } finally {
+      if (prevApiKey === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = prevApiKey;
+      keepAliveAgent.destroy();
+      mockMcp.closeAllConnections();
+      await new Promise<void>((resolve) => mockMcp.close(() => resolve()));
       rmSync(tempDir, { recursive: true, force: true });
     }
   });

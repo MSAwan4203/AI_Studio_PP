@@ -2610,6 +2610,8 @@ export async function startPreviewServer(): Promise<void> {
     activeStreams.clear();
     mcpManager.shutdownAll();
     server.close(() => process.exit(0));
+    server.closeIdleConnections();
+    server.closeAllConnections();
   };
   process.once('SIGINT', handleShutdown);
   process.once('SIGTERM', handleShutdown);
