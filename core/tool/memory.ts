@@ -1,5 +1,12 @@
 import type { Memory, MemoryType, NewMemory } from '../types';
 import { DEFAULT_LOCALE, translate, type SupportedLocale } from '../i18n/background';
+import {
+  MEMORY_MAX_CONTENT_LENGTH,
+  isMemoryPolicyError,
+  toMemorySaveFailureOutcome,
+  type MemoryDedupeMatchReason,
+  type MemorySaveFailureOutcome,
+} from '../memory/policy';
 import type {
   JsonValue,
   ToolCall,
@@ -23,9 +30,14 @@ export type MemoryToolName = typeof MEMORY_TOOL_NAMES[number];
 
 export const MEMORY_TOOL_PROVIDER_ID = 'memory' as const;
 
-export interface MemoryToolSaveConfirmation {
-  id: number;
-}
+export type MemoryToolSaveConfirmation =
+  | {
+      ok?: true;
+      id: number;
+      status?: 'created' | 'deduplicated';
+      matchedBy?: MemoryDedupeMatchReason;
+    }
+  | MemorySaveFailureOutcome;
 
 export interface MemoryToolRuntime {
   saveMemory(input: NewMemory): Promise<MemoryToolSaveConfirmation | null>;
@@ -175,14 +187,26 @@ async function saveMemory(
   const parsed = parseMemorySavePayload(call, locale);
   if (!parsed.ok) return parsed.result;
 
-  const saved = await runtime.saveMemory({
-    type: parsed.memory.type,
-    name: parsed.memory.name,
-    content: parsed.memory.content,
-    description: parsed.memory.name,
-    tags: parsed.memory.tags,
-    pinned: false,
-  });
+  let saved: MemoryToolSaveConfirmation | null;
+  try {
+    saved = await runtime.saveMemory({
+      type: parsed.memory.type,
+      name: parsed.memory.name,
+      content: parsed.memory.content,
+      description: parsed.memory.name,
+      tags: parsed.memory.tags,
+      pinned: false,
+    });
+  } catch (error) {
+    if (isMemoryPolicyError(error)) {
+      return policyFailureResult(call, locale, toMemorySaveFailureOutcome(error));
+    }
+    throw error;
+  }
+
+  if (saved && saved.ok === false) {
+    return policyFailureResult(call, locale, saved);
+  }
 
   if (!saved?.id) {
     return failure(
@@ -194,7 +218,50 @@ async function saveMemory(
     );
   }
 
-  return success(call, locale, translate(locale, 'tool.memory.saved'), parsed.memory.name, { id: saved.id });
+  if (saved.status === 'deduplicated') {
+    return success(
+      call,
+      locale,
+      translate(locale, 'tool.memory.deduplicated'),
+      parsed.memory.name,
+      {
+        id: saved.id,
+        status: 'deduplicated',
+        ...(saved.matchedBy ? { matchedBy: saved.matchedBy } : {}),
+      },
+    );
+  }
+
+  return success(call, locale, translate(locale, 'tool.memory.saved'), parsed.memory.name, {
+    id: saved.id,
+    status: 'created',
+  });
+}
+
+function policyFailureResult(
+  call: ToolCall,
+  locale: SupportedLocale,
+  outcome: MemorySaveFailureOutcome,
+): ToolResult {
+  if (outcome.status === 'content_too_long') {
+    return failure(
+      call,
+      'memory_content_too_long',
+      translate(locale, 'tool.memory.contentTooLong'),
+      translate(locale, 'tool.memory.contentTooLongDetail', {
+        maxLength: outcome.maxLength,
+        actualLength: outcome.actualLength,
+      }),
+      false,
+    );
+  }
+  return failure(
+    call,
+    'memory_cap_exceeded',
+    translate(locale, 'tool.memory.capExceeded'),
+    outcome.error,
+    false,
+  );
 }
 
 function parseMemorySavePayload(
@@ -239,6 +306,23 @@ function parseMemorySavePayload(
         'memory_invalid_payload',
         translate(locale, 'tool.memory.invalidPayload'),
         translate(locale, 'tool.memory.invalidContent'),
+        false,
+      ),
+    };
+  }
+
+  const trimmedContent = content.trim();
+  if (trimmedContent.length > MEMORY_MAX_CONTENT_LENGTH) {
+    return {
+      ok: false,
+      result: failure(
+        call,
+        'memory_content_too_long',
+        translate(locale, 'tool.memory.contentTooLong'),
+        translate(locale, 'tool.memory.contentTooLongDetail', {
+          maxLength: MEMORY_MAX_CONTENT_LENGTH,
+          actualLength: trimmedContent.length,
+        }),
         false,
       ),
     };
@@ -289,14 +373,21 @@ async function updateExistingMemory(
   }
 
   const name = stringValue(payload.name) || existing.name;
-  await runtime.updateMemory({
-    ...existing,
-    type: memoryTypeValue(payload.type) || existing.type,
-    name,
-    content: stringValue(payload.content) || existing.content,
-    description: name || existing.description,
-    tags: Array.isArray(payload.tags) ? stringArrayValue(payload.tags) : existing.tags,
-  });
+  try {
+    await runtime.updateMemory({
+      ...existing,
+      type: memoryTypeValue(payload.type) || existing.type,
+      name,
+      content: stringValue(payload.content) || existing.content,
+      description: name || existing.description,
+      tags: Array.isArray(payload.tags) ? stringArrayValue(payload.tags) : existing.tags,
+    });
+  } catch (error) {
+    if (isMemoryPolicyError(error)) {
+      return policyFailureResult(call, locale, toMemorySaveFailureOutcome(error));
+    }
+    throw error;
+  }
 
   return success(call, locale, translate(locale, 'tool.memory.updated'), name);
 }

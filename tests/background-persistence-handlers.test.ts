@@ -266,6 +266,48 @@ describe('Memory handlers', () => {
     })).rejects.toThrow('IndexedDB unavailable');
     expect(dependencies.notifyCommittedStateUpdate).not.toHaveBeenCalled();
   });
+
+  it('propagates structured SAVE_MEMORY created, deduplicated, and cap-exceeded outcomes', async () => {
+    const dependencies = createMemoryDependencies();
+    const handlers = createMemoryRuntimeHandlers(dependencies);
+
+    vi.mocked(dependencies.saveMemory).mockResolvedValueOnce({
+      ok: true,
+      id: 19,
+      status: 'deduplicated',
+      matchedBy: 'content',
+    });
+    await expect(dispatch(handlers, {
+      type: 'SAVE_MEMORY',
+      payload: memory,
+    })).resolves.toEqual({
+      ok: true,
+      id: 19,
+      status: 'deduplicated',
+      matchedBy: 'content',
+    });
+    expect(dependencies.notifyCommittedStateUpdate).toHaveBeenCalledWith(17);
+
+    vi.mocked(dependencies.notifyCommittedStateUpdate).mockClear();
+    vi.mocked(dependencies.saveMemory).mockResolvedValueOnce({
+      ok: false,
+      status: 'cap_exceeded',
+      error: 'Memory library limit reached (500/500).',
+      maxCount: 500,
+      currentCount: 500,
+    });
+    await expect(dispatch(handlers, {
+      type: 'SAVE_MEMORY',
+      payload: memory,
+    })).resolves.toEqual({
+      ok: false,
+      status: 'cap_exceeded',
+      error: 'Memory library limit reached (500/500).',
+      maxCount: 500,
+      currentCount: 500,
+    });
+    expect(dependencies.notifyCommittedStateUpdate).not.toHaveBeenCalled();
+  });
 });
 
 describe('Skill and library handlers', () => {

@@ -21,6 +21,7 @@ import type {
   SkillImportSource,
   SystemPromptPreset,
 } from '../types';
+import type { MemorySaveOutcome } from '../memory/policy';
 import type { PromptInjectionSettings } from '../prompt/settings';
 import type { SkillAutoActivationSettings } from '../skill/auto-activation-settings';
 import type { VoiceCapabilityState, VoiceSettings } from '../voice/settings';
@@ -44,7 +45,7 @@ export interface PersistenceRuntimeCommandContracts {
   };
   SAVE_MEMORY: {
     request: DeclaredRuntimeRequest<'SAVE_MEMORY'>;
-    response: { id: number };
+    response: MemorySaveOutcome;
   };
   IMPORT_MEMORY_DRAFTS: {
     request: DeclaredRuntimeRequest<'IMPORT_MEMORY_DRAFTS'>;

@@ -115,6 +115,39 @@ describe('sidepanel library controller', () => {
     const controller = createLibraryController(createSidepanelRuntimeClient(async () => [{ id: 1 }]));
     await expect(controller.getMemories()).rejects.toMatchObject({ kind: 'protocol' });
   });
+
+  it('decodes structured SAVE_MEMORY created, deduplicated, and failure responses', async () => {
+    const dedupedController = createLibraryController(createSidepanelRuntimeClient(async () => ({
+      ok: true,
+      id: 42,
+      status: 'deduplicated',
+      matchedBy: 'content',
+    })));
+    await expect(dedupedController.saveMemory({
+      type: 'reference',
+      name: 'Remember',
+      content: 'A confirmed memory.',
+      description: '',
+      tags: [],
+      pinned: false,
+    })).resolves.toBe(42);
+
+    const cappedController = createLibraryController(createSidepanelRuntimeClient(async () => ({
+      ok: false,
+      status: 'cap_exceeded',
+      error: 'Memory library limit reached (500/500).',
+      maxCount: 500,
+      currentCount: 500,
+    })));
+    await expect(cappedController.saveMemory({
+      type: 'reference',
+      name: 'Overflow',
+      content: 'Another memory.',
+      description: '',
+      tags: [],
+      pinned: false,
+    })).rejects.toThrow('Memory library limit reached (500/500).');
+  });
 });
 
 const memory = {

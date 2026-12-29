@@ -43,6 +43,9 @@ export function createLibraryController(
         {
           decode(value) {
             const record = requireRecord(value, 'SAVE_MEMORY response');
+            if (record.ok === false) {
+              throw new Error(typeof record.error === 'string' ? record.error : 'Failed to save memory.');
+            }
             if (!Number.isSafeInteger(record.id)) {
               throw new Error('SAVE_MEMORY response.id must be an integer.');
             }

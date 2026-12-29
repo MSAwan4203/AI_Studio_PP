@@ -1,7 +1,7 @@
 import {
   deleteMemory,
   getMemoryById,
-  saveMemory,
+  saveMemoryWithOutcome,
   updateMemory,
 } from '../../core/memory/store';
 import { saveSkill } from '../../core/skill/registry';
@@ -63,8 +63,7 @@ import type { ToolCall, ToolDescriptor, ToolResult } from '../../core/tool/types
 
 const memoryRuntime: MemoryToolRuntime = {
   async saveMemory(input: NewMemory) {
-    const id = await saveMemory(input);
-    return { id };
+    return saveMemoryWithOutcome(input);
   },
   async getMemoryById(id: number) {
     return (await getMemoryById(id)) ?? null;

@@ -15,6 +15,7 @@ vi.mock('../core/memory/store', () => ({
   deleteMemory: vi.fn(),
   getMemoryById: vi.fn(),
   saveMemory: vi.fn(),
+  saveMemoryWithOutcome: vi.fn(),
   updateMemory: vi.fn(),
 }));
 

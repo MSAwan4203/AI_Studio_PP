@@ -2,13 +2,18 @@ import {
   definePayloadlessRuntimeCommandHandler,
   type RuntimeCommandHandler,
 } from '../../core/messaging/runtime-command-registry';
+import {
+  isMemoryPolicyError,
+  toMemorySaveFailureOutcome,
+  type MemorySaveOutcome,
+} from '../../core/memory/policy';
 import type { Memory, NewMemory } from '../../core/types';
 import { definePersistencePayloadRuntimeCommandHandler } from './runtime-handler';
 
 export interface MemoryRuntimeHandlerDependencies {
   getAllMemories(): Promise<Memory[]>;
   getMemoryById(id: number): Promise<Memory | undefined>;
-  saveMemory(memory: NewMemory): Promise<number>;
+  saveMemory(memory: NewMemory): Promise<MemorySaveOutcome | number>;
   importMemoriesAtomically(memories: readonly NewMemory[]): Promise<number[]>;
   updateMemory(memory: Memory): Promise<void>;
   deleteMemory(id: number): Promise<void>;
@@ -27,9 +32,23 @@ export function createMemoryRuntimeHandlers(
       return (await dependencies.getMemoryById(payload.id)) ?? null;
     }),
     definePersistencePayloadRuntimeCommandHandler('SAVE_MEMORY', async (memory, context) => {
-      const id = await dependencies.saveMemory(memory);
+      let outcome: MemorySaveOutcome;
+      try {
+        const result = await dependencies.saveMemory(memory);
+        outcome = typeof result === 'number'
+          ? { ok: true as const, id: result, status: 'created' as const }
+          : result;
+      } catch (error) {
+        if (isMemoryPolicyError(error)) {
+          return toMemorySaveFailureOutcome(error);
+        }
+        throw error;
+      }
+      if (!outcome.ok) {
+        return outcome;
+      }
       await dependencies.notifyCommittedStateUpdate(context.tabId);
-      return { id };
+      return outcome;
     }),
     definePersistencePayloadRuntimeCommandHandler('IMPORT_MEMORY_DRAFTS', async (payload, context) => {
       if (!Array.isArray(payload.memories)) {

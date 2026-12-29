@@ -436,22 +436,35 @@ async function handleSaveQuickMemory(
   category: string,
 ): Promise<{ ok: boolean; message: string }> {
   try {
+    const trimmed = content.trim();
     const memoryType = category === 'user' || category === 'feedback' || category === 'topic' || category === 'reference'
       ? category
       : 'reference';
-    await sendRuntime({
+    const response = await sendRuntime<
+      | { ok: true; id: number; status: 'created' | 'deduplicated'; matchedBy?: string }
+      | { ok: false; status?: string; error: string }
+    >({
       type: 'SAVE_MEMORY',
       payload: {
         type: memoryType,
-        name: content.slice(0, 48),
-        content,
+        name: trimmed.slice(0, 48),
+        content: trimmed,
         description: 'Saved from Google AI Studio',
         tags: ['aistudio'],
         pinned: false,
         scope: 'global',
       },
     });
+    if (response && typeof response === 'object' && 'ok' in response && response.ok === false) {
+      return {
+        ok: false,
+        message: response.error || 'Failed to save memory.',
+      };
+    }
     await refreshExtensionState();
+    if (response && typeof response === 'object' && 'status' in response && response.status === 'deduplicated') {
+      return { ok: true, message: 'Updated existing memory in local library' };
+    }
     return { ok: true, message: 'Saved memory to local library' };
   } catch (error) {
     return {

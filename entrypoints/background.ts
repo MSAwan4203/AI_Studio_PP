@@ -2,7 +2,7 @@ import {
   getAllMemories,
   getMemoryById,
   importMemoriesAtomically,
-  saveMemory,
+  saveMemoryWithOutcome,
   updateMemory,
   deleteMemory,
   touchMemories,
@@ -457,7 +457,7 @@ const runtimeCommandRegistry = createRuntimeCommandRegistry({
       memory: {
         getAllMemories,
         getMemoryById,
-        saveMemory,
+        saveMemory: saveMemoryWithOutcome,
         importMemoriesAtomically,
         updateMemory,
         deleteMemory,

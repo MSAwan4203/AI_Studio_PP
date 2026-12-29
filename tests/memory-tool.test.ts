@@ -133,6 +133,72 @@ describe('memory tool validation', () => {
     expect(result.summary).toBe('Saved');
     expect(result.detail).toBe('Pinned decision');
   });
+
+  it('reports deduplicated, oversized, and cap-exceeded memory_save outcomes clearly', async () => {
+    let saveCalls = 0;
+    const dedupeRuntime: MemoryToolRuntime = {
+      async saveMemory() {
+        saveCalls++;
+        return { ok: true, id: 7, status: 'deduplicated', matchedBy: 'content' };
+      },
+      async getMemoryById() {
+        return null;
+      },
+      async updateMemory() {},
+      async deleteMemory() {},
+    };
+
+    const deduped = await executeMemoryToolCall(dedupeRuntime, memorySaveCall({
+      type: 'user',
+      name: 'Tech stack',
+      content: 'TypeScript + Vitest',
+      tags: ['stack'],
+    }), 'en');
+    expect(deduped.ok).toBe(true);
+    expect(deduped.summary).toBe('Updated existing memory');
+    expect(deduped.output).toEqual({ id: 7, status: 'deduplicated', matchedBy: 'content' });
+    expect(saveCalls).toBe(1);
+
+    const oversized = await executeMemoryToolCall(dedupeRuntime, memorySaveCall({
+      type: 'reference',
+      name: 'Too long',
+      content: 'a'.repeat(8001),
+      tags: [],
+    }), 'en');
+    expect(oversized.ok).toBe(false);
+    expect(oversized.error?.code).toBe('memory_content_too_long');
+    expect(oversized.summary).toBe('Memory content too long');
+    expect(oversized.detail).toContain('8000');
+    expect(saveCalls).toBe(1);
+
+    const capRuntime: MemoryToolRuntime = {
+      async saveMemory() {
+        return {
+          ok: false,
+          status: 'cap_exceeded',
+          error: 'Memory library limit reached (500/500). Delete or prune older memories in the Memory Library before saving a new one.',
+          maxCount: 500,
+          currentCount: 500,
+        };
+      },
+      async getMemoryById() {
+        return null;
+      },
+      async updateMemory() {},
+      async deleteMemory() {},
+    };
+
+    const capResult = await executeMemoryToolCall(capRuntime, memorySaveCall({
+      type: 'topic',
+      name: 'Overflow',
+      content: 'New fact at cap',
+      tags: [],
+    }), 'zh-CN');
+    expect(capResult.ok).toBe(false);
+    expect(capResult.error?.code).toBe('memory_cap_exceeded');
+    expect(capResult.summary).toBe('记忆库已达数量上限');
+    expect(capResult.detail).toContain('500/500');
+  });
 });
 
 describe('web tool localization', () => {
