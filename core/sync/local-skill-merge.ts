@@ -1,3 +1,4 @@
+import { createUniqueSkillName } from '../skill/slug';
 import { isLocalOnlySkill, isLocalOnlySkillSource } from '../skill/sync-policy';
 import type { Skill, SkillImportSource } from '../types';
 
@@ -15,7 +16,16 @@ export function mergeLocalSkillImportsIntoSyncSnapshot(
   const localNameBySourcePath = new Map<string, string>();
 
   const mergedLocalSkills = localSkills.map((skill) => {
-    const nextName = createAvailableSkillName(skill.name, occupiedNames);
+    const nextName = createUniqueSkillName(skill.name, occupiedNames, {
+      normalizeName: (rawName) => {
+        const base = rawName.trim();
+        if (!base) throw new Error('Local Skill cannot be merged because its name is empty.');
+        return base;
+      },
+      onExhausted: (preferred) => {
+        throw new Error(`Unable to generate a unique name for local Skill: ${preferred}`);
+      },
+    });
     occupiedNames.add(nextName);
     localNameBySourcePath.set(sourcePathKey(skill.remote.sourceId, skill.remote.path), nextName);
     return nextName === skill.name ? skill : { ...skill, name: nextName };
@@ -34,18 +44,6 @@ export function mergeLocalSkillImportsIntoSyncSnapshot(
     skills: [...snapshot.skills, ...mergedLocalSkills],
     skillSources: [...snapshot.skillSources, ...mergedLocalSources],
   };
-}
-
-function createAvailableSkillName(preferred: string, occupiedNames: Set<string>): string {
-  const base = preferred.trim();
-  if (!base) throw new Error('Local Skill cannot be merged because its name is empty.');
-  if (!occupiedNames.has(base)) return base;
-
-  for (let suffix = 2; suffix < 1000; suffix += 1) {
-    const candidate = `${base}-${suffix}`;
-    if (!occupiedNames.has(candidate)) return candidate;
-  }
-  throw new Error(`Unable to generate a unique name for local Skill: ${preferred}`);
 }
 
 function sourcePathKey(sourceId: string, path: string): string {

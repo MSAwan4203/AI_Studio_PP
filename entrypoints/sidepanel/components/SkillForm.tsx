@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { sanitizeSkillSlug } from '../../../core/skill/slug';
 import type { Skill } from '../../../core/types';
 import { ToggleRow } from './settings/primitives';
 import { useI18n } from '../i18n';
@@ -17,12 +18,7 @@ export default function SkillForm({ initialSkill, onSave, onCancel }: Props) {
   const [instructions, setInstructions] = useState(initialSkill?.instructions ?? '');
   const [memoryEnabled, setMemoryEnabled] = useState(initialSkill?.memoryEnabled ?? false);
 
-  const normalizedName = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
+  const normalizedName = sanitizeSkillSlug(name);
   const isEditing = Boolean(initialSkill);
 
   useEffect(() => {

@@ -19,6 +19,7 @@ import {
   skillSourceCollectionCodec,
   userSkillCollectionCodec,
 } from './codec';
+import { createUniqueSkillName, normalizeSkillSlug } from './slug';
 
 export const SKILLS_STORAGE_KEY = 'deepseek_pp_skills';
 export const SKILL_SOURCES_STORAGE_KEY = 'deepseek_pp_skill_sources';
@@ -374,7 +375,19 @@ async function stageUpsertImportedSkillSourceAlreadyLocked(
   const imported = decodedIncoming.map((skill) => {
     const existing = sourceSkillByPath.get(skill.remote?.path);
     const preferredName = existing?.name ?? skill.name;
-    const name = existing ? preferredName : createUniqueSkillName(preferredName, occupiedNames);
+    const name = existing
+      ? preferredName
+      : createUniqueSkillName(preferredName, occupiedNames, {
+          normalizeName: (rawName) =>
+            normalizeSkillSlug(rawName, {
+              onEmpty: () => {
+                throw new Error('Skill name cannot be empty');
+              },
+            }),
+          onExhausted: (preferred) => {
+            throw new Error(`Unable to generate a unique name for remote Skill: ${preferred}`);
+          },
+        });
     if (!existing && name !== preferredName) renamed += 1;
     occupiedNames.add(name);
     return {
@@ -466,27 +479,6 @@ function applyBundledSkillEnabledOverrides(
     }
     return { ...skill, enabled: bundledEnabled[skill.name] };
   });
-}
-
-function createUniqueSkillName(preferred: string, occupiedNames: Set<string>): string {
-  const normalized = normalizeSkillName(preferred);
-  if (!occupiedNames.has(normalized)) return normalized;
-  for (let suffix = 2; suffix < 1000; suffix += 1) {
-    const candidate = `${normalized}-${suffix}`;
-    if (!occupiedNames.has(candidate)) return candidate;
-  }
-  throw new Error(`Unable to generate a unique name for remote Skill: ${preferred}`);
-}
-
-function normalizeSkillName(name: string): string {
-  const normalized = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-  if (!normalized) throw new Error('Skill name cannot be empty');
-  return normalized;
 }
 
 function removeSkillFromSources(
