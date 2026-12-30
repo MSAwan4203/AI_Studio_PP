@@ -1,3 +1,4 @@
+import { escapeHtml, formatBytes } from '../format';
 import { createExportFilename } from './artifact-filename';
 import type {
   ConversationExport,
@@ -113,19 +114,4 @@ function renderAttachment(attachment: ExportedAttachment): string {
 function renderWarnings(warnings: string[]): string {
   if (warnings.length === 0) return '';
   return `<div class="warning">${warnings.map(escapeHtml).join('<br />')}</div>`;
-}
-
-function escapeHtml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }

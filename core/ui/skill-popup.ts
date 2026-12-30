@@ -1,3 +1,5 @@
+import { escapeHtml } from '../format';
+
 export interface SkillPopupItem {
   name: string;
   description: string;
@@ -223,14 +225,6 @@ function hidePopup() {
 
 function isVisible() {
   return popupEl !== null && popupEl.style.display !== 'none';
-}
-
-function escapeHtml(s: string) {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 function injectStyles() {
