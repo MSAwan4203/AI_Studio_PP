@@ -7,6 +7,7 @@ import type {
   ToolProviderIdentity,
   ToolResult,
 } from '../types';
+import { normalizeSkillSlug } from './slug';
 
 export interface SkillDraftOutput {
   kind: 'skill_draft';
@@ -128,7 +129,12 @@ export function createSkillDraft(value: unknown): SkillDraftOutput {
     throw new Error('Skill draft payload must be an object');
   }
   const payload = value as Record<string, unknown>;
-  const name = normalizeSkillName(requiredString(payload.name, 'name'));
+  const name = normalizeSkillSlug(requiredString(payload.name, 'name'), {
+    maxLength: 64,
+    onEmpty: () => {
+      throw new Error('Skill name cannot be empty');
+    },
+  });
   const description = requiredString(payload.description, 'description').slice(0, 500);
   const instructions = requiredString(payload.instructions, 'instructions');
   if (instructions.length < 40) {
@@ -160,14 +166,4 @@ function requiredString(value: unknown, field: string): string {
     throw new Error(`${field} must be a non-empty string`);
   }
   return value.trim();
-}
-
-function normalizeSkillName(name: string): string {
-  const normalized = name
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '');
-  if (!normalized) throw new Error('Skill name cannot be empty');
-  return normalized.slice(0, 64);
 }
