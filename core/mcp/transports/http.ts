@@ -9,20 +9,14 @@ import type {
   McpServerConfig,
 } from '../types';
 import {
-  MCP_DEFAULT_MAX_RETRY_ATTEMPTS,
-  McpTransportError,
-  computeRetryDelayMs,
   ensureMcpServerOriginPermission,
   fetchWithTimeout,
   getMcpEndpointUrl,
   isAmbiguousRetryAllowed,
-  isRetryableHttpStatus,
-  isSessionExpiredHttpStatus,
-  parseRetryAfterMs,
+  McpTransportError,
   readJsonRpcResponse,
-  sleepWithAbort,
-  throwIfAborted,
 } from './common';
+import { executeMcpHttpLoop } from './http-loop';
 
 interface McpHttpTransportState {
   protocolVersion?: string;
@@ -99,94 +93,61 @@ async function sendHttpMessage<TParams extends Record<string, unknown> | undefin
   await ensureMcpServerOriginPermission(server);
   const url = getMcpEndpointUrl(server);
 
-  if (message.method === 'initialize' && options.session && message.params) {
-    options.session.lastInitializeParams = message.params;
+  const session = options.session;
+  if (message.method === 'initialize' && session && message.params) {
+    session.lastInitializeParams = message.params;
   }
 
-  let retryAttempt = 0;
-  let sessionRecovered = false;
-
-  while (true) {
-    throwIfAborted(options.signal);
-    const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0) {
-      throw new McpTransportError('mcp_transport_timeout', `MCP request exceeded ${timeoutMs} ms.`);
-    }
-
-    const sentSessionId = streamableSession ? options.session?.sessionId : undefined;
-    const response = await fetchWithTimeout(
-      url,
-      {
-        method: 'POST',
-        credentials: 'omit',
-        headers: createRequestHeaders(server, options.session, streamableSession),
-        body: JSON.stringify(message),
+  return executeMcpHttpLoop({
+    deadline,
+    signal: options.signal,
+    canRetryAmbiguous,
+    allowSessionRecovery,
+    getSessionId: () => (streamableSession ? session?.sessionId : undefined),
+    clearSession:
+      message.method !== 'initialize' ? () => clearHttpSessionState(session) : undefined,
+    reinitializeSession:
+      message.method !== 'initialize' && session
+        ? () =>
+            reinitializeHttpSession(
+              server,
+              session,
+              streamableSession,
+              deadline,
+              maxResponseBytes,
+              options.signal,
+            )
+        : undefined,
+    formatTimeoutMessage: () => `MCP request exceeded ${timeoutMs} ms.`,
+    formatHttpErrorMessage: (status) => `MCP server returned HTTP ${status}.`,
+    sendRequest: ({ remainingMs }) =>
+      fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          credentials: 'omit',
+          headers: createRequestHeaders(server, options.session, streamableSession),
+          body: JSON.stringify(message),
+          signal: options.signal,
+        },
+        remainingMs,
+      ),
+    onResponse: async (response) => {
+      const rpcResponse = await readJsonRpcResponse<TResult>(response, message, {
+        maxBytes: maxResponseBytes,
+        deadline,
         signal: options.signal,
-      },
-      remainingMs,
-    );
-
-    if (!response.ok) {
-      const status = response.status;
-      const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'));
-      await response.body?.cancel().catch(() => undefined);
-
-      if (isSessionExpiredHttpStatus(status) && sentSessionId && message.method !== 'initialize') {
-        clearHttpSessionState(options.session);
-        if (allowSessionRecovery && !sessionRecovered && options.session) {
-          sessionRecovered = true;
-          await reinitializeHttpSession(
-            server,
-            options.session,
-            streamableSession,
-            deadline,
-            maxResponseBytes,
-            options.signal,
-          );
-          continue;
-        }
-        throw new McpTransportError('mcp_http_error', `MCP server returned HTTP ${status}.`, {
-          retryable: false,
-          status,
-        });
-      }
-
-      const retryable = isRetryableHttpStatus(status);
-      const shouldRetry = status === 429 || (status >= 500 && canRetryAmbiguous);
-      if (shouldRetry && retryAttempt < MCP_DEFAULT_MAX_RETRY_ATTEMPTS) {
-        const delayMs = computeRetryDelayMs({
-          attempt: retryAttempt,
-          retryAfterMs,
-          remainingMs: deadline - Date.now(),
-        });
-        if (delayMs !== null) {
-          await sleepWithAbort(delayMs, options.signal);
-          retryAttempt += 1;
-          continue;
-        }
-      }
-
-      throw new McpTransportError('mcp_http_error', `MCP server returned HTTP ${status}.`, {
-        retryable,
-        status,
-        retryAfterMs,
       });
-    }
-
-    const rpcResponse = await readJsonRpcResponse<TResult>(response, message, {
-      maxBytes: maxResponseBytes,
-      deadline,
-      signal: options.signal,
-    });
-    capturePendingStreamableSession(
-      options.session,
-      response,
-      message,
-      rpcResponse,
-      streamableSession,
-    );
-    return rpcResponse;
-  }
+      capturePendingStreamableSession(
+        options.session,
+        response,
+        message,
+        rpcResponse,
+        streamableSession,
+      );
+      return rpcResponse;
+    },
+  });
 }
 
 async function sendHttpNotification(
@@ -214,85 +175,48 @@ async function sendHttpNotification(
   await ensureMcpServerOriginPermission(server);
   const url = getMcpEndpointUrl(server);
 
-  let retryAttempt = 0;
-  let sessionRecovered = false;
+  const session = options.session;
 
-  while (true) {
-    throwIfAborted(options.signal);
-    const remainingMs = deadline - Date.now();
-    if (remainingMs <= 0) {
-      throw new McpTransportError('mcp_transport_timeout', `MCP request exceeded ${timeoutMs} ms.`);
-    }
-
-    const sentSessionId = streamableSession ? options.session?.sessionId : undefined;
-    const response = await fetchWithTimeout(
-      url,
-      {
-        method: 'POST',
-        credentials: 'omit',
-        headers: createRequestHeaders(server, options.session, streamableSession),
-        body: JSON.stringify(notification),
-        signal: options.signal,
-      },
-      remainingMs,
-    );
-
-    try {
-      if (response.ok) return;
-
-      const status = response.status;
-      const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'));
-
-      if (
-        isSessionExpiredHttpStatus(status) &&
-        sentSessionId &&
-        notification.method !== 'notifications/initialized'
-      ) {
-        clearHttpSessionState(options.session);
-        if (allowSessionRecovery && !sessionRecovered && options.session) {
-          sessionRecovered = true;
-          await response.body?.cancel().catch(() => undefined);
-          await reinitializeHttpSession(
-            server,
-            options.session,
-            streamableSession,
-            deadline,
-            server.limits.maxResultBytes,
-            options.signal,
-          );
-          continue;
-        }
-        throw new McpTransportError('mcp_http_error', `MCP server returned HTTP ${status}.`, {
-          retryable: false,
-          status,
-        });
-      }
-
-      const retryable = isRetryableHttpStatus(status);
-      const shouldRetry = status === 429 || (status >= 500 && canRetryAmbiguous);
-      if (shouldRetry && retryAttempt < MCP_DEFAULT_MAX_RETRY_ATTEMPTS) {
-        const delayMs = computeRetryDelayMs({
-          attempt: retryAttempt,
-          retryAfterMs,
-          remainingMs: deadline - Date.now(),
-        });
-        if (delayMs !== null) {
-          await response.body?.cancel().catch(() => undefined);
-          await sleepWithAbort(delayMs, options.signal);
-          retryAttempt += 1;
-          continue;
-        }
-      }
-
-      throw new McpTransportError('mcp_http_error', `MCP server returned HTTP ${status}.`, {
-        retryable,
-        status,
-        retryAfterMs,
-      });
-    } finally {
+  await executeMcpHttpLoop({
+    deadline,
+    signal: options.signal,
+    canRetryAmbiguous,
+    allowSessionRecovery,
+    getSessionId: () => (streamableSession ? session?.sessionId : undefined),
+    clearSession:
+      notification.method !== 'notifications/initialized'
+        ? () => clearHttpSessionState(session)
+        : undefined,
+    reinitializeSession:
+      notification.method !== 'notifications/initialized' && session
+        ? () =>
+            reinitializeHttpSession(
+              server,
+              session,
+              streamableSession,
+              deadline,
+              server.limits.maxResultBytes,
+              options.signal,
+            )
+        : undefined,
+    formatTimeoutMessage: () => `MCP request exceeded ${timeoutMs} ms.`,
+    formatHttpErrorMessage: (status) => `MCP server returned HTTP ${status}.`,
+    sendRequest: ({ remainingMs }) =>
+      fetchWithTimeout(
+        url,
+        {
+          method: 'POST',
+          credentials: 'omit',
+          headers: createRequestHeaders(server, options.session, streamableSession),
+          body: JSON.stringify(notification),
+          signal: options.signal,
+        },
+        remainingMs,
+      ),
+    onResponse: async (response) => {
       await response.body?.cancel().catch(() => undefined);
-    }
-  }
+    },
+  });
 }
 
 async function reinitializeHttpSession(
