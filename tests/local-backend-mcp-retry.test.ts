@@ -520,4 +520,80 @@ describe('LocalMcpManager HTTP retry, session recovery, timeout, and byte limits
     expect(socketDrop.result.ok).toBe(false);
     expect(socketDrop.toolCallAttempts).toBe(1);
   });
+
+  it('parses multi-line SSE JSON-RPC responses and skips server notifications via shared parser', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body));
+        if (body.method === 'initialize') {
+          return new Response(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: body.id,
+              result: { protocolVersion: '2025-03-26', capabilities: { tools: {} } },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        if (body.method === 'notifications/initialized') {
+          return new Response(null, { status: 202 });
+        }
+        if (body.method === 'tools/list') {
+          return new Response(
+            JSON.stringify({
+              jsonrpc: '2.0',
+              id: body.id,
+              result: {
+                tools: [
+                  {
+                    name: 'get_status',
+                    description: 'Read status',
+                    inputSchema: { type: 'object', properties: {} },
+                    annotations: { readOnlyHint: true },
+                  },
+                ],
+              },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+
+        const ssePayload = [
+          'event: message',
+          'data: {"jsonrpc":"2.0","method":"notifications/progress","params":{"progress":1}}',
+          '',
+          'event: message',
+          'data: {',
+          `data:   "jsonrpc": "2.0",`,
+          `data:   "id": ${JSON.stringify(body.id)},`,
+          'data:   "result": { "content": [{ "type": "text", "text": "multiline sse ok" }] }',
+          'data: }',
+          '',
+          '',
+        ].join('\n');
+
+        return new Response(ssePayload, {
+          status: 200,
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      }),
+    );
+
+    const manager = new LocalMcpManager(createTempDir());
+    await manager.addServer({
+      id: 'sse-srv',
+      name: 'sse-srv',
+      transport: 'http',
+      enabled: true,
+      readOnly: true,
+      requireApproval: false,
+      url: 'http://127.0.0.1:48123/mcp',
+    });
+
+    const result = await manager.executeTool('mcp_sse_srv_get_status', {}, { approved: true });
+    expect(result.ok).toBe(true);
+    expect(result.detail).toContain('multiline sse ok');
+    manager.shutdownAll();
+  });
 });
