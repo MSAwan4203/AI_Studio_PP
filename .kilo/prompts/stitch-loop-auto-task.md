@@ -32,7 +32,7 @@ stitch find solutions --json
    stitch get insight <INSIGHT_ID> --json
    stitch get solution <SOLUTION_ID> --json
    ```
-4. If there are no remaining active unprocessed insights, exit cleanly with a clear message and do not make an empty commit.
+4. If there are no remaining active unprocessed insights, print the exact line `STITCH_LOOP_STATUS: NO_REMAINING_INSIGHTS` and exit cleanly without making an empty commit.
 
 ## Step 3: Register the Task as `in_progress` in the List
 Before editing any source file, register the task so any other agent sees it in the list:

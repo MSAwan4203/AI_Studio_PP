@@ -1,7 +1,10 @@
 [CmdletBinding()]
 param(
+  [switch]$Continuous,
   [int]$PollSeconds = 20,
   [int]$MaxWaitMinutes = 180,
+  [int]$CooldownSeconds = 10,
+  [int]$MaxConsecutiveFailures = 2,
   [switch]$NoWait
 )
 
@@ -14,6 +17,7 @@ $LogsDir = Join-Path $KiloDir 'logs'
 $QueueHelper = Join-Path $ScriptDir 'update-stitch-task-list.mjs'
 $PromptFile = Join-Path $KiloDir 'prompts\stitch-loop-auto-task.md'
 $WaiterLockFile = Join-Path $KiloDir 'stitch-waiter.lock'
+$LoopControlFile = Join-Path $KiloDir 'loop-control.json'
 $SchedulerLog = Join-Path $LogsDir 'scheduler.log'
 
 New-Item -ItemType Directory -Force -Path $LogsDir | Out-Null
@@ -65,26 +69,76 @@ function Test-ProcessAlive {
   }
 }
 
-function Acquire-WaiterLock {
-  if (Test-Path $WaiterLockFile) {
-    try {
-      $existing = Get-Content -Path $WaiterLockFile -Raw -Encoding UTF8 | ConvertFrom-Json
-      if ($existing -and $existing.pid -and (Test-ProcessAlive -ProcessId ([int]$existing.pid))) {
-        return $false
-      }
-    } catch {
-      # Stale or unreadable lock file; overwrite below.
-    }
+function Read-LoopControl {
+  if (-not (Test-Path $LoopControlFile)) {
+    return $true
   }
-  $payload = @{
-    pid = $PID
-    startedAt = (Get-Date).ToString('o')
-  } | ConvertTo-Json
-  Set-Content -Path $WaiterLockFile -Value $payload -Encoding UTF8
+  try {
+    $ctrl = Get-Content -Path $LoopControlFile -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($null -ne $ctrl.active) {
+      return [bool]$ctrl.active
+    }
+  } catch {
+    return $true
+  }
   return $true
 }
 
-function Release-WaiterLock {
+function Set-LoopControl {
+  param(
+    [bool]$Active,
+    [string]$Reason
+  )
+  $payload = @{
+    active = $Active
+    updatedAt = (Get-Date).ToString('o')
+    updatedBy = $Reason
+  } | ConvertTo-Json
+  Set-Content -Path $LoopControlFile -Value $payload -Encoding UTF8
+}
+
+function Acquire-RunnerLock {
+  param([string]$Mode)
+
+  while ($true) {
+    $blocking = $null
+    if (Test-Path $WaiterLockFile) {
+      try {
+        $existing = Get-Content -Path $WaiterLockFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($existing -and $existing.pid -and (Test-ProcessAlive -ProcessId ([int]$existing.pid))) {
+          $blocking = $existing
+        }
+      } catch {
+        $blocking = $null
+      }
+    }
+
+    if (-not $blocking) {
+      $payload = @{
+        pid = $PID
+        mode = $Mode
+        startedAt = (Get-Date).ToString('o')
+      } | ConvertTo-Json
+      Set-Content -Path $WaiterLockFile -Value $payload -Encoding UTF8
+      return $true
+    }
+
+    $existingMode = if ($blocking.mode) { [string]$blocking.mode } else { 'single' }
+    if ($Mode -eq 'continuous' -and $existingMode -ne 'continuous') {
+      if (-not (Read-LoopControl)) {
+        Write-SchedulerLog 'Loop stop requested before taking over from active single run.'
+        return $false
+      }
+      Write-SchedulerLog "Waiting for active single run (pid=$($blocking.pid)) to finish before starting continuous loop..."
+      Start-Sleep -Seconds $PollSeconds
+      continue
+    }
+
+    return $false
+  }
+}
+
+function Release-RunnerLock {
   if (Test-Path $WaiterLockFile) {
     try {
       $existing = Get-Content -Path $WaiterLockFile -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -97,8 +151,9 @@ function Release-WaiterLock {
   }
 }
 
-if (-not (Acquire-WaiterLock)) {
-  Write-SchedulerLog 'Another scheduled runner instance is already active or waiting. Exiting cleanly.'
+$runMode = if ($Continuous) { 'continuous' } else { 'single' }
+if (-not (Acquire-RunnerLock -Mode $runMode)) {
+  Write-SchedulerLog 'Another Stitch Loop runner instance is already active. Exiting cleanly.'
   exit 0
 }
 
@@ -106,83 +161,162 @@ try {
   Set-Location $RepoRoot
   node $QueueHelper init | Out-Null
 
-  # If a previous runner crashed leaving a task in_progress with a dead PID, mark it failed.
-  node $QueueHelper reconcile-stale | Out-Null
+  $consecutiveFailures = 0
+  $lastExitCode = 0
 
-  $deadline = (Get-Date).AddMinutes($MaxWaitMinutes)
   while ($true) {
-    $statusJson = node $QueueHelper status --json | Out-String
-    $status = $statusJson | ConvertFrom-Json
-
-    if ($status.canStart) {
+    if ($Continuous -and -not (Read-LoopControl)) {
+      Write-SchedulerLog 'Loop stopped (loop-control.json active=false).'
       break
     }
 
-    $prev = $status.previousTask
-    Write-SchedulerLog "Previous task #$($prev.taskNumber) ($($prev.title)) is still '$($prev.status)'. Waiting..."
-
-    if ($NoWait) {
-      Write-SchedulerLog 'NoWait specified; exiting while previous task is incomplete.'
-      exit 0
-    }
-
-    if ((Get-Date) -ge $deadline) {
-      Write-SchedulerLog "Timed out after $MaxWaitMinutes minutes waiting for previous task #$($prev.taskNumber) to complete."
-      exit 1
-    }
-
-    Start-Sleep -Seconds $PollSeconds
+    # If a previous runner crashed leaving a task in_progress with a dead PID, mark it failed.
     node $QueueHelper reconcile-stale | Out-Null
-  }
 
-  $dirty = git status --porcelain
-  if ($dirty) {
-    Write-SchedulerLog "Working tree is not clean. Skipping this cycle so local edits are not mixed:`n$dirty"
-    exit 0
-  }
+    $deadline = (Get-Date).AddMinutes($MaxWaitMinutes)
+    $waitAborted = $false
+    while ($true) {
+      if ($Continuous -and -not (Read-LoopControl)) {
+        Write-SchedulerLog 'Loop stop requested while waiting for previous task.'
+        $waitAborted = $true
+        break
+      }
 
-  if (-not (Test-Path $PromptFile)) {
-    throw "Prompt file missing: $PromptFile"
-  }
+      $statusJson = node $QueueHelper status --json | Out-String
+      $status = $statusJson | ConvertFrom-Json
 
-  $kiloExe = Resolve-KiloExe
-  $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-  $sessionTitle = "Stitch Loop Auto-Fix $stamp"
-  $sessionLog = Join-Path $LogsDir "session-$stamp.log"
-  $promptText = Get-Content -Path $PromptFile -Raw -Encoding UTF8
+      if ($status.canStart) {
+        break
+      }
 
-  $env:KILO_RUNNER_PID = "$PID"
-  $env:KILO_SESSION_TITLE = $sessionTitle
+      $prev = $status.previousTask
+      Write-SchedulerLog "Previous task #$($prev.taskNumber) ($($prev.title)) is still '$($prev.status)'. Waiting..."
 
-  Write-SchedulerLog "Starting new Kilo Code session (exe='$kiloExe', agent=goat, title='$sessionTitle')..."
-  $headBefore = (git rev-parse HEAD).Trim()
+      if ($NoWait) {
+        Write-SchedulerLog 'NoWait specified; exiting while previous task is incomplete.'
+        $waitAborted = $true
+        break
+      }
 
-  $previousErrorAction = $ErrorActionPreference
-  $previousOutputEncoding = $OutputEncoding
-  $ErrorActionPreference = 'Continue'
-  $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-  $promptText | & $kiloExe run --dir $RepoRoot --agent goat --auto --title $sessionTitle *> $sessionLog
-  $kiloExit = $LASTEXITCODE
-  $OutputEncoding = $previousOutputEncoding
-  $ErrorActionPreference = $previousErrorAction
+      if ((Get-Date) -ge $deadline) {
+        Write-SchedulerLog "Timed out after $MaxWaitMinutes minutes waiting for previous task #$($prev.taskNumber) to complete."
+        $lastExitCode = 1
+        $waitAborted = $true
+        break
+      }
 
-  $headAfter = (git rev-parse HEAD).Trim()
-  $postStatus = (node $QueueHelper status --json | Out-String) | ConvertFrom-Json
-
-  if ($postStatus.inProgressCount -gt 0) {
-    if ($kiloExit -eq 0 -and $headAfter -ne $headBefore) {
-      $shortSha = (git rev-parse --short HEAD).Trim()
-      node $QueueHelper complete --commit-sha $shortSha --notes "Finalized by runner after session exit" | Out-Null
-      Write-SchedulerLog "Marked task complete with local commit $shortSha."
-    } else {
-      node $QueueHelper fail --error "kilo run exited with code $kiloExit; see $sessionLog" | Out-Null
-      Write-SchedulerLog "Marked incomplete task failed (kiloExit=$kiloExit). See $sessionLog"
+      Start-Sleep -Seconds $PollSeconds
+      node $QueueHelper reconcile-stale | Out-Null
     }
-  } else {
-    Write-SchedulerLog "Kilo session finished (exit=$kiloExit, headBefore=$headBefore, headAfter=$headAfter). Log: $sessionLog"
+
+    if ($waitAborted) {
+      break
+    }
+
+    $dirty = git status --porcelain
+    if ($dirty) {
+      Write-SchedulerLog "Working tree is not clean. Stopping before starting a new task so local edits are not mixed:`n$dirty"
+      if ($Continuous) {
+        Set-LoopControl -Active $false -Reason 'dirty-working-tree'
+      }
+      break
+    }
+
+    if (-not (Test-Path $PromptFile)) {
+      throw "Prompt file missing: $PromptFile"
+    }
+
+    $kiloExe = Resolve-KiloExe
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
+    $sessionTitle = "Stitch Loop Auto-Fix $stamp"
+    $sessionLog = Join-Path $LogsDir "session-$stamp.log"
+    $promptText = Get-Content -Path $PromptFile -Raw -Encoding UTF8
+
+    $env:KILO_RUNNER_PID = "$PID"
+    $env:KILO_SESSION_TITLE = $sessionTitle
+
+    Write-SchedulerLog "Starting new Kilo Code session (exe='$kiloExe', agent=goat, title='$sessionTitle')..."
+    $preStatus = (node $QueueHelper status --json | Out-String) | ConvertFrom-Json
+    $headBefore = (git rev-parse HEAD).Trim()
+
+    $previousErrorAction = $ErrorActionPreference
+    $previousOutputEncoding = $OutputEncoding
+    $ErrorActionPreference = 'Continue'
+    $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+    $promptText | & $kiloExe run --dir $RepoRoot --agent goat --auto --title $sessionTitle *> $sessionLog
+    $kiloExit = $LASTEXITCODE
+    $OutputEncoding = $previousOutputEncoding
+    $ErrorActionPreference = $previousErrorAction
+
+    $lastExitCode = $kiloExit
+    $headAfter = (git rev-parse HEAD).Trim()
+    $postStatus = (node $QueueHelper status --json | Out-String) | ConvertFrom-Json
+    $taskCreated = ($postStatus.totalTasks -gt $preStatus.totalTasks)
+
+    if ($postStatus.inProgressCount -gt 0) {
+      if ($kiloExit -eq 0 -and $headAfter -ne $headBefore) {
+        $shortSha = (git rev-parse --short HEAD).Trim()
+        node $QueueHelper complete --commit-sha $shortSha --notes "Finalized by runner after session exit" | Out-Null
+        Write-SchedulerLog "Marked task complete with local commit $shortSha."
+        $consecutiveFailures = 0
+      } else {
+        node $QueueHelper fail --error "kilo run exited with code $kiloExit; see $sessionLog" | Out-Null
+        Write-SchedulerLog "Marked incomplete task failed (kiloExit=$kiloExit). See $sessionLog"
+        $consecutiveFailures += 1
+      }
+    } elseif ($taskCreated) {
+      if ($postStatus.previousTask -and $postStatus.previousTask.status -eq 'completed') {
+        $consecutiveFailures = 0
+        Write-SchedulerLog "Task #$($postStatus.previousTask.taskNumber) completed (commit=$($postStatus.previousTask.commitSha)). Log: $sessionLog"
+      } else {
+        $consecutiveFailures += 1
+        Write-SchedulerLog "Task #$($postStatus.previousTask.taskNumber) ended with status '$($postStatus.previousTask.status)'. Log: $sessionLog"
+      }
+    } else {
+      $noInsights = $false
+      if (Test-Path $sessionLog) {
+        $noInsights = [bool](Select-String -Path $sessionLog -Pattern 'STITCH_LOOP_STATUS:\s*NO_REMAINING_INSIGHTS' -Quiet)
+      }
+      if ($noInsights -and $kiloExit -eq 0) {
+        Write-SchedulerLog "All active Stitch Loop insights are processed. Stopping loop cleanly. Log: $sessionLog"
+        if ($Continuous) {
+          Set-LoopControl -Active $false -Reason 'no-remaining-insights'
+        }
+        break
+      }
+      if ($kiloExit -ne 0) {
+        $consecutiveFailures += 1
+      }
+      Write-SchedulerLog "Kilo session finished without creating a new task (exit=$kiloExit). Log: $sessionLog"
+    }
+
+    if (-not $Continuous) {
+      break
+    }
+
+    if ($consecutiveFailures -ge $MaxConsecutiveFailures) {
+      Write-SchedulerLog "Stopping continuous loop after $consecutiveFailures consecutive failures."
+      Set-LoopControl -Active $false -Reason 'consecutive-failures'
+      break
+    }
+
+    if (-not (Read-LoopControl)) {
+      Write-SchedulerLog 'Loop stop requested after completing current task. Exiting cleanly.'
+      break
+    }
+
+    Write-SchedulerLog "Cooldown ${CooldownSeconds}s before starting next Stitch Loop task..."
+    $elapsed = 0
+    while ($elapsed -lt $CooldownSeconds) {
+      if (-not (Read-LoopControl)) {
+        break
+      }
+      Start-Sleep -Seconds 2
+      $elapsed += 2
+    }
   }
 
-  exit $kiloExit
+  exit $lastExitCode
 } finally {
-  Release-WaiterLock
+  Release-RunnerLock
 }

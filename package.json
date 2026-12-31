@@ -53,6 +53,9 @@
     "smoke:mcp": "node scripts/mcp-smoke.mjs",
     "stitch:sync": "node scripts/stitch-sync.mjs",
     "stitch:sync:dry": "node scripts/stitch-sync.mjs --dry-run",
+    "stitch:loop:start": "powershell -NoProfile -ExecutionPolicy Bypass -File .kilo/scripts/start-stitch-loop.ps1",
+    "stitch:loop:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File .kilo/scripts/stop-stitch-loop.ps1",
+    "stitch:loop:status": "node .kilo/scripts/update-stitch-task-list.mjs status",
     "verify:automation": "node scripts/automation-contract-smoke.mjs",
     "verify:mcp:mock": "node scripts/mcp-live-mock.mjs",
     "postinstall": "wxt prepare"
