@@ -1,6 +1,7 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { executeMcpHttpLoop } from '../../../core/mcp/transports/http-loop';
 import { readJsonRpcResponse } from '../../../core/mcp/transports/response';
 import {
@@ -364,6 +365,36 @@ export class LocalMcpManager {
   async loadFromFile(filePath: string | null): Promise<void> {
     this.persistencePath = filePath;
     if (!filePath) return;
+
+    // Automatic migration: if the target config file does not exist yet, check
+    // for a legacy workspace `.aistudio-mcp-servers.json` next to shellRoot and
+    // copy it to the new location with restrictive permissions.
+    let targetExists = false;
+    try {
+      await fs.access(filePath);
+      targetExists = true;
+    } catch {
+      targetExists = false;
+    }
+
+    if (!targetExists) {
+      const legacyPath = path.join(this.shellRoot, '.aistudio-mcp-servers.json');
+      let legacyExists = false;
+      try {
+        await fs.access(legacyPath);
+        legacyExists = true;
+      } catch {
+        legacyExists = false;
+      }
+      if (legacyExists) {
+        try {
+          await this.migrateLegacyConfig(legacyPath, filePath);
+        } catch {
+          // Migration failure is non-fatal; start with an empty server map.
+        }
+      }
+    }
+
     try {
       const raw = await fs.readFile(filePath, 'utf8');
       const parsed = JSON.parse(raw) as unknown;
@@ -400,14 +431,30 @@ export class LocalMcpManager {
     }
   }
 
+  /**
+   * Copies a legacy workspace MCP config file to the new user-config location
+   * with restrictive owner-only permissions.
+   */
+  private async migrateLegacyConfig(legacyPath: string, targetPath: string): Promise<void> {
+    const raw = await fs.readFile(legacyPath, 'utf8');
+    const targetDir = path.dirname(targetPath);
+    await fs.mkdir(targetDir, { recursive: true });
+    await fs.writeFile(targetPath, raw, { encoding: 'utf8', mode: 0o600 });
+    console.warn(
+      `[AI Studio++ Backend] Migrated legacy MCP config from "${legacyPath}" to "${targetPath}" with restricted permissions.`,
+    );
+  }
+
   private async persistToFile(): Promise<void> {
     if (!this.persistencePath) return;
     try {
       const configs = [...this.servers.values()].map((entry) => entry.config);
+      const targetDir = path.dirname(this.persistencePath);
+      await fs.mkdir(targetDir, { recursive: true });
       await fs.writeFile(
         this.persistencePath,
         `${JSON.stringify({ servers: configs }, null, 2)}\n`,
-        'utf8',
+        { encoding: 'utf8', mode: 0o600 },
       );
     } catch (error) {
       console.warn(

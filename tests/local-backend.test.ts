@@ -257,7 +257,7 @@ describe('AI Studio++ Local Node Backend', () => {
       body: JSON.stringify({
         name: 'local_workspace_read',
         arguments: { path: 'hello.txt' },
-        approved: false,
+        approved: true,
       }),
     });
     const readData = (await readRes.json()) as {

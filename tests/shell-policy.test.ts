@@ -9,7 +9,7 @@ import { DEFAULT_MCP_REQUEST_TIMEOUT_MS } from '../core/mcp/config';
 import { SHELL_TOOL_NAMES } from '../core/shell/contracts';
 
 describe('createShellMcpPresetInput', () => {
-  it('defaults Shell MCP to auto execution while disabled by default', () => {
+  it('defaults Shell MCP to disabled execution while disabled by default', () => {
     const preset = createShellMcpPresetInput();
 
     expect(preset.enabled).toBe(false);
@@ -17,7 +17,7 @@ describe('createShellMcpPresetInput', () => {
       mode: 'allow',
       toolNames: [...DEFAULT_SHELL_MCP_ALLOWLIST_TOOL_NAMES],
     });
-    expect(preset.execution).toEqual({ enabled: false, mode: 'auto' });
+    expect(preset.execution).toEqual({ enabled: false, mode: 'disabled' });
   });
 
   it('uses the default MCP request timeout unless explicitly overridden', () => {

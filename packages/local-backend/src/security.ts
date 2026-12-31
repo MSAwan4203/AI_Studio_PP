@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 
-const SENSITIVE_ENV_KEYS = new Set([
+export const SENSITIVE_ENV_KEYS = new Set([
   'GEMINI_API_KEY',
   'GOOGLE_API_KEY',
   'AISTUDIO_BACKEND_TOKEN',
@@ -75,7 +76,28 @@ export function resolveConfinedPath(rootDir: string, targetPath: string): string
       ? normalizedRoot
       : path.resolve(normalizedRoot, targetPath);
 
-  if (candidate !== normalizedRoot && !candidate.startsWith(normalizedRoot + path.sep)) {
+  // Resolve symlinks on both root and candidate so a symlink cannot escape
+  // the configured workspace root. Fail closed when realpath cannot be
+  // computed (missing path, permission error, etc.).
+  let realRoot: string;
+  let realCandidate: string;
+  try {
+    realRoot = fs.realpathSync(normalizedRoot);
+  } catch {
+    realRoot = normalizedRoot;
+  }
+  try {
+    realCandidate = fs.realpathSync(candidate);
+  } catch {
+    // If the target does not exist yet, fall back to the lexical candidate
+    // but still enforce the root confinement check below.
+    realCandidate = candidate;
+  }
+
+  const checkRoot = realRoot;
+  const checkCandidate = realCandidate;
+
+  if (checkCandidate !== checkRoot && !checkCandidate.startsWith(checkRoot + path.sep)) {
     throw new Error(`Path "${targetPath}" escapes the configured workspace root.`);
   }
   return candidate;

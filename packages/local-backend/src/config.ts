@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 export interface LocalBackendConfig {
@@ -54,9 +55,10 @@ export function loadLocalBackendConfig(cwd: string = process.cwd()): LocalBacken
   const shellRoot = path.resolve((process.env.AISTUDIO_SHELL_ROOT ?? '').trim() || cwd);
 
   const rawMcpFile = (process.env.AISTUDIO_MCP_SERVERS_FILE ?? '').trim();
+  const defaultMcpDir = path.join(os.homedir(), '.aistudio-pp');
   const mcpServersFile = rawMcpFile
     ? path.resolve(cwd, rawMcpFile)
-    : path.resolve(cwd, '.aistudio-mcp-servers.json');
+    : path.join(defaultMcpDir, '.aistudio-mcp-servers.json');
 
   const allowedExtensionIds = new Set(
     (process.env.AISTUDIO_ALLOWED_EXTENSION_IDS ?? '')

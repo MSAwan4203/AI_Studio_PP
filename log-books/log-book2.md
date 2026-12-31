@@ -167,3 +167,62 @@ In `entrypoints/sidepanel/pages/ChatPage.tsx`, `speakLatestAssistant` had no pla
 - `core/i18n/resources/zh-CN/sidepanel.ts`
 - `tests/sidepanel-interactions.test.ts`
 - `log-books/log-book2.md`
+
+### Back-to-back continuous loop with manual start/stop commands (2026-12-31)
+- Disabled the Windows Scheduled Task `KiloCode-StitchLoop-20Min` so automation never starts unexpectedly on a timer.
+- Updated `.kilo/scripts/run-stitch-loop-task.ps1` with `-Continuous` mode (`-CooldownSeconds 10`, `-MaxConsecutiveFailures 2`), graceful stop control via `.kilo/loop-control.json`, clean exit on `STITCH_LOOP_STATUS: NO_REMAINING_INSIGHTS`, and polite handoff if a single-run task is still finishing.
+- Added `.kilo/scripts/start-stitch-loop.ps1` and `.kilo/scripts/stop-stitch-loop.ps1`, plus npm scripts `stitch:loop:start`, `stitch:loop:stop`, and `stitch:loop:status` in `package.json`.
+- Updated `.kilo/.gitignore` to ignore `loop-control.json` and updated `.kilo/prompts/stitch-loop-auto-task.md` to emit `STITCH_LOOP_STATUS: NO_REMAINING_INSIGHTS` when no active unprocessed insights remain.
+
+## Stitch Loop fix: Local file tools send sensitive files without consent — 2026-12-31
+
+### Issue
+
+Stitch insight `b413f79d-b37a-470b-8906-b2eaac36ddec` (P1): Remote LLMs can read sensitive local files (`.env`, `.aistudio-mcp-servers.json`, `.ssh/*`, private keys) and send their raw contents off the user device without egress consent or redaction. The local backend co-located MCP credentials inside the workspace root, auto-approved `local_workspace_read`, and returned raw file text without exclusion rules. The AI Studio auto-loop and Shell Native Host `local_file_read` also returned raw file data without consent.
+
+### Root cause
+
+- `packages/local-backend/src/config.ts` defaulted `mcpServersFile` to `cwd/.aistudio-mcp-servers.json` (inside the workspace root).
+- `packages/local-backend/src/shell-service.ts` registered `local_workspace_read` with `requiresApproval: false` and returned up to 64 KB of raw file content without filtering.
+- `packages/local-backend/src/security.ts` `resolveConfinedPath` did not resolve symlinks, allowing symlink escapes outside the workspace root.
+- `packages/shell-host/native/file-provider.mjs` allowed arbitrary `~/` and absolute paths with no sensitive-file checks.
+- `core/aistudio/page-auto-loop.ts` treated `local_workspace_read` as read-only, auto-executing it without approval.
+- `core/shell/policy.ts` defaulted Shell MCP `execution.mode` to `'auto'`, allowing file tools to auto-execute.
+
+### Fix
+
+- Created `packages/local-backend/src/sensitive-file-policy.ts` and `packages/shell-host/native/sensitive-file-policy.mjs`: shared denylist (`.env`, `.env.*`, `.aistudio-mcp-servers.json`, `.git/`, `.ssh/`, `.aws/`, `.gnupg/`, `.pem`, `.key`, `.p12`, `.pfx`) and deterministic secret redaction.
+- `packages/local-backend/src/security.ts`: `resolveConfinedPath` now uses `fs.realpathSync` on both root and candidate to block symlink escapes.
+- `packages/local-backend/src/config.ts`: default `mcpServersFile` relocated to `~/.aistudio-pp/.aistudio-mcp-servers.json` (outside workspace root).
+- `packages/local-backend/src/mcp-manager.ts`: automatic legacy config migration from workspace root; `persistToFile` writes with mode `0600`.
+- `packages/local-backend/src/shell-service.ts`: `local_workspace_read` changed to `requiresApproval: true`; `runWorkspaceList` filters sensitive entries; `runWorkspaceRead` hard-blocks sensitive paths and redacts secrets.
+- `packages/shell-host/native/file-provider.mjs`: `resolveLocalPath` enforces allowed-workspace-root confinement with realpath symlink checking; `createLocalFileReadResult` blocks sensitive paths and redacts secrets.
+- `core/aistudio/page-auto-loop.ts`: removed `local_workspace_read` from `READ_ONLY_TOOL_NAMES` so it requires explicit approval in auto-loop.
+- `core/shell/policy.ts`: default Shell MCP `execution.mode` changed from `'auto'` to `'disabled'`.
+- Updated `tests/shell-policy.test.ts` and `tests/local-backend.test.ts` to match new defaults; added `tests/sensitive-file-policy.test.ts` (20 tests).
+
+### Verification
+
+- `npx vitest run tests/sensitive-file-policy.test.ts`: 20/20 passed.
+- `npx vitest run tests/shell-policy.test.ts`: 7/7 passed.
+- `npx vitest run tests/local-backend.test.ts`: 24/24 passed.
+- `npm run compile`: passed.
+- `npm run format:check`: passed.
+- `npm run prompt:freeze`: passed.
+- `npm run lint`: no new errors (2 pre-existing errors in unrelated files).
+
+### Files changed
+
+- `packages/local-backend/src/sensitive-file-policy.ts` (new)
+- `packages/shell-host/native/sensitive-file-policy.mjs` (new)
+- `packages/local-backend/src/security.ts`
+- `packages/local-backend/src/config.ts`
+- `packages/local-backend/src/mcp-manager.ts`
+- `packages/local-backend/src/shell-service.ts`
+- `packages/shell-host/native/file-provider.mjs`
+- `core/aistudio/page-auto-loop.ts`
+- `core/shell/policy.ts`
+- `tests/sensitive-file-policy.test.ts` (new)
+- `tests/shell-policy.test.ts`
+- `tests/local-backend.test.ts`
+- `log-books/log-book2.md`

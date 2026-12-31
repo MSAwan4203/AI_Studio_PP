@@ -54,7 +54,7 @@ export function createShellMcpPresetInput(
     },
     execution: {
       enabled: options.executionEnabled ?? false,
-      mode: 'auto',
+      mode: 'disabled',
     },
   };
 }

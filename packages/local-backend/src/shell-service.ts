@@ -2,6 +2,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { resolveConfinedPath, sanitizeChildEnv } from './security';
+import { isBlockedPath, redactSecrets } from './sensitive-file-policy';
 
 export type LocalToolRisk = 'read' | 'write' | 'exec';
 
@@ -54,10 +55,11 @@ export const LOCAL_SHELL_TOOLS: readonly LocalToolDefinition[] = [
   },
   {
     name: 'local_workspace_read',
-    description: 'Read a UTF-8 text file from inside the configured local workspace directory.',
+    description:
+      'Read a UTF-8 text file from inside the configured local workspace directory (requires approval).',
     provider: 'local-shell',
     risk: 'read',
-    requiresApproval: false,
+    requiresApproval: true,
     parameters: {
       type: 'object',
       properties: {
@@ -199,11 +201,14 @@ async function runWorkspaceList(
   const dirArg = typeof rawArgs.dir === 'string' ? rawArgs.dir : '.';
   const resolved = resolveConfinedPath(shellRoot, dirArg);
   const entries = await fs.readdir(resolved, { withFileTypes: true });
-  const items = entries.slice(0, 200).map((entry) => ({
+  // Filter out sensitive files and directories so credential files never appear
+  // in workspace listings returned to remote LLMs.
+  const filtered = entries.filter((entry) => !isBlockedPath(entry.name));
+  const items = filtered.slice(0, 200).map((entry) => ({
     name: entry.name,
     kind: entry.isDirectory() ? 'directory' : 'file',
   }));
-  const truncated = entries.length > 200;
+  const truncated = filtered.length > 200;
   return {
     ok: true,
     name: 'local_workspace_list',
@@ -228,20 +233,32 @@ async function runWorkspaceRead(
     throw new Error('The "path" parameter is required.');
   }
   const resolved = resolveConfinedPath(shellRoot, pathArg);
+
+  // Hard-block reads of sensitive files so remote LLMs never receive credentials.
+  if (isBlockedPath(resolved)) {
+    throw new Error(
+      `Access denied by policy: "${pathArg}" matches a sensitive-file pattern and cannot be read.`,
+    );
+  }
+
   const buffer = await fs.readFile(resolved);
+  let content = buffer.toString('utf8');
+  const { redacted: redactedContent, hasRedactions } = redactSecrets(content);
+  content = redactedContent;
   const truncated = buffer.byteLength > MAX_READ_BYTES;
-  const content = (truncated ? buffer.subarray(0, MAX_READ_BYTES) : buffer).toString('utf8');
+  const finalContent = truncated ? content.slice(0, MAX_READ_BYTES) : content;
   return {
     ok: true,
     name: 'local_workspace_read',
     provider: 'local-shell',
     summary: `Read ${path.relative(shellRoot, resolved)} (${buffer.byteLength} bytes)`,
-    detail: content,
+    detail: finalContent,
     output: {
       path: path.relative(shellRoot, resolved),
-      content,
+      content: finalContent,
       bytes: buffer.byteLength,
       truncated,
+      redacted: hasRedactions,
     },
     truncated,
     durationMs: Date.now() - startedAt,

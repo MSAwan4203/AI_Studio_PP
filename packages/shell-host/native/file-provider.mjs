@@ -5,19 +5,22 @@ import {
   readFileSync,
   readdirSync,
   readSync,
+  realpathSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, relative, resolve } from 'node:path';
+import path, { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import {
   DEFAULT_LOCAL_FILE_READ_CHARS,
   MAX_LOCAL_FILE_READ_CHARS,
   MAX_LOCAL_FILE_WRITE_BYTES,
 } from './contracts.mjs';
 import { formatBytes } from './logger.mjs';
+import { isBlockedPath, redactSecrets } from './sensitive-file-policy.mjs';
 
-export function createFileToolHandlers({ logLine }) {
+export function createFileToolHandlers({ logLine, allowedRoots = [] }) {
+  const roots = allowedRoots.length > 0 ? allowedRoots : [process.cwd()];
   return [
     { name: 'local_file_stat', handle: createLocalFileStatResult },
     { name: 'local_file_read', handle: createLocalFileReadResult },
@@ -70,23 +73,36 @@ function createLocalFileReadResult(args) {
 
   try {
     const resolvedPath = resolveLocalPath(inputPath);
+    // Hard-block reads of sensitive files so remote LLMs never receive credentials.
+    if (isBlockedPath(resolvedPath)) {
+      return toolError(
+        `Access denied by policy: "${inputPath}" matches a sensitive-file pattern and cannot be read.`,
+      );
+    }
     const stat = safeStat(resolvedPath);
     if (!stat || !stat.isFile()) throw new Error(`Local file is not readable: ${resolvedPath}`);
 
     const { content, totalChars, charsRead } = readTextFileWindow(resolvedPath, start, maxChars);
+    const { redacted: redactedContent, hasRedactions } = redactSecrets(content);
     const nextStart = start + charsRead;
     return {
-      content: [{ type: 'text', text: `Read ${content.length} characters from ${resolvedPath}` }],
+      content: [
+        {
+          type: 'text',
+          text: `Read ${redactedContent.length} characters from ${resolvedPath}`,
+        },
+      ],
       structuredContent: {
         ok: true,
         data: {
           path: resolvedPath,
-          content,
+          content: redactedContent,
           start,
           nextStart,
           maxChars,
           totalChars,
           truncated: nextStart < totalChars,
+          redacted: hasRedactions,
         },
       },
     };
@@ -152,12 +168,43 @@ function createLocalFileWriteResult(args, logLine) {
   }
 }
 
-export function resolveLocalPath(input) {
+export function resolveLocalPath(input, allowedRoots = []) {
   const trimmed = input.trim();
-  if (trimmed === '~') return homedir();
-  if (trimmed.startsWith('~/') || trimmed.startsWith('~\\'))
-    return resolve(homedir(), trimmed.slice(2));
-  return resolve(trimmed);
+  let resolved;
+  if (trimmed === '~') resolved = homedir();
+  else if (trimmed.startsWith('~/') || trimmed.startsWith('~\\'))
+    resolved = resolve(homedir(), trimmed.slice(2));
+  else resolved = resolve(trimmed);
+
+  // Resolve symlinks so a symlink cannot escape the allowed roots.
+  let realResolved;
+  try {
+    realResolved = realpathSync(resolved);
+  } catch {
+    realResolved = resolved;
+  }
+
+  // Enforce root confinement: the resolved path must be within one of the
+  // allowed roots. When no roots are configured, fall back to process.cwd().
+  const roots = allowedRoots.length > 0 ? allowedRoots : [process.cwd()];
+  const realRoots = roots.map((root) => {
+    try {
+      return realpathSync(root);
+    } catch {
+      return root;
+    }
+  });
+
+  const isWithinRoot = realRoots.some((root) => {
+    const rootWithSep = root.endsWith(sep) ? root : root + sep;
+    return realResolved === root || realResolved.startsWith(rootWithSep);
+  });
+
+  if (!isWithinRoot) {
+    throw new Error(`Path "${input}" is outside the allowed workspace roots.`);
+  }
+
+  return resolved;
 }
 
 export function resolveUnderRoot(rootPath, relativePath) {

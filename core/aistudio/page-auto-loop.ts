@@ -35,12 +35,7 @@ export interface AutoLoopCallbacks {
   onNotify(message: string, tone?: 'info' | 'success' | 'error'): void;
 }
 
-const READ_ONLY_TOOL_NAMES = new Set([
-  'local_workspace_list',
-  'local_workspace_read',
-  'memory_save',
-  'skill_draft_create',
-]);
+const READ_ONLY_TOOL_NAMES = new Set(['local_workspace_list', 'memory_save', 'skill_draft_create']);
 
 export function parseAiStudioToolCalls(
   text: string,
