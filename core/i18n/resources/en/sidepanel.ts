@@ -863,6 +863,7 @@ export const sidepanel = {
     stopListening: 'Stop listening',
     mic: 'Mic',
     stop: 'Stop',
+    speakStopLatest: 'Stop latest assistant response',
   },
   toolsPage: {
     diagnosticsDefaultQuery: 'Google AI Studio latest news',

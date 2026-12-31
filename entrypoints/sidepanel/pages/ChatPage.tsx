@@ -103,6 +103,7 @@ export default function ChatPage() {
   const [checkingConnection, setCheckingConnection] = useState(false);
   const [voiceSettings, setVoiceSettings] = useState<VoiceSettings>(DEFAULT_VOICE_SETTINGS);
   const [isListening, setIsListening] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const [msgSeq, setMsgSeq] = useState(0);
   const { confirm, node: confirmNode } = useConfirm();
 
@@ -323,7 +324,10 @@ export default function ChatPage() {
     };
 
     chrome.runtime.onMessage.addListener(handler);
-    return () => chrome.runtime.onMessage.removeListener(handler);
+    return () => {
+      chrome.runtime.onMessage.removeListener(handler);
+      stopSpeaking();
+    };
   }, [appendAssistantReasoning, appendAssistantText, voiceCapabilities.speechSynthesis]);
 
   useEffect(() => {
@@ -457,6 +461,7 @@ export default function ChatPage() {
     setIsStreaming(false);
     setInputText('');
     stopVoiceInput();
+    stopSpeaking();
     inputRef.current?.focus();
   };
 
@@ -500,6 +505,43 @@ export default function ChatPage() {
     recognitionRef.current = null;
     setIsListening(false);
   };
+
+  const stopSpeaking = useCallback(() => {
+    try {
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    } catch {
+      // Guard against environments where cancel() throws.
+    }
+    setIsSpeaking(false);
+  }, []);
+
+  const speakLatestAssistant = useCallback(
+    (messages: ChatMessageType[], settings: VoiceSettings) => {
+      if (!('speechSynthesis' in window)) return;
+      const text = [...messages]
+        .reverse()
+        .find((message) => message.role === 'assistant')
+        ?.text.trim();
+      if (!text) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = settings.rate;
+      utterance.pitch = settings.pitch;
+      utterance.onstart = () => setIsSpeaking(true);
+      utterance.onend = () => setIsSpeaking(false);
+      utterance.onerror = () => setIsSpeaking(false);
+      window.speechSynthesis.speak(utterance);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (!voiceSettings.readAloudEnabled) {
+      stopSpeaking();
+    }
+  }, [voiceSettings.readAloudEnabled, stopSpeaking]);
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
@@ -597,11 +639,19 @@ export default function ChatPage() {
             {voiceSettings.readAloudEnabled && voiceCapabilities.speechSynthesis && (
               <button
                 type="button"
-                onClick={() => speakLatestAssistant(messagesRef.current, voiceSettings)}
+                onClick={
+                  isSpeaking
+                    ? stopSpeaking
+                    : () => speakLatestAssistant(messagesRef.current, voiceSettings)
+                }
                 className="ds-chat-text-button"
-                title={t('sidepanel.chatPage.readLatest')}
+                title={
+                  isSpeaking
+                    ? t('sidepanel.chatPage.speakStopLatest')
+                    : t('sidepanel.chatPage.readLatest')
+                }
               >
-                {t('sidepanel.chatPage.read')}
+                {isSpeaking ? t('sidepanel.chatPage.stop') : t('sidepanel.chatPage.read')}
               </button>
             )}
             <button
@@ -938,18 +988,4 @@ function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null 
     webkitSpeechRecognition?: SpeechRecognitionConstructor;
   };
   return value.SpeechRecognition ?? value.webkitSpeechRecognition ?? null;
-}
-
-function speakLatestAssistant(messages: ChatMessageType[], settings: VoiceSettings) {
-  if (!('speechSynthesis' in window)) return;
-  const text = [...messages]
-    .reverse()
-    .find((message) => message.role === 'assistant')
-    ?.text.trim();
-  if (!text) return;
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.rate = settings.rate;
-  utterance.pitch = settings.pitch;
-  window.speechSynthesis.speak(utterance);
 }

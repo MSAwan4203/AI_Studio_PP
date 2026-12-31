@@ -14,6 +14,11 @@ import SavedPage from '../entrypoints/sidepanel/pages/SavedPage';
 import ProjectFilesSubPage from '../entrypoints/sidepanel/components/settings/ProjectFilesSubPage';
 import { TRUSTED_DIRECTORY_STORAGE_KEY } from '../core/trusted-directory/store';
 
+Object.defineProperty(window, 'speechSynthesis', {
+  value: { cancel: () => undefined, speak: () => undefined },
+  writable: true,
+});
+
 let container: HTMLDivElement;
 let root: Root | null;
 let runtimeListeners: Array<(message: unknown) => void>;
@@ -666,6 +671,236 @@ describe('sidepanel interactions', () => {
     });
     expect(scrollAssignments).toContain(480);
     expect(scrollTop).toBe(480);
+  });
+
+  it('toggles header button from Read to Stop while speaking and cancels on second click', async () => {
+    const speechSynthesis = { cancel: vi.fn(), speak: vi.fn() };
+    const utterances: Array<{ onstart: (() => void) | null }> = [];
+    class SpeechSynthesisUtteranceMock {
+      rate = 1;
+      pitch = 1;
+      onstart: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        utterances.push(this);
+      }
+    }
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: speechSynthesis,
+      writable: true,
+    });
+    vi.stubGlobal('SpeechSynthesisUtterance', SpeechSynthesisUtteranceMock);
+
+    const sendMessage = vi.fn(async (message: { type: string; payload?: unknown }) => {
+      if (message.type === 'GET_AUTH_STATUS') return { available: true, provider: 'deepseek-web' };
+      if (message.type === 'GET_OFFICIAL_API_CHAT_CONFIG') return {};
+      if (message.type === 'GET_MODEL_TYPE') return null;
+      if (message.type === 'GET_VOICE_SETTINGS')
+        return { readAloudEnabled: true, rate: 1, pitch: 1 };
+      return null;
+    });
+    stubChrome(sendMessage);
+
+    await renderElement(React.createElement(ChatPage));
+    await flushPromises();
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    // Read button should appear once voice settings load
+    expect(buttonByText('朗读')).toBeTruthy();
+
+    // Add assistant message, then trigger stream completion to start auto-read-aloud
+    await act(async () => {
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'CHAT_STREAM_CHUNK',
+          text: 'Hello world',
+        });
+      });
+    });
+    await act(async () => {
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'CHAT_STREAM_CHUNK',
+          text: '',
+          done: true,
+        });
+      });
+    });
+    await flushPromises();
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(speechSynthesis.speak).toHaveBeenCalled();
+
+    const lastUtterance = utterances[utterances.length - 1];
+    if (lastUtterance.onstart) lastUtterance.onstart();
+    await flushPromises();
+
+    expect(buttonByText('停止')).toBeTruthy();
+
+    await act(async () => {
+      buttonByText('停止').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await flushPromises();
+
+    expect(speechSynthesis.cancel).toHaveBeenCalled();
+    expect(speechSynthesis.speak).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancels active speech when the component unmounts', async () => {
+    const speechSynthesis = { cancel: vi.fn(), speak: vi.fn() };
+    const utterances: Array<{ onstart: (() => void) | null }> = [];
+    class SpeechSynthesisUtteranceMock {
+      rate = 1;
+      pitch = 1;
+      onstart: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        utterances.push(this);
+      }
+    }
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: speechSynthesis,
+      writable: true,
+    });
+    vi.stubGlobal('SpeechSynthesisUtterance', SpeechSynthesisUtteranceMock);
+
+    const sendMessage = vi.fn(async (message: { type: string }) => {
+      if (message.type === 'GET_AUTH_STATUS') return { available: true, provider: 'deepseek-web' };
+      if (message.type === 'GET_OFFICIAL_API_CHAT_CONFIG') return {};
+      if (message.type === 'GET_MODEL_TYPE') return null;
+      if (message.type === 'GET_VOICE_SETTINGS')
+        return { readAloudEnabled: true, rate: 1, pitch: 1 };
+      return null;
+    });
+    stubChrome(sendMessage);
+
+    await renderElement(React.createElement(ChatPage));
+    await flushPromises();
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(buttonByText('朗读')).toBeTruthy();
+
+    // Add assistant message, then trigger stream completion to start auto-read-aloud
+    await act(async () => {
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'CHAT_STREAM_CHUNK',
+          text: 'Hello world',
+        });
+      });
+    });
+    await act(async () => {
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'CHAT_STREAM_CHUNK',
+          text: '',
+          done: true,
+        });
+      });
+    });
+    await flushPromises();
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(speechSynthesis.speak).toHaveBeenCalled();
+
+    const lastUtterance = utterances[utterances.length - 1];
+    if (lastUtterance.onstart) lastUtterance.onstart();
+
+    await act(async () => {
+      root?.unmount();
+    });
+    await flushPromises();
+
+    expect(speechSynthesis.cancel).toHaveBeenCalled();
+  });
+
+  it('cancels active speech when starting a new session', async () => {
+    const speechSynthesis = { cancel: vi.fn(), speak: vi.fn() };
+    const utterances: Array<{ onstart: (() => void) | null }> = [];
+    class SpeechSynthesisUtteranceMock {
+      rate = 1;
+      pitch = 1;
+      onstart: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        utterances.push(this);
+      }
+    }
+    Object.defineProperty(window, 'speechSynthesis', {
+      value: speechSynthesis,
+      writable: true,
+    });
+    vi.stubGlobal('SpeechSynthesisUtterance', SpeechSynthesisUtteranceMock);
+
+    const sendMessage = vi.fn(async (message: { type: string }) => {
+      if (message.type === 'GET_AUTH_STATUS') return { available: true, provider: 'deepseek-web' };
+      if (message.type === 'GET_OFFICIAL_API_CHAT_CONFIG') return {};
+      if (message.type === 'GET_MODEL_TYPE') return null;
+      if (message.type === 'GET_VOICE_SETTINGS')
+        return { readAloudEnabled: true, rate: 1, pitch: 1 };
+      if (message.type === 'NEW_SESSION') return { ok: true };
+      return null;
+    });
+    stubChrome(sendMessage);
+
+    await renderElement(React.createElement(ChatPage));
+    await flushPromises();
+
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    expect(buttonByText('朗读')).toBeTruthy();
+
+    // Add assistant message, then trigger stream completion to start auto-read-aloud
+    await act(async () => {
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'CHAT_STREAM_CHUNK',
+          text: 'Hello world',
+        });
+      });
+    });
+    await act(async () => {
+      runtimeListeners.forEach((listener) => {
+        listener({
+          type: 'CHAT_STREAM_CHUNK',
+          text: '',
+          done: true,
+        });
+      });
+    });
+    await flushPromises();
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+
+    expect(speechSynthesis.speak).toHaveBeenCalled();
+
+    const lastUtterance = utterances[utterances.length - 1];
+    if (lastUtterance.onstart) lastUtterance.onstart();
+
+    // Open new-session confirmation dialog via the header button
+    const newSessionBtn = container.querySelector('button[aria-label="新建会话"]');
+    expect(newSessionBtn).toBeTruthy();
+    await act(async () => {
+      newSessionBtn?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await flushPromises();
+
+    // Confirm the new session in the dialog
+    const confirmButton = container.querySelector('button.ds-btn-danger');
+    expect(confirmButton).toBeTruthy();
+    await act(async () => {
+      confirmButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await flushPromises();
+
+    expect(speechSynthesis.cancel).toHaveBeenCalled();
   });
 });
 

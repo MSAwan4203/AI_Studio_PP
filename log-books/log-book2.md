@@ -132,3 +132,38 @@ Run a new Kilo Code session (`agent=goat`, default model) every 20 minutes to fe
 - Root cause: On Windows PowerShell 5.1, passing the multi-line Markdown prompt as a positional CLI argument to `kilo.exe run` caused argument parsing to fail with exit code `1` (printing help output in `.kilo/logs/session-20261231-132255.log`).
 - Fix: Updated `.kilo/scripts/run-stitch-loop-task.ps1` to pipe `$promptText` via UTF-8 standard input to `kilo.exe run`, and updated `Resolve-KiloExe` to pick the highest installed Kilo Code version across `.antigravity-ide/extensions/` (`7.11.3`) and `.vscode/extensions/` (`7.8.12`).
 - Verified: Tested piping a prompt over stdin to `kilo.exe` (`7.11.3`) which executed cleanly (`EXIT=0`, model `nvidia/nemotron-3.5-super-vl:free`).
+
+## Stitch Loop fix: Auto-playing chat speech lacks stop or mute control — 2026-12-31
+
+### Issue
+
+Stitch insight `69393ee9-f4b7-42d5-b542-cd234d9f69eb` (P1): When read-aloud is enabled, the sidepanel chat automatically speaks completed assistant replies without offering a pause, stop, or mute control. Typical replies play for more than 3 seconds, which violates WCAG 2.2 Level A audio control rules (SC 1.4.2, Failure F23) and interferes with screen readers. The header Read button called `speechSynthesis.cancel()` only right before starting a new utterance, so clicking it restarted speech instead of stopping it.
+
+### Root cause
+
+In `entrypoints/sidepanel/pages/ChatPage.tsx`, `speakLatestAssistant` had no playback-state tracking. There was no `isSpeaking` flag, no `stopSpeaking` helper, and the header button always called `speakLatestAssistant` (which cancels then speaks again). Speech was never cancelled on component unmount, new session, or read-aloud toggle off.
+
+### Fix
+
+- Added `isSpeaking` state and a `stopSpeaking()` helper that calls `window.speechSynthesis.cancel()` (with try/catch guard) and resets `isSpeaking` to `false` synchronously.
+- Converted `speakLatestAssistant` into a component `useCallback` that attaches `onstart`/`onend`/`onerror` handlers to the `SpeechSynthesisUtterance` to keep `isSpeaking` in sync with live playback state.
+- Updated the header Read button to toggle between `Read`/`Stop` based on `isSpeaking`, with corresponding `title` attribute (`Read latest assistant response` / `Stop latest assistant response`).
+- Call `stopSpeaking()` in `newSession`, when `readAloudEnabled` becomes `false`, and on component unmount.
+- Added `speakStopLatest` i18n strings in English (`core/i18n/resources/en/sidepanel.ts`) and Simplified Chinese (`core/i18n/resources/zh-CN/sidepanel.ts`).
+- Added 3 unit tests in `tests/sidepanel-interactions.test.ts`: Read→Stop toggle and cancel-on-click, cancel on unmount, cancel on new session.
+
+### Verification
+
+- `npx vitest run tests/sidepanel-interactions.test.ts`: 19/19 passed.
+- `npm run lint`: no new errors (2 pre-existing errors in unrelated test files).
+- `npm run format:check`: passed.
+- `npm run compile`: passed.
+- `npm run prompt:freeze`: passed.
+
+### Files changed
+
+- `entrypoints/sidepanel/pages/ChatPage.tsx`
+- `core/i18n/resources/en/sidepanel.ts`
+- `core/i18n/resources/zh-CN/sidepanel.ts`
+- `tests/sidepanel-interactions.test.ts`
+- `log-books/log-book2.md`

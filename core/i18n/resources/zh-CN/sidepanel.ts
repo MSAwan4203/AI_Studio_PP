@@ -804,6 +804,7 @@ export const sidepanel = {
     stopListening: '停止收听',
     mic: '麦克风',
     stop: '停止',
+    speakStopLatest: '停止朗读最新助手回复',
   },
   toolsPage: {
     diagnosticsDefaultQuery: '橘鸦 up主',
