@@ -161,6 +161,7 @@ function renderDashboardHtml(previewSessionToken: string): string {
       flex-direction: column;
       padding: 20px 16px;
       gap: 24px;
+      min-width: 0;
       position: sticky;
       top: 0;
       height: 100vh;
@@ -897,14 +898,15 @@ function renderDashboardHtml(previewSessionToken: string): string {
     }
 
     @media (max-width: 980px) {
-      .app { grid-template-columns: 1fr; }
+      .app { grid-template-columns: minmax(0, 1fr); }
       .sidebar {
         position: static;
         height: auto;
         border-right: 0;
         border-bottom: 1px solid var(--border);
+        min-width: 0;
       }
-      .nav { flex-direction: row; overflow-x: auto; }
+      .nav { flex-direction: row; flex-wrap: wrap; }
       .nav-btn { width: auto; }
       .sidebar-footer { display: none; }
       .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }

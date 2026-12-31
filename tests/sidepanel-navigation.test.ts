@@ -174,6 +174,15 @@ describe('sidepanel navigation', () => {
     expect(navBlock).toContain('min-height: 44px');
     expect(mainBlock).toContain('flex: 1 1 0');
   });
+
+  it('wraps top tabs instead of scrolling horizontally at narrow widths', () => {
+    const css = readFileSync('entrypoints/sidepanel/style.css', 'utf8');
+    const navBlock = getCssBlock(css, '.side-tabs');
+
+    expect(navBlock).toContain('flex-wrap: wrap');
+    expect(navBlock).not.toContain('overflow-x: auto');
+    expect(navBlock).not.toContain('overflow-y: hidden');
+  });
 });
 
 async function renderApp() {

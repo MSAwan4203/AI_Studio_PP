@@ -151,6 +151,13 @@ function stubScrollBy(list: HTMLElement) {
   return scrollBy;
 }
 
+function getCssBlock(css: string, selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const match = css.match(new RegExp(`${escaped}\\s*\\{(?<body>[^}]*)\\}`));
+  expect(match?.groups?.body).toBeTruthy();
+  return match!.groups!.body;
+}
+
 describe('SubTabs overflow chevrons', () => {
   it('hides both arrows while the strip fits its container', async () => {
     await renderSubTabs({});
@@ -274,5 +281,14 @@ describe('SubTabs reduced motion and CSS contract', () => {
     ]) {
       expect(css).toContain(selector);
     }
+  });
+
+  it('wraps sub-tabs instead of scrolling horizontally at narrow widths', () => {
+    const css = readFileSync(resolve(__dirname, '../entrypoints/sidepanel/style.css'), 'utf8');
+    const subTabsBlock = getCssBlock(css, '.sub-tabs');
+
+    expect(subTabsBlock).toContain('flex-wrap: wrap');
+    expect(subTabsBlock).not.toContain('overflow-x: auto');
+    expect(subTabsBlock).not.toContain('overflow-y: hidden');
   });
 });

@@ -225,4 +225,38 @@ Stitch insight `b413f79d-b37a-470b-8906-b2eaac36ddec` (P1): Remote LLMs can read
 - `tests/sensitive-file-policy.test.ts` (new)
 - `tests/shell-policy.test.ts`
 - `tests/local-backend.test.ts`
+- `log-books/log-book2.md`)
+
+
+## Stitch Loop fix: Console and sidepanel overflow horizontally at 320px — 2026-12-31
+
+### Issue
+
+Stitch insight `b7984b6b-71cc-46d4-afb4-f9be88d2466a` (P1): Users who zoom to 400% or use a 320px viewport face horizontal overflow across all six local console views and clipped tabs in the sidepanel navigation bars. The console mobile grid used an unconstrained `1fr` column without `min-width: 0` on the sidebar, expanding every console view beyond 850px. In the sidepanel, `.side-tabs` and `.sub-tabs` hid scrollbars and clipped tabs while overflowing up to 719px, failing WCAG 2.2 SC 1.4.10 Reflow.
+
+### Root cause
+
+- `packages/local-backend/src/preview-server.ts`: the `@media (max-width: 980px)` override set `grid-template-columns: 1fr` on `.app` (no `min-width: 0` on `.sidebar`) and used `overflow-x: auto` on `.nav`, forcing the sidebar to expand beyond its min-content size and producing 851px-853px scrollWidth at 320px.
+- `entrypoints/sidepanel/style.css`: `.side-tabs` and `.sub-tabs` used `overflow-x: auto` with hidden scrollbars (`overflow-y: hidden`, `scrollbar-width: none`), clipping tab labels at narrow widths instead of wrapping them.
+
+### Fix
+
+- `preview-server.ts`: mobile `.app` uses `grid-template-columns: minmax(0, 1fr)`; `.sidebar` gained `min-width: 0` (desktop and mobile) so the grid column can shrink; `.nav` uses `flex-direction: row; flex-wrap: wrap` instead of `overflow-x: auto` so navigation buttons wrap within the viewport.
+- `entrypoints/sidepanel/style.css`: `.side-tabs` and `.sub-tabs` use `flex-wrap: wrap` instead of `overflow-x: auto` / hidden scrollbars; removed `scrollbar-width: none` and `::-webkit-scrollbar` rules so tabs wrap into multiple rows without clipping labels at narrow widths while keeping single-row layout above 520px.
+
+### Verification
+
+- `npx vitest run tests/sidepanel-navigation.test.ts tests/subtabs-overflow.test.ts tests/console-reflow.test.ts`: 18/18 passed.
+- `npm run format:check`: passed.
+- `npm run compile`: passed.
+- `npm run lint`: no new errors in changed files (2 pre-existing errors in unrelated `ChatPage.tsx` from the prior speech-toggle task).
+- `npm run prompt:freeze`: not required — pure CSS layout change, no prompt/tool/Skill/memory/project/inline-agent behavior changed.
+
+### Files changed
+
+- `packages/local-backend/src/preview-server.ts`
+- `entrypoints/sidepanel/style.css`
+- `tests/sidepanel-navigation.test.ts`
+- `tests/subtabs-overflow.test.ts`
+- `tests/console-reflow.test.ts` (new)
 - `log-books/log-book2.md`
