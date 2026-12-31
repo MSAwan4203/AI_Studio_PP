@@ -10,6 +10,7 @@ import {
   parseArgs,
   resolveNativeHostLocations,
 } from '../packages/shell-host/lib/installer.mjs';
+import { createManifest } from '../wxt.config';
 import { MCP_PROTOCOL_VERSION } from '../core/mcp';
 import { SHELL_TOOL_NAMES, SHELL_TOOL_SPECS } from '../core/shell';
 import {
@@ -258,6 +259,25 @@ describe('Shell Host installer external contract', () => {
     expect(() =>
       createNativeHostManifest({ browser: 'chrome', extensionId: null }, wrapperPath),
     ).toThrow('--extension-id is required for Chrome/Edge/Chromium.');
+  });
+
+  it('keeps Firefox native host allowed_extensions in parity with the extension gecko id', () => {
+    const wrapperPath = '/contract/shell-mcp-host';
+    const firefoxExtensionManifest = createManifest({ browser: 'firefox' });
+    const geckoId = (
+      firefoxExtensionManifest as {
+        browser_specific_settings?: { gecko?: { id?: string } };
+      }
+    ).browser_specific_settings?.gecko?.id;
+    const nativeHostManifest = createNativeHostManifest(
+      { browser: 'firefox', extensionId: null },
+      wrapperPath,
+    );
+
+    expect(geckoId).toBe('aistudio-pp@local.extension');
+    expect(FIREFOX_EXTENSION_ID).toBe(geckoId);
+    expect(nativeHostManifest.allowed_extensions).toEqual([geckoId]);
+    expect(nativeHostManifest.allowed_extensions).toEqual([FIREFOX_EXTENSION_ID]);
   });
 
   it('keeps partial install, checksum skip, and Windows registry behavior explicitly deferred', () => {

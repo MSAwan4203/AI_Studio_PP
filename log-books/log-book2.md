@@ -511,3 +511,36 @@ Per solution `39affe27-2114-4f23-8402-1c5eb964d5e0` (recommendedRank: 1, risk: L
 - `core/i18n/resources/zh-CN.ts`
 - `core/i18n/resources/zh-CN/` (entire directory)
 - `public/_locales/zh_CN/messages.json`
+
+## Stitch Loop fix: Firefox native host extension ID mismatch — 2026-12-31
+
+### Issue
+
+Stitch insight `43ddf3b3-f0e6-43ec-8656-886c2c3009d4` (P1): Firefox blocks every native messaging connection between the extension and the local shell host. The shell host installer writes the legacy DeepSeek ID `deepseek-pp@zhu1090093659.github` into `allowed_extensions`, while the Firefox extension manifest declares `aistudio-pp@local.extension`. The ID mismatch makes Firefox reject all native messaging connections, so the local shell host cannot be used from Firefox.
+
+### Root cause
+
+- `packages/shell-host/lib/installer-locations.mjs`: `FIREFOX_EXTENSION_ID` was set to `'deepseek-pp@zhu1090093659.github'` (legacy DeepSeek ID), but `createManifest` in `wxt.config.ts` sets `browser_specific_settings.gecko.id` to `'aistudio-pp@local.extension'` for Firefox builds. The generated Firefox native host manifest's `allowed_extensions` did not match the extension's gecko id.
+
+### Fix
+
+Per solution `dfd541f7-0c2d-42d9-93e2-dc1a51f4151d` (recommendedRank: 1, impact HIGH, scope SMALL, regression risk LOW):
+
+- Changed `FIREFOX_EXTENSION_ID` to `'aistudio-pp@local.extension'` in `packages/shell-host/lib/installer-locations.mjs` so the generated Firefox native host manifest's `allowed_extensions` matches the extension's gecko id.
+- Updated `SHELL_HOST_CONTRACT.firefoxExtensionId` to `'aistudio-pp@local.extension'` in `tests/fixtures/external-runtime/installer.ts` to keep the frozen installer contract aligned with `expectedFirefoxId` in `scripts/manifest-policy-check.mjs`.
+- Added a manifest consistency test in `tests/shell-host-external-contract.test.ts` asserting `createManifest({ browser: 'firefox' }).browser_specific_settings.gecko.id` equals `FIREFOX_EXTENSION_ID` equals `createNativeHostManifest({ browser: 'firefox' }).allowed_extensions[0]`, so any future ID drift is caught by CI.
+
+### Verification
+
+- `npx vitest run tests/shell-host-external-contract.test.ts`: 10/10 passed (includes the new parity test).
+- `npm run compile`: passed.
+- `npm run lint` on changed files: 0 new errors (2 pre-existing errors and 290 warnings exist in unrelated files; identical results on the clean tree before this change).
+- `npm run format:check` on changed files: clean (3 pre-existing errors in unrelated test files; identical results on the clean tree before this change).
+- `npm run prompt:freeze`: not required — no prompt/tool/Skill/memory/project/inline-agent behavior changed.
+
+### Files changed
+
+- `packages/shell-host/lib/installer-locations.mjs`
+- `tests/fixtures/external-runtime/installer.ts`
+- `tests/shell-host-external-contract.test.ts`
+- `log-books/log-book2.md`
