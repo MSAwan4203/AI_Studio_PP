@@ -625,3 +625,44 @@ Per solution `24bad952-5c10-4a43-a719-f9ed911b2548` (recommendedRank: 1, impact 
 - `tests/generated-manifest-permissions.test.ts`
 - `public/wxt.svg` (deleted)
 - `public/logo.png` (deleted)
+
+## Stitch Loop fix: Block loopback SSRF and redirect bypass in extension web_fetch — 2026-12-31
+
+### Issue
+
+Stitch insight `ddbc045f-a35d-43a5-914e-199f485fee36` (P1): `web_fetch` fetches URLs that point at loopback, private, link-local, or cloud-metadata addresses, enabling server-side request forgery (SSRF). Untrusted model output can read loopback/private services and instance metadata because `performWebFetch` checked only the URL scheme and `fetch` follows redirects without re-validating the destination. The extension manifest also permanently granted `http://127.0.0.1/*` and `http://localhost/*` in `host_permissions`, so loopback was reachable without user consent.
+
+### Root cause
+
+- `core/tool/web-search.ts` (`performWebFetch`): validated only that the URL scheme was `http:` or `https:`; it never inspected the host, and `fetch(url)` followed automatic redirects.
+- `wxt.config.ts` (`HOST_PERMISSIONS`): granted `http://127.0.0.1/*` and `http://localhost/*` by default on every install.
+- `scripts/manifest-policy-check.mjs` (`expectedHostPermissions`): mirrored those loopback entries.
+
+### Fix
+
+Per insight `ddbc045f-a35d-43a5-914e-199f485fee36` (P1; no linked solution, chosen on highest impact / lowest regression risk among unprocessed P1 insights):
+
+- `core/tool/web-search.ts`: added `isBlockedFetchHost(parsedUrl)` (exported) that rejects loopback names (`localhost`, `::1`), IPv6 link-local (`fe80::/10`), and IPv4 loopback/private/link-local ranges (`127.0.0.0/8`, `10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`, `169.254.0.0/16`, `0.0.0.0/8`). `performWebFetch` rejects blocked hosts before fetching with error code `fetch_host_blocked` (retryable: false), and also validates the final URL after automatic redirects so redirect destinations cannot bypass the guard.
+- `core/i18n/resources/en/tool.ts`: added `fetchHostBlocked` and `fetchHostBlockedDetail` strings.
+- `wxt.config.ts`: removed `http://127.0.0.1/*` and `http://localhost/*` from `HOST_PERMISSIONS` so loopback is no longer granted by default.
+- `scripts/manifest-policy-check.mjs`: removed the same two entries from `expectedHostPermissions`.
+
+### Verification
+
+- `npx vitest run tests/web-fetch-host-guard.test.ts`: 21/21 passed.
+- `npx vitest run tests/web-fetch-permission.test.ts tests/web-tool-cancellation.test.ts tests/native-search-projection.test.ts tests/memory-tool.test.ts tests/tool-authorization.test.ts`: 57/57 passed.
+- `npm run lint`: 0 errors in changed files (2 pre-existing errors in untouched files).
+- `npm run format:check`: passed.
+- `npm run compile`: passed.
+- `npm run prompt:freeze`: passed.
+- `npm run build:all`: passed (Chrome, Edge, Firefox).
+- `npm run verify:manifest-policy`: passed.
+- Full `npm test`: pre-existing failures in unrelated DOM/UI tests (e.g. `tests/usage-daily-trend.test.ts`, `tests/sync-settings-target.test.ts`); not caused by this change.
+
+### Files changed
+
+- `core/tool/web-search.ts`
+- `core/i18n/resources/en/tool.ts`
+- `wxt.config.ts`
+- `scripts/manifest-policy-check.mjs`
+- `tests/web-fetch-host-guard.test.ts` (new)

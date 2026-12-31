@@ -80,6 +80,8 @@ export const tool = {
     fetchLengthDetail: 'Page length {length} characters',
     fetchFailed: 'Failed to fetch page',
     missingHostPermission: 'Cannot access {url}; host permission is missing.',
+    fetchHostBlocked: 'Cannot fetch {url}; loopback, private, and metadata addresses are blocked.',
+    fetchHostBlockedDetail: 'Web fetch is limited to public internet addresses.',
   },
   artifact: {
     createTitle: 'Create downloadable file',

@@ -44,8 +44,6 @@ const targets = [
 
 const expectedHostPermissions = [
   '*://aistudio.google.com/*',
-  'http://127.0.0.1/*',
-  'http://localhost/*',
   '*://cn.bing.com/*',
   '*://www.bing.com/*',
   'https://accounts.google.com/*',

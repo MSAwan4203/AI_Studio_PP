@@ -63,8 +63,6 @@ const FIREFOX_PERMISSIONS = ['storage', 'alarms', 'nativeMessaging', 'contextMen
 
 const HOST_PERMISSIONS = [
   '*://aistudio.google.com/*',
-  'http://127.0.0.1/*',
-  'http://localhost/*',
   '*://cn.bing.com/*',
   '*://www.bing.com/*',
   'https://accounts.google.com/*',

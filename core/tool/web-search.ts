@@ -311,6 +311,51 @@ function parseBingResults(html: string, topK: number): SearchResult[] {
 }
 
 // ---------------------------------------------------------------------------
+// Web Fetch host guard: block loopback, private, link-local, and cloud
+// metadata addresses so web_fetch cannot be used for server-side request
+// forgery (SSRF). Previously only the URL scheme (http/https) was checked,
+// which let untrusted model output read local services and instance metadata.
+// Redirect destinations are bounded by the manifest host permissions plus the
+// final-URL check inside performWebFetch.
+// ---------------------------------------------------------------------------
+
+const LOOPBACK_HOSTS = new Set(['localhost', 'localhost.localdomain', 'local']);
+
+function ipv4Parts(host: string): number[] | null {
+  const parts = host.split('.');
+  if (parts.length !== 4 || !parts.every((part) => /^\d{1,3}$/.test(part))) return null;
+  return parts.map((part) => Number(part));
+}
+
+/** Returns true when `parsedUrl` points at a host web_fetch must never reach. */
+export function isBlockedFetchHost(parsedUrl: URL): boolean {
+  let host = parsedUrl.hostname.toLowerCase();
+
+  // Strip IPv6 brackets: [::1] -> ::1
+  if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
+
+  // Loopback names.
+  if (LOOPBACK_HOSTS.has(host)) return true;
+
+  // IPv6 loopback (::1) and link-local (fe80::/10).
+  if (host === '::1' || host.startsWith('fe80:')) return true;
+
+  // IPv4 ranges.
+  const nums = ipv4Parts(host);
+  if (nums) {
+    const [a, b] = nums;
+    if (a === 127) return true; // 127.0.0.0/8 loopback
+    if (a === 10) return true; // 10.0.0.0/8 private
+    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 private
+    if (a === 192 && b === 168) return true; // 192.168.0.0/16 private
+    if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local (+ metadata)
+    if (a === 0) return true; // 0.0.0.0/8
+  }
+
+  return false;
+}
+
+// ---------------------------------------------------------------------------
 // Web Fetch: download a URL and extract visible text
 // ---------------------------------------------------------------------------
 
@@ -362,6 +407,23 @@ async function performWebFetch(
     };
   }
 
+  // SSRF guard: never fetch loopback, private, link-local, or metadata hosts,
+  // even if a manifest host permission would otherwise allow the request.
+  if (isBlockedFetchHost(parsedUrl)) {
+    return {
+      ok: false,
+      name: call.name,
+      provider: call.provider ?? createWebSearchToolProviderIdentity(locale),
+      summary: translate(locale, 'tool.web.fetchHostBlocked', { url }),
+      detail: translate(locale, 'tool.web.fetchHostBlockedDetail'),
+      error: {
+        code: 'fetch_host_blocked',
+        message: `Fetch to ${parsedUrl.hostname} is not allowed`,
+        retryable: false,
+      },
+    };
+  }
+
   try {
     throwIfWebToolAborted(signal);
     const abortScope = createAbortScope(signal, 15_000);
@@ -377,6 +439,31 @@ async function performWebFetch(
       if (!response.ok) {
         await cancelUnusedWebResponseBody(response);
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      // SSRF guard for redirect destinations: automatic redirects may land on a
+      // blocked host even when the initial URL was allowed. Reject before
+      // reading the body so no fetched content reaches the model.
+      let finalUrl: URL | null = null;
+      try {
+        finalUrl = new URL(response.url);
+      } catch {
+        // Ignore responses without a parsable URL.
+      }
+      if (finalUrl && isBlockedFetchHost(finalUrl)) {
+        await cancelUnusedWebResponseBody(response);
+        return {
+          ok: false,
+          name: call.name,
+          provider: call.provider ?? createWebSearchToolProviderIdentity(locale),
+          summary: translate(locale, 'tool.web.fetchHostBlocked', { url }),
+          detail: translate(locale, 'tool.web.fetchHostBlockedDetail'),
+          error: {
+            code: 'fetch_host_blocked',
+            message: `Redirect to ${finalUrl.hostname} is not allowed`,
+            retryable: false,
+          },
+        };
       }
 
       const contentType = response.headers.get('content-type') || '';
