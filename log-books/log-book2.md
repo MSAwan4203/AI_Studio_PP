@@ -341,3 +341,77 @@ When opening `aistudio.google.com`, automatic context injection did not populate
 - `tests/aistudio-dom-adapter.test.ts`
 - `tests/content-auto-inject.test.ts` (new)
 - `log-books/log-book2.md`
+
+## Stitch Loop fix: Remove in-extension sandbox and route code execution to local host — 2026-12-31
+
+### Issue
+
+Stitch insight `245a5eb1-04ed-4c75-9c1d-5583f788ca8b` (P1): Extension sandbox executes model code, risking store rejection. The `sandbox_run` tool executes arbitrary model-generated code by default. The manifest enables `'unsafe-eval'` in `content_security_policy.sandbox` and bundles 13.5 MB of Pyodide assets. The offscreen document justification cites DeepSeek-requested code execution, which flags both arbitrary code execution and stale branding during Chrome Web Store and Edge Add-ons review.
+
+### Root cause
+
+- `core/sandbox/worker-runner.ts`: `runWorkerSandbox` evaluates dynamic code strings via `new AsyncFunction` inside a Blob Web Worker.
+- `entrypoints/sandbox-runner/main.ts`: `runHtmlSandbox` executes arbitrary HTML and inline scripts via `frame.srcdoc` inside an `allow-scripts` iframe.
+- `core/sandbox/python-worker.ts`: Python worker loads bundled Pyodide assets and runs arbitrary Python strings via `pyodide.runPythonAsync`.
+- `wxt.config.ts`: All browser targets enable `'unsafe-eval'` in `content_security_policy.sandbox`, declare `sandbox.pages`, and copy 13,530,536 bytes of Pyodide files via `copyPyodideAssets` in the `build:done` hook.
+- `entrypoints/background.ts`: `ensureSandboxOffscreenDocument` creates an offscreen document via `chrome.offscreen.createDocument` with a stale DeepSeek code-execution justification; `sendSandboxRunToOffscreen` routes `sandbox_run` requests through the offscreen port.
+- `entrypoints/background.ts:588`: `runSandbox: runBrowserSandboxToolResult` is wired into the `RUN_ARTIFACT_CODE` runtime command handler, making arbitrary code execution reachable from any interactive chat path.
+- `entrypoints/sandbox-offscreen/main.ts` and `entrypoints/sandbox-runner/index.html`: Sandbox entrypoints that host the in-browser execution environment.
+
+### Fix
+
+Per solution `ba351baf-c9a9-4609-b893-b416592b6a0b` (recommendedRank: 1, risk: LOW):
+
+- **Deleted** `entrypoints/sandbox-offscreen/main.ts`, `entrypoints/sandbox-offscreen/index.html`, `entrypoints/sandbox-runner/main.ts`, `entrypoints/sandbox-runner/index.html`, `core/sandbox/worker-runner.ts`, `core/sandbox/python-worker.ts` — no build contains `new AsyncFunction`, `frame.srcdoc`, or `pyodide.runPythonAsync`.
+- **`wxt.config.ts`**: Removed `'offscreen'` from `CHROMIUM_PERMISSIONS`; removed `sandbox.pages` and `content_security_policy.sandbox` from the manifest; removed `PYODIDE_ASSET_FILES`, `copyPyodideAssets`, and `SANDBOX_CSP`; removed `copyPyodideAssets` from the `build:done` hook.
+- **`entrypoints/background.ts`**: Removed sandbox imports (`normalizeSandboxExecutionResult`, `parseSandboxEnvelope`, `readSandboxRequestId`, `SANDBOX_MESSAGE_TYPES`, `SANDBOX_OFFSCREEN_PORT`, `SandboxExecutionResult`, `SandboxRunRequest`); removed `SANDBOX_OFFSCREEN_URL`, `sandboxOffscreenCreation`; replaced `runBrowserSandboxToolResult`, `requestOffscreenSandboxRun`, `ensureSandboxOffscreenDocument`, `sendSandboxRunToOffscreen`, `createSandboxFailure`, `sandboxExecutionResultToJson` with `runSandboxUnavailable` which returns a non-retryable `sandbox_runtime_unavailable` result with localized setup guidance directing users to pair the local backend or Native Messaging Shell Host.
+- **`entrypoints/background/tool-execution-handlers.ts`**: No change needed — `RUN_ARTIFACT_CODE` still calls `dependencies.runSandbox(payload)`, which now returns `sandbox_runtime_unavailable`.
+- **`scripts/manifest-policy-check.mjs`**: Removed `'offscreen'` from Chrome/Edge permissions; removed `manifest.sandbox?.pages` and `manifest.content_security_policy?.sandbox` assertions; removed Pyodide asset file checks; removed `chrome.offscreen.createDocument` and `copyPyodideAssets` assertions; removed `offscreen` from the privacy-policy/submission permission loop.
+- **`scripts/release-assets-check.mjs`**: Removed Pyodide policy entry, `inspectPyodidePackage` call, Pyodide zip/build inspection, `readPyodidePolicy` function, and source zip Pyodide checks.
+- **`package.json`**: Removed `pyodide` and `sucrase` dependencies; removed `smoke:pyodide` script; removed `smoke:pyodide` from `ci:quality`.
+- **Deleted** `scripts/pyodide-offline-smoke.mjs`, `scripts/pyodide-package-policy.json`.
+- **`docs/chrome-web-store/listing.md`**: Removed "and isolated browser sandbox execution" from feature list.
+- **`docs/chrome-web-store/privacy-policy.md`**: Removed `offscreen` permission description (English and Chinese).
+- **`docs/chrome-web-store/submission.md`**: Removed `offscreen` justification section.
+- **`tests/sandbox-contract.test.ts`**: Removed deleted files from `sandboxSources`; updated `SANDBOX_ERROR_CODES` to reflect remaining error codes.
+- **`tests/fixtures/runtime-contract/sandbox.ts`**: Trimmed `SANDBOX_ERROR_CODES` to `sandbox_tool_unsupported`, `sandbox_runtime_unavailable`, `sandbox_invalid_request`.
+- **`tests/python-worker-lazy-load.test.ts`**: Deleted (imports removed `python-worker`).
+- **`tests/runtime-boundary.test.ts`**: Removed `entrypoints/sandbox-offscreen/main.ts` reference from offscreen dispatch gate test.
+- **`tests/generated-manifest-permissions.test.ts`**: Removed `'offscreen'` from the expected `CHROMIUM_PERMISSIONS` list.
+
+### Verification
+
+- `npx vitest run tests/sandbox-contract.test.ts tests/p1-interactive-tools.test.ts tests/background-tool-runtime-handlers.test.ts tests/runtime-boundary.test.ts`: 93/93 passed.
+- `npx vitest run tests/generated-manifest-permissions.test.ts`: 2/2 passed.
+- `npm run lint`: no new errors in changed files (2 pre-existing errors in unrelated files).
+- `npm run format:check`: passed.
+- `npm run compile`: passed.
+- `npm run prompt:freeze`: not required — no prompt/tool/Skill/memory/project/inline-agent behavior changed.
+
+### Files changed
+
+- `wxt.config.ts`
+- `entrypoints/background.ts`
+- `scripts/manifest-policy-check.mjs`
+- `scripts/release-assets-check.mjs`
+- `package.json`
+- `docs/chrome-web-store/listing.md`
+- `docs/chrome-web-store/privacy-policy.md`
+- `docs/chrome-web-store/submission.md`
+- `tests/generated-manifest-permissions.test.ts`
+- `tests/sandbox-contract.test.ts`
+- `tests/fixtures/runtime-contract/sandbox.ts`
+- `tests/runtime-boundary.test.ts`
+- `log-books/log-book2.md`
+
+### Deleted files
+
+- `entrypoints/sandbox-offscreen/main.ts`
+- `entrypoints/sandbox-offscreen/index.html`
+- `entrypoints/sandbox-runner/main.ts`
+- `entrypoints/sandbox-runner/index.html`
+- `core/sandbox/worker-runner.ts`
+- `core/sandbox/python-worker.ts`
+- `tests/python-worker-lazy-load.test.ts`
+- `scripts/pyodide-offline-smoke.mjs`
+- `scripts/pyodide-package-policy.json`

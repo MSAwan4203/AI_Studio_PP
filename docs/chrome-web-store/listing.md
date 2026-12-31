@@ -35,7 +35,7 @@ Key features:
 - Confined local workspace tools and explicit user approval before file writes, shell execution, or write-capable MCP actions.
 - Floating AI Studio++ Chat launcher on regular webpages (toggleable in Appearance settings).
 - Project context, saved snippets, bookmarks, and Markdown/JSON export.
-- Built-in web search, page fetch, and isolated browser sandbox execution.
+- Built-in web search and page fetch.
 - Optional Browser Control for a user-selected tab via text Accessibility Tree snapshots.
 - Private Google Drive `appDataFolder` sync (secrets and API tokens stay local and are never uploaded).
 

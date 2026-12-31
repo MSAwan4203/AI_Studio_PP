@@ -7,7 +7,6 @@ const CHROMIUM_PERMISSIONS = [
   'alarms',
   'nativeMessaging',
   'contextMenus',
-  'offscreen',
   'debugger',
   'tabs',
   'identity',

@@ -15,7 +15,6 @@ const targets = [
       'alarms',
       'nativeMessaging',
       'contextMenus',
-      'offscreen',
       'debugger',
       'tabs',
       'identity',
@@ -30,7 +29,6 @@ const targets = [
       'alarms',
       'nativeMessaging',
       'contextMenus',
-      'offscreen',
       'debugger',
       'tabs',
       'identity',
@@ -64,19 +62,6 @@ const expectedLocalizedManifest = {
   actionTitle: '__MSG_extension_action_title__',
 };
 const expectedExtensionCsp = "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'";
-const expectedSandboxCsp = [
-  'sandbox allow-scripts',
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
-  'worker-src blob:',
-  "child-src 'self' blob: data:",
-  "frame-src 'self' blob: data:",
-  "connect-src 'self' blob:",
-  "img-src 'self' blob: data:",
-  "style-src 'self' 'unsafe-inline'",
-  "media-src 'self' blob: data:",
-  "font-src 'self' blob: data:",
-  "object-src 'none'",
-].join('; ');
 const expectedFirefoxId = 'aistudio-pp@local.extension';
 const expectedFirefoxDataCategories = ['websiteContent', 'personalCommunications'];
 
@@ -177,23 +162,6 @@ for (const target of targets) {
     expectedExtensionCsp,
     `${target.browser}: extension CSP`,
   );
-  assertEqual(
-    manifest.content_security_policy?.sandbox,
-    expectedSandboxCsp,
-    `${target.browser}: sandbox CSP`,
-  );
-  assertFileExists(
-    target.manifestPath.replace('manifest.json', 'pyodide/pyodide.mjs'),
-    `${target.browser}: Pyodide module asset must be bundled`,
-  );
-  assertFileExists(
-    target.manifestPath.replace('manifest.json', 'pyodide/pyodide.asm.wasm'),
-    `${target.browser}: Pyodide wasm asset must be bundled`,
-  );
-  assertFileExists(
-    target.manifestPath.replace('manifest.json', 'pyodide/python_stdlib.zip'),
-    `${target.browser}: Pyodide stdlib asset must be bundled`,
-  );
 }
 
 const background = readText('entrypoints/background.ts');
@@ -227,16 +195,11 @@ assertIncludes(
   'contextMenus permission must handle clicks',
 );
 assertIncludes(
-  background,
-  'chrome.offscreen.createDocument',
-  'offscreen permission must create an offscreen document',
-);
-assertIncludes(background, 'chrome.sidePanel', 'sidePanel permission must use the side panel API');
-assertIncludes(
   browserControlConnection,
   'chromeApi.debugger',
   'debugger permission must use the debugger API',
 );
+assertIncludes(background, 'chrome.sidePanel', 'sidePanel permission must use the side panel API');
 assertIncludes(browserControlService, 'chromeApi.tabs', 'tabs permission must use the tabs API');
 assertIncludes(
   browserControlService,
@@ -282,11 +245,6 @@ assertIncludes(
 );
 assertIncludes(
   wxtConfig,
-  'copyPyodideAssets',
-  'manifest build must bundle Pyodide assets for browser Python sandbox',
-);
-assertIncludes(
-  wxtConfig,
   'copyBundledSkillAssets',
   'manifest build must bundle on-demand Skill resources',
 );
@@ -301,7 +259,6 @@ for (const permission of [
   'alarms',
   'contextMenus',
   'nativeMessaging',
-  'offscreen',
   'debugger',
   'tabs',
   'identity',

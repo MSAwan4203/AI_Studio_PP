@@ -26,11 +26,8 @@ import {
 
 const sandboxSources = [
   'core/sandbox/tool.ts',
-  'core/sandbox/worker-runner.ts',
-  'core/sandbox/python-worker.ts',
+  'core/sandbox/contracts.ts',
   'entrypoints/background.ts',
-  'entrypoints/sandbox-offscreen/main.ts',
-  'entrypoints/sandbox-runner/main.ts',
 ].map((path) => readFileSync(path, 'utf8'));
 const combinedSandboxSource = sandboxSources.join('\n');
 

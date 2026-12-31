@@ -5,14 +5,6 @@ import { dirname, join, resolve } from 'node:path';
 
 const CHROMIUM_BROWSERS = new Set(['chrome', 'edge']);
 
-const PYODIDE_ASSET_FILES = [
-  'pyodide.mjs',
-  'pyodide.asm.mjs',
-  'pyodide.asm.wasm',
-  'python_stdlib.zip',
-  'pyodide-lock.json',
-] as const;
-
 function collectRelativeFiles(dir: string, baseDir = dir): string[] {
   if (!existsSync(dir)) return [];
   const files: string[] = [];
@@ -25,15 +17,6 @@ function collectRelativeFiles(dir: string, baseDir = dir): string[] {
     }
   }
   return files.sort((a, b) => a.localeCompare(b));
-}
-
-function copyPyodideAssets(outDir: string): void {
-  const sourceDir = resolve('node_modules/pyodide');
-  const targetDir = join(outDir, 'pyodide');
-  mkdirSync(targetDir, { recursive: true });
-  for (const file of PYODIDE_ASSET_FILES) {
-    copyFileSync(join(sourceDir, file), join(targetDir, file));
-  }
 }
 
 function copyBundledSkillAssets(outDir: string): void {
@@ -70,7 +53,6 @@ const CHROMIUM_PERMISSIONS = [
   'alarms',
   'nativeMessaging',
   'contextMenus',
-  'offscreen',
   'debugger',
   'tabs',
   'identity',
@@ -93,19 +75,6 @@ const HOST_PERMISSIONS = [
 ];
 
 const EXTENSION_CSP = "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'";
-const SANDBOX_CSP = [
-  'sandbox allow-scripts',
-  "script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:",
-  'worker-src blob:',
-  "child-src 'self' blob: data:",
-  "frame-src 'self' blob: data:",
-  "connect-src 'self' blob:",
-  "img-src 'self' blob: data:",
-  "style-src 'self' 'unsafe-inline'",
-  "media-src 'self' blob: data:",
-  "font-src 'self' blob: data:",
-  "object-src 'none'",
-].join('; ');
 
 export function createManifest({ browser }: { browser?: string } = {}) {
   const isChromium = CHROMIUM_BROWSERS.has(browser ?? 'chrome');
@@ -146,12 +115,8 @@ export function createManifest({ browser }: { browser?: string } = {}) {
         matches: ['<all_urls>'],
       },
     ],
-    sandbox: {
-      pages: ['sandbox-runner.html'],
-    },
     content_security_policy: {
       extension_pages: EXTENSION_CSP,
-      sandbox: SANDBOX_CSP,
     },
   };
 }
@@ -162,7 +127,6 @@ export default defineConfig({
   outDir: 'dist',
   hooks: {
     'build:done': (wxt) => {
-      copyPyodideAssets(wxt.config.outDir);
       copyBundledSkillAssets(wxt.config.outDir);
     },
   },

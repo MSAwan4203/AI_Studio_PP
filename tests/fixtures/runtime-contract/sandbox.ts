@@ -138,22 +138,6 @@ export const SANDBOX_ERROR_CODES = [
   'sandbox_tool_unsupported',
   'sandbox_runtime_unavailable',
   'sandbox_invalid_request',
-  'sandbox_execution_failed',
-  'sandbox_offscreen_unavailable',
-  'sandbox_offscreen_create_failed',
-  'sandbox_offscreen_timeout',
-  'sandbox_offscreen_disconnected',
-  'sandbox_frame_timeout',
-  'sandbox_offscreen_error',
-  'sandbox_request_invalid',
-  'sandbox_timeout',
-  'sandbox_worker_error',
-  'sandbox_pyodide_assets_unavailable',
-  'sandbox_pyodide_worker_error',
-  'sandbox_invalid_result',
-  'sandbox_exception',
-  'sandbox_python_exception',
-  'sandbox_html_error',
 ] as const;
 
 export const SANDBOX_BOUNDARY_REGRESSION_CASES = [

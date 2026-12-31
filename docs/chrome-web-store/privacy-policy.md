@@ -82,7 +82,6 @@ AI Studio++ requests these Chrome permissions for the following purposes:
 - `alarms`: schedule and wake user-created automation tasks.
 - `contextMenus`: let the user send selected page text to side-panel chat or a configured right-click scenario.
 - `nativeMessaging`: connect to user-configured local MCP/native hosts, including the optional Shell and Multimodal Native Hosts.
-- `offscreen`: host an invisible extension document that runs isolated JavaScript, TypeScript, Python, and HTML sandbox requests outside the Google AI Studio page, preventing the chat tab from being blocked by sandbox execution.
 - `debugger`: attach to a user-selected browser tab only when Browser Control is enabled, so AI Studio++ can read an Accessibility Tree snapshot and perform user-visible browser actions requested through `browser_*` tools.
 - `tabs`: list browser tabs and select the target tab for Browser Control. Tab group names may be shown when the browser exposes them without an additional required permission.
 - `identity`: start the user-approved Google Drive or OneDrive OAuth sign-in flow when the user enables one of those sync providers.
@@ -234,7 +233,6 @@ AI Studio++ 请求以下 Chrome 权限：
 - `alarms`：调度和唤醒用户创建的自动化任务。
 - `contextMenus`：让用户把网页选中文本发送到侧边栏对话或已配置的右键场景。
 - `nativeMessaging`：连接用户配置的本地 MCP/native host，包括可选的 Shell 和多模态 Native Host。
-- `offscreen`：提供不可见的扩展文档，用于在 Google AI Studio 页面之外隔离运行 JavaScript、TypeScript、Python 和 HTML 沙箱请求，避免沙箱执行阻塞聊天标签页。
 - `debugger`：仅在用户启用浏览器控制后附着到用户选择的浏览器标签页，用于读取 Accessibility Tree 快照并执行用户可见的 `browser_*` 工具动作。
 - `tabs`：列出浏览器标签页并选择浏览器控制的目标标签页；如果浏览器无需额外必需权限即可提供标签组名称，界面可能显示该信息帮助用户识别目标标签页。
 - `identity`：当用户启用 Google Drive 或 OneDrive 同步时，启动由用户批准的 OAuth 登录流程。

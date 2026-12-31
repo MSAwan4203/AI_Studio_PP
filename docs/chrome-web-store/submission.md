@@ -120,12 +120,6 @@ Adds right-click actions for selected page text so the user can send the selecti
 Connects to user-configured local Native Messaging hosts for local MCP tools, including the Shell host and optional Multimodal Native Host. Built-in native presets remain disabled until the user installs the matching host, configures it, and enables it.
 ```
 
-#### `offscreen`
-
-```text
-Creates an invisible extension document for isolated JavaScript, TypeScript, Python, and HTML sandbox runs. This keeps sandbox execution outside aistudio.google.com so long-running or timed-out code cannot block the visible Google AI Studio chat page.
-```
-
 #### `debugger`
 
 ```text
