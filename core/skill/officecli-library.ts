@@ -1,6 +1,7 @@
 import { OFFICECLI_BIN_PATH, SHELL_MCP_NATIVE_HOST, SHELL_TOOL_NAMES } from '../shell';
 import type { Skill } from '../types';
 import { bundledSkillAssets } from './bundled-assets';
+import { parseSkillFrontmatter, readString } from './skill-doc-parser';
 
 const OFFICECLI_SKILL_ORDER = [
   'officecli',
@@ -155,42 +156,25 @@ function renderMorphReferences(): string {
   ].join('\n');
 }
 
-function parseOfficialSkill(raw: string): OfficialSkillDoc {
-  const frontmatter = raw.match(/^---\n([\s\S]*?)\n---\n?/);
-  if (!frontmatter) {
-    throw new Error('OfficeCLI skill is missing frontmatter.');
-  }
-
-  const meta = frontmatter[1];
-  const name = readFrontmatterValue(meta, 'name');
-  const description = readFrontmatterValue(meta, 'description');
-  if (!name || !description) {
-    throw new Error('OfficeCLI skill frontmatter must include name and description.');
-  }
-
-  return {
-    name,
-    description,
-    body: raw.slice(frontmatter[0].length).trim(),
-  };
-}
-
-function readFrontmatterValue(meta: string, key: string): string {
-  const match = meta.match(new RegExp(`^${key}:\\s*(.*)$`, 'm'));
-  if (!match) return '';
-  const value = match[1].trim();
-  if (value.startsWith('"') && value.endsWith('"')) {
-    return value.slice(1, -1);
-  }
-  return value;
-}
-
 function getOfficialSkillDoc(name: string): Promise<OfficialSkillDoc> {
   const existing = officialSkillDocPromises.get(name);
   if (existing) return existing;
-  const promise = bundledSkillAssets
-    .read('officecli', `skills/${name}/SKILL.md`)
-    .then(parseOfficialSkill);
+  const promise = bundledSkillAssets.read('officecli', `skills/${name}/SKILL.md`).then((raw) => {
+    const frontmatter = parseSkillFrontmatter(raw);
+    if (!frontmatter) {
+      throw new Error('OfficeCLI skill is missing frontmatter.');
+    }
+    const skillName = readString(frontmatter.meta, 'name');
+    const description = readString(frontmatter.meta, 'description');
+    if (!skillName || !description) {
+      throw new Error('OfficeCLI skill frontmatter must include name and description.');
+    }
+    return {
+      name: skillName,
+      description,
+      body: frontmatter.body,
+    };
+  });
   officialSkillDocPromises.set(name, promise);
   void promise.catch(() => {
     if (officialSkillDocPromises.get(name) === promise) officialSkillDocPromises.delete(name);

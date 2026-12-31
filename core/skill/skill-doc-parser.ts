@@ -6,6 +6,13 @@
  * pulling extra runtime surface into narrow bundles.
  */
 
+import { normalizeSkillSlug } from './slug';
+
+export interface ParsedSkillFrontmatter {
+  meta: Record<string, unknown>;
+  body: string;
+}
+
 export interface ParsedSkillDoc {
   name: string;
   description: string;
@@ -19,19 +26,28 @@ export interface ParseSkillDocOptions {
   defaultDescription?: (path: string) => string;
 }
 
-export function parseSkillDoc(
-  raw: string,
-  path: string,
-  options: ParseSkillDocOptions = {},
-): ParsedSkillDoc {
+export function parseSkillFrontmatter(raw: string): ParsedSkillFrontmatter | null {
   // Strip a leading UTF-8/UTF-16 BOM so the `^---` frontmatter fence still
   // matches. Editors on Windows (notably Notepad/VS Code with BOM presets)
   // commonly save SKILL.md with a BOM, which previously made the frontmatter
   // regex miss and dropped `name:` along with it (issue #296).
   const bomStripped = raw.replace(/^\uFEFF/, '');
   const frontmatter = bomStripped.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
-  const meta = frontmatter ? parseYamlSubset(frontmatter[1]) : {};
-  const body = frontmatter ? bomStripped.slice(frontmatter[0].length).trim() : bomStripped.trim();
+  if (!frontmatter) return null;
+  return {
+    meta: parseYamlSubset(frontmatter[1]),
+    body: bomStripped.slice(frontmatter[0].length).trim(),
+  };
+}
+
+export function parseSkillDoc(
+  raw: string,
+  path: string,
+  options: ParseSkillDocOptions = {},
+): ParsedSkillDoc {
+  const frontmatter = parseSkillFrontmatter(raw);
+  const meta = frontmatter?.meta ?? {};
+  const body = frontmatter ? frontmatter.body : raw.replace(/^\uFEFF/, '').trim();
   const rawName =
     readString(meta, 'name') ??
     extractH1Title(body) ??
@@ -39,7 +55,7 @@ export function parseSkillDoc(
     path.replace(/\/?SKILL\.md$/i, '');
   const name = options.normalizeName
     ? options.normalizeName(rawName)
-    : defaultNormalizeSkillName(rawName);
+    : normalizeSkillSlug(rawName, { onEmpty: () => 'skill' });
   const description =
     readString(meta, 'description') ??
     firstParagraph(body) ??
@@ -138,15 +154,4 @@ export function parentDirectory(path: string): string {
   const parts = normalized.split('/');
   parts.pop();
   return parts.join('/');
-}
-
-function defaultNormalizeSkillName(name: string): string {
-  return (
-    name
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9-]/g, '-')
-      .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '') || 'skill'
-  );
 }

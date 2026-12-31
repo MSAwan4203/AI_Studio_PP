@@ -1,6 +1,7 @@
 import { SHELL_MCP_NATIVE_HOST, SHELL_TOOL_NAMES } from '../shell';
 import type { Skill } from '../types';
 import { bundledSkillAssets } from './bundled-assets';
+import { parseSkillFrontmatter, readString } from './skill-doc-parser';
 
 const SKILL_ORDER = ['spec-driven-develop', 'deep-discuss', 'review-spd'] as const;
 
@@ -140,64 +141,27 @@ function renderScriptDoc(_skillName: string, relativePath: string, body: string)
   ].join('\n');
 }
 
-function parseOfficialSkill(raw: string): OfficialSkillDoc {
-  const frontmatter = raw.match(/^---\n([\s\S]*?)\n---\n?/);
-  if (!frontmatter) {
-    throw new Error('Spec-Driven Develop skill is missing frontmatter.');
-  }
-
-  const meta = frontmatter[1];
-  const name = readFrontmatterValue(meta, 'name');
-  const description = readFrontmatterValue(meta, 'description');
-  const version = readFrontmatterValue(meta, 'version') || '0';
-  if (!name || !description) {
-    throw new Error('Spec-Driven Develop skill frontmatter must include name and description.');
-  }
-
-  return {
-    name,
-    description,
-    body: raw.slice(frontmatter[0].length).trim(),
-    version,
-  };
-}
-
-function readFrontmatterValue(meta: string, key: string): string {
-  const match = meta.match(new RegExp(`^${key}:\\s*(.*)$`, 'm'));
-  if (!match) return '';
-  const inline = match[1].trim();
-  if (inline === '>-') {
-    return readFoldedScalar(meta, key);
-  }
-  if (inline.startsWith('"') && inline.endsWith('"')) {
-    return inline.slice(1, -1);
-  }
-  return inline;
-}
-
-function readFoldedScalar(meta: string, key: string): string {
-  const lines = meta.split('\n');
-  const keyIndex = lines.findIndex((line) => new RegExp(`^${key}:\\s*>-?`).test(line));
-  if (keyIndex < 0) return '';
-  const collected: string[] = [];
-  for (let i = keyIndex + 1; i < lines.length; i += 1) {
-    const line = lines[i];
-    if (line.length === 0) {
-      collected.push(' ');
-      continue;
-    }
-    if (!/^\s+/.test(line)) break;
-    collected.push(line.replace(/^\s+/, ''));
-  }
-  return collected.join(' ').replace(/\s+/g, ' ').trim();
-}
-
 function getOfficialSkillDoc(name: string): Promise<OfficialSkillDoc> {
   const existing = officialSkillDocPromises.get(name);
   if (existing) return existing;
-  const promise = bundledSkillAssets
-    .read('spec-driven-develop', `${name}/SKILL.md`)
-    .then(parseOfficialSkill);
+  const promise = bundledSkillAssets.read('spec-driven-develop', `${name}/SKILL.md`).then((raw) => {
+    const frontmatter = parseSkillFrontmatter(raw);
+    if (!frontmatter) {
+      throw new Error('Spec-Driven Develop skill is missing frontmatter.');
+    }
+    const skillName = readString(frontmatter.meta, 'name');
+    const description = readString(frontmatter.meta, 'description');
+    const version = readString(frontmatter.meta, 'version') ?? '0';
+    if (!skillName || !description) {
+      throw new Error('Spec-Driven Develop skill frontmatter must include name and description.');
+    }
+    return {
+      name: skillName,
+      description,
+      body: frontmatter.body,
+      version,
+    };
+  });
   officialSkillDocPromises.set(name, promise);
   void promise.catch(() => {
     if (officialSkillDocPromises.get(name) === promise) officialSkillDocPromises.delete(name);

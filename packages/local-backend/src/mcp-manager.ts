@@ -1,18 +1,15 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
+import { executeMcpHttpLoop } from '../../../core/mcp/transports/http-loop';
+import { readJsonRpcResponse } from '../../../core/mcp/transports/response';
 import {
-  MCP_DEFAULT_MAX_RETRY_ATTEMPTS,
-  McpTransportError,
-  computeRetryDelayMs,
   isAmbiguousRetryAllowed,
-  isRetryableHttpStatus,
-  isSessionExpiredHttpStatus,
-  parseRetryAfterMs,
+  McpTransportError,
   readResponseTextWithLimit,
-  sleepWithAbort,
   throwIfAborted,
 } from '../../../core/mcp/transports/retry';
+import type { McpJsonRpcRequest } from '../../../core/mcp/types';
 import { resolveConfinedPath, sanitizeChildEnv, validateHttpMcpUrl } from './security';
 import type { LocalToolDefinition, LocalToolExecutionResult } from './shell-service';
 
@@ -828,130 +825,64 @@ export class LocalMcpManager {
     const maxResponseBytes = options?.maxResponseBytes ?? MCP_MAX_RESPONSE_BYTES;
     const allowSessionRecovery = options?.allowSessionRecovery ?? true;
     const canRetryAmbiguous = isAmbiguousRetryAllowed(method, options?.retryOnAmbiguousFailure);
+    const timeoutMessage = `MCP request "${method}" exceeded ${MCP_REQUEST_TIMEOUT_MS} ms.`;
+    let currentRequest: McpJsonRpcRequest | undefined;
 
-    let retryAttempt = 0;
-    let sessionRecovered = false;
-
-    while (true) {
-      throwIfAborted(options?.signal);
-      const remainingMs = deadline - Date.now();
-      if (remainingMs <= 0) {
-        throw new McpTransportError(
-          'mcp_transport_timeout',
-          `MCP request "${method}" exceeded ${MCP_REQUEST_TIMEOUT_MS} ms.`,
-        );
-      }
-
-      const sentSessionId = entry.httpSessionId;
-      const controller = new AbortController();
-      let timedOut = false;
-      const onCallerAbort = () => controller.abort(options?.signal?.reason);
-      if (options?.signal?.aborted) {
-        onCallerAbort();
-      } else {
-        options?.signal?.addEventListener('abort', onCallerAbort, { once: true });
-      }
-      const timer = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, remainingMs);
-
-      let response: Response;
-      try {
-        response = await fetch(targetUrl, {
-          method: 'POST',
-          headers: {
+    return executeMcpHttpLoop({
+      deadline,
+      signal: options?.signal,
+      canRetryAmbiguous,
+      allowSessionRecovery,
+      getSessionId: () => entry.httpSessionId,
+      clearSession:
+        method !== 'initialize'
+          ? () => {
+              entry.httpSessionId = undefined;
+            }
+          : undefined,
+      reinitializeSession:
+        method !== 'initialize'
+          ? () => this.initializeHttpSession(entry, deadline, options?.signal)
+          : undefined,
+      formatTimeoutMessage: () => timeoutMessage,
+      formatHttpErrorMessage: (status) => `MCP HTTP server returned ${status}.`,
+      sendRequest: ({ remainingMs, sessionId }) => {
+        currentRequest = {
+          jsonrpc: '2.0',
+          id: Date.now(),
+          method,
+          params,
+        };
+        return this.fetchHttpMcp(
+          entry,
+          targetUrl,
+          {
             'Content-Type': 'application/json',
             Accept: 'application/json, text/event-stream',
             ...(entry.config.headers ?? {}),
-            ...(sentSessionId ? { 'Mcp-Session-Id': sentSessionId } : {}),
+            ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}),
           },
-          body: JSON.stringify({
-            jsonrpc: '2.0',
-            id: Date.now(),
-            method,
-            params,
-          }),
-          signal: controller.signal,
+          JSON.stringify(currentRequest),
+          remainingMs,
+          timeoutMessage,
+          options?.signal,
+        );
+      },
+      onResponse: async (response) => {
+        const sessionId = response.headers.get('Mcp-Session-Id');
+        if (sessionId) entry.httpSessionId = sessionId;
+
+        const rpc = await readJsonRpcResponse(response, currentRequest, {
+          maxBytes: maxResponseBytes,
+          deadline,
+          signal: options?.signal,
         });
-      } catch (err) {
-        if (options?.signal?.aborted) throwIfAborted(options.signal);
-        if (timedOut) {
-          throw new McpTransportError(
-            'mcp_transport_timeout',
-            `MCP request "${method}" exceeded ${MCP_REQUEST_TIMEOUT_MS} ms.`,
-          );
+        if (rpc.error) {
+          throw new Error(rpc.error.message || 'MCP HTTP RPC error.');
         }
-        if (err instanceof TypeError) {
-          throw new McpTransportError(
-            'mcp_network_error',
-            `Cannot reach MCP HTTP server "${entry.config.name}": ${err.message}`,
-            { retryable: true },
-          );
-        }
-        throw err;
-      } finally {
-        clearTimeout(timer);
-        options?.signal?.removeEventListener('abort', onCallerAbort);
-      }
-
-      if (!response.ok) {
-        const status = response.status;
-        const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'));
-        await response.body?.cancel().catch(() => undefined);
-
-        if (isSessionExpiredHttpStatus(status) && sentSessionId && method !== 'initialize') {
-          entry.httpSessionId = undefined;
-          if (allowSessionRecovery && !sessionRecovered) {
-            sessionRecovered = true;
-            await this.initializeHttpSession(entry, deadline, options?.signal);
-            continue;
-          }
-          throw new McpTransportError('mcp_http_error', `MCP HTTP server returned ${status}.`, {
-            retryable: false,
-            status,
-          });
-        }
-
-        const retryable = isRetryableHttpStatus(status);
-        const shouldRetry = status === 429 || (status >= 500 && canRetryAmbiguous);
-        if (shouldRetry && retryAttempt < MCP_DEFAULT_MAX_RETRY_ATTEMPTS) {
-          const delayMs = computeRetryDelayMs({
-            attempt: retryAttempt,
-            retryAfterMs,
-            remainingMs: deadline - Date.now(),
-          });
-          if (delayMs !== null) {
-            await sleepWithAbort(delayMs, options?.signal);
-            retryAttempt += 1;
-            continue;
-          }
-        }
-
-        throw new McpTransportError('mcp_http_error', `MCP HTTP server returned ${status}.`, {
-          retryable,
-          status,
-          retryAfterMs,
-        });
-      }
-
-      const sessionId = response.headers.get('Mcp-Session-Id');
-      if (sessionId) entry.httpSessionId = sessionId;
-
-      const contentType = response.headers.get('content-type') ?? '';
-      const rawText = await readResponseTextWithLimit(response, maxResponseBytes, undefined, {
-        deadline,
-        signal: options?.signal,
-      });
-      const payloadText = contentType.includes('text/event-stream')
-        ? extractLastSseData(rawText)
-        : rawText;
-      const rpc = JSON.parse(payloadText) as JsonRpcResponse;
-      if (rpc.error) {
-        throw new Error(rpc.error.message || 'MCP HTTP RPC error.');
-      }
-      return rpc.result;
-    }
+        return rpc.result;
+      },
+    });
   }
 
   private async rpcNotify(
@@ -973,100 +904,98 @@ export class LocalMcpManager {
     const targetUrl = validateHttpMcpUrl(entry.config.url);
     const deadline = options?.deadline ?? Date.now() + MCP_REQUEST_TIMEOUT_MS;
     const maxResponseBytes = options?.maxResponseBytes ?? MCP_MAX_RESPONSE_BYTES;
+    const canRetryAmbiguous = isAmbiguousRetryAllowed(method);
+    const timeoutMessage = `MCP notification "${method}" exceeded ${MCP_REQUEST_TIMEOUT_MS} ms.`;
 
-    let retryAttempt = 0;
-
-    while (true) {
-      throwIfAborted(options?.signal);
-      const remainingMs = deadline - Date.now();
-      if (remainingMs <= 0) {
-        throw new McpTransportError(
-          'mcp_transport_timeout',
-          `MCP notification "${method}" exceeded ${MCP_REQUEST_TIMEOUT_MS} ms.`,
-        );
-      }
-
-      const controller = new AbortController();
-      let timedOut = false;
-      const onCallerAbort = () => controller.abort(options?.signal?.reason);
-      if (options?.signal?.aborted) {
-        onCallerAbort();
-      } else {
-        options?.signal?.addEventListener('abort', onCallerAbort, { once: true });
-      }
-      const timer = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, remainingMs);
-
-      let response: Response;
-      try {
-        response = await fetch(targetUrl, {
-          method: 'POST',
-          headers: {
+    await executeMcpHttpLoop({
+      deadline,
+      signal: options?.signal,
+      canRetryAmbiguous,
+      getSessionId: () => entry.httpSessionId,
+      clearSession:
+        method !== 'notifications/initialized'
+          ? () => {
+              entry.httpSessionId = undefined;
+            }
+          : undefined,
+      reinitializeSession:
+        method !== 'notifications/initialized'
+          ? () => this.initializeHttpSession(entry, deadline, options?.signal)
+          : undefined,
+      formatTimeoutMessage: () => timeoutMessage,
+      formatHttpErrorMessage: (status) => `MCP HTTP server returned ${status}.`,
+      sendRequest: ({ remainingMs, sessionId }) =>
+        this.fetchHttpMcp(
+          entry,
+          targetUrl,
+          {
             'Content-Type': 'application/json',
             ...(entry.config.headers ?? {}),
-            ...(entry.httpSessionId ? { 'Mcp-Session-Id': entry.httpSessionId } : {}),
+            ...(sessionId ? { 'Mcp-Session-Id': sessionId } : {}),
           },
-          body: JSON.stringify({ jsonrpc: '2.0', method, params }),
-          signal: controller.signal,
-        });
-      } catch (err) {
-        if (options?.signal?.aborted) throwIfAborted(options.signal);
-        if (timedOut) {
-          throw new McpTransportError(
-            'mcp_transport_timeout',
-            `MCP notification "${method}" exceeded ${MCP_REQUEST_TIMEOUT_MS} ms.`,
-          );
-        }
-        if (err instanceof TypeError) {
-          throw new McpTransportError(
-            'mcp_network_error',
-            `Cannot reach MCP HTTP server "${entry.config.name}": ${err.message}`,
-            { retryable: true },
-          );
-        }
-        throw err;
-      } finally {
-        clearTimeout(timer);
-        options?.signal?.removeEventListener('abort', onCallerAbort);
-      }
-
-      if (!response.ok) {
-        const status = response.status;
-        const retryable = isRetryableHttpStatus(status);
-        const retryAfterMs = parseRetryAfterMs(response.headers.get('retry-after'));
-        await response.body?.cancel().catch(() => undefined);
-
-        if (retryable && retryAttempt < MCP_DEFAULT_MAX_RETRY_ATTEMPTS) {
-          const delayMs = computeRetryDelayMs({
-            attempt: retryAttempt,
-            retryAfterMs,
-            remainingMs: deadline - Date.now(),
+          JSON.stringify({ jsonrpc: '2.0', method, params }),
+          remainingMs,
+          timeoutMessage,
+          options?.signal,
+        ),
+      onResponse: async (response) => {
+        try {
+          await readResponseTextWithLimit(response, maxResponseBytes, undefined, {
+            deadline,
+            signal: options?.signal,
           });
-          if (delayMs !== null) {
-            await sleepWithAbort(delayMs, options?.signal);
-            retryAttempt += 1;
-            continue;
-          }
+        } finally {
+          await response.body?.cancel().catch(() => undefined);
         }
+      },
+    });
+  }
 
-        throw new McpTransportError('mcp_http_error', `MCP HTTP server returned ${status}.`, {
-          retryable,
-          status,
-          retryAfterMs,
-        });
-      }
+  private async fetchHttpMcp(
+    entry: ManagedServer,
+    targetUrl: URL,
+    headers: Record<string, string>,
+    body: string,
+    remainingMs: number,
+    timeoutMessage: string,
+    signal?: AbortSignal,
+  ): Promise<Response> {
+    const controller = new AbortController();
+    let timedOut = false;
+    const onCallerAbort = () => controller.abort(signal?.reason);
+    if (signal?.aborted) {
+      onCallerAbort();
+    } else {
+      signal?.addEventListener('abort', onCallerAbort, { once: true });
+    }
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, remainingMs);
 
-      try {
-        await readResponseTextWithLimit(response, maxResponseBytes, undefined, {
-          deadline,
-          signal: options?.signal,
-        });
-      } finally {
-        await response.body?.cancel().catch(() => undefined);
+    try {
+      return await fetch(targetUrl, {
+        method: 'POST',
+        headers,
+        body,
+        signal: controller.signal,
+      });
+    } catch (err) {
+      if (signal?.aborted) throwIfAborted(signal);
+      if (timedOut) {
+        throw new McpTransportError('mcp_transport_timeout', timeoutMessage);
       }
-      return;
+      if (err instanceof TypeError) {
+        throw new McpTransportError(
+          'mcp_network_error',
+          `Cannot reach MCP HTTP server "${entry.config.name}": ${err.message}`,
+          { retryable: true },
+        );
+      }
+      throw err;
+    } finally {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', onCallerAbort);
     }
   }
 
@@ -1164,16 +1093,4 @@ function normalizeToolParameters(
         : { input: { type: 'string', description: 'Optional input argument.' } },
     ...(required && required.length > 0 ? { required } : {}),
   };
-}
-
-function extractLastSseData(raw: string): string {
-  const dataLines = raw
-    .split(/\r?\n/)
-    .filter((line) => line.startsWith('data:'))
-    .map((line) => line.slice('data:'.length).trim())
-    .filter((line) => line.length > 0 && line !== '[DONE]');
-  if (dataLines.length === 0) {
-    throw new Error('MCP SSE response did not contain a JSON-RPC payload.');
-  }
-  return dataLines[dataLines.length - 1]!;
 }
