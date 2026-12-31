@@ -12,7 +12,6 @@ import {
   decodeAutomationRunList,
 } from '../../../core/automation/storage-codec';
 import { validateAutomationSchedule } from '../../../core/automation/schedule';
-import type { SupportedLocale } from '../../../core/i18n';
 import { createRequestGenerationFence } from '../async-state';
 import PageIntro from '../components/PageIntro';
 import {
@@ -22,6 +21,7 @@ import {
   useBanner,
   useConfirm,
 } from '../components/settings/primitives';
+import { formatTime } from '../format';
 import { useI18n } from '../i18n';
 import { isSidepanelRuntimeEvent } from '../runtime-event-codec';
 import { getRuntimeErrorMessage } from '../runtime-response';
@@ -575,11 +575,15 @@ function AutomationCard({
       <div className="grid grid-cols-2 gap-2 text-[11px]">
         <Meta
           label={t('sidepanel.automationPage.meta.next')}
-          value={formatTime(automation.nextRunAt, locale, t('sidepanel.automationPage.meta.none'))}
+          value={formatTime(automation.nextRunAt, locale, {
+            emptyText: t('sidepanel.automationPage.meta.none'),
+          })}
         />
         <Meta
           label={t('sidepanel.automationPage.meta.previous')}
-          value={formatTime(automation.lastRunAt, locale, t('sidepanel.automationPage.meta.none'))}
+          value={formatTime(automation.lastRunAt, locale, {
+            emptyText: t('sidepanel.automationPage.meta.none'),
+          })}
         />
         <Meta
           label={t('sidepanel.automationPage.meta.session')}
@@ -708,16 +712,6 @@ function buildSchedule(form: FormState): AutomationSchedule {
     enabled,
     minimumIntervalMinutes: 15,
   };
-}
-
-function formatTime(value: number | null, locale: SupportedLocale, emptyText: string): string {
-  if (!value) return emptyText;
-  return new Date(value).toLocaleString(locale, {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }
 
 function formatRun(run: AutomationRun, t: ReturnType<typeof useI18n>['t']): string {

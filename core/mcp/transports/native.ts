@@ -6,6 +6,7 @@ import type {
   McpServerConfig,
 } from '../types';
 import { McpTransportError, normalizeJsonRpcResponse } from './common';
+import { formatBytes } from '../../format';
 import { MULTIMODAL_MCP_NATIVE_HOST } from '../../multimodal';
 import { getMultimodalNativeEnv } from '../../multimodal/settings';
 import { SHELL_MCP_NATIVE_HOST } from '../../shell';
@@ -245,7 +246,7 @@ function assertNativePayloadSize(nativeHost: string, envelope: McpNativeEnvelope
     if (contentBytes > MAX_LOCAL_FILE_WRITE_BYTES) {
       throw new McpTransportError(
         'mcp_native_payload_too_large',
-        `local_file_write content is too large (${formatBytes(contentBytes)} > ${formatBytes(MAX_LOCAL_FILE_WRITE_BYTES)}). Write the file in chunks: send the first section now, then call local_file_write again with append=true for each remaining section.`,
+        `local_file_write content is too large (${formatBytes(contentBytes, { byteUnit: 'bytes', kbDecimals: 0 })} > ${formatBytes(MAX_LOCAL_FILE_WRITE_BYTES, { byteUnit: 'bytes', kbDecimals: 0 })}). Write the file in chunks: send the first section now, then call local_file_write again with append=true for each remaining section.`,
         { retryable: false },
       );
     }
@@ -258,16 +259,10 @@ function assertNativePayloadSize(nativeHost: string, envelope: McpNativeEnvelope
   if (envelopeBytes > MAX_NATIVE_MESSAGE_BYTES) {
     throw new McpTransportError(
       'mcp_native_payload_too_large',
-      `Native MCP request is too large (${formatBytes(envelopeBytes)} > ${formatBytes(MAX_NATIVE_MESSAGE_BYTES)}). Reduce the request size or split the work into smaller tool calls.`,
+      `Native MCP request is too large (${formatBytes(envelopeBytes, { byteUnit: 'bytes', kbDecimals: 0 })} > ${formatBytes(MAX_NATIVE_MESSAGE_BYTES, { byteUnit: 'bytes', kbDecimals: 0 })}). Reduce the request size or split the work into smaller tool calls.`,
       { retryable: false },
     );
   }
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${bytes} bytes`;
 }
 
 function getLocalFileWriteContent(

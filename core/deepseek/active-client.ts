@@ -8,6 +8,7 @@ import {
   type SSEEvent,
 } from './stream-codec';
 import { createResponseTokenSpeedTracker, type ResponseTokenSpeedPayload } from './stream-metrics';
+import { formatBytes } from '../format';
 import {
   NetworkPolicyError,
   cancelResponseBody,
@@ -307,7 +308,7 @@ export async function uploadDeepSeekFile(
   }
   if (input.file.size > DEEPSEEK_IMAGE_UPLOAD_MAX_BYTES) {
     throw new DeepSeekPayloadError(
-      `${input.filename} exceeds the ${formatBytes(DEEPSEEK_IMAGE_UPLOAD_MAX_BYTES)} image upload limit.`,
+      `${input.filename} exceeds the ${formatBytes(DEEPSEEK_IMAGE_UPLOAD_MAX_BYTES, { kbDecimals: 0, mbDecimals: 0, space: false })} image upload limit.`,
     );
   }
 
@@ -885,12 +886,6 @@ function tryParseJson(value: string): unknown {
   } catch {
     return null;
   }
-}
-
-function formatBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) return `${Math.round(bytes / 1024 / 1024)}MB`;
-  if (bytes >= 1024) return `${Math.round(bytes / 1024)}KB`;
-  return `${bytes}B`;
 }
 
 function sleep(ms: number, signal?: AbortSignal): Promise<void> {
