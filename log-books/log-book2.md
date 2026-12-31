@@ -580,3 +580,48 @@ Per solution `197dc185-3d92-45d8-b0ac-9c47b35fd94a` (recommendedRank: 1, impact 
 - `entrypoints/background.ts` — replaced DeepSeek auth path with local backend preflight + `runLocalBackendAutomation` call
 - `tests/automation-runner-local-backend.test.ts` — new test suite (6 tests)
 - `log-books/log-book2.md`
+
+## Stitch Loop fix: Declare Chromium manifest metadata, prune dead assets, and enforce CI gates — 2026-12-31
+
+### Issue
+
+Stitch insight `be4d8bd2-0ad8-45e8-9a2e-7c8b494f5d0d` (P2): Chrome Web Store and Edge Add-ons can install the extension on browsers older than version 116 where `chrome.sidePanel.open`, `chrome.sidePanel.setPanelBehavior`, and `chrome.offscreen.createDocument` fail. The manifest builder in `wxt.config.ts` omits `minimum_chrome_version`, `author`, and `homepage_url`, and the manifest policy check does not enforce them. Every browser build also copies an unreferenced starter SVG (`public/wxt.svg`, 1072 bytes) and a 212 KB PNG (`public/logo.png`) from the `public/` folder into store packages.
+
+### Root cause
+
+- `wxt.config.ts`: `createManifest` does not declare `minimum_chrome_version`, `author`, or `homepage_url` for any target.
+- `scripts/manifest-policy-check.mjs`: asserts permissions, CSP, and Firefox metadata but does not check `minimum_chrome_version`, `homepage_url`, `author`, or `public/` contents; also retains a stale `manifest.sandbox?.pages` assertion even though `createManifest` no longer declares sandbox (task `245a5eb1` removed it).
+- `scripts/release-assets-check.mjs`: does not verify `minimum_chrome_version` in zips and does not reject dead `public/` assets.
+- `public/wxt.svg` and `public/logo.png` are unreferenced in source (only an unrelated mock path `proj/assets/logo.png` is referenced in `tests/trusted-directory-at-panel.test.ts`) yet ship in every build.
+
+### Fix
+
+Per solution `24bad952-5c10-4a43-a719-f9ed911b2548` (recommendedRank: 1, impact HIGH, scope SMALL, regression risk LOW):
+
+- **`wxt.config.ts`**: `createManifest` now declares `author: 'AI Studio++'` and `homepage_url: 'https://aistudio.google.com'` for all targets, and `minimum_chrome_version: '116'` only for Chromium targets (`chrome`, `edge`); Firefox omits `minimum_chrome_version` while keeping `browser_specific_settings.gecko`.
+- **Deleted** `public/wxt.svg` and `public/logo.png`; required runtime assets `public/_locales/`, `public/deepseek/sha3_wasm_bg.wasm`, and `public/icon/{16,32,48,96,128}.png` are kept intact.
+- **`scripts/manifest-policy-check.mjs`**: asserts `minimum_chrome_version === '116'` on Chrome/Edge, asserts it is absent on Firefox, asserts non-empty `homepage_url` and `author` on all targets, and enforces an explicit `public/` top-level allowlist (`_locales`, `deepseek`, `icon`) so unreferenced root files fail CI. Removed the stale `manifest.sandbox?.pages` assertion (source no longer declares sandbox).
+- **`scripts/release-assets-check.mjs`**: asserts `minimum_chrome_version === '116'` in Chrome/Edge zips and asserts `wxt.svg`/`logo.png` do not appear in any browser zip.
+- **`tests/generated-manifest-permissions.test.ts`**: asserts `createManifest` sets `minimum_chrome_version`, `homepage_url`, and `author` for Chrome/Edge and omits `minimum_chrome_version` for Firefox.
+
+### Verification
+
+- `npx vitest run tests/generated-manifest-permissions.test.ts`: 3/3 passed.
+- `npx vitest run tests/trusted-directory-at-panel.test.ts tests/generated-manifest-permissions.test.ts`: 10/10 passed (asset deletion is safe).
+- `npm run build:all`: passed (Chrome, Edge, Firefox); unpacked bundle ~1.65 MB with no `sandbox`, `offscreen`, `wxt.svg`, or `logo.png`.
+- `npm run verify:manifest-policy`: passed.
+- `npm run verify:release-assets`: `unzip` is not installed on this Windows machine (pre-existing environment limitation), so the script shelling out to `unzip` cannot run here. Verified the zips directly via .NET `System.IO.Compression.ZipFile`: Chrome/Edge manifests carry `minimum_chrome_version: 116`, `author`, `homepage_url`; Firefox omits `minimum_chrome_version`; no zip contains `wxt.svg` or `logo.png`; source zip contains `wxt.config.ts` and both check scripts.
+- `npm run lint`: 0 errors in changed files (2 pre-existing errors in untouched files; identical on the clean tree before this change).
+- `npm run format:check`: passed.
+- `npm run compile`: passed.
+- `npm run prompt:freeze`: not required — no prompt/tool/Skill/memory/project/inline-agent behavior changed.
+- Full `npm test`: pre-existing failures in unrelated DOM/UI and source-guard tests (e.g. `tests/usage-daily-trend.test.ts` fails identically on the clean tree, confirmed via `git stash`); these are not caused by this change.
+
+### Files changed
+
+- `wxt.config.ts`
+- `scripts/manifest-policy-check.mjs`
+- `scripts/release-assets-check.mjs`
+- `tests/generated-manifest-permissions.test.ts`
+- `public/wxt.svg` (deleted)
+- `public/logo.png` (deleted)

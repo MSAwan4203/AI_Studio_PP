@@ -37,6 +37,11 @@ for (const zip of extensionZips) {
   assertSingleExtensionManifest(zip.browser, zip.path);
   const manifest = readZipJson(zip.path, 'manifest.json');
   if (!manifest) continue;
+  if (zip.browser !== 'firefox' && manifest.minimum_chrome_version !== '116') {
+    failures.push(
+      `${zip.browser} zip minimum_chrome_version ${manifest.minimum_chrome_version ?? '<missing>'} must be '116'`,
+    );
+  }
   if (manifest.version !== version) {
     failures.push(
       `${zip.browser} zip manifest version ${manifest.version} does not match ${version}`,
@@ -55,6 +60,16 @@ for (const zip of extensionZips) {
     `${zip.browser} zip must contain English locale messages`,
   );
   inspectBundledSkillPackage(zip.browser, zip.path);
+  assertZipDoesNotContain(
+    zip.path,
+    'wxt.svg',
+    `${zip.browser} zip must not contain unreferenced wxt.svg`,
+  );
+  assertZipDoesNotContain(
+    zip.path,
+    'logo.png',
+    `${zip.browser} zip must not contain unreferenced logo.png`,
+  );
 }
 
 assertFile(sourceZip, 'source zip');

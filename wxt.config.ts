@@ -83,6 +83,8 @@ export function createManifest({ browser }: { browser?: string } = {}) {
     default_locale: 'en',
     name: '__MSG_extension_name__',
     description: '__MSG_extension_description__',
+    author: 'AI Studio++',
+    homepage_url: 'https://aistudio.google.com',
     permissions: isFirefox ? FIREFOX_PERMISSIONS : CHROMIUM_PERMISSIONS,
     host_permissions: HOST_PERMISSIONS,
     optional_host_permissions: ['http://*/*', 'https://*/*'],
@@ -118,6 +120,7 @@ export function createManifest({ browser }: { browser?: string } = {}) {
     content_security_policy: {
       extension_pages: EXTENSION_CSP,
     },
+    ...(isChromium ? { minimum_chrome_version: '116' } : {}),
   };
 }
 

@@ -27,6 +27,19 @@ describe('generated PC browser manifest permissions', () => {
       expect(manifestPermissions(browser)).not.toContain('downloads');
     }
   });
+
+  it('declares Chromium version floor and store metadata for Chrome and Edge but not Firefox', () => {
+    for (const browser of ['chrome', 'edge'] as const) {
+      const manifest = createManifest(createBuildEnvironment(browser));
+      expect(manifest.minimum_chrome_version).toBe('116');
+      expect(manifest.homepage_url).toBe('https://aistudio.google.com');
+      expect(manifest.author).toBe('AI Studio++');
+    }
+    const firefox = createManifest(createBuildEnvironment('firefox'));
+    expect(firefox.minimum_chrome_version).toBeUndefined();
+    expect(firefox.homepage_url).toBe('https://aistudio.google.com');
+    expect(firefox.author).toBe('AI Studio++');
+  });
 });
 
 function manifestPermissions(browser: TargetBrowser): string[] {

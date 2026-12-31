@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -64,6 +64,10 @@ const expectedLocalizedManifest = {
 const expectedExtensionCsp = "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'";
 const expectedFirefoxId = 'aistudio-pp@local.extension';
 const expectedFirefoxDataCategories = ['websiteContent', 'personalCommunications'];
+const expectedMinimumChromeVersion = '116';
+const expectedAuthor = 'AI Studio++';
+const expectedHomepageUrl = 'https://aistudio.google.com';
+const allowedPublicTopLevelEntries = ['_locales', 'deepseek', 'icon'];
 
 for (const target of targets) {
   const manifest = readJson(
@@ -152,16 +156,40 @@ for (const target of targets) {
     ['<all_urls>'],
     `${target.browser}: global floating-chat resource matches`,
   );
-  assertSetEqual(
-    manifest.sandbox?.pages,
-    ['sandbox-runner.html'],
-    `${target.browser}: sandbox pages`,
-  );
+  const isChromiumTarget = target.browser !== 'firefox';
+  if (isChromiumTarget) {
+    assertEqual(
+      manifest.minimum_chrome_version,
+      expectedMinimumChromeVersion,
+      `${target.browser}: minimum_chrome_version`,
+    );
+  } else {
+    assert(
+      manifest.minimum_chrome_version === undefined,
+      `${target.browser}: minimum_chrome_version must be omitted for Firefox`,
+    );
+  }
+  assertEqual(manifest.homepage_url, expectedHomepageUrl, `${target.browser}: homepage_url`);
+  assertEqual(manifest.author, expectedAuthor, `${target.browser}: author`);
   assertEqual(
     manifest.content_security_policy?.extension_pages,
     expectedExtensionCsp,
     `${target.browser}: extension CSP`,
   );
+}
+
+// Every top-level entry under public/ must be an explicitly allowed runtime asset so
+// unreferenced starter files (for example wxt.svg or logo.png) cannot ship in store packages.
+const publicDir = resolve(root, 'public');
+const publicTopLevelEntries = existsSync(publicDir)
+  ? readdirSync(publicDir, { withFileTypes: true }).map((entry) => entry.name)
+  : [];
+for (const entry of publicTopLevelEntries) {
+  if (!allowedPublicTopLevelEntries.includes(entry)) {
+    failures.push(
+      `public/: unreferenced top-level asset '${entry}' is not in the allowed set ${allowedPublicTopLevelEntries.join(', ')}`,
+    );
+  }
 }
 
 const background = readText('entrypoints/background.ts');
