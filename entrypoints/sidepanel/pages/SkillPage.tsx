@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { LocaleMessageKey, MessageParams, SupportedLocale } from '../../../core/i18n';
+import type { LocaleMessageKey, MessageParams } from '../../../core/i18n';
 import type {
   GitHubSkillSource,
   GitHubSkillUpdatePreview,
@@ -18,6 +18,7 @@ import PageIntro from '../components/PageIntro';
 import SkillCard from '../components/SkillCard';
 import SkillForm from '../components/SkillForm';
 import { SkeletonList, ToggleRow, useBanner, useConfirm } from '../components/settings/primitives';
+import { formatTime } from '../format';
 import { requestGitHubApiPermission } from '../github-permission';
 import { useI18n } from '../i18n';
 import { createRequestGenerationFence } from '../async-state';
@@ -1035,13 +1036,4 @@ function formatUpdateMessage(
 
 function shortSha(sha: string): string {
   return sha.slice(0, 7);
-}
-
-function formatTime(timestamp: number, locale: SupportedLocale): string {
-  return new Date(timestamp).toLocaleString(locale, {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }

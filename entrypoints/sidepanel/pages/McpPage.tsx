@@ -18,6 +18,7 @@ import type {
   PlatformEnvironment,
 } from '../../../core/types';
 import PageIntro from '../components/PageIntro';
+import { formatTime } from '../format';
 import { useI18n } from '../i18n';
 import {
   countEnabledMcpTools,
@@ -1033,7 +1034,10 @@ function ServerDetail({
         />
         <Metric
           label={t('sidepanel.mcpPage.detail.lastConnected')}
-          value={formatTime(server.lastConnectedAt ?? cache?.health.checkedAt ?? null, locale)}
+          value={formatTime(server.lastConnectedAt ?? cache?.health.checkedAt ?? null, locale, {
+            emptyText: '-',
+            dateTimeFormat: null,
+          })}
         />
         <Metric
           label={t('sidepanel.mcpPage.detail.transport')}
@@ -1179,7 +1183,8 @@ function ServerDetail({
                   className="text-[11px] mt-1 truncate"
                   style={{ color: 'var(--ds-text-tertiary)' }}
                 >
-                  {formatTime(record.createdAt, locale)} · {record.result.summary}
+                  {formatTime(record.createdAt, locale, { emptyText: '-', dateTimeFormat: null })} ·{' '}
+                  {record.result.summary}
                 </div>
               </div>
             ))}
@@ -2003,9 +2008,4 @@ function endpointLabel(server: McpServerConfig): string {
 
 function formatMs(value: number | null | undefined): string {
   return typeof value === 'number' ? `${value} ms` : '-';
-}
-
-function formatTime(value: number | null | undefined, locale?: SupportedLocale): string {
-  if (!value) return '-';
-  return new Date(value).toLocaleString(locale);
 }

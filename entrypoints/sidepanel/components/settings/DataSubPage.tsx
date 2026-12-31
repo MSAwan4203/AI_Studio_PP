@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { SVG_PATHS } from '../../constants';
+import { formatTime } from '../../format';
 import { useI18n } from '../../i18n';
 import {
   SegmentedControl,
@@ -158,16 +159,6 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
   };
 
   const autoSyncReady = isSyncConfigAuthorizedForAutoSync(state.syncConfig);
-
-  const formatTime = (ts: number | null) => {
-    if (!ts) return t('sidepanel.settings.neverSynced');
-    return new Date(ts).toLocaleString(locale, {
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
 
   const formatSyncCounts = (counts?: SyncCounts) => {
     if (!counts) return '';
@@ -347,7 +338,10 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
           </label>
           {autoSync.lastAutoSyncAt && (
             <div className="text-[10px]" style={{ color: 'var(--ds-text-tertiary)' }}>
-              Last auto-sync: {formatTime(autoSync.lastAutoSyncAt)}
+              Last auto-sync:{' '}
+              {formatTime(autoSync.lastAutoSyncAt, locale, {
+                emptyText: t('sidepanel.settings.neverSynced'),
+              })}
             </div>
           )}
           {autoSync.lastAutoSyncError && (
@@ -451,7 +445,11 @@ export default function DataSubPage({ state }: { state: SettingsState }) {
       )}
 
       <div className="text-[11px] text-center" style={{ color: 'var(--ds-text-tertiary)' }}>
-        {t('sidepanel.settings.lastSync', { time: formatTime(state.syncConfig.lastSyncAt) })}
+        {t('sidepanel.settings.lastSync', {
+          time: formatTime(state.syncConfig.lastSyncAt, locale, {
+            emptyText: t('sidepanel.settings.neverSynced'),
+          }),
+        })}
       </div>
 
       <SettingsSection

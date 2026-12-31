@@ -1,3 +1,4 @@
+import { escapeHtml } from '../format';
 import type { SavedItem } from '../saved-items';
 import type { ConversationExport, ConversationExportArtifact, ExportedAttachment } from './types';
 
@@ -101,13 +102,4 @@ function stripMarkdownHeading(value: string): string {
       .replace(/\s+/g, ' ')
       .trim() || 'Untitled'
   );
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 }
