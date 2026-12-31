@@ -1,8 +1,11 @@
 import {
   AI_STUDIO_TAB_URL_PATTERN,
   detectAiStudioTheme,
+  ensureAndInjectSystemContextIntoAiStudio,
   extractLatestAiStudioModelResponse,
   findAiStudioPromptInput,
+  findAiStudioRunButton,
+  findAiStudioSystemInstructionInput,
   injectSystemContextIntoAiStudio,
   insertTextIntoAiStudioElement,
   readAiStudioSessionId,
@@ -52,6 +55,10 @@ let autoInjectTimer: ReturnType<typeof setTimeout> | null = null;
 let lastHref = '';
 let autoInjectEnabled = true;
 let contextSynced = false;
+let cachedComposedContext: string | null = null;
+let autoInjectInFlight = false;
+let autoOpenAttemptedForHref: string | null = null;
+let submitFallbackCleanup: (() => void) | null = null;
 let runtimeListener:
   | ((
       message: Record<string, unknown>,
@@ -110,6 +117,9 @@ async function startAiStudioContent(): Promise<void> {
   const prefs = await loadPageAutomationPrefs();
   autoInjectEnabled = prefs.autoInjectEnabled;
   contextSynced = false;
+  cachedComposedContext = null;
+  autoInjectInFlight = false;
+  autoOpenAttemptedForHref = null;
   lastHref = window.location.href;
 
   activeAutoLoop = new AiStudioPageAutoLoop({
@@ -123,7 +133,7 @@ async function startAiStudioContent(): Promise<void> {
       activeBar?.recordCompletedToolCall(call, result);
       if (result.ok && (call.name === 'memory_save' || call.name === 'skill_draft_create')) {
         void refreshExtensionState().then(() => {
-          if (autoInjectEnabled) scheduleAutoInject(400);
+          if (autoInjectEnabled) scheduleAutoInject(400, true);
         });
         activeBar?.showToast(
           call.name === 'memory_save'
@@ -171,7 +181,8 @@ async function startAiStudioContent(): Promise<void> {
         activeBar?.update({ autoInjectEnabled: enabled });
         void savePageAutomationPrefs({ autoInjectEnabled: enabled });
         if (enabled) {
-          scheduleAutoInject(200);
+          autoOpenAttemptedForHref = null;
+          scheduleAutoInject(200, true);
         }
       },
       onResetAutoLoopSteps: () => {
@@ -184,6 +195,7 @@ async function startAiStudioContent(): Promise<void> {
 
   startThemeSync();
   registerRuntimeListener();
+  registerSubmitFallback();
   await Promise.all([refreshExtensionState(), refreshBackendStatus()]);
 
   if (prefs.autoLoopEnabled) {
@@ -191,18 +203,23 @@ async function startAiStudioContent(): Promise<void> {
   }
   startAutoInjectWatcher();
   if (autoInjectEnabled) {
-    scheduleAutoInject(500);
+    scheduleAutoInject(250, true);
   }
 }
 
 function stopAiStudioContent(): void {
   stopSkillPopup();
+  submitFallbackCleanup?.();
+  submitFallbackCleanup = null;
   if (autoInjectTimer) {
     clearTimeout(autoInjectTimer);
     autoInjectTimer = null;
   }
   autoInjectObserver?.disconnect();
   autoInjectObserver = null;
+  cachedComposedContext = null;
+  autoInjectInFlight = false;
+  autoOpenAttemptedForHref = null;
   activeAutoLoop?.destroy();
   activeAutoLoop = null;
   activeBar?.destroy();
@@ -226,20 +243,25 @@ function startAutoInjectWatcher(): void {
     if (window.location.href !== lastHref) {
       lastHref = window.location.href;
       contextSynced = false;
+      autoOpenAttemptedForHref = null;
       activeBar?.update({ contextSynced: false });
       activeAutoLoop?.resetSteps();
-      if (autoInjectEnabled) scheduleAutoInject(700);
+      if (autoInjectEnabled) scheduleAutoInject(500, true);
       return;
     }
     if (autoInjectEnabled && !contextSynced) {
-      scheduleAutoInject(600);
+      scheduleAutoInject(500);
     }
   });
   autoInjectObserver.observe(target, { childList: true, subtree: true });
 }
 
-function scheduleAutoInject(delayMs: number): void {
-  if (autoInjectTimer) clearTimeout(autoInjectTimer);
+function scheduleAutoInject(delayMs: number, force = false): void {
+  if (!autoInjectEnabled) return;
+  if (autoInjectTimer) {
+    if (!force) return;
+    clearTimeout(autoInjectTimer);
+  }
   autoInjectTimer = setTimeout(() => {
     autoInjectTimer = null;
     void runAutoInjectIfReady();
@@ -247,15 +269,26 @@ function scheduleAutoInject(delayMs: number): void {
 }
 
 async function runAutoInjectIfReady(): Promise<void> {
-  if (!autoInjectEnabled) return;
+  if (!autoInjectEnabled || autoInjectInFlight) return;
+  autoInjectInFlight = true;
   try {
     const composed = await sendRuntime<{ ok: boolean; context?: string; error?: string }>({
       type: 'COMPOSE_AISTUDIO_CONTEXT',
     });
     if (!composed?.ok || !composed.context?.trim()) return;
-    const result = injectSystemContextIntoAiStudio(composed.context, document, {
+    cachedComposedContext = composed.context;
+
+    const currentHref = window.location.href;
+    const canAutoOpen = autoOpenAttemptedForHref !== currentHref;
+    if (!findAiStudioSystemInstructionInput(document) && canAutoOpen) {
+      autoOpenAttemptedForHref = currentHref;
+    }
+
+    const result = await ensureAndInjectSystemContextIntoAiStudio(composed.context, document, {
       systemInstructionsOnly: true,
       skipIfUserAuthored: true,
+      allowToggleExpand: canAutoOpen,
+      preserveFocus: true,
     });
     if (result.ok) {
       contextSynced = true;
@@ -263,7 +296,60 @@ async function runAutoInjectIfReady(): Promise<void> {
     }
   } catch {
     // Retry on next DOM mutation if AI Studio is still hydrating.
+  } finally {
+    autoInjectInFlight = false;
   }
+}
+
+function injectSubmitFallbackIfNeeded(): void {
+  if (!autoInjectEnabled || contextSynced || !cachedComposedContext?.trim()) return;
+  const promptInput = findAiStudioPromptInput(document);
+  if (!promptInput) return;
+  const currentText =
+    promptInput instanceof HTMLTextAreaElement
+      ? promptInput.value
+      : (promptInput.textContent ?? '');
+  if (!currentText.trim()) return;
+
+  const result = injectSystemContextIntoAiStudio(cachedComposedContext, document, {
+    skipIfUserAuthored: true,
+    preserveFocus: true,
+  });
+  if (result.ok) {
+    contextSynced = true;
+    activeBar?.update({ contextSynced: true });
+  }
+}
+
+function registerSubmitFallback(): void {
+  submitFallbackCleanup?.();
+  const onClickCapture = (event: MouseEvent) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const button = target.closest('button');
+    if (!button || button.disabled) return;
+    if (button === findAiStudioRunButton(document)) {
+      injectSubmitFallbackIfNeeded();
+    }
+  };
+  const onKeydownCapture = (event: KeyboardEvent) => {
+    if (event.isComposing || event.key !== 'Enter' || event.shiftKey || event.altKey) return;
+    const promptInput = findAiStudioPromptInput(document);
+    if (!promptInput) return;
+    if (
+      event.target !== promptInput &&
+      !(event.target instanceof Node && promptInput.contains(event.target))
+    ) {
+      return;
+    }
+    injectSubmitFallbackIfNeeded();
+  };
+  document.addEventListener('click', onClickCapture, true);
+  document.addEventListener('keydown', onKeydownCapture, true);
+  submitFallbackCleanup = () => {
+    document.removeEventListener('click', onClickCapture, true);
+    document.removeEventListener('keydown', onKeydownCapture, true);
+  };
 }
 
 function startThemeSync(): void {
@@ -353,14 +439,14 @@ function registerRuntimeListener(): void {
         skills: cachedSkills,
         activePreset: cachedActivePreset,
       });
-      if (autoInjectEnabled) scheduleAutoInject(400);
+      if (autoInjectEnabled) scheduleAutoInject(300, true);
       return;
     }
 
     if (message.type === 'TOOL_DESCRIPTORS_UPDATED' && Array.isArray(message.toolDescriptors)) {
       cachedToolDescriptors = message.toolDescriptors as ToolDescriptor[];
       activeBar?.update({ toolDescriptors: cachedToolDescriptors });
-      if (autoInjectEnabled) scheduleAutoInject(400);
+      if (autoInjectEnabled) scheduleAutoInject(300, true);
       return;
     }
 
@@ -440,7 +526,10 @@ async function handleInjectSystemContext(): Promise<{ ok: boolean; message: stri
         message: composed?.error || 'No active memory, preset, or skill context is configured yet.',
       };
     }
-    const result = injectSystemContextIntoAiStudio(composed.context, document);
+    cachedComposedContext = composed.context;
+    const result = await ensureAndInjectSystemContextIntoAiStudio(composed.context, document, {
+      allowToggleExpand: true,
+    });
     if (!result.ok) {
       return {
         ok: false,

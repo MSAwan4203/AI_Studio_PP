@@ -36,6 +36,7 @@ export function initSkillPopup(
   watchTextarea();
   document.addEventListener('keydown', onKeydown, true);
   document.addEventListener('mousedown', onClickOutside);
+  document.addEventListener('focusin', onFocusIn, true);
 }
 
 export function stopSkillPopup() {
@@ -47,6 +48,7 @@ export function stopSkillPopup() {
   textarea = null;
   document.removeEventListener('keydown', onKeydown, true);
   document.removeEventListener('mousedown', onClickOutside);
+  document.removeEventListener('focusin', onFocusIn, true);
   popupEl?.remove();
   popupEl = null;
   document.getElementById('dpp-skill-popup-css')?.remove();
@@ -63,26 +65,62 @@ function watchTextarea() {
     if (!textarea || !document.contains(textarea)) {
       textarea?.removeEventListener('input', onInput);
       textarea = null;
-      tryAttach();
     }
+    tryAttach();
   });
   textareaObserver.observe(document.body, { childList: true, subtree: true });
 }
 
-function tryAttach() {
-  if (textarea) return;
-  const el =
-    document.querySelector<HTMLTextAreaElement>('ms-prompt-box textarea') ||
-    document.querySelector<HTMLTextAreaElement>('textarea[aria-label*="Type something" i]') ||
-    document.querySelector<HTMLTextAreaElement>('textarea[aria-label*="prompt" i]') ||
-    document.querySelector<HTMLTextAreaElement>('textarea#chat-input') ||
-    document.querySelector<HTMLTextAreaElement>(
-      'textarea:not([aria-label*="System instructions" i])',
-    ) ||
-    document.querySelector<HTMLTextAreaElement>('textarea');
-  if (!el) return;
+const PROMPT_TEXTAREA_SELECTORS = [
+  'ms-prompt-box textarea',
+  'ms-autosize-textarea textarea[aria-label*="Type something" i]',
+  'ms-autosize-textarea textarea[aria-label*="prompt" i]',
+  'textarea[aria-label*="Type something" i]',
+  'textarea[aria-label*="Enter a prompt" i]',
+  'textarea[aria-label*="Start typing" i]',
+  'textarea[aria-label*="prompt" i]',
+  'textarea#chat-input',
+  'footer textarea',
+  'main textarea:not([aria-label*="System instruction" i])',
+] as const;
+
+function isUsablePromptTextarea(el: HTMLTextAreaElement): boolean {
+  if (!el.isConnected || el.hidden || el.closest('[hidden], [aria-hidden="true"]')) return false;
+  const style = getComputedStyle(el);
+  if (style.display === 'none' || style.visibility === 'hidden') return false;
+  const label = (el.getAttribute('aria-label') ?? el.placeholder ?? '').toLowerCase();
+  if (label.includes('system instruction') || label.includes('search')) return false;
+  return true;
+}
+
+function findPromptTextarea(): HTMLTextAreaElement | null {
+  for (const selector of PROMPT_TEXTAREA_SELECTORS) {
+    const candidate = document.querySelector<HTMLTextAreaElement>(selector);
+    if (candidate && isUsablePromptTextarea(candidate)) return candidate;
+  }
+  const allTextareas = Array.from(document.querySelectorAll<HTMLTextAreaElement>('textarea'));
+  for (const candidate of allTextareas) {
+    if (isUsablePromptTextarea(candidate)) return candidate;
+  }
+  return null;
+}
+
+function bindTextarea(el: HTMLTextAreaElement): void {
+  if (textarea === el) return;
+  textarea?.removeEventListener('input', onInput);
   textarea = el;
   el.addEventListener('input', onInput);
+}
+
+function tryAttach() {
+  const el = findPromptTextarea();
+  if (el) bindTextarea(el);
+}
+
+function onFocusIn(e: FocusEvent) {
+  if (!(e.target instanceof HTMLTextAreaElement)) return;
+  if (!isUsablePromptTextarea(e.target)) return;
+  bindTextarea(e.target);
 }
 
 function onInput() {

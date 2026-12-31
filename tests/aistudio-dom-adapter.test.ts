@@ -2,10 +2,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   AI_STUDIO_CONTEXT_MARKER,
+  ensureAndInjectSystemContextIntoAiStudio,
   extractLatestAiStudioModelResponse,
   findAiStudioPromptInput,
   findAiStudioRunButton,
   findAiStudioSystemInstructionInput,
+  findAiStudioSystemInstructionToggle,
   injectSystemContextIntoAiStudio,
   insertTextIntoAiStudioElement,
   isAiStudioGenerating,
@@ -247,5 +249,64 @@ describe('Google AI Studio DOM Adapter', () => {
     expect(result.ok).toBe(true);
     expect(saved).toHaveLength(1);
     expect(saved[0]!.name).toBe('pr-security-review');
+  });
+
+  it('opens collapsed System Instructions toggle, injects context, closes modal overlay, and preserves prompt focus', async () => {
+    document.body.innerHTML = `
+      <ms-system-instructions>
+        <button type="button" aria-label="System instructions">System instructions</button>
+      </ms-system-instructions>
+      <ms-prompt-box>
+        <textarea aria-label="Enter a prompt"></textarea>
+      </ms-prompt-box>
+    `;
+
+    const promptInput = findAiStudioPromptInput(document) as HTMLTextAreaElement;
+    promptInput.focus();
+
+    const toggle = findAiStudioSystemInstructionToggle(document) as HTMLButtonElement;
+    expect(toggle).toBeInstanceOf(HTMLButtonElement);
+
+    let capturedModalValue = '';
+    const closeClicked = vi.fn(() => {
+      document.querySelector('[role="dialog"]')?.remove();
+    });
+
+    toggle.addEventListener('click', () => {
+      const dialog = document.createElement('div');
+      dialog.setAttribute('role', 'dialog');
+      dialog.innerHTML = `
+        <ms-system-instructions-panel>
+          <textarea aria-label="System instruction"></textarea>
+        </ms-system-instructions-panel>
+        <button type="button" aria-label="Close">Close</button>
+      `;
+      const textarea = dialog.querySelector('textarea')!;
+      textarea.addEventListener('input', () => {
+        capturedModalValue = textarea.value;
+      });
+      dialog.querySelector('button[aria-label="Close"]')!.addEventListener('click', closeClicked);
+      document.body.appendChild(dialog);
+    });
+
+    const res = await ensureAndInjectSystemContextIntoAiStudio(
+      '# Active Skills\n## /review\nReview code carefully',
+      document,
+      {
+        systemInstructionsOnly: true,
+        skipIfUserAuthored: true,
+        allowToggleExpand: true,
+        preserveFocus: true,
+      },
+    );
+
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.target).toBe('system-instructions');
+    }
+    expect(capturedModalValue).toContain(AI_STUDIO_CONTEXT_MARKER);
+    expect(capturedModalValue).toContain('/review');
+    expect(closeClicked).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(promptInput);
   });
 });

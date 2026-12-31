@@ -302,3 +302,42 @@ Stitch insight `b7984b6b-71cc-46d4-afb4-f9be88d2466a` (P1): Users who zoom to 40
 - `tests/subtabs-overflow.test.ts`
 - `tests/console-reflow.test.ts` (new)
 - `log-books/log-book2.md`
+
+## Fix: Google AI Studio auto context injection & slash-skill attachment — 2026-12-31
+
+### Issue
+
+When opening `aistudio.google.com`, automatic context injection did not populate the model's System Instructions, leaving the model unaware of memories, presets, `/skill` commands, and `<tool_call>` tools.
+
+### Root cause
+
+- `core/aistudio/dom-adapter.ts`: `findAiStudioSystemInstructionInput()` only matched an already-visible `<textarea>` (missing `ms-system-instructions-panel textarea`, `ms-system-instructions-modal textarea`, and singular `System instruction` attributes). In Google AI Studio's default chat view, the System Instructions panel is collapsed or lazy-mounted until its toggle button is clicked, so `runAutoInjectIfReady()` (which passed `systemInstructionsOnly: true`) always failed with `input_not_found`.
+- `entrypoints/content.ts`: `scheduleAutoInject()` reset the timeout on every `document.body` DOM mutation while `!contextSynced`, causing debounce starvation during active Angular hydration/rendering, and had no submit-time fallback when System Instructions remained unavailable.
+- `core/ui/skill-popup.ts`: `tryAttach()` could bind to an early non-prompt `<textarea>` (such as search or hidden inputs) and not rebind when the AI Studio prompt textarea mounted or received focus.
+
+### Fix
+
+- `core/aistudio/dom-adapter.ts`: expanded `SYSTEM_INSTRUCTION_SELECTORS`, hardened `isVisibleInput()` to check ancestor `[hidden]` / `[aria-hidden="true"]`, added `findAiStudioSystemInstructionToggle()` and `ensureAndInjectSystemContextIntoAiStudio()` to expand a collapsed System Instructions toggle once, inject context while preserving prompt focus, and close modal/dialog overlays if opening the toggle created one.
+- `entrypoints/content.ts`: prevented timer starvation in `scheduleAutoInject()` (only clearing/rescheduling when forced), added an in-flight guard (`autoInjectInFlight`), cached `cachedComposedContext`, used `ensureAndInjectSystemContextIntoAiStudio()` for both auto-inject and manual injection, and added a capture-phase Run-button / Enter submit fallback to prepend `[System Context]` into the prompt if System Instructions is still unavailable when sending.
+- `core/ui/skill-popup.ts`: aligned prompt textarea selection with `findAiStudioPromptInput` (skipping `search`, `system instruction`, and hidden inputs) and added a `focusin` listener so focusing the prompt input rebinds `/` autocomplete cleanly.
+- Added unit tests in `tests/aistudio-dom-adapter.test.ts` and `tests/content-auto-inject.test.ts`.
+
+### Verification
+
+- `npx vitest run tests/aistudio-dom-adapter.test.ts tests/content-auto-inject.test.ts tests/content-theme-sync.test.ts tests/runtime-boundary.test.ts`: 47/47 passed.
+- `npm run compile`: passed.
+- `npm run prompt:freeze`: 3/3 passed.
+- `npx biome lint` on changed files: 0 errors.
+- `npx biome format --write` on changed files: formatted cleanly.
+- `npm run build:all`: passed (Chrome, Edge, Firefox).
+- `npm run verify:manifest-policy`: passed.
+- `npm run verify:extension-utf8`: passed (174 files scanned).
+
+### Files changed
+
+- `core/aistudio/dom-adapter.ts`
+- `entrypoints/content.ts`
+- `core/ui/skill-popup.ts`
+- `tests/aistudio-dom-adapter.test.ts`
+- `tests/content-auto-inject.test.ts` (new)
+- `log-books/log-book2.md`
