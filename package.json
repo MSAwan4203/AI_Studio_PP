@@ -51,6 +51,8 @@
     "prompt:freeze:update": "node scripts/prompt-freeze.mjs --update",
     "smoke:shell": "node scripts/shell-smoke.mjs",
     "smoke:mcp": "node scripts/mcp-smoke.mjs",
+    "stitch:sync": "node scripts/stitch-sync.mjs",
+    "stitch:sync:dry": "node scripts/stitch-sync.mjs --dry-run",
     "verify:automation": "node scripts/automation-contract-smoke.mjs",
     "verify:mcp:mock": "node scripts/mcp-live-mock.mjs",
     "postinstall": "wxt prepare"
