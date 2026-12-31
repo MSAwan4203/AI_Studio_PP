@@ -5,6 +5,7 @@ import {
   type MessageParams,
 } from '../i18n/background';
 import { getCurrentSyncIdentityPort, type SyncIdentityPort } from './identity-port';
+import { fetchWithTimeout } from './resilient-fetch';
 
 /**
  * Shared OAuth helpers for cloud-sync providers (Google Drive, OneDrive).
@@ -136,7 +137,7 @@ export async function getAccessToken(
     refresh_token: refreshToken,
     grant_type: 'refresh_token',
   });
-  const res = await fetch(refreshUrl, {
+  const res = await fetchWithTimeout(refreshUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body,
@@ -185,7 +186,7 @@ export async function authedFetch(
   t: SyncErrorTranslator = defaultSyncErrorTranslator,
 ): Promise<Response> {
   const token = await getAccessToken(cacheKey, refreshToken, refreshUrl, refreshParams, t);
-  const res = await fetch(input, {
+  const res = await fetchWithTimeout(input, {
     ...init,
     headers: {
       ...(init.headers as Record<string, string> | undefined),
@@ -195,7 +196,7 @@ export async function authedFetch(
   if (res.status === 401) {
     invalidateToken(cacheKey);
     const fresh = await getAccessToken(cacheKey, refreshToken, refreshUrl, refreshParams, t);
-    return fetch(input, {
+    return fetchWithTimeout(input, {
       ...init,
       headers: {
         ...(init.headers as Record<string, string> | undefined),
@@ -215,7 +216,7 @@ export async function exchangeCodeForTokens(
   t: SyncErrorTranslator = defaultSyncErrorTranslator,
 ): Promise<TokenResponse> {
   const body = new URLSearchParams({ ...params, grant_type: 'authorization_code' });
-  const res = await fetch(tokenUrl, {
+  const res = await fetchWithTimeout(tokenUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body,

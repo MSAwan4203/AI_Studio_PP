@@ -1,4 +1,5 @@
 import type { WebdavSyncConfig } from '../types';
+import { fetchWithTimeout } from './resilient-fetch';
 
 function buildUrl(config: WebdavSyncConfig, file?: string): string {
   const base = config.url.replace(/\/+$/, '');
@@ -27,7 +28,7 @@ function toBase64Utf8(value: string): string {
 
 export async function webdavTest(config: WebdavSyncConfig): Promise<void> {
   const url = config.url.replace(/\/+$/, '') + '/';
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'PROPFIND',
     headers: headers(config, { Depth: '0' }),
   });
@@ -39,7 +40,7 @@ export async function webdavTest(config: WebdavSyncConfig): Promise<void> {
 
 export async function webdavMkcol(config: WebdavSyncConfig): Promise<void> {
   const url = buildUrl(config) + '/';
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'MKCOL',
     headers: headers(config),
   });
@@ -51,7 +52,7 @@ export async function webdavMkcol(config: WebdavSyncConfig): Promise<void> {
 
 export async function webdavGet(config: WebdavSyncConfig, file: string): Promise<string | null> {
   const url = buildUrl(config, file);
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'GET',
     headers: headers(config),
   });
@@ -66,7 +67,7 @@ export async function webdavPut(
   content: string,
 ): Promise<void> {
   const url = buildUrl(config, file);
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     method: 'PUT',
     headers: headers(config, { 'Content-Type': 'application/json; charset=utf-8' }),
     body: content,

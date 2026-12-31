@@ -225,7 +225,49 @@ Stitch insight `b413f79d-b37a-470b-8906-b2eaac36ddec` (P1): Remote LLMs can read
 - `tests/sensitive-file-policy.test.ts` (new)
 - `tests/shell-policy.test.ts`
 - `tests/local-backend.test.ts`
-- `log-books/log-book2.md`)
+- `log-books/log-book2.md`
+
+## Stitch Loop fix: Partition sync coordinator locks and add resilient sync fetch — 2026-12-31
+
+### Issue
+
+Stitch insight `be37827e-42d4-486c-a3f4-a7a0d0c1a301` (P1): A single stalled network call or open OAuth popup freezes all cloud sync operations and settings reads until the service worker restarts. The `createSyncOperationCoordinator` queue serializes every sync command (including `getConfig` and `save`), while WebDAV and OAuth requests omit fetch timeouts and transient rate-limit retries. Each sync generation runs eight sequential remote transfers, so one hung socket or transient 429 or 503 error wedges or aborts sync.
+
+### Root cause
+
+- `core/sync/operation-coordinator.ts`: one shared serial queue (`operations`) handles `getConfig`, `save`, `test`, `authorize`, `upload`, and `download`. A stalled remote transfer blocks config reads and saves.
+- `core/sync/webdav-client.ts`: `PROPFIND`, `MKCOL`, `GET`, `PUT` calls use raw `fetch` with no `AbortSignal` timeout and no transient retries.
+- `core/sync/oauth-client.ts`: `getAccessToken`, `authedFetch`, and `exchangeCodeForTokens` use raw `fetch` with no timeout and no 429/503 retries.
+- `core/sync/gdrive-client.ts` and `core/sync/onedrive-client.ts`: route through `authedFetch`, inheriting the same gap.
+
+### Fix
+
+- **New `core/sync/resilient-fetch.ts`**: shared `fetchWithTimeout(input, init, options)` helper with per-request `AbortSignal` timeout (default 30s), bounded exponential backoff with jitter, `Retry-After` header support, and retry for transient HTTP 429/503 and network failures. Permanent errors (400/401/403/404) and aborts are never retried.
+- **`core/sync/webdav-client.ts`**: all four fetch calls (`webdavTest`, `webdavMkcol`, `webdavGet`, `webdavPut`) now use `fetchWithTimeout`.
+- **`core/sync/oauth-client.ts`**: `getAccessToken`, `authedFetch`, and `exchangeCodeForTokens` now use `fetchWithTimeout`. The existing single 401 token-refresh retry in `authedFetch` is preserved.
+- **`core/sync/operation-coordinator.ts`**: partitioned into two serial queues:
+  - **Fast lane** (`fastOperations`): `getConfig` and `save` go directly to `store.read()` / `store.replace()`, never blocked by remote transfers or interactive OAuth.
+  - **Remote lane** (`remoteOperations`): `test`, `upload`, `download` run with a watchdog timeout (`REMOTE_OPERATION_WATCHDOG_MS = 300s`) so no unsettled remote promise wedges the lane permanently.
+  - **Authorize**: validates `expectedRevision` before OAuth, runs the interactive OAuth flow outside any queue, then commits via `store.replace` so optimistic revision checks reject stale writes.
+
+### Verification
+
+- `npx vitest run tests/sync-operation-coordinator.test.ts tests/sync-cloud-backends.test.ts tests/sync-generation.test.ts`: 70/70 passed.
+- `npx vitest run tests/sync-*.test.ts`: 159/159 passed across 13 test files.
+- `npm run lint`: no new errors in changed files.
+- `npm run format:check`: passed.
+- `npm run compile`: passed.
+- `npm run prompt:freeze`: not required — no prompt/tool/Skill/memory/project/inline-agent behavior changed.
+
+### Files changed
+
+- `core/sync/resilient-fetch.ts` (new)
+- `core/sync/operation-coordinator.ts`
+- `core/sync/webdav-client.ts`
+- `core/sync/oauth-client.ts`
+- `tests/sync-operation-coordinator.test.ts`
+- `tests/sync-cloud-backends.test.ts`
+- `log-books/log-book2.md`
 
 
 ## Stitch Loop fix: Console and sidepanel overflow horizontally at 320px — 2026-12-31

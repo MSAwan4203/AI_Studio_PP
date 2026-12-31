@@ -54,7 +54,7 @@ describe('sync operation coordinator', () => {
     });
   });
 
-  it('serializes the entire action so a stale newer request cannot publish after it', async () => {
+  it('reads config immediately while a remote transfer is pending; stale uploads still conflict', async () => {
     const storage = new MemoryStorage();
     const firstStarted = deferred<void>();
     const releaseFirst = deferred<void>();
@@ -74,21 +74,41 @@ describe('sync operation coordinator', () => {
 
     const first = coordinator.upload(createSyncCommandTarget(webdav('A'), null));
     await firstStarted.promise;
-    let readSettled = false;
-    const queuedRead = coordinator.getConfig().then((value) => {
-      readSettled = true;
-      return value;
-    });
+
+    // getConfig is in the fast lane: resolves immediately while upload stalls.
+    const queuedRead = coordinator.getConfig();
     const staleSecond = coordinator.upload(createSyncCommandTarget(webdav('B'), null));
-    await Promise.resolve();
-    expect(readSettled).toBe(false);
+
+    await expect(queuedRead).resolves.toMatchObject({ remotePath: 'A', revision: 1 });
 
     releaseFirst.resolve();
     await expect(first).resolves.toMatchObject({ revision: 2 });
-    await expect(queuedRead).resolves.toMatchObject({ remotePath: 'A', revision: 2 });
     await expect(staleSecond).rejects.toMatchObject({ code: 'sync_config_conflict' });
     expect(effectsSeen).toEqual(['A']);
     expect(storage.value).toMatchObject({ remotePath: 'A', revision: 2 });
+  });
+
+  it('saves config in the fast lane without blocking on a stalled remote transfer', async () => {
+    const storage = new MemoryStorage(versioned(webdav('A'), 1));
+    const releaseUpload = deferred<void>();
+    const coordinator = createCoordinator(storage, {
+      upload: async () => {
+        await releaseUpload.promise;
+        return COUNTS;
+      },
+      now: () => 10,
+    });
+
+    const uploadPromise = coordinator.upload(createSyncCommandTarget(webdav('A'), 1));
+
+    // save is in the fast lane: it settles without waiting for releaseUpload.
+    const saveDone = coordinator.save(createSyncCommandTarget(webdav('B'), 1));
+    const saveTimedOut = new Promise((resolve) => setTimeout(() => resolve('timeout'), 50));
+    const result = await Promise.race([saveDone, saveTimedOut]);
+    expect(result).not.toBe('timeout');
+
+    releaseUpload.resolve();
+    await expect(uploadPromise).resolves.toBeDefined();
   });
 
   it('does not poison the queue after a remote failure and reports the committed config revision', async () => {

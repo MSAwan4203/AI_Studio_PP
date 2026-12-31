@@ -9,6 +9,7 @@ import {
   authedFetch,
   runAuthCodeFlow,
 } from '../core/sync/oauth-client';
+import { fetchWithTimeout } from '../core/sync/resilient-fetch';
 import { createGDriveBackend } from '../core/sync/gdrive-client';
 import { createOneDriveBackend } from '../core/sync/onedrive-client';
 import type { LocaleMessageKey, MessageParams } from '../core/i18n';
@@ -381,5 +382,144 @@ describe('OneDrive backend', () => {
       [];
     expect(calledUrl).toBeDefined();
     expect((init as RequestInit | undefined)?.method).toBe('PUT');
+  });
+});
+
+describe('fetchWithTimeout', () => {
+  const TIMEOUT_URL = 'https://slow.example.test/';
+  const RETRY_URL = 'https://retry.example.test/';
+
+  function slowFetch(_input: string, init?: RequestInit): Promise<Response> {
+    return new Promise((_, reject) => {
+      init?.signal?.addEventListener(
+        'abort',
+        () => reject(new DOMException('Aborted', 'AbortError')),
+        { once: true },
+      );
+    });
+  }
+
+  function abortingFetch(): Promise<Response> {
+    return Promise.reject(new TypeError('Failed to fetch'));
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('aborts with AbortError when the server does not respond within the timeout', async () => {
+    vi.stubGlobal('fetch', vi.fn(slowFetch));
+    await expect(
+      fetchWithTimeout(TIMEOUT_URL, { method: 'GET' }, { timeoutMs: 50 }),
+    ).rejects.toMatchObject({ name: 'AbortError' });
+  });
+
+  it('retries transient HTTP 429 with backoff and succeeds when the server recovers', async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        calls += 1;
+        if (calls < 3) {
+          return new Response('rate limited', {
+            status: 429,
+            headers: { 'Retry-After': '1' },
+          });
+        }
+        return new Response('ok', { status: 200 });
+      }),
+    );
+
+    const res = await fetchWithTimeout(RETRY_URL, { method: 'GET' });
+    expect(res.ok).toBe(true);
+    expect(calls).toBe(3);
+  });
+
+  it('retries transient HTTP 503 and succeeds when the server recovers', async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        calls += 1;
+        if (calls < 2) {
+          return new Response('unavailable', { status: 503 });
+        }
+        return new Response('ok', { status: 200 });
+      }),
+    );
+
+    const res = await fetchWithTimeout(RETRY_URL, { method: 'GET' });
+    expect(res.ok).toBe(true);
+    expect(calls).toBe(2);
+  });
+
+  it('returns permanent HTTP 400 responses without retrying', async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        calls += 1;
+        return new Response('bad request', { status: 400 });
+      }),
+    );
+
+    const res = await fetchWithTimeout(RETRY_URL, { method: 'GET' });
+    expect(res.status).toBe(400);
+    expect(calls).toBe(1);
+  });
+
+  it('returns permanent HTTP 404 responses without retrying', async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        calls += 1;
+        return new Response('not found', { status: 404 });
+      }),
+    );
+
+    const res = await fetchWithTimeout(RETRY_URL, { method: 'GET' });
+    expect(res.status).toBe(404);
+    expect(calls).toBe(1);
+  });
+
+  it('returns permanent HTTP 401 responses without retrying', async () => {
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        calls += 1;
+        return new Response('unauthorized', { status: 401 });
+      }),
+    );
+
+    const res = await fetchWithTimeout(RETRY_URL, { method: 'GET' });
+    expect(res.status).toBe(401);
+    expect(calls).toBe(1);
+  });
+
+  it('retries network failures up to the retry limit then throws', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => abortingFetch()),
+    );
+    await expect(
+      fetchWithTimeout(RETRY_URL, { method: 'GET' }, { maxRetries: 1 }),
+    ).rejects.toMatchObject({ name: 'TypeError', message: 'Failed to fetch' });
+  });
+
+  it('honors the caller abort signal', async () => {
+    const controller = new AbortController();
+    vi.stubGlobal('fetch', vi.fn(slowFetch));
+    const promise = fetchWithTimeout(
+      RETRY_URL,
+      { method: 'GET' },
+      {
+        signal: controller.signal,
+        timeoutMs: 10_000,
+      },
+    );
+    controller.abort();
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' });
   });
 });

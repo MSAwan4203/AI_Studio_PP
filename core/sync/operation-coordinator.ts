@@ -15,6 +15,9 @@ export interface SyncDownloadResult {
   savedItemsChanged: boolean;
 }
 
+/** Overall watchdog boundary for a single remote transfer operation. */
+const REMOTE_OPERATION_WATCHDOG_MS = 300_000;
+
 export interface SyncOperationEffects {
   test(config: VersionedSyncConfig): Promise<void>;
   authorize(config: VersionedOAuthSyncConfig): Promise<string>;
@@ -77,11 +80,36 @@ class SyncOperationAfterEffectPersistenceError extends Error {
   }
 }
 
+/**
+ * Wraps an operation with a watchdog timeout so no unsettled remote promise can
+ * wedge the transfer lane permanently. The underlying effect may continue in
+ * the background, but its result is discarded once the watchdog fires.
+ */
+function runWithWatchdog<T>(operation: () => Promise<T>): Promise<T> {
+  let watchdogTimer: ReturnType<typeof setTimeout> | undefined;
+  const watchdog = new Promise<never>((_, reject) => {
+    watchdogTimer = setTimeout(
+      () => reject(new Error('Sync operation watchdog timeout')),
+      REMOTE_OPERATION_WATCHDOG_MS,
+    );
+  });
+  try {
+    return Promise.race([operation(), watchdog]);
+  } finally {
+    if (watchdogTimer) clearTimeout(watchdogTimer);
+  }
+}
+
 export function createSyncOperationCoordinator(
   store: SyncConfigStore,
   effects: SyncOperationEffects,
 ): SyncOperationCoordinator {
-  const operations = createSerialOperationQueue();
+  // Fast lane: config reads/writes only. Never blocked by remote transfers or
+  // interactive OAuth flows.
+  const fastOperations = createSerialOperationQueue();
+  // Remote lane: network transfers only. Serialized to preserve generation
+  // ordering, independently of fast config operations.
+  const remoteOperations = createSerialOperationQueue();
 
   const runAfterConfigCommit = async <T>(
     target: SyncCommandTarget,
@@ -117,26 +145,34 @@ export function createSyncOperationCoordinator(
     persistAfterEffect(() => store.updateLastSyncAt(revision, lastSyncAt));
 
   return Object.freeze({
-    getConfig: () => operations.run(async () => (await store.read())?.config ?? null),
+    getConfig: () => fastOperations.run(async () => (await store.read())?.config ?? null),
+
     save(target: SyncCommandTarget) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(async () => {
+      return fastOperations.run(async () => {
         const stored = await store.replace(confirmedTarget);
         return { ok: true as const, revision: stored.revision };
       });
     },
+
     test(target: SyncCommandTarget) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(() =>
-        runAfterConfigCommit(confirmedTarget, async (config, revision) => {
-          await effects.test(config);
-          return { ok: true as const, revision };
-        }),
+      return remoteOperations.run(() =>
+        runWithWatchdog(() =>
+          runAfterConfigCommit(confirmedTarget, async (config, revision) => {
+            await effects.test(config);
+            return { ok: true as const, revision };
+          }),
+        ),
       );
     },
+
     authorize(target: SyncCommandTarget) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(async () => {
+
+      // Validate the expected revision before starting the interactive OAuth
+      // flow. This runs in the fast lane and completes immediately.
+      return fastOperations.run(async () => {
         await store.assertExpectedRevision(confirmedTarget.expectedRevision);
         if (confirmedTarget.config.provider === 'webdav') {
           throw new Error(
@@ -144,9 +180,13 @@ export function createSyncOperationCoordinator(
               'WebDAV sync does not require OAuth authorization',
           );
         }
+        // Interactive OAuth runs OUTSIDE any queue. An open consent popup must
+        // not block config reads, saves, or other sync commands.
         const refreshToken = await effects.authorize(
           confirmedTarget.config as VersionedOAuthSyncConfig,
         );
+        // Commit through store.replace so optimistic revision checks reject
+        // stale writes that happened while the OAuth popup was open.
         const authorizedTarget = createSyncCommandTarget(
           { ...confirmedTarget.config, refreshToken },
           confirmedTarget.expectedRevision,
@@ -155,44 +195,50 @@ export function createSyncOperationCoordinator(
         return { ok: true as const, refreshToken, revision: stored.revision };
       });
     },
+
     upload(target: SyncCommandTarget) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(() =>
-        runAfterConfigCommit(confirmedTarget, async (config, revision) => {
-          const counts = await effects.upload(config);
-          const lastSyncAt = effects.now?.() ?? Date.now();
-          const updated = await updateLastSyncAfterEffect(revision, lastSyncAt);
-          return { ok: true as const, lastSyncAt, counts, revision: updated.revision };
-        }),
+      return remoteOperations.run(() =>
+        runWithWatchdog(() =>
+          runAfterConfigCommit(confirmedTarget, async (config, revision) => {
+            const counts = await effects.upload(config);
+            const lastSyncAt = effects.now?.() ?? Date.now();
+            const updated = await updateLastSyncAfterEffect(revision, lastSyncAt);
+            return { ok: true as const, lastSyncAt, counts, revision: updated.revision };
+          }),
+        ),
       );
     },
+
     download(
       target: SyncCommandTarget,
       notifyCommitted?: (result: SyncDownloadResult) => Promise<void>,
     ) {
       const confirmedTarget = snapshotSyncCommandTarget(target);
-      return operations.run(() =>
-        runAfterConfigCommit(confirmedTarget, async (config, revision) => {
-          const result = await effects.download(config);
-          const lastSyncAt = effects.now?.() ?? Date.now();
-          const updated = await updateLastSyncAfterEffect(revision, lastSyncAt);
-          try {
-            await notifyCommitted?.(result);
-          } catch (error) {
-            throw new SyncOperationAfterConfigCommitError(
-              error,
-              updated.revision,
-              updated.config.lastSyncAt,
-              true,
-            );
-          }
-          return {
-            ok: true as const,
-            lastSyncAt,
-            counts: result.counts,
-            revision: updated.revision,
-          };
-        }),
+      return remoteOperations.run(() =>
+        runWithWatchdog(() =>
+          runAfterConfigCommit(confirmedTarget, async (config, revision) => {
+            const result = await effects.download(config);
+            const lastSyncAt = effects.now?.() ?? Date.now();
+            const updated = await updateLastSyncAfterEffect(revision, lastSyncAt);
+            try {
+              await notifyCommitted?.(result);
+            } catch (error) {
+              throw new SyncOperationAfterConfigCommitError(
+                error,
+                updated.revision,
+                updated.config.lastSyncAt,
+                true,
+              );
+            }
+            return {
+              ok: true as const,
+              lastSyncAt,
+              counts: result.counts,
+              revision: updated.revision,
+            };
+          }),
+        ),
       );
     },
   });
