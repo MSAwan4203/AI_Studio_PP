@@ -20,7 +20,7 @@ stats-*.json
 web-ext.config.ts
 native-host/
 .tmp-deepseek-live/
-
+.stitch.json
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
