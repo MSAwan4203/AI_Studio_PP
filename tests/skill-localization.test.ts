@@ -75,12 +75,26 @@ describe('builtin skill localization', () => {
     expect(memory.instructions).toContain('"description":"Update an existing memory"');
   });
 
+  it('contains no Chinese or DeepSeek++ guardrail text in any builtin skill', () => {
+    const han = /\p{Script=Han}/u;
+    const skills = getLocalizedBuiltinSkills('en');
+    for (const skill of skills) {
+      if (skill.source !== 'builtin') continue;
+      expect(skill.description).not.toMatch(han);
+      expect(skill.instructions).not.toMatch(han);
+      expect(skill.instructions).not.toContain('DeepSeek++ 执行边界');
+      expect(skill.instructions).not.toContain('不适用场景');
+      expect(skill.instructions).not.toContain('适用场景：');
+    }
+  });
+
   it('does not mutate the canonical default builtin skill objects', () => {
     const canonicalShell = findSkill(BUILTIN_SKILLS, 'shell');
+    expect(canonicalShell.description).toContain('Local command-line assistant');
+    const snapshot = { ...canonicalShell };
     const englishShell = findSkill(getLocalizedBuiltinSkills('en'), 'shell');
-
-    expect(canonicalShell.description).toContain('本地命令行助手');
     expect(englishShell.description).toContain('Local command-line assistant');
+    expect(findSkill(BUILTIN_SKILLS, 'shell')).toEqual(snapshot);
   });
 
   it('leaves OfficeCLI third-party skills out of builtin translation scope and disabled by default', async () => {
@@ -223,7 +237,9 @@ describe('builtin skill localization', () => {
       expect(skill.instructions).toContain('Bundled Reference: references/super-philosophy.md');
       expect(skill.instructions).toContain('Bundled Reference: references/templates/plan.md');
       expect(skill.instructions).toContain('S.U.P.E.R');
-      expect(skill.instructions).toContain('DeepSeek++ 执行边界');
+      expect(skill.instructions).toContain('Execution Boundaries');
+      expect(skill.instructions).not.toContain('DeepSeek++ 执行边界');
+      expect(skill.instructions).not.toContain('你正在 DeepSeek++');
     });
 
     it('inlines review-context.py script into review-spd instructions', async () => {

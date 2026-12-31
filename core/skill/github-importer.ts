@@ -587,7 +587,7 @@ function buildImportedInstructions(input: {
   const header = [
     `# GitHub Skill: ${parsed.name}`,
     '',
-    '## DeepSeek++ Import Metadata',
+    '## Import Metadata',
     '',
     `- Source: ${source.repository}`,
     `- Path: ${skillPath}`,

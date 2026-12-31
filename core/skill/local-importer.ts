@@ -360,15 +360,19 @@ function loadLocalSkill(
   // Otherwise a local Skill's description holds only the frontmatter one-liner, scenarioAdjustment
   // can never extract scenario text, and Chinese queries almost never activate the local Skill
   // (breaking the intended "activate on match" design).
-  const applicable = extractScenarioBlock(hostSkill.content, '适用场景', '适用场景|适用|使用场景');
+  const applicable = extractScenarioBlock(
+    hostSkill.content,
+    'Applicable Scenario|适用场景',
+    'Applicable Scenario|适用场景|适用|使用场景',
+  );
   const notApplicable = extractScenarioBlock(
     hostSkill.content,
-    '不适用场景',
-    '不适用场景|不适用|禁用场景',
+    'Not Applicable Scenario|不适用场景',
+    'Not Applicable Scenario|不适用场景|不适用|禁用场景',
   );
   const scenarioSection = [
-    applicable && `适用场景：\n${applicable}`,
-    notApplicable && `不适用场景：\n${notApplicable}`,
+    applicable && `Applicable Scenario:\n${applicable}`,
+    notApplicable && `Not Applicable Scenario:\n${notApplicable}`,
   ]
     .filter(Boolean)
     .join('\n\n');
@@ -697,7 +701,7 @@ function buildLocalImportedInstructions(input: {
   const header = [
     `# Local Skill: ${parsed.name}`,
     '',
-    '## DeepSeek++ Import Metadata',
+    '## Import Metadata',
     '',
     `- Source: ${source.displayName}`,
     `- Root path: ${source.rootPath}`,

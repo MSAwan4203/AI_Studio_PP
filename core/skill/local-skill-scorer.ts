@@ -94,14 +94,18 @@ export function extractScenarioBlock(
   headingLabel: string,
   inlineLabels: string,
 ): string {
+  // Inline "label: content". Block negated variants (e.g. "Not Applicable Scenario"
+  // when seeking applicable) so an applicable heading is not substring-matched inside
+  // a not-applicable heading.
   const inlinePattern = new RegExp(
-    `(?<!不)(?:${inlineLabels})[：:]\\s*([\\s\\S]*?)(?=\\n#{1,3}\\s|\\n\\s*(?:适用场景|适用|使用场景|不适用场景|不适用|禁用场景)[：:]|$)`,
+    `(?<!不)(?<!Not )(?:${inlineLabels})[：:]\\s*([\\s\\S]*?)(?=\\n#{1,3}\\s|\\n\\s*(?:适用场景|适用|使用场景|不适用场景|不适用|禁用场景|Applicable Scenario|Not Applicable Scenario)[：:]|$)`,
     'i',
   );
   const m = desc.match(inlinePattern);
   if (m) return m[1];
+  // Markdown heading "## Label ...\ncontent" up to the next "## " heading or EOF.
   const headingPattern = new RegExp(
-    `##\\s*${headingLabel}[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|$)`,
+    `##\\s*(?:${headingLabel})[^\\n]*\\n([\\s\\S]*?)(?=\\n##\\s|$)`,
     'i',
   );
   const hm = desc.match(headingPattern);
@@ -123,8 +127,16 @@ function flexHits(text: string, queryNorm: string, queryTerms: string[], strict:
 }
 
 export function scenarioAdjustment(desc: string, queryNorm: string, queryTerms: string[]): number {
-  const applicable = extractScenarioBlock(desc, '适用场景', '适用场景|适用|使用场景');
-  const notApplicable = extractScenarioBlock(desc, '不适用场景', '不适用场景|不适用|禁用场景');
+  const applicable = extractScenarioBlock(
+    desc,
+    'Applicable Scenario|适用场景',
+    'Applicable Scenario|适用场景|适用|使用场景',
+  );
+  const notApplicable = extractScenarioBlock(
+    desc,
+    'Not Applicable Scenario|不适用场景',
+    'Not Applicable Scenario|不适用场景|不适用|禁用场景',
+  );
   // The -1000 negative only fires when the query hits a word unique to the
   // not-applicable block relative to the applicable block. Ambiguous words that
   // appear in both blocks must NOT trigger -1000; let the applicable bonus or
@@ -154,8 +166,8 @@ export function scoreLocalSkill(
   // (fixes B10 mis-activation: words in the not-applicable block no longer contribute positive baseline score).
   const applicableFromInstructions = extractScenarioBlock(
     s.instructions ?? '',
-    '适用场景',
-    '适用场景|适用|使用场景',
+    'Applicable Scenario|适用场景',
+    'Applicable Scenario|适用场景|适用|使用场景',
   );
   const scoringText = [s.description, applicableFromInstructions].filter(Boolean).join('\n');
   const nameNorm = normalizeSearchText(s.name);

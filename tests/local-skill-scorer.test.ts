@@ -44,6 +44,25 @@ describe('scenarioAdjustment', () => {
   it('无场景标注 → 0', () => {
     expect(scenarioAdjustment('普通描述，与周报无关', '周报', ['周报'])).toBe(0);
   });
+
+  it('English applicable scenario heading → dynamic bonus', () => {
+    expect(
+      scenarioAdjustment('Applicable Scenario: generate weekly report', 'weekly report', [
+        'weekly',
+        'report',
+      ]),
+    ).toBe(100);
+  });
+
+  it('English not-applicable scenario heading → -1000', () => {
+    expect(
+      scenarioAdjustment(
+        'General writing assistant. Not Applicable Scenario: write weekly report',
+        'weekly report',
+        ['weekly', 'report'],
+      ),
+    ).toBe(-1000);
+  });
 });
 
 describe('scoreLocalSkill', () => {
@@ -97,6 +116,18 @@ describe('selectImplicitSkill', () => {
   it('例5：名称逐词 + 描述整串高分 → 激活', () => {
     const skills = [index('weekly-report', 'Generate weekly report and summary')];
     expect(selectImplicitSkill('weekly report', skills)?.name).toBe('weekly-report');
+  });
+
+  it('English applicable scenario → activates', () => {
+    const skills = [index('report', 'Applicable Scenario: generate weekly report and summary')];
+    expect(selectImplicitSkill('weekly report', skills)?.name).toBe('report');
+  });
+
+  it('English not-applicable scenario → does not activate', () => {
+    const skills = [
+      index('writer', 'General writing assistant. Not Applicable Scenario: write weekly report'),
+    ];
+    expect(selectImplicitSkill('weekly report', skills)).toBeNull();
   });
 
   it('多候选时只返回显著领先且过阈值的那一个', () => {
