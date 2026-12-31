@@ -109,3 +109,21 @@ GitHub secret scanning flagged a publicly leaked Google API key in `firebase-app
 Reload the extension side panel and the `aistudio.google.com` tab, then click **Inject Context** again. Make sure **Auto-Inject** is ON and the Settings → Prompt **AI Studio++ system prompt** toggle is ON so tool schemas are included. Then start a new chat in AI Studio; the model should no longer say it has no tools.
 
 The Projects page "conversationId must be a non-empty string" error is a separate remaining bug: the content script reports the chat as `chatSessionId` but Projects expects `conversationId`. That needs a code fix and is not resolved by this change.
+
+
+## Kilo Code Stitch Loop 20-minute auto-scheduler — 2026-12-31
+
+### Goal
+Run a new Kilo Code session (`agent=goat`, default model) every 20 minutes to fetch the highest-priority Stitch Loop issue, fix it, verify it, update the log book, and commit locally (never push), with a visible task list gate that waits if the previous task is still in progress.
+
+### Changes
+- Added `.kilo/scripts/update-stitch-task-list.mjs` to manage `.kilo/stitch-tasks.json` and regenerate the human-readable `.kilo/stitch-tasks.md` table (`init`, `status`, `start`, `complete`, `fail`, `reconcile-stale`), failing closed when a previous task is `in_progress`.
+- Added `.kilo/scripts/run-stitch-loop-task.ps1` to enforce a single-waiter lock (`.kilo/stitch-waiter.lock`), wait until any active previous task completes, verify a clean git working tree, and launch a fresh `kilo.exe run` session (`--agent goat --auto`) using `.kilo/prompts/stitch-loop-auto-task.md`.
+- Added `.kilo/prompts/stitch-loop-auto-task.md` with pre-approved full-auto instructions, task-list wait gate, Stitch Loop insight/solution selection (`stitch find insights --json` / `stitch find solutions --json`), validation checks, log-book update, and local-only `git commit` rules.
+- Updated `.kilo/.gitignore` to ignore runtime queue/lock/log files (`stitch-tasks.json`, `stitch-tasks.md`, `stitch-runner.lock`, `stitch-waiter.lock`, `logs/`) so automated commits keep `git status` clean.
+- Registered Windows Scheduled Task `KiloCode-StitchLoop-20Min` repeating every `PT20M`.
+
+### Verification
+- Verified `KiloCode-StitchLoop-20Min` scheduled task registration (`State: Ready`, `Interval: PT20M`).
+- Verified `run-stitch-loop-task.ps1` PowerShell syntax (`0` parser errors).
+- Tested `update-stitch-task-list.mjs` queue state machine (`init`, `start`, blocked second `start` exit code `2`, `complete`, and `reconcile-stale` for dead PIDs).
