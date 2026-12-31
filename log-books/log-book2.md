@@ -544,3 +544,39 @@ Per solution `dfd541f7-0c2d-42d9-93e2-dc1a51f4151d` (recommendedRank: 1, impact 
 - `tests/fixtures/external-runtime/installer.ts`
 - `tests/shell-host-external-contract.test.ts`
 - `log-books/log-book2.md`
+
+## Stitch Loop fix: Route automations through local Gemini backend — 2026-12-31
+
+### Issue
+
+Stitch insight `407e60d7-7453-4376-a867-09437a10a795` (P1): Scheduled and manual automations fail on Google AI Studio because the background runner still requires DeepSeek authentication headers and proof-of-work challenges. The runner sends `REFRESH_DEEPSEEK_AUTH` to tabs on Google AI Studio that ignore it and never store DeepSeek tokens. Each run exits with `deepseek_auth_token_missing` and shows a misleading error claiming the local backend is offline.
+
+### Root cause
+
+- `entrypoints/background.ts:L1392-L1455` (`executeAutomationWithContext`): called `loadOrRefreshClientHeaders()` which queries Google AI Studio tabs and sends `REFRESH_DEEPSEEK_AUTH`, then passed `clientHeaders` to `runDeepSeekAutomation`. When no headers existed (no DeepSeek login), every run failed with `deepseek_auth_token_missing`.
+- `core/automation/runner.ts` (`runDeepSeekAutomation`): required `DeepSeekAutomationClient`, `createClientHeaders`, `createChatSession`, `createPowHeaders`, `submitPrompt`, and `readHistorySnapshot` — all DeepSeek-specific protocol paths that fail on Google AI Studio.
+- `entrypoints/background.ts:L303`: `REFRESH_AUTH_MESSAGE` dispatched to AI Studio tabs that ignore it (`entrypoints/content.ts:L311-L373`).
+
+### Fix
+
+Per solution `197dc185-3d92-45d8-b0ac-9c47b35fd94a` (recommendedRank: 1, impact HIGH, scope MEDIUM, regression risk LOW):
+
+- **`entrypoints/background.ts`**: Replaced `loadOrRefreshClientHeaders()` + `deepseek_auth_token_missing` failure path with `getLocalBackendConfig()` + `fetchLocalBackendStatus()` preflight. Returns distinct failure codes: `local_backend_unreachable` (offline backend), `local_backend_unauthorized` (missing/invalid pairing token), `local_backend_api_key_missing` (no `GEMINI_API_KEY`). Builds system instruction via `buildLocalBackendSystemInstruction`. Calls `runLocalBackendAutomation` instead of `runDeepSeekAutomation`.
+- **`core/automation/runner.ts`**: Added `runLocalBackendAutomation` — streams via `streamLocalBackendChat` (`/api/chat/stream`), collects text/reasoning/tool events, auto-executes read-only tools through `executeToolCall`, skips write/exec tools with `local_backend_tool_approval_required` in unattended mode, honors `AbortSignal` for cancellation/timeout, returns `AutomationRunnerSuccess` or `AutomationRunnerFailure`.
+- **Removed** `deepSeekAutomationClient` instance, `createDeepSeekAutomationClient` import, `runDeepSeekAutomation` import, `AUTOMATION_AUTH_TOKEN_MISSING_MESSAGE` constant, and `filterMemoriesByProjectScope` import (now unused).
+
+### Verification
+
+- `npx vitest run tests/automation-runner-local-backend.test.ts`: 6/6 passed (new tests for stream success, read-only tool execution, write/exec skip, abort propagation, stream error, continuation limit).
+- `npx vitest run tests/automation-runner-execution.test.ts tests/automation-runner-pow.test.ts tests/automation-execution.test.ts tests/automation-lease-restart.test.ts tests/automation-store-reconcile.test.ts tests/automation-storage-contract.test.ts tests/automation-page-storage-errors.test.ts`: 51/51 passed (no regressions).
+- `npm run compile`: passed.
+- `npm run format:check`: passed.
+- `npm run lint` on changed files: 0 new errors (1 pre-existing `noNonNullAssertion` warning in `runAutomationToolLoop`, unchanged).
+- `npm run prompt:freeze`: 3/3 passed.
+
+### Files changed
+
+- `core/automation/runner.ts` — added `runLocalBackendAutomation`, `LocalBackendAutomationOptions`
+- `entrypoints/background.ts` — replaced DeepSeek auth path with local backend preflight + `runLocalBackendAutomation` call
+- `tests/automation-runner-local-backend.test.ts` — new test suite (6 tests)
+- `log-books/log-book2.md`

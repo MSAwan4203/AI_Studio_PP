@@ -68,7 +68,9 @@ describe('WhatsNewPanel', () => {
 
     expect(container.textContent).toContain("What's new");
     expect(container.textContent).toContain('v0.7.2');
-    expect(container.textContent).toContain('Browser Control can select a target tab from the side panel');
+    expect(container.textContent).toContain(
+      'Browser Control can select a target tab from the side panel',
+    );
     expect(container.textContent).toContain('Third-party Skills are grouped by source');
 
     const button = container.querySelector('button');

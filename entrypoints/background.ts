@@ -8,7 +8,6 @@ import {
   touchMemories,
   archiveStaleMemories,
 } from '../core/memory/store';
-import { filterMemoriesByProjectScope } from '../core/memory/scope';
 import {
   getAllSkillSources,
   getAllSkills,
@@ -199,7 +198,7 @@ import {
   setAutomationStatus,
   updateAutomation,
 } from '../core/automation/store';
-import { runDeepSeekAutomation } from '../core/automation/runner';
+import { runLocalBackendAutomation } from '../core/automation/runner';
 import { createAutomationRunnerFailure } from '../core/automation/messages';
 import {
   AUTOMATION_WAKE_ALARM_NAME,
@@ -211,9 +210,8 @@ import {
 } from '../core/automation/scheduler';
 import {
   createChatSession,
-  createDeepSeekAutomationClient,
-  createPowHeadersForPath,
   createPowHeaders,
+  createPowHeadersForPath,
   DEEPSEEK_FILE_UPLOAD_PATH,
   submitPromptStreaming,
   loadClientHeadersFromStorage,
@@ -301,9 +299,6 @@ import type { ConversationExportProgress } from '../core/export/types';
 const DEEPSEEK_HOME_URL = AI_STUDIO_HOME_URL;
 const DEEPSEEK_TAB_URL_PATTERN = AI_STUDIO_TAB_URL_PATTERN;
 const REFRESH_AUTH_MESSAGE = { type: 'REFRESH_DEEPSEEK_AUTH' } as const;
-const AUTOMATION_AUTH_TOKEN_MISSING_MESSAGE =
-  'Local backend is offline or not paired. Start the local backend server and pair it in Settings.';
-const deepSeekAutomationClient = createDeepSeekAutomationClient();
 const externalPayloadAuthorizationCache = new ExternalPayloadAuthorizationCache();
 const {
   executeToolCall: executeRuntimeToolCall,
@@ -1394,53 +1389,61 @@ async function executeAutomationWithContext(
   execution: AutomationExecutionContext,
 ): Promise<AutomationRunnerResult> {
   execution.assertActive();
-  const [memories, activePreset, toolDescriptors] = await Promise.all([
-    getAllMemories(),
-    getActivePreset(),
-    getRuntimeToolDescriptors(currentBackgroundLocale),
-  ]);
-  const enabledDescriptors = projectMcpCapabilityDescriptors({
-    descriptors: toolDescriptors.filter((descriptor) => descriptor.execution.enabled),
-    settings: await getMcpCapabilitySettings(),
-    intent: request.prompt,
-  }).descriptors;
-  const [project, projectPromptContext] = request.chatSessionId
-    ? await Promise.all([
-        getProjectForConversation(request.chatSessionId),
-        getProjectPromptContextForConversation(request.chatSessionId),
-      ])
-    : [null, null];
+
+  const config = await getLocalBackendConfig();
   execution.assertActive();
 
-  const clientHeaders = await loadOrRefreshClientHeaders();
+  const status = await fetchLocalBackendStatus(config, execution.signal);
   execution.assertActive();
-  if (!clientHeaders) {
+  if (!status.reachable) {
     return createAutomationRunnerFailure(
       { ...request },
-      'deepseek_auth_token_missing',
-      AUTOMATION_AUTH_TOKEN_MISSING_MESSAGE,
-      'auth',
-      true,
+      'local_backend_unreachable',
+      'Local backend is offline. Start the local backend server and pair it in Settings.',
+      'runner',
+      false,
       Date.now(),
-      { externalOutcome: 'not_started', retrySafe: true },
+      { externalOutcome: 'not_started', retrySafe: false },
+    );
+  }
+  if (!status.authorized) {
+    return createAutomationRunnerFailure(
+      { ...request },
+      'local_backend_unauthorized',
+      'Local backend pairing token is missing or invalid. Pair the local backend in Settings.',
+      'auth',
+      false,
+      Date.now(),
+      { externalOutcome: 'not_started', retrySafe: false },
+    );
+  }
+  if (!status.geminiApiKeyConfigured) {
+    return createAutomationRunnerFailure(
+      { ...request },
+      'local_backend_api_key_missing',
+      'GEMINI_API_KEY is not configured in the local backend. Set it and restart the server.',
+      'runner',
+      false,
+      Date.now(),
+      { externalOutcome: 'not_started', retrySafe: false },
     );
   }
 
-  return runDeepSeekAutomation(
+  const systemInstruction = await buildLocalBackendSystemInstruction({
+    prompt: request.prompt,
+    isFirstMessage: true,
+    messageCount: 0,
+  });
+  execution.assertActive();
+
+  return runLocalBackendAutomation(
     {
       ...request,
       locale: currentBackgroundLocale,
-      promptContext: {
-        memories: filterMemoriesByProjectScope(memories, project?.id ?? null),
-        presetContent: activePreset?.content ?? null,
-        projectContext: projectPromptContext
-          ? formatProjectPromptContext(projectPromptContext)
-          : null,
-        toolDescriptors: enabledDescriptors,
-      },
     },
     {
-      deepSeekClient: deepSeekAutomationClient,
+      config,
+      systemInstruction,
       executeToolCall: (call, toolExecution) =>
         executeBackgroundRuntimeToolCall(call, 'automation', {
           signal: toolExecution.signal,
@@ -1448,7 +1451,6 @@ async function executeAutomationWithContext(
           assertActive: () => execution.assertActive(),
           trustedCapabilityScopeId: `automation:${execution.runId}:${execution.attempt}`,
         }),
-      clientHeaders,
       execution,
     },
   );

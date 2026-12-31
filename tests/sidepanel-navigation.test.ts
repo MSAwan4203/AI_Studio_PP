@@ -94,9 +94,12 @@ describe('sidepanel navigation', () => {
       'Automation',
     ]);
     await clickNavButton('Capabilities navigation', 'MCP');
-    await vi.waitFor(() => expect(container.textContent).toContain('Connect local or remote MCP services'), {
-      timeout: 5000,
-    });
+    await vi.waitFor(
+      () => expect(container.textContent).toContain('Connect local or remote MCP services'),
+      {
+        timeout: 5000,
+      },
+    );
   });
 
   it('keeps the voice settings surface reachable from Settings', async () => {

@@ -331,7 +331,9 @@ describe('sidepanel interactions', () => {
         scenario: expect.objectContaining({ id: 'summarize', enabled: false }),
       },
     });
-    expect(container.textContent).toContain('Scenario saved, but the background context menu could not refresh: menu offline');
+    expect(container.textContent).toContain(
+      'Scenario saved, but the background context menu could not refresh: menu offline',
+    );
     expect(container.textContent).not.toContain('Scenario action failed: menu offline');
   });
 
@@ -384,7 +386,9 @@ describe('sidepanel interactions', () => {
       memoryToggle?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
-    expect(container.textContent).toContain('Failed to save prompt settings: tabs permission unavailable');
+    expect(container.textContent).toContain(
+      'Failed to save prompt settings: tabs permission unavailable',
+    );
     expect((memoryToggle as HTMLButtonElement).getAttribute('style')).toContain('var(--ds-blue)');
   });
 

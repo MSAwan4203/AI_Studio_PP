@@ -17,6 +17,8 @@ import { DEFAULT_TOOL_DESCRIPTORS } from '../tool';
 import { clampText, createToolExecutionRecord, runToolContinuationLoop } from '../tool-loop/engine';
 import type { ToolCall, ToolExecutionRecord, ToolResult } from '../types';
 import { NetworkPolicyError } from '../network/request-policy';
+import { streamLocalBackendChat, type LocalBackendChatStreamResult } from '../local-backend/client';
+import type { LocalBackendClientConfig } from '../local-backend/config';
 import { createAutomationRunnerFailure } from './messages';
 import { AutomationExecutionStoppedError, type AutomationExecutionContext } from './execution';
 import type {
@@ -25,6 +27,8 @@ import type {
   AutomationRunnerSuccess,
   AutomationFailurePhase,
 } from './types';
+
+const LOCAL_BACKEND_TOOL_APPROVAL_REQUIRED = 'local_backend_tool_approval_required';
 
 const AUTOMATION_MCP_CONTINUATION_LIMIT = 3;
 const AUTOMATION_MISSING_TOKEN_MESSAGE =
@@ -363,4 +367,164 @@ export function buildAutomationToolContinuationPrompt(
     JSON.stringify(results, null, 2),
     '</tool_results>',
   ].join('\n');
+}
+
+const AUTOMATION_LOCAL_BACKEND_TOOL_LIMIT = 3;
+
+export interface LocalBackendAutomationOptions {
+  config: LocalBackendClientConfig;
+  systemInstruction: string;
+  executeToolCall?: (
+    call: ToolCall,
+    execution: { signal?: AbortSignal; idempotencyKey: string },
+  ) => Promise<ToolResult>;
+  execution?: AutomationExecutionContext;
+}
+
+export async function runLocalBackendAutomation(
+  request: AutomationRunnerRequest,
+  options: LocalBackendAutomationOptions,
+): Promise<AutomationRunnerResult> {
+  const { execution } = options;
+  const signal = execution?.signal;
+  const abortSignal = signal ?? new AbortController().signal;
+
+  try {
+    execution?.assertActive();
+
+    const messages: Array<{ role: 'user' | 'assistant'; content: string }> = [
+      { role: 'user', content: request.prompt },
+    ];
+
+    let assistantText = '';
+    const toolExecutions: ToolExecutionRecord[] = [];
+
+    for (let depth = 0; depth < AUTOMATION_LOCAL_BACKEND_TOOL_LIMIT; depth++) {
+      execution?.assertActive();
+
+      const result: LocalBackendChatStreamResult = await streamLocalBackendChat(
+        options.config,
+        {
+          requestId: request.runId,
+          messages,
+          systemInstruction: options.systemInstruction || undefined,
+          model: options.config.model,
+          thinkingLevel: options.config.thinkingLevel,
+          enableLocalTools: options.config.enableLocalTools,
+        },
+        {
+          onTextChunk: (delta) => {
+            assistantText += delta;
+          },
+        },
+        abortSignal,
+      );
+
+      execution?.assertActive();
+      assistantText = result.fullText;
+
+      const pendingApprovals = result.pendingApprovals;
+      if (pendingApprovals.length === 0) break;
+
+      const autoExecutable = pendingApprovals.filter(
+        (approval) => approval.risk !== 'write' && approval.risk !== 'exec',
+      );
+      const needsApproval = pendingApprovals.filter(
+        (approval) => approval.risk === 'write' || approval.risk === 'exec',
+      );
+
+      for (const approval of needsApproval) {
+        toolExecutions.push({
+          name: approval.name,
+          provider: {
+            kind: 'local',
+            id: approval.provider,
+            displayName: approval.provider,
+            transport: 'stdio_bridge',
+          },
+          result: {
+            ok: false,
+            name: approval.name,
+            summary: `Tool ${approval.name} requires user approval and cannot run in unattended automation.`,
+            detail: '',
+            error: {
+              code: LOCAL_BACKEND_TOOL_APPROVAL_REQUIRED,
+              message: `Tool ${approval.name} requires user approval and cannot run in unattended automation.`,
+              retryable: false,
+            },
+            truncated: false,
+          },
+        });
+      }
+
+      if (autoExecutable.length === 0) break;
+
+      const continuationParts: string[] = [];
+      for (const approval of autoExecutable) {
+        if (!options.executeToolCall) break;
+        execution?.assertActive();
+        const idempotencyKey =
+          execution?.createIdempotencyKey(`tool:${approval.callId}`) ??
+          `automation:${request.runId}:tool:${approval.callId}`;
+        const executionCall: ToolCall = {
+          id: approval.callId,
+          name: approval.name,
+          payload: approval.arguments,
+          raw: JSON.stringify(approval.arguments),
+          source: {
+            trigger: 'automation',
+            automationId: request.automationId,
+            automationRunId: request.runId,
+          },
+        };
+        const toolResult = await options.executeToolCall(executionCall, {
+          signal: abortSignal,
+          idempotencyKey,
+        });
+        execution?.assertActive();
+        toolExecutions.push(
+          createToolExecutionRecord(executionCall, toolResult, {
+            detailMaxLength: 4000,
+            outputMaxLength: 8000,
+          }),
+        );
+        continuationParts.push(
+          `<tool_result name="${approval.name}">${toolResult.summary}</tool_result>`,
+        );
+      }
+
+      if (continuationParts.length === 0) break;
+
+      messages.push({
+        role: 'user',
+        content: continuationParts.join('\n'),
+      });
+    }
+
+    const completedAt = Date.now();
+    const result: AutomationRunnerSuccess = {
+      ok: true,
+      chatSessionId: '',
+      sessionUrl: null,
+      parentMessageId: 0,
+      assistantMessageId: null,
+      assistantText,
+      toolExecutions: toolExecutions.length > 0 ? toolExecutions : undefined,
+      history: null,
+      completedAt,
+    };
+    return result;
+  } catch (err) {
+    if (execution?.signal.aborted) execution.assertActive();
+    if (err instanceof AutomationExecutionStoppedError) throw err;
+    return createAutomationRunnerFailure(
+      { ...request },
+      'local_backend_run_failed',
+      err instanceof Error ? err.message : 'Local backend automation failed.',
+      'runner',
+      false,
+      Date.now(),
+      undefined,
+    );
+  }
 }
