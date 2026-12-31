@@ -145,9 +145,7 @@ async function performWebSearch(
       ? Math.min(Math.max(1, Math.floor(call.payload.topK)), 10)
       : 5;
 
-  // Try multiple Bing domains as fallback.
-  // Each domain times out in 8s; total stays under 20s.
-  const domains = ['cn.bing.com', 'www.bing.com'];
+  const domains = ['www.bing.com'];
   let lastError: string | null = null;
   const startTime = Date.now();
 
@@ -159,7 +157,7 @@ async function performWebSearch(
       break;
     }
     try {
-      const results = await bingSearch(domains[i], query, topK, locale, signal);
+      const results = await bingSearch(domains[i], query, topK, signal);
       if (results.length === 0) {
         lastError = `${domains[i]} returned no parseable search results`;
         continue;
@@ -218,7 +216,6 @@ async function bingSearch(
   domain: string,
   query: string,
   topK: number,
-  locale: SupportedLocale,
   signal?: AbortSignal,
 ): Promise<SearchResult[]> {
   let url: URL;
@@ -235,8 +232,7 @@ async function bingSearch(
       headers: {
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept-Language':
-          locale === 'en' ? 'en-US,en;q=0.9,zh-CN;q=0.6' : 'zh-CN,zh;q=0.9,en;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9',
         Accept: 'text/html,application/xhtml+xml',
       },
       signal: abortScope.signal,

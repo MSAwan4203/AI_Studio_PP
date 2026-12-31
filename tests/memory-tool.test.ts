@@ -35,17 +35,11 @@ function schemaPropertyDescription(
 describe('memory tool validation', () => {
   it('localizes memory descriptors without changing tool protocol names', () => {
     const english = createMemoryToolDescriptors('en');
-    const chinese = createMemoryToolDescriptors('zh-CN');
 
     expect(english[0].name).toBe('memory_save');
     expect(english[0].invocationName).toBe('memory_save');
     expect(english[0].title).toBe('Save memory');
     expect(schemaPropertyDescription(english[0], 'type')).toContain('Memory type');
-
-    expect(chinese[0].name).toBe('memory_save');
-    expect(chinese[0].invocationName).toBe('memory_save');
-    expect(chinese[0].title).toBe('保存记忆');
-    expect(schemaPropertyDescription(chinese[0], 'type')).toContain('记忆类型');
   });
 
   it('does not persist invalid memory_save payloads', async () => {
@@ -102,21 +96,8 @@ describe('memory tool validation', () => {
       'en',
     );
 
-    const chinese = await executeMemoryToolCall(
-      runtime,
-      memorySaveCall({
-        type: 'topic',
-        name: '',
-        content: 'content',
-        tags: [],
-      }),
-      'zh-CN',
-    );
-
     expect(english.summary).toBe('Invalid memory payload');
     expect(english.detail).toBe('name must be a non-empty string');
-    expect(chinese.summary).toBe('记忆格式错误');
-    expect(chinese.detail).toBe('name 必须是非空字符串');
     expect(saveCalls).toBe(0);
   });
 
@@ -152,17 +133,11 @@ describe('memory tool validation', () => {
 describe('web tool localization', () => {
   it('localizes web descriptors without changing tool protocol names', () => {
     const english = createWebSearchToolDescriptors('en');
-    const chinese = createWebSearchToolDescriptors('zh-CN');
 
     expect(english[0].name).toBe('web_search');
     expect(english[0].invocationName).toBe('web_search');
     expect(english[0].title).toBe('Search the web');
     expect(schemaPropertyDescription(english[0], 'query')).toBe('Search query keywords');
-
-    expect(chinese[0].name).toBe('web_search');
-    expect(chinese[0].invocationName).toBe('web_search');
-    expect(chinese[0].title).toBe('搜索互联网');
-    expect(schemaPropertyDescription(chinese[0], 'query')).toBe('搜索查询关键词');
   });
 
   it('returns localized web validation errors without network access', async () => {
@@ -181,7 +156,7 @@ describe('web tool localization', () => {
         payload: { query: '' },
         raw: '<web_search />',
       },
-      'zh-CN',
+      'en',
     );
 
     const englishFetch = await executeWebSearchToolCall(
@@ -194,7 +169,7 @@ describe('web tool localization', () => {
     );
 
     expect(englishSearch.summary).toBe('Search query cannot be empty');
-    expect(chineseSearch.summary).toBe('搜索查询不能为空');
+    expect(chineseSearch.summary).toBe('Search query cannot be empty');
     expect(englishFetch.summary).toBe('URL cannot be empty');
   });
 });

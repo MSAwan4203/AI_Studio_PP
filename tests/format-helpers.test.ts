@@ -49,8 +49,8 @@ describe('entrypoints/sidepanel/format', () => {
       expect(formatTime(sampleTimestamp, 'en')).toBe(
         new Date(sampleTimestamp).toLocaleString('en', COMPACT_TIME_FORMAT_OPTIONS),
       );
-      expect(formatTime(sampleTimestamp, 'zh-CN')).toBe(
-        new Date(sampleTimestamp).toLocaleString('zh-CN', COMPACT_TIME_FORMAT_OPTIONS),
+      expect(formatTime(sampleTimestamp, 'en')).toBe(
+        new Date(sampleTimestamp).toLocaleString('en', COMPACT_TIME_FORMAT_OPTIONS),
       );
     });
 
@@ -69,7 +69,7 @@ describe('entrypoints/sidepanel/format', () => {
       expect(formatTime(0, 'en')).toBe('');
       expect(formatTime(null, 'en', { emptyText: '-' })).toBe('-');
       expect(formatTime(undefined, 'en', { emptyText: 'Never synced' })).toBe('Never synced');
-      expect(formatTime(0, 'zh-CN', { emptyText: '-' })).toBe('-');
+      expect(formatTime(0, 'en', { emptyText: '-' })).toBe('-');
     });
   });
 });

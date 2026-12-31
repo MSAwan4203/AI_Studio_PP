@@ -37,8 +37,8 @@ const pathAllowlist = new Map([
     'conversation export progress copy is surfaced through background export flow and covered by the explicit export exception until export progress takes a locale parameter',
   ],
   [
-    'core/i18n/resources/zh-CN',
-    'zh-CN locale resources (per-section modules; background bundle imports only its section subset)',
+    'core/i18n/resources/en',
+    'English locale resources (per-section modules; background bundle imports only its section subset)',
   ],
   [
     'core/mcp/client.ts',
@@ -108,11 +108,6 @@ const pathAllowlist = new Map([
 ]);
 
 const lineAllowlist = [
-  {
-    path: 'core/i18n/resources/en/locale.ts',
-    includes: "zhCN: '简体中文'",
-    reason: 'language selector uses the native name for Simplified Chinese',
-  },
   {
     path: 'core/project/title.ts',
     includes: '探索未至之境',
@@ -231,11 +226,8 @@ function assertDeterministicKeyChecks() {
       'core/i18n/resources/en.ts must keep the compile-time LocaleMessages parity guard',
     );
   }
-  if (!i18nTest.includes('keeps English and Chinese string keys in parity')) {
-    failures.push('tests/i18n.test.ts must keep string-key parity coverage');
-  }
-  if (!i18nTest.includes('keeps English and Chinese array keys in parity')) {
-    failures.push('tests/i18n.test.ts must keep array-key parity coverage');
+  if (!i18nTest.includes('resolves unsupported browser languages to English')) {
+    failures.push('tests/i18n.test.ts must keep English-only locale resolution coverage');
   }
 }
 

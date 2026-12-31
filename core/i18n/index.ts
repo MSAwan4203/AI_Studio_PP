@@ -1,5 +1,4 @@
-import { en } from './resources/en';
-import { zhCN, type LocaleMessages } from './resources/zh-CN';
+import { en, type LocaleMessages } from './resources/en';
 import {
   createTranslatorIn,
   getLocaleArrayKeysIn,
@@ -54,7 +53,6 @@ export type LocaleMessageKey = StringLeafPaths<LocaleMessages>;
 export type LocaleArrayKey = ArrayLeafPaths<LocaleMessages>;
 
 export const localeResources: Record<SupportedLocale, LocaleMessages> = {
-  'zh-CN': zhCN,
   en,
 };
 

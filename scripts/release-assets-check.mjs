@@ -54,11 +54,6 @@ for (const zip of extensionZips) {
     '_locales/en/messages.json',
     `${zip.browser} zip must contain English locale messages`,
   );
-  assertZipContains(
-    zip.path,
-    '_locales/zh_CN/messages.json',
-    `${zip.browser} zip must contain Chinese locale messages`,
-  );
   inspectBundledSkillPackage(zip.browser, zip.path);
 }
 

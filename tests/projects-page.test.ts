@@ -106,7 +106,7 @@ describe('ProjectsPage', () => {
     await renderProjectsPage(sendMessage);
 
     expect(container.textContent).toContain(
-      '项目操作失败：projectContextResponse.projects[0].name must be a non-empty string',
+      'Project action failed: projectContextResponse.projects[0].name must be a non-empty string',
     );
   });
 
@@ -125,10 +125,10 @@ describe('ProjectsPage', () => {
     await renderProjectsPage(sendMessage);
 
     expect(container.textContent).toContain(
-      '项目操作失败：memoryResponse[0].id must be a positive safe integer',
+      'Project action failed: memoryResponse[0].id must be a positive safe integer',
     );
     expect(container.textContent).not.toContain('Must not commit');
-    expect(container.textContent).not.toContain('暂无项目');
+    expect(container.textContent).not.toContain('No projects yet');
     expect(container.querySelector('.ds-skeleton')).toBeNull();
   });
 
@@ -281,7 +281,7 @@ describe('ProjectsPage', () => {
     });
     await settle();
 
-    expect(container.textContent).toContain('扩展后台正在启动');
+    expect(container.textContent).toContain('The extension background is still starting');
     expect(container.textContent).not.toContain('Receiving end does not exist');
     // each initial load request retried through the transient transport failure
     expect(sendMessage.mock.calls.length).toBeGreaterThan(3);

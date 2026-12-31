@@ -25,19 +25,19 @@ import type { ToolDescriptor } from '../core/types';
 const CONTRACT_DATE = Date.UTC(2026, 6, 13);
 
 describe('prompt output compatibility contract', () => {
-  it('freezes the exact Chinese chat prompt without tools', () => {
+  it('freezes the exact English chat prompt without tools', () => {
     const result = buildPromptAugmentation('请总结兼容性计划。', {
       memories: [],
       thinkingEnabled: false,
       presetContent: null,
       projectContext: '## 项目上下文\n保持现有行为。',
       toolDescriptors: [],
-      locale: 'zh-CN',
-      forceResponseLanguage: 'zh-CN',
+      locale: 'en',
+      forceResponseLanguage: 'en',
     });
 
     expectUtf8Golden(
-      'prompt/zh-chat-no-tools.txt',
+      'prompt/en-chat-no-tools.txt',
       [
         result.augmented,
         `usedMemoryIds=${JSON.stringify(result.usedMemoryIds)}`,

@@ -178,7 +178,7 @@ function parseBingResults(html, topK) {
 }
 
 async function performWebSearch(query, topK) {
-  const domains = ['cn.bing.com', 'www.bing.com'];
+  const domains = ['www.bing.com'];
   let lastError = null;
 
   for (const domain of domains) {
@@ -188,7 +188,7 @@ async function performWebSearch(query, topK) {
         headers: {
           'User-Agent':
             'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-          'Accept-Language': 'zh-CN,zh;q=0.9',
+          'Accept-Language': 'en-US,en;q=0.9',
           Accept: 'text/html,application/xhtml+xml',
         },
         signal: AbortSignal.timeout(15_000),

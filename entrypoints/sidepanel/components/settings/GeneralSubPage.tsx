@@ -5,15 +5,11 @@ import { SettingsSection, Slider, ToggleRow } from './primitives';
 import type { SettingsState } from '../../controllers/useSettingsController';
 
 export default function GeneralSubPage({ state }: { state: SettingsState }) {
-  const { t, locale, preference: localePreference, setPreference: setLocalePreference } = useI18n();
+  const { t, preference: localePreference, setPreference: setLocalePreference } = useI18n();
 
-  const currentLanguageLabel =
-    locale === 'en'
-      ? t('sidepanel.settings.languageEnglish')
-      : t('sidepanel.settings.languageChinese');
+  const currentLanguageLabel = t('sidepanel.settings.languageEnglish');
   const languageOptions: Array<{ value: LocalePreference; label: string }> = [
     { value: 'auto', label: t('sidepanel.settings.languageAuto') },
-    { value: 'zh-CN', label: t('sidepanel.settings.languageChinese') },
     { value: 'en', label: t('sidepanel.settings.languageEnglish') },
   ];
   const modelOptions: Array<{ value: ModelType; label: string }> = [

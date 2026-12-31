@@ -57,19 +57,19 @@ describe('buildPromptAugmentation', () => {
     expect(visibleUserIndex).toBeGreaterThan(webSearchIndex);
   });
 
-  it('keeps Chinese prompt scaffolding available under zh-CN', () => {
+  it('renders English prompt scaffolding by default', () => {
     const result = buildPromptAugmentation('搜索 DeepSeek 新闻', {
       memories: [],
       toolDescriptors: DEFAULT_TOOL_DESCRIPTORS,
-      locale: 'zh-CN',
+      locale: 'en',
     });
 
-    expect(result.augmented).toContain('## 角色');
-    expect(result.augmented).toContain('(暂无记忆)');
-    expect(result.augmented).toContain('## 网络搜索规则');
-    expect(result.augmented).toContain('可用工具标签名：memory_save');
+    expect(result.augmented).toContain('## Role');
+    expect(result.augmented).toContain('(No memories yet)');
+    expect(result.augmented).toContain('## Web Search Rules');
+    expect(result.augmented).toContain('Available tool tag names: memory_save');
     expect(result.augmented).toContain('<memory_save>');
-    expect(result.augmented).not.toContain('## Role');
+    expect(result.augmented).not.toContain('## 角色');
   });
 
   it('honors prompt controls for memory, system prompt, and forced language', () => {
@@ -136,9 +136,9 @@ describe('buildPromptAugmentation', () => {
     const forcedLanguage = buildPromptAugmentation('reply', {
       memories: [],
       forceResponseLanguage: 'en',
-      locale: 'zh-CN',
+      locale: 'en',
     });
-    expect(forcedLanguage.augmented).toContain('## 回复语言');
-    expect(forcedLanguage.augmented).toContain('请使用英文回复。');
+    expect(forcedLanguage.augmented).toContain('## Response Language');
+    expect(forcedLanguage.augmented).toContain('Reply in English.');
   });
 });

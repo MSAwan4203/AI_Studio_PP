@@ -2,10 +2,6 @@ import { content as enContent } from './resources/en/content';
 import { background as enBackground } from './resources/en/background';
 import { tool as enTool } from './resources/en/tool';
 import { prompt as enPrompt } from './resources/en/prompt';
-import { content as zhContent } from './resources/zh-CN/content';
-import { background as zhBackground } from './resources/zh-CN/background';
-import { tool as zhTool } from './resources/zh-CN/tool';
-import { prompt as zhPrompt } from './resources/zh-CN/prompt';
 import {
   createTranslatorIn,
   getLocaleArrayKeysIn,
@@ -25,7 +21,7 @@ import {
   type StringLeafPaths,
   type SupportedLocale,
 } from './types';
-import type { LocaleMessages } from './resources/zh-CN';
+import type { LocaleMessages } from './resources/en';
 
 export {
   DEFAULT_LOCALE,
@@ -85,12 +81,6 @@ export const backgroundLocaleResources: Record<SupportedLocale, BackgroundLocale
     tool: enTool,
     prompt: enPrompt,
   },
-  'zh-CN': {
-    content: zhContent,
-    background: zhBackground,
-    tool: zhTool,
-    prompt: zhPrompt,
-  },
 };
 
 export function translate(
@@ -129,11 +119,11 @@ export function resolveMessageArray(
   return resolveMessageArrayIn(backgroundLocaleResources, localeInput, key);
 }
 
-export function getLocaleStringKeys(locale: SupportedLocale = 'zh-CN'): string[] {
+export function getLocaleStringKeys(locale: SupportedLocale = 'en'): string[] {
   return getLocaleStringKeysIn(backgroundLocaleResources, locale);
 }
 
-export function getLocaleArrayKeys(locale: SupportedLocale = 'zh-CN'): string[] {
+export function getLocaleArrayKeys(locale: SupportedLocale = 'en'): string[] {
   return getLocaleArrayKeysIn(backgroundLocaleResources, locale);
 }
 

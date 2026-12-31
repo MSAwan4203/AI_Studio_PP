@@ -129,14 +129,6 @@ function localeFromLanguageTag(language: string): SupportedLocale | null {
   const normalized = language.trim().replace(/_/g, '-').toLowerCase();
   if (!normalized) return null;
   if (normalized === 'en' || normalized.startsWith('en-')) return 'en';
-  if (
-    normalized === 'zh' ||
-    normalized.startsWith('zh-') ||
-    normalized === 'cn' ||
-    normalized.startsWith('cn-')
-  ) {
-    return 'zh-CN';
-  }
   return null;
 }
 

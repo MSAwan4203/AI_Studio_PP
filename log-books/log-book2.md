@@ -415,3 +415,99 @@ Per solution `ba351baf-c9a9-4609-b893-b416592b6a0b` (recommendedRank: 1, risk: L
 - `tests/python-worker-lazy-load.test.ts`
 - `scripts/pyodide-offline-smoke.mjs`
 - `scripts/pyodide-package-policy.json`
+
+## Stitch Loop fix: Remove zh-CN locale bundles and lock runtime to English — 2026-12-31
+
+### Issue
+
+Stitch insight `94ab5d70-9b05-4127-8318-e184abbc3584` (P1): The extension runtime defaults to Simplified Chinese and falls back to Chinese when a browser uses an unsupported language. Core i18n types set `DEFAULT_LOCALE` to `zh-CN` and derive `LocaleMessages` from the Chinese resource tree. Settings, prompt controls, and release checks still expose Simplified Chinese options and require Chinese locale assets. This contradicts the product being English-first.
+
+### Root cause
+
+- `core/i18n/types.ts`: `SUPPORTED_LOCALES = ['zh-CN', 'en']` and `DEFAULT_LOCALE = 'zh-CN'`.
+- `core/i18n/runtime.ts`: `localeFromLanguageTag()` mapped `zh`/`cn` browser tags to `zh-CN`.
+- `core/i18n/resources/zh-CN.ts` + `core/i18n/resources/zh-CN/`: Full Chinese resource tree duplicated as canonical schema.
+- `core/i18n/index.ts` and `core/i18n/background.ts`: Registered both `zh-CN` and `en` resource trees.
+- `entrypoints/sidepanel/components/settings/GeneralSubPage.tsx`: Rendered `zh-CN` language option.
+- `entrypoints/sidepanel/components/PromptControlPanel.tsx`: Rendered `zh-CN` forced-response-language option.
+- `core/prompt/augmentation.ts`: Had a Chinese response-language branch.
+- `core/tool/web-search.ts`: Tried `cn.bing.com` first and sent `zh-CN` Accept-Language headers.
+- `core/skill/builtin.ts`: Rendered memory tool schemas with `'zh-CN'` locale.
+- `public/_locales/zh_CN/messages.json`: Packaged Chinese extension metadata.
+- `scripts/i18n-locale-check.mjs`, `scripts/i18n-coverage-audit.mjs`, `scripts/release-assets-check.mjs`: Required `zh_CN` assets and parity checks.
+
+### Fix
+
+Per solution `39affe27-2114-4f23-8402-1c5eb964d5e0` (recommendedRank: 1, risk: LOW):
+
+- **`core/i18n/types.ts`**: `SUPPORTED_LOCALES = ['en']`, `DEFAULT_LOCALE = 'en'`.
+- **`core/i18n/runtime.ts`**: Removed `zh`/`cn` tag matching in `localeFromLanguageTag`; unsupported browser languages now resolve to `en` with `fallback: true`.
+- **`core/i18n/resources/zh-CN.ts`** and **`core/i18n/resources/zh-CN/`**: Deleted entire Chinese resource tree.
+- **`public/_locales/zh_CN/messages.json`**: Deleted.
+- **`core/i18n/resources/en.ts`**: `en` is now the canonical `LocaleMessages` schema (no longer imports from `./zh-CN`).
+- **`core/i18n/index.ts`**: Registers only `en` in `localeResources`; `LocaleMessages` derived from `typeof en`.
+- **`core/i18n/background.ts`**: Registers only `en` in `backgroundLocaleResources`; `BackgroundLocaleMessages` derived from `typeof en`; default params changed from `'zh-CN'` to `'en'`.
+- **`entrypoints/sidepanel/components/settings/GeneralSubPage.tsx`**: Removed `zh-CN` language option; simplified to `auto` + `en`.
+- **`entrypoints/sidepanel/components/PromptControlPanel.tsx`**: Removed `zh-CN` forced-response-language option.
+- **`core/prompt/augmentation.ts`**: Removed Chinese response-language branch; only `en` handled.
+- **`core/tool/web-search.ts`**: Removed `cn.bing.com` from domains (only `www.bing.com`); Accept-Language always `en-US,en;q=0.9`.
+- **`core/skill/builtin.ts`**: `renderMemoryToolSchemas('en')` instead of `'zh-CN'`.
+- **`core/i18n/resources/en/locale.ts`**: Removed unused `zhCN` key.
+- **`scripts/i18n-locale-check.mjs`**: Removed `zh_CN` from locale paths, key parity check, and zip assertion.
+- **`scripts/i18n-coverage-audit.mjs`**: Removed `core/i18n/resources/zh-CN` path allowlist; removed `zhCN` line allowlist; updated deterministic key checks for English-only.
+- **`scripts/release-assets-check.mjs`**: Removed `_locales/zh_CN/messages.json` zip assertion.
+- **`scripts/web-search-smoke.mjs`**: Removed `cn.bing.com`; Accept-Language `en-US,en;q=0.9`.
+- **`tests/i18n.test.ts`**: Rewrote for English-only: removed Chinese parity tests, updated translation assertions, updated locale preference resolution tests (zh-CN resolves to `en` with `fallback: true`).
+- Updated tests expecting Chinese UI text: `tests/memory-tool.test.ts`, `tests/format-helpers.test.ts`, `tests/inline-agent-prompt.test.ts`, `tests/persisted-data-i18n.test.ts`, `tests/prompt-output-contract.test.ts`, `tests/request-augmentation.test.ts`, `tests/skill-localization.test.ts`, `tests/background-persistence-handlers.test.ts`, `tests/mcp-page-collapse.test.ts`, `tests/projects-page.test.ts`, `tests/sidepanel-interactions.test.ts`, `tests/usage-history-ui-errors.test.ts`, `tests/whats-new-panel.test.ts`, `tests/sidepanel-navigation.test.ts`.
+
+### Verification
+
+- `npx vitest run tests/i18n.test.ts`: 16/16 passed.
+- `npx vitest run tests/mcp-page-collapse.test.ts`: passed.
+- `npx vitest run tests/prompt-output-contract.test.ts tests/request-augmentation.test.ts`: 8/8 passed.
+- `npm run lint`: no new errors in changed files (2 pre-existing errors in unrelated files).
+- `npm run format:check`: passed.
+- `npm run compile`: passed.
+- `npm run prompt:freeze`: passed.
+- `npm run verify:extension-utf8`: passed (174 files scanned).
+- `npm run verify:manifest-policy`: pre-existing failure (offscreen permission from prior sandbox-removal task), unrelated to this change.
+
+### Files changed
+
+- `core/i18n/types.ts`
+- `core/i18n/runtime.ts`
+- `core/i18n/resources/en.ts`
+- `core/i18n/index.ts`
+- `core/i18n/background.ts`
+- `core/i18n/resources/en/locale.ts`
+- `entrypoints/sidepanel/components/settings/GeneralSubPage.tsx`
+- `entrypoints/sidepanel/components/PromptControlPanel.tsx`
+- `core/prompt/augmentation.ts`
+- `core/tool/web-search.ts`
+- `core/skill/builtin.ts`
+- `scripts/i18n-locale-check.mjs`
+- `scripts/i18n-coverage-audit.mjs`
+- `scripts/release-assets-check.mjs`
+- `scripts/web-search-smoke.mjs`
+- `tests/i18n.test.ts`
+- `tests/memory-tool.test.ts`
+- `tests/format-helpers.test.ts`
+- `tests/inline-agent-prompt.test.ts`
+- `tests/persisted-data-i18n.test.ts`
+- `tests/prompt-output-contract.test.ts`
+- `tests/request-augmentation.test.ts`
+- `tests/skill-localization.test.ts`
+- `tests/background-persistence-handlers.test.ts`
+- `tests/mcp-page-collapse.test.ts`
+- `tests/projects-page.test.ts`
+- `tests/sidepanel-interactions.test.ts`
+- `tests/usage-history-ui-errors.test.ts`
+- `tests/whats-new-panel.test.ts`
+- `tests/sidepanel-navigation.test.ts`
+- `log-books/log-book2.md`
+
+### Deleted files
+
+- `core/i18n/resources/zh-CN.ts`
+- `core/i18n/resources/zh-CN/` (entire directory)
+- `public/_locales/zh_CN/messages.json`

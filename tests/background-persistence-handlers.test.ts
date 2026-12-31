@@ -553,7 +553,7 @@ function createSkillDependencies(): SkillRuntimeHandlerDependencies {
   const localImport = { ok: true, imported: [skill] } as LocalSkillImportResponse;
   const updatePreview = { hasUpdates: false } as GitHubSkillUpdatePreview;
   return {
-    getLocale: vi.fn(() => 'zh-CN' as const),
+    getLocale: vi.fn(() => 'en' as const),
     getAllSkills: vi.fn(async () => [skill]),
     getSkillLibrary: vi.fn(async () => [skill]),
     getAllSkillSources: vi.fn(async () => []),

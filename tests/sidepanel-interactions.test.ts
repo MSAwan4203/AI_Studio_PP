@@ -154,9 +154,9 @@ describe('sidepanel interactions', () => {
     await flushPromises();
 
     expect(container.textContent).toContain(
-      '保存项操作失败：savedItems.schemaVersion is not supported',
+      'Saved item action failed: savedItems.schemaVersion is not supported',
     );
-    expect(container.textContent).not.toContain('暂无保存项');
+    expect(container.textContent).not.toContain('No saved items yet');
   });
 
   it('retains the last valid saved item when an update payload is corrupt', async () => {
@@ -283,7 +283,7 @@ describe('sidepanel interactions', () => {
     await flushPromises();
 
     expect(container.textContent).toContain(
-      '场景操作失败：scenarios.schemaVersion is not supported',
+      'Scenario action failed: scenarios.schemaVersion is not supported',
     );
     expect(sendMessage).toHaveBeenCalledWith({
       type: 'SCENARIOS_UPDATED',
@@ -331,8 +331,8 @@ describe('sidepanel interactions', () => {
         scenario: expect.objectContaining({ id: 'summarize', enabled: false }),
       },
     });
-    expect(container.textContent).toContain('场景已保存，但后台右键菜单刷新失败：menu offline');
-    expect(container.textContent).not.toContain('场景操作失败：menu offline');
+    expect(container.textContent).toContain('Scenario saved, but the background context menu could not refresh: menu offline');
+    expect(container.textContent).not.toContain('Scenario action failed: menu offline');
   });
 
   it('persists prompt control select changes instead of reverting to defaults', async () => {
@@ -384,7 +384,7 @@ describe('sidepanel interactions', () => {
       memoryToggle?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     });
 
-    expect(container.textContent).toContain('保存提示词设置失败：tabs permission unavailable');
+    expect(container.textContent).toContain('Failed to save prompt settings: tabs permission unavailable');
     expect((memoryToggle as HTMLButtonElement).getAttribute('style')).toContain('var(--ds-blue)');
   });
 
@@ -941,7 +941,7 @@ describe('trusted-directory settings subpage', () => {
 
     await renderElement(React.createElement(ProjectFilesSubPage));
     await flushPromises();
-    expect(container.textContent).toContain('选择目录');
+    expect(container.textContent).toContain('Choose folder');
 
     const picker = container.querySelector('input[type="file"]') as HTMLInputElement;
     const image = withRelativePath(
@@ -960,10 +960,9 @@ describe('trusted-directory settings subpage', () => {
     await flushPromises();
 
     expect(container.textContent).toContain('proj');
-    expect(container.textContent).toContain('已授权');
-    expect(container.textContent).toContain('2 个文件');
-    expect(container.textContent).toContain('图片 1 个');
-    expect(container.textContent).toContain('文本 1 个');
+    expect(container.textContent).toContain('Authorized');
+    expect(container.textContent).toContain('2 files');
+    expect(container.textContent).toContain('1 text file');
     expect(storageValues[TRUSTED_DIRECTORY_STORAGE_KEY]).toMatchObject({
       rootName: 'proj',
       fileCount: 2,

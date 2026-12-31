@@ -6,7 +6,6 @@ const root = resolve(import.meta.dirname, '..');
 const failures = [];
 const localePaths = {
   en: 'public/_locales/en/messages.json',
-  zh_CN: 'public/_locales/zh_CN/messages.json',
 };
 const requiredKeys = ['extension_name', 'extension_description', 'extension_action_title'];
 
@@ -94,11 +93,6 @@ assertIncludes(
   releaseAssetsCheck,
   '_locales/en/messages.json',
   'release asset check must require English locale assets in packaged zips',
-);
-assertIncludes(
-  releaseAssetsCheck,
-  '_locales/zh_CN/messages.json',
-  'release asset check must require Chinese locale assets in packaged zips',
 );
 
 if (failures.length > 0) {

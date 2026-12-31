@@ -65,14 +65,14 @@ describe('builtin skill localization', () => {
     expect(memory.instructions).toContain('"description":"Update an existing memory"');
   });
 
-  it('keeps Chinese builtin skills as the default resource', () => {
-    const skills = getLocalizedBuiltinSkills('zh-CN');
+  it('renders English builtin skills by default', () => {
+    const skills = getLocalizedBuiltinSkills('en');
     const shell = findSkill(skills, 'shell');
     const memory = findSkill(skills, 'memory');
 
-    expect(shell.description).toContain('本地命令行助手');
-    expect(shell.instructions).toContain('你正在通过 DeepSeek++ Shell MCP 执行本地命令');
-    expect(memory.instructions).toContain('"description":"更新已有记忆"');
+    expect(shell.description).toContain('Local command-line assistant');
+    expect(shell.instructions).toContain('You are executing local shell commands');
+    expect(memory.instructions).toContain('"description":"Update an existing memory"');
   });
 
   it('does not mutate the canonical default builtin skill objects', () => {

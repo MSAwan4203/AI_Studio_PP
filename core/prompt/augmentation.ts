@@ -117,10 +117,7 @@ function renderForcedResponseLanguage(
   locale: SupportedLocale,
 ): string {
   if (!forceResponseLanguage) return '';
-  const language =
-    forceResponseLanguage === 'en'
-      ? translate(locale, 'prompt.responseLanguageEnglish')
-      : translate(locale, 'prompt.responseLanguageChinese');
+  const language = translate(locale, 'prompt.responseLanguageEnglish');
   return translate(locale, 'prompt.forceResponseLanguage', { language });
 }
 

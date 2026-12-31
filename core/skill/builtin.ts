@@ -62,7 +62,7 @@ export const BUILTIN_SKILLS: Skill[] = [
 
 ### Additional Tool Schemas
 
-${renderMemoryToolSchemas('zh-CN')}
+${renderMemoryToolSchemas('en')}
 
 You MUST strictly follow the above defined tool name and parameter schemas to invoke tool calls.
 

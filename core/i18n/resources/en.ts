@@ -1,4 +1,4 @@
-import type { LocaleMessages } from './zh-CN';
+import type { LocaleSchema } from '../types';
 import { common } from './en/common';
 import { manifest } from './en/manifest';
 import { app } from './en/app';
@@ -21,4 +21,6 @@ export const en = {
   tool,
   prompt,
   pet,
-} as const satisfies LocaleMessages;
+} as const;
+
+export type LocaleMessages = LocaleSchema<typeof en>;

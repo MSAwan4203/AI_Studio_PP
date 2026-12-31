@@ -80,26 +80,16 @@ describe('persisted user data i18n boundaries', () => {
     await replaceAllCustomSkills([customSkill, remoteSkill]);
 
     const english = await getAllSkills({ includeDisabled: true, locale: 'en' });
-    const chinese = await getAllSkills({ includeDisabled: true, locale: 'zh-CN' });
     const englishCustom = english.find((skill) => skill.name === customSkill.name);
-    const chineseCustom = chinese.find((skill) => skill.name === customSkill.name);
     const englishRemote = english.find((skill) => skill.name === remoteSkill.name);
-    const chineseRemote = chinese.find((skill) => skill.name === remoteSkill.name);
 
     expect(english.find((skill) => skill.name === 'shell')?.description).toContain(
       'Local command-line assistant',
     );
-    expect(chinese.find((skill) => skill.name === 'shell')?.description).toContain(
-      '本地命令行助手',
-    );
     expect(englishCustom?.description).toBe(customSkill.description);
-    expect(chineseCustom?.description).toBe(customSkill.description);
     expect(englishCustom?.instructions).toBe(customSkill.instructions);
-    expect(chineseCustom?.instructions).toBe(customSkill.instructions);
     expect(englishRemote?.description).toBe(remoteSkill.description);
-    expect(chineseRemote?.description).toBe(remoteSkill.description);
     expect(englishRemote?.instructions).toBe(remoteSkill.instructions);
-    expect(chineseRemote?.instructions).toBe(remoteSkill.instructions);
   });
 
   it('keeps presets, scenarios, automation prompts, MCP URLs, and commands as authored', async () => {
