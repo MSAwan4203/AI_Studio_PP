@@ -30,14 +30,26 @@ function Resolve-KiloExe {
   if ($env:KILO_EXE -and (Test-Path $env:KILO_EXE)) {
     return $env:KILO_EXE
   }
+  $patterns = @(
+    (Join-Path $env:USERPROFILE '.antigravity-ide\extensions\kilocode.kilo-code-*\bin\kilo.exe'),
+    (Join-Path $env:USERPROFILE '.vscode\extensions\kilocode.kilo-code-*\bin\kilo.exe')
+  )
+  $candidates = foreach ($pattern in $patterns) {
+    Get-ChildItem -Path $pattern -ErrorAction SilentlyContinue
+  }
+  $ranked = $candidates | ForEach-Object {
+    $ver = [version]'0.0.0'
+    if ($_.FullName -match 'kilocode\.kilo-code-(\d+\.\d+\.\d+)') {
+      $ver = [version]$Matches[1]
+    }
+    [pscustomobject]@{ Version = $ver; Path = $_.FullName }
+  } | Sort-Object Version -Descending
+  if ($ranked -and $ranked.Count -gt 0) {
+    return $ranked[0].Path
+  }
   $cmd = Get-Command kilo -ErrorAction SilentlyContinue
   if ($cmd -and $cmd.Source) {
     return $cmd.Source
-  }
-  $extPattern = Join-Path $env:USERPROFILE '.vscode\extensions\kilocode.kilo-code-*\bin\kilo.exe'
-  $candidates = Get-ChildItem -Path $extPattern -ErrorAction SilentlyContinue | Sort-Object FullName -Descending
-  if ($candidates -and $candidates.Count -gt 0) {
-    return $candidates[0].FullName
   }
   throw 'kilo.exe not found. Install Kilo Code or set KILO_EXE.'
 }
@@ -142,13 +154,16 @@ try {
   $env:KILO_RUNNER_PID = "$PID"
   $env:KILO_SESSION_TITLE = $sessionTitle
 
-  Write-SchedulerLog "Starting new Kilo Code session (agent=goat, title='$sessionTitle')..."
+  Write-SchedulerLog "Starting new Kilo Code session (exe='$kiloExe', agent=goat, title='$sessionTitle')..."
   $headBefore = (git rev-parse HEAD).Trim()
 
   $previousErrorAction = $ErrorActionPreference
+  $previousOutputEncoding = $OutputEncoding
   $ErrorActionPreference = 'Continue'
-  & $kiloExe run $promptText --dir $RepoRoot --agent goat --auto --title $sessionTitle *> $sessionLog
+  $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+  $promptText | & $kiloExe run --dir $RepoRoot --agent goat --auto --title $sessionTitle *> $sessionLog
   $kiloExit = $LASTEXITCODE
+  $OutputEncoding = $previousOutputEncoding
   $ErrorActionPreference = $previousErrorAction
 
   $headAfter = (git rev-parse HEAD).Trim()

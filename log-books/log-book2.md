@@ -127,3 +127,8 @@ Run a new Kilo Code session (`agent=goat`, default model) every 20 minutes to fe
 - Verified `KiloCode-StitchLoop-20Min` scheduled task registration (`State: Ready`, `Interval: PT20M`).
 - Verified `run-stitch-loop-task.ps1` PowerShell syntax (`0` parser errors).
 - Tested `update-stitch-task-list.mjs` queue state machine (`init`, `start`, blocked second `start` exit code `2`, `complete`, and `reconcile-stale` for dead PIDs).
+
+### Bug fix: pass prompt via stdin and prefer newest Kilo CLI (2026-12-31)
+- Root cause: On Windows PowerShell 5.1, passing the multi-line Markdown prompt as a positional CLI argument to `kilo.exe run` caused argument parsing to fail with exit code `1` (printing help output in `.kilo/logs/session-20261231-132255.log`).
+- Fix: Updated `.kilo/scripts/run-stitch-loop-task.ps1` to pipe `$promptText` via UTF-8 standard input to `kilo.exe run`, and updated `Resolve-KiloExe` to pick the highest installed Kilo Code version across `.antigravity-ide/extensions/` (`7.11.3`) and `.vscode/extensions/` (`7.8.12`).
+- Verified: Tested piping a prompt over stdin to `kilo.exe` (`7.11.3`) which executed cleanly (`EXIT=0`, model `nvidia/nemotron-3.5-super-vl:free`).
