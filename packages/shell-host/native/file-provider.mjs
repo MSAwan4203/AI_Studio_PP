@@ -220,8 +220,8 @@ export function readTextFile(filePath) {
   return readFileSync(filePath, 'utf8');
 }
 
-// 按需字节读取字符窗口，避免整文件读入内存（根除 OOM）。
-// 返回 { content: 窗口字符串(≤maxChars 字符), totalChars: 整文件字符数 }。
+// Read text file windows on-demand to avoid reading the entire file into memory ( prevent OOM ).
+// Return { content: window string(≤maxChars chars), totalChars: total file chars }.
 export function readTextFileWindow(filePath, startChar, maxChars) {
   const stat = safeStat(filePath);
   if (!stat || !stat.isFile()) throw new Error(`Local file is not readable: ${filePath}`);
@@ -232,7 +232,7 @@ export function readTextFileWindow(filePath, startChar, maxChars) {
   try {
     const chunkSize = 64 * 1024;
 
-    // 定位起始字节偏移（UTF-8 变长；带顺序续读缓存避免 O(N^2)）
+    // Locate starting byte offset (UTF-8 variable length; with sequential read cache to avoid O(N^2)).
     let bytePos = 0;
     let charPos = 0;
     const cached = readWindowPosCache.get(filePath);
@@ -251,15 +251,15 @@ export function readTextFileWindow(filePath, startChar, maxChars) {
       const got = readSync(fd, buf, 0, want, bytePos);
       if (got === 0) break;
       const atEof = bytePos + got >= totalBytes;
-      // 只扫实际读到的 got 字节：Buffer.alloc 为零填充，短读时尾部 0x00 会被误计为字符。
+      // Scan only actual read bytes: Buffer.alloc zero-padding may misinterpret trailing 0x00 as characters in under-read.
       const { bytes: consumed, chars: added } = scanUtf8Chars(
         buf.subarray(0, got),
         startChar - charPos,
         atEof,
       );
-      if (consumed === 0) break; // 纵深防御：字节指针不前进即终止，杜绝死循环
+      if (consumed === 0) break; // Deep defense: byte pointer not advancing terminates, preventing infinite loop
       charPos += added;
-      // 统一用 consumed 前进：用 got 会跳过被回退的尾部不完整序列，令后续窗口全部错位。
+      // Use consumed to advance uniformly: using got would skip retreated trailing incomplete sequences, causing all subsequent windows to be misaligned.
       bytePos += consumed;
       if (charPos >= startChar) break;
     }
@@ -270,14 +270,14 @@ export function readTextFileWindow(filePath, startChar, maxChars) {
         charsRead: 0,
       };
     }
-    // 达上限时仅淘汰最旧条目（FIFO），避免一次性清空所有热缓存导致频繁全扫。
+    // When at limit, evict oldest entry (FIFO) to avoid clearing all hot caches at once.
     if (readWindowPosCache.size >= MAX_WINDOW_POS_CACHE) {
       const oldest = readWindowPosCache.keys().next().value;
       if (oldest !== undefined) readWindowPosCache.delete(oldest);
     }
     readWindowPosCache.set(filePath, { bytePos, charPos, mtimeMs: stat.mtimeMs, size: stat.size });
 
-    // 读取窗口 [startChar, startChar + maxChars)
+    // Read window [startChar, startChar + maxChars)
     let remaining = maxChars;
     let charsRead = 0;
     const parts = [];
@@ -287,13 +287,13 @@ export function readTextFileWindow(filePath, startChar, maxChars) {
       const got = readSync(fd, buf, 0, want, bytePos);
       if (got === 0) break;
       const atEof = bytePos + got >= totalBytes;
-      // 同上：仅扫描实际读到的 got 字节，并在非 EOF 时回退尾部不完整多字节序列。
+      // Same: scan only actual read bytes, and when not at EOF, retreat trailing incomplete multi-byte sequences.
       const { bytes: consumed, chars: added } = scanUtf8Chars(
         buf.subarray(0, got),
         remaining,
         atEof,
       );
-      if (consumed === 0) break; // 纵深防御：字节指针不前进即终止，杜绝死循环
+      if (consumed === 0) break; // Deep defense: byte pointer not advancing terminates, preventing infinite loop
       parts.push(buf.subarray(0, consumed));
       remaining -= added;
       charsRead += added;
@@ -309,14 +309,14 @@ export function readTextFileWindow(filePath, startChar, maxChars) {
   }
 }
 
-// 扫描 buffer，返回"前 maxChars 个字符所占字节数"与"实际字符数"(可能因 buffer 不足 < maxChars)。
-// 跨 buffer 的字符连续性由 UTF-8 字节前缀规则保证：续字节(0x80-0xBF)不计入字符数。
-//
-// atEof=true 表示本 buffer 末尾即文件末尾：尾部不完整序列属损坏数据，原样保留不静默丢弃。
-// atEof=false 时必须回退尾部不完整的多字节序列。否则当某个字符的首字节恰好落在 buffer
-// 最后一个字节时，内层 while 的 i < bytes.length 立即为假、续字节未被纳入，返回的 bytes
-// 含一个孤立首字节，Buffer.concat().toString('utf8') 会将其解码为 U+FFFD；同时 bytePos
-// 停在字符中间，导致后续所有窗口的起始位置错位。
+// Scan buffer, return "bytes for first maxChars chars" and "actual char count" (may be less than maxChars if buffer insufficient).
+// Cross-buffer character continuity is guaranteed by UTF-8 byte prefix rules: continuation bytes(0x80-0xBF) are not counted as characters.
+
+// When atEof=true, this buffer is at file end: incomplete sequences at end are treated as corrupted data, preserved without silent dropping.
+// When atEof=false, trailing incomplete multi-byte sequences must be retreated. Otherwise when a character's first byte happens to fall at the buffer
+// last byte, the inner while's i < bytes.length is immediately false, continuation bytes are not included, and returned bytes
+// contain an isolated primary byte, Buffer.concat().toString("utf8") decodes it to U+FFFD; simultaneously bytePos
+// stops in the middle of a character, causing subsequent window start positions to be misaligned.
 function scanUtf8Chars(bytes, maxChars, atEof = false) {
   let i = 0;
   let chars = 0;
@@ -336,8 +336,8 @@ function scanUtf8Chars(bytes, maxChars, atEof = false) {
   return rollback > 0 ? { bytes: i - rollback, chars: chars - 1 } : { bytes: i, chars };
 }
 
-// 返回 bytes[0, end) 末尾"不完整多字节序列"所占字节数；序列完整时返回 0。
-// UTF-8 单字符最长 4 字节，故最多回看 3 个续字节。
+// Return bytes[0, end) trailing incomplete multi-byte sequence byte count; returns 0 if sequence is complete.
+// UTF-8 single character max 4 bytes, so at most 3 continuation bytes need to be looked back.
 function incompleteTailBytes(bytes, end) {
   let k = end - 1;
   let continuation = 0;
@@ -351,11 +351,10 @@ function incompleteTailBytes(bytes, end) {
   return continuation + 1 < need ? continuation + 1 : 0;
 }
 
-// 顺序续读定位缓存：记录 (path -> 已扫描到的字节/字符偏移)，使 auto 续读每窗只扫新增量。
-// 上限保护（L1）：长驻宿主进程读取大量不同文件时避免 Map 无限增长导致内存泄漏。
+// Sequential read position cache: records (path -> scanned bytes/char offset) so auto read per window only scans incremental new content.
+// L1 upper bound protection: for long-running host process reading many different files, avoids Map infinite growth leading to memory leak.
 const MAX_WINDOW_POS_CACHE = 1024;
 const readWindowPosCache = new Map();
-// 整文件字符数缓存（按 mtime+size 失效），避免每次调用全文件重扫。上限保护同 L1。
 const MAX_FILE_CHAR_CACHE = 1024;
 const fileCharCountCache = new Map();
 
@@ -373,7 +372,7 @@ function getTotalCharCount(fd, totalBytes, path, stat) {
     for (let j = 0; j < got; j++) if ((buf[j] & 0xc0) !== 0x80) count++;
     bytePos += got;
   }
-  // 达上限时仅淘汰最旧条目（FIFO），避免一次性清空所有热缓存导致频繁全扫。
+  // When at limit, evict oldest entry (FIFO) to avoid clearing all hot caches at once.
   if (fileCharCountCache.size >= MAX_FILE_CHAR_CACHE) {
     const oldest = fileCharCountCache.keys().next().value;
     if (oldest !== undefined) fileCharCountCache.delete(oldest);

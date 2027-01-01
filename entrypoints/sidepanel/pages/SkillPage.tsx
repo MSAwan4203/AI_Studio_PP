@@ -1031,7 +1031,7 @@ function formatUpdateMessage(
   if (update.missingPaths.length > 0) {
     parts.push(t('sidepanel.skillPage.missingSkills', { count: update.missingPaths.length }));
   }
-  return parts.join('，') || t('sidepanel.skillPage.updatesFound');
+  return parts.join(', ') || t('sidepanel.skillPage.updatesFound');
 }
 
 function shortSha(sha: string): string {

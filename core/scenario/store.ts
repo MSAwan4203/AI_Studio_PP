@@ -11,22 +11,22 @@ export const SCENARIO_STORAGE_KEY = 'scenarioConfigs';
 const BUILT_IN_SCENARIOS: ScenarioConfig[] = [
   {
     id: 'summarize',
-    label: '总结',
-    template: '请用简洁的语言总结以下内容：\n\n{text}',
+    label: 'Summarize',
+    template: 'Please provide a concise summary of the following content:\n\n{text}',
     builtIn: true,
     enabled: true,
   },
   {
     id: 'explain',
-    label: '解释',
-    template: '请解释以下内容：\n\n{text}',
+    label: 'Explain',
+    template: 'Please explain the following content:\n\n{text}',
     builtIn: true,
     enabled: true,
   },
   {
     id: 'translate',
-    label: '翻译',
-    template: '请将以下内容翻译成中文：\n\n{text}',
+    label: 'Translate',
+    template: 'Please translate the following content into Chinese:\n\n{text}',
     builtIn: true,
     enabled: true,
   },

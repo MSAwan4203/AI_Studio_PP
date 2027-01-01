@@ -666,3 +666,8 @@ Per insight `ddbc045f-a35d-43a5-914e-199f485fee36` (P1; no linked solution, chos
 - `wxt.config.ts`
 - `scripts/manifest-policy-check.mjs`
 - `tests/web-fetch-host-guard.test.ts` (new)
+ 
+ # #   S t i t c h   L o o p   f i x :   R e m o v e   C h i n e s e   r u n t i m e   s t r i n g s   a n d   a d d   C J K   g a t e      2 0 2 7 - 0 1 - 0 1  
+ # # #   I s s u e  
+ S t i t c h   i n s i g h t   2 1 2 3 5 a d c - b 7 4 b - 4 2 8 2 - 9 9 3 0 - 0 7 0 b 4 3 2 2 9 9 2 d   ( P 2 ) :   E n g l i s h   u s e r s   s e e   h a r d c o d e d   C h i n e s e   l a b e l s ,   w a r n i n g s ,   a n d   m o d e l   p r o m p t s   a c r o s s   c o n t e x t   m e n u s ,   G i t H u b   s k i l l   i m p o r t s ,   M C P   t o o l s ,   W e b D A V   s y n c ,   a n d   e x p o r t s .  
+ 

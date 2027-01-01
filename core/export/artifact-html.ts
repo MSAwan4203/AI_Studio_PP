@@ -29,7 +29,7 @@ export function renderConversationExportHtml(exportData: ConversationExport): st
       : `<section class="section page-break"><h2>Attachment Manifest</h2>${exportData.attachments.map(renderAttachment).join('\n')}</section>`;
 
   return `<!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />

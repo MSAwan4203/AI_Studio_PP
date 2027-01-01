@@ -6,10 +6,13 @@ const root = resolve(import.meta.dirname, '..');
 const failures = [];
 const hanText = /\p{Script=Han}/u;
 const scannableExtensions = new Set(['.js', '.jsx', '.json', '.mjs', '.ts', '.tsx']);
+const cjkPunctuation = /[，。]/;
+const langZhCN = /<html\s+lang=["']zh-CN["']/i;
 const scanTargets = [
   'core',
   'entrypoints',
   'scripts',
+  'packages',
   'public/_locales/en',
   'package.json',
   'wxt.config.ts',
@@ -21,40 +24,12 @@ const pathAllowlist = new Map([
     'English locale resources (per-section modules; background bundle imports only its section subset)',
   ],
   [
-    'core/mcp/client.ts',
-    'MCP low-level tool-result diagnostics remain in the protocol layer; localized MCP UI state is covered separately',
-  ],
-  [
-    'core/mcp/discovery.ts',
-    'MCP low-level execution diagnostics remain in the protocol layer; localized MCP UI state is covered separately',
-  ],
-  [
-    'core/skill/github-importer.ts',
-    'GitHub Skill import combines source-authored prompt content and diagnostics; surrounding import UI is locale-backed',
-  ],
-  [
-    'core/skill/officecli-official',
-    'bundled official OfficeCLI Skill content is source-authored and not locale-projected',
-  ],
-  [
-    'core/skill/spec-driven-develop-official',
-    'bundled Spec-Driven Develop Skill content is source-authored and not locale-projected',
-  ],
-  [
-    'core/scenario/store.ts',
-    'built-in scenario templates are persisted user-editable prompt data and are guarded from locale mutation',
-  ],
-  [
-    'core/shell/contracts.ts',
-    'Shell MCP tool metadata mirrors the native-host contract; sidepanel Shell UI is locale-backed',
+    'core/sync/webdav-client.ts',
+    'WebDAV transport errors are low-level connection diagnostics; sidepanel sync actions have locale-backed status copy',
   ],
   [
     'core/sync/schema.ts',
     'WebDAV sync schema errors protect persisted user data and are not translated during sync validation',
-  ],
-  [
-    'core/sync/webdav-client.ts',
-    'WebDAV transport errors are low-level connection diagnostics; sidepanel sync actions have locale-backed status copy',
   ],
   [
     'scripts/i18n-coverage-audit.mjs',
@@ -157,6 +132,26 @@ for (const absolutePath of files) {
     const lineReason = getLineAllowlistReason(relativePath, line);
     if (lineReason) {
       allowed.push({ path: relativePath, line: index + 1, reason: lineReason });
+      continue;
+    }
+
+    // Check for full-width CJK punctuation in English context
+    if (cjkPunctuation.test(line)) {
+      offenders.push({
+        path: relativePath,
+        line: index + 1,
+        text: line.trim(),
+      });
+      continue;
+    }
+
+    // Check for lang="zh-CN" outside of explicit locale resources
+    if (langZhCN.test(line)) {
+      offenders.push({
+        path: relativePath,
+        line: index + 1,
+        text: line.trim(),
+      });
       continue;
     }
 

@@ -368,7 +368,7 @@ export function createToolAuthorizationResult(
   return {
     ok: false,
     summary,
-    detail: hint ? `${error.message}。${hint}` : error.message,
+    detail: hint ? `${error.message}.${hint}` : error.message,
     callId: call?.id,
     name: call?.name,
     descriptorId: call?.descriptorId,

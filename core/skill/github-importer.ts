@@ -101,7 +101,7 @@ export async function importGitHubSkillSource(
   options: { expectedSkillPaths?: readonly string[] } = {},
 ): Promise<GitHubSkillImportResult> {
   if (request.selectedPaths.length === 0) {
-    throw new Error('至少选择一个 Skill 后再导入');
+    throw new Error('Please select at least one Skill before importing');
   }
 
   const loaded = await loadGitHubSkillSource(request.url, new Set(request.selectedPaths));
@@ -194,13 +194,13 @@ async function loadGitHubSkillSource(
   const warnings: string[] = [];
 
   if (tree.truncated) {
-    warnings.push('GitHub 返回的仓库树已截断，可能遗漏部分 Skill 文件');
+    warnings.push('GitHub returned repository tree was truncated, some Skill files may be missing');
   }
   if (skillPaths.length === 0) {
-    throw new Error('没有在这个 GitHub 链接下找到 SKILL.md');
+    throw new Error('No SKILL.md found in this GitHub link');
   }
   if (skillPaths.length > MAX_SKILLS_PER_SOURCE) {
-    warnings.push(`找到 ${skillPaths.length} 个 Skill，仅预览前 ${MAX_SKILLS_PER_SOURCE} 个`);
+    warnings.push(`Found ${skillPaths.length} Skills, only previewing the first ${MAX_SKILLS_PER_SOURCE}`);
   }
 
   const limitedPaths = skillPaths.slice(0, MAX_SKILLS_PER_SOURCE);
@@ -278,7 +278,7 @@ async function loadGitHubSkill(
   const warnings: string[] = [];
   const content = await fetchGitHubContent(owner, repo, ref, skillPath);
   if (content.length > MAX_SKILL_BYTES) {
-    throw new Error(`${skillPath} 过大，已停止导入 (${content.length} bytes)`);
+    throw new Error(`${skillPath} is too large, import stopped (${content.length} bytes)`);
   }
 
   const parsed = parseSkillDoc(content, skillPath, {
@@ -610,7 +610,7 @@ function buildImportedInstructions(input: {
       : [
           '## Bundled Supporting Files',
           '',
-          '这些文件来自同一个上游 Skill 目录，用于补齐原始 SKILL.md 中引用的 agents、references、templates 或 examples。',
+          'These files come from the same upstream Skill directory, used to supplement the original SKILL.md which references agents, references, templates, or examples.',
           '',
           ...resources.included.map((resource) =>
             [`### ${resource.path}`, '', resource.content.trim()].join('\n'),
@@ -623,7 +623,7 @@ function buildImportedInstructions(input: {
       : [
           '## Omitted Supporting Files',
           '',
-          '以下文件因为数量或大小限制没有合并进 prompt；需要时请参考上游仓库。',
+          'The following files were not merged due to quantity or size limits; refer to the upstream repository when needed.',
           '',
           ...resources.omitted.map((file) => `- ${file.path} (${file.bytes} bytes)`),
         ].join('\n');
