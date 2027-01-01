@@ -17,7 +17,6 @@ export interface PowAnswer {
 }
 
 const SUPPORTED_ALGORITHM = 'DeepSeekHashV1';
-export const DEEPSEEK_POW_WASM_PATH = 'deepseek/sha3_wasm_bg.wasm';
 
 interface DeepSeekPowWasmExports {
   memory: WebAssembly.Memory;
@@ -246,12 +245,7 @@ function getPowAbortReason(signal: AbortSignal): unknown {
 
 function getDeepSeekPowWasmUrl(wasmUrl?: string): string {
   if (wasmUrl) return wasmUrl;
-
-  if (typeof chrome !== 'undefined' && chrome.runtime?.getURL) {
-    return chrome.runtime.getURL(DEEPSEEK_POW_WASM_PATH);
-  }
-
-  throw new Error('Chrome runtime URL resolver is unavailable for DeepSeek PoW WASM.');
+  throw new Error('DeepSeek PoW WASM binary has been removed; provide a wasmUrl explicitly if needed.');
 }
 
 function writeWasmString(wasm: DeepSeekPowWasmExports, value: string): WasmStringAllocation {

@@ -137,19 +137,27 @@ describe('i18n locale preference resolution', () => {
     });
   });
 
-  it('resolves zh-CN browser language tag to English with fallback', () => {
-    expect(resolveLocalePreference('auto', ['zh-CN'])).toMatchObject({
+  it('resolves unsupported browser languages to English with fallback', () => {
+    expect(resolveLocalePreference('auto', ['fr-FR', 'ja-JP'])).toMatchObject({
       preference: 'auto',
       locale: 'en',
       fallback: true,
     });
   });
 
-  it('resolves explicit zh-CN preference to English with fallback', () => {
-    expect(resolveLocalePreference('zh-CN', ['zh-CN'])).toMatchObject({
-      preference: 'auto',
+  it('resolves English language preference with fallback to auto', () => {
+    expect(resolveLocalePreference('en', ['fr-FR'])).toMatchObject({
+      preference: 'en',
       locale: 'en',
       fallback: true,
+    });
+  });
+
+  it('explicit English preference resolves to English', () => {
+    expect(resolveLocalePreference('en', [])).toMatchObject({
+      preference: 'en',
+      locale: 'en',
+      fallback: false,
     });
   });
 });

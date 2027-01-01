@@ -6,22 +6,14 @@ const INVOCATION_NAME = 'mcp_mock_echo';
 const PROMPT_COPY = {
   en: {
     runner:
-      'You are now the DeepSeek++ managed automation continuation runner, taking over the next execution steps in the web chat.',
+      'You are now the managed automation continuation runner, taking over the next execution steps in the web chat.',
     task: 'Keep advancing the same original user task until it is complete, deliverable, or blocked by an unrecoverable issue.',
     results:
-      'These are the MCP tool results that were just executed automatically. Continue completing the user task based on these results.',
+      'These are the tool results that were just executed automatically. Continue completing the user task based on these results.',
     enough:
-      'If the results are enough, give the final answer directly. Only continue calling available MCP tools when more information, verification, or file changes are truly needed.',
+      'If the results are enough, give the final answer directly. Only continue calling available tools when more information, verification, or file changes are truly needed.',
     noPseudo:
       'Do not output pseudo tool-call JSON. When a tool call is needed, output only executable XML tool tags.',
-  },
-  'zh-CN': {
-    runner: '你现在是 DeepSeek++ 托管自动化续跑器，正在接管网页对话区的后续执行。',
-    task: '请持续围绕同一个原始用户任务推进，直到任务完成、达到可交付状态，或遇到不可恢复阻塞。',
-    results: '以下是刚才自动执行的 MCP 工具结果。请基于这些结果继续完成用户任务。',
-    enough:
-      '如果结果已经足够，请直接给出最终回答；只有确实需要更多信息、继续验证或继续修改文件时，才继续调用可用 MCP 工具。',
-    noPseudo: '不要输出伪工具调用 JSON；需要调用工具时只输出可执行 XML 工具标签。',
   },
 };
 

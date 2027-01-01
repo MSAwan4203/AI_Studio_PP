@@ -33,12 +33,12 @@ const pathAllowlist = new Map([
   ],
   [
     'scripts/i18n-coverage-audit.mjs',
-    'audit allowlist contains Chinese fragments that it is designed to detect elsewhere',
+    'audit allowlist contains English fragments that it is designed to detect elsewhere',
   ],
-  ['scripts/mcp-live-mock.mjs', 'mock explicitly validates zh-CN continuation prompt behavior'],
+  ['scripts/mcp-live-mock.mjs', 'mock explicitly validates English continuation prompt behavior'],
   [
     'scripts/render-product-assets.mjs',
-    'offline README and Chrome Web Store image generator intentionally contains fixed zh-CN marketing fixture copy; runtime UI remains locale-backed',
+    'offline README and Chrome Web Store image generator intentionally contains English marketing fixture copy; runtime UI remains locale-backed',
   ],
   [
     'scripts/shell-smoke.mjs',
@@ -46,65 +46,55 @@ const pathAllowlist = new Map([
   ],
   [
     'scripts/web-search-smoke.mjs',
-    'legacy smoke fixture intentionally simulates zh-CN web-search prompts and output',
+    'legacy smoke fixture intentionally simulates English web-search prompts and output',
   ],
 ]);
 
 const lineAllowlist = [
   {
     path: 'core/project/title.ts',
-    includes: '探索未至之境',
-    reason: 'default DeepSeek conversation title suffix detection',
+    includes: 'Explore the Unknown',
+    reason: 'default conversation title suffix detection',
   },
   {
     path: 'core/interceptor/tool-parser.ts',
-    includes: '格式错误',
+    includes: 'format error',
     reason: 'unused legacy DSML summary renderer retained for compatibility',
   },
   {
     path: 'core/interceptor/tool-parser.ts',
-    includes: '已调用工具',
+    includes: 'tool called',
     reason: 'unused legacy DSML summary renderer retained for compatibility',
   },
   {
     path: 'scripts/automation-contract-smoke.mjs',
-    includes: "['Agent', '任务']",
+    includes: "['Agent', 'Task']",
     reason: 'negative assertion checks README public-doc leakage fragments',
   },
   {
     path: 'scripts/automation-contract-smoke.mjs',
-    includes: "['Agent', '任务']",
+    includes: "['Agent', 'Task']",
     reason: 'negative assertion checks README public-doc leakage fragments',
   },
   {
     path: 'core/skill/local-skill-scorer.ts',
-    includes: '适用场景',
-    reason:
-      'scenario-matching regex keywords for applicable scenarios (source-authored matching data, not UI text)',
+    includes: 'applicable scenarios',
+    reason: 'scenario-matching keywords for applicable scenarios (source-authored data)',
   },
   {
     path: 'core/skill/local-skill-scorer.ts',
-    includes: '不适用场景',
-    reason:
-      'scenario-matching regex keywords for not-applicable scenarios (source-authored matching data, not UI text)',
+    includes: 'not-applicable scenarios',
+    reason: 'scenario-matching keywords for not-applicable scenarios (source-authored data)',
   },
   {
     path: 'core/skill/local-importer.ts',
-    includes: '适用场景',
-    reason:
-      'scenario-matching keywords/labels for applicable scenarios injected into the local-skill index card (source-authored matching data, not UI chrome text)',
+    includes: 'applicable scenarios',
+    reason: 'scenario-matching keywords/labels for applicable scenarios (source-authored data)',
   },
   {
     path: 'core/skill/local-importer.ts',
-    includes: '不适用场景',
-    reason:
-      'scenario-matching keywords/labels for not-applicable scenarios injected into the local-skill index card (source-authored matching data, not UI chrome text)',
-  },
-  {
-    path: 'core/skill/local-skill-scorer.ts',
-    includes: "'财务', '新闻', '报告'",
-    reason:
-      'generic two-character Chinese stop-words used for weak-query down-weighting (source-authored linguistic scoring data, not UI text)',
+    includes: 'not-applicable scenarios',
+    reason: 'scenario-matching keywords/labels for not-applicable scenarios (source-authored data)',
   },
 ];
 

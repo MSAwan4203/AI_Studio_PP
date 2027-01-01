@@ -52,7 +52,7 @@ function stubChrome(
       },
     },
     i18n: {
-      getUILanguage: () => 'zh-CN',
+      getUILanguage: () => 'en',
     },
   });
 }
